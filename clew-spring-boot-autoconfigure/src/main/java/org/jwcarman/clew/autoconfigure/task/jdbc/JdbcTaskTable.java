@@ -73,7 +73,7 @@ final class JdbcTaskTable {
       String product =
           JdbcUtils.extractDatabaseMetaData(dataSource, DatabaseMetaData::getDatabaseProductName);
       return DatabaseDriver.fromProductName(product).getId();
-    } catch (MetaDataAccessException e) {
+    } catch (MetaDataAccessException _) {
       return DatabaseDriver.UNKNOWN.getId();
     }
   }

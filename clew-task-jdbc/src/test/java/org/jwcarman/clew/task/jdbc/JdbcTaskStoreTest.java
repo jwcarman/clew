@@ -269,8 +269,6 @@ class JdbcTaskStoreTest {
 
     @Test
     void reads_no_row_of_the_table() {
-      JdbcTemplate jdbc = new JdbcTemplate(DATA_SOURCE);
-
       assertThat(jdbc.queryForList(JdbcTaskStore.probe(TABLE))).isEmpty();
     }
 
