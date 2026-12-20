@@ -183,7 +183,7 @@ Planner decisions, where the audit offered options:
   needs no Docker: CI runs it, and `examples.skipITs` keeps governing Docker-backed ITs. Grafana
   is verified by hand from the README.
 - **P10. Example ports.**
-  - The app runs on 8093 and Grafana on host 8094.
+  - The app runs on 8095 and Grafana on host port 3000. `docs/examples.md`'s Port table lists both.
   - The OTLP ports 4317 and 4318 publish on ephemeral host ports, which Boot's Compose support
     reads. Boot's OTLP tracing factory reads both ports, so both must be published.
 
@@ -201,6 +201,9 @@ Planner decisions, where the audit offered options:
   `spring-boot-micrometer-metrics` from test scope to optional compile scope, for `MeterRegistryCustomizer`.
 - Test: `clew-engine/src/test/java/org/jwcarman/clew/engine/observe/ObservationTest.java`,
   `ObservationEdgesTest.java`; create `clew-spring-boot-autoconfigure/src/test/java/org/jwcarman/clew/autoconfigure/observation/ClewMeterTagsTest.java`
+- Modify: `clew-engine/src/test/java/org/jwcarman/clew/engine/observe/ObservedServer.java`: register
+  `CompletionHandlers` with a completer on prompt `greeting`'s `name` argument and one on resource
+  template `item`'s `id`.
 
 **Interfaces:**
 - Produces, in `DefaultClewRequestObservationConvention`:
@@ -225,7 +228,8 @@ Planner decisions, where the audit offered options:
   - `static MeterFilter dropMicrometerErrorTag()`.
 - Produces beans in `ClewMetricsAutoConfiguration`:
   - `MeterFilter clewMeterErrorTag()`, named `clewMeterErrorTag`, global.
-  - A nested `@Configuration(proxyBeanMethods = false) @ConditionalOnClass(PrometheusMeterRegistry.class)`
+  - A nested `@Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass({PrometheusMeterRegistry.class, MeterRegistryCustomizer.class})`
     declaring `MeterRegistryCustomizer<PrometheusMeterRegistry> clewPrometheusTagPadding()`.
 
 - [ ] **Step 1: Write the padding-value test first (D11 verification)**
@@ -239,9 +243,17 @@ void an_empty_tag_value_keeps_both_series() {
   Timer.builder("pad.check").tags("a", "x", "b", "").register(registry).record(Duration.ofMillis(5));
   Timer.builder("pad.check").tags("a", "y", "b", "z").register(registry).record(Duration.ofMillis(5));
   String scrape = registry.scrape();
-  assertThat(scrape).contains("a=\"x\"").contains("a=\"y\"");
+  assertThat(scrape).contains("a=\"x\"").contains("a=\"y\"").contains("b=\"\"");
+}
+
+@Test
+void differing_tag_keys_lose_a_series() {
+  // Two timers of one name, with keys {a} and {a, b}. The scrape lacks one of them.
 }
 ```
+
+`differing_tag_keys_lose_a_series` proves padding is needed under Micrometer 1.18.1. If the scrape
+does not lack one, stop and report to James before writing the padding.
 
 - [ ] **Step 2: Run it**
 
@@ -254,7 +266,8 @@ Run: `./mvnw -q test -pl clew-spring-boot-autoconfigure -am -Dtest=ClewMeterTags
 - [ ] **Step 3: Write the failing engine tests**
 
 In `ObservationTest.Requests`, replace `every_outcome_has_the_same_tag_keys` with the tests
-below. Use the existing `ObservedServer` and recorder helpers.
+below. Use the existing `ObservedServer` and recorder helpers. Assert keys with a new private
+`lowKeys(Observation.Context)` beside `low`/`high` (the timer tests have `tagKeys(Meter)`).
 
 ```java
 @Test
@@ -337,6 +350,9 @@ Expected: FAIL. The keys are still present with `none`, and the key is `rpc.resp
 
 - [ ] **Step 7: Run the engine tests**
 
+Also rewrite `ObservationEdgesTest.the_protocol_version_is_a_tag_only_when_there_is_one` for the
+low-cardinality, bounded value (it asserts the high-cardinality set today).
+
 Run: `./mvnw -q test -pl clew-engine -Dtest='Observation*Test,ClewMdcTest'`
 Expected: PASS. Fix any other engine test that asserted `none` (grep `"none"` in
 `clew-engine/src/test`).
@@ -411,9 +427,14 @@ git commit -m "feat(observe): emit only applicable keys; pad them for Prometheus
 - Modify: `clew-spring-boot-autoconfigure/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`
 - Modify: `clew-spring-boot-autoconfigure/pom.xml`:
   - optional: `io.micrometer:micrometer-tracing` and `org.springframework.boot:spring-boot-micrometer-tracing`;
-  - test: `io.micrometer:micrometer-tracing-bridge-otel`, `io.opentelemetry:opentelemetry-sdk-testing`,
+  - test: `io.micrometer:micrometer-tracing-bridge-otel`, `io.opentelemetry:opentelemetry-api`
+    (`AttributeKey`, `StatusCode`, `SpanContext` and `SpanKind` in the Task 2, 3 and 5 tests),
+    `io.opentelemetry:opentelemetry-sdk-testing`,
     `io.opentelemetry:opentelemetry-sdk-trace`, `org.springframework.boot:spring-boot-opentelemetry`,
     `org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry`.
+  - `maven-dependency-plugin` `ignoredUnusedDeclaredDependencies`: add
+    `io.micrometer:micrometer-tracing-bridge-otel` (and any other runtime-only test artifact
+    `analyze` names), with a comment that Boot's tracing auto-configuration needs it at runtime.
 - Test: create `clew-spring-boot-autoconfigure/src/test/java/org/jwcarman/clew/autoconfigure/observation/ClewTracingTest.java`
 
 **Interfaces:**
@@ -472,6 +493,11 @@ void the_http_span_still_joins_a_traceparent_header() {   // Review Focus 2
 void boots_receiver_handler_and_clews_are_both_registered() {   // Review Focus 2
   assertThat(context).getBeans(PropagatingReceiverTracingObservationHandler.class).hasSize(2);
 }
+
+@Test
+void a_baggage_only_meta_has_the_http_span_as_parent_and_no_link() {
+  // _meta carries only "baggage": not a parent, so no link duplicating the ambient span
+}
 ```
 
 `@Nested class Stdio` (Review Focus 4). Serve stdin as `ClewObservationAutoConfigurationTest` does.
@@ -491,7 +517,9 @@ Expected: FAIL. There is no link, and the handler class does not exist.
 - [ ] **Step 3: Implement the handler and its auto-configuration**
 
 `customizeExtractedSpan`:
-- `fromMeta` is true when any of `propagator.fields()` is a string key in `context.getCarrier()`.
+- `fromMeta` is true when any of `propagator.fields()`, excluding `baggage`, is a string key in
+  `context.getCarrier()`. A `baggage`-only `_meta` leaves the ambient span as the parent, and a
+  link would duplicate it.
 - The ambient span is `getTracer().currentSpan()`. On HTTP it is the span the request thread's
   `ContextSnapshot` restored.
 - If `fromMeta && ambient != null`, call `builder.addLink(new Link(ambient))`.
@@ -527,6 +555,12 @@ git commit -m "feat(tracing): link the ambient span when _meta carries the paren
 - Test: `clew-engine/src/test/java/org/jwcarman/clew/engine/jsonrpc/ErrorCodesTest.java` (create if absent),
   `clew-engine/src/test/java/org/jwcarman/clew/engine/observe/ObservationTest.java`,
   `clew-spring-boot-autoconfigure/src/test/java/org/jwcarman/clew/autoconfigure/observation/ClewTracingTest.java`
+- Modify: `clew-engine/src/test/java/org/jwcarman/clew/engine/observe/ObservedServer.java`: add a tool
+  `crashing` that throws an untranslated `IllegalStateException` (answered -32603 `Internal error`),
+  and a tool `forbidden` that throws
+  `ClewProtocolException(ProtocolError.of(ErrorCodes.FORBIDDEN, ErrorCodes.FORBIDDEN_MESSAGE))`
+  (-32001). The existing `failing` is an `isError` result and `refusing` is -32602 `invalidParams`;
+  neither yields -32603 or -32001.
 
 **Interfaces:**
 - Consumes: Task 2's `ClewTracingTest` harness.
@@ -554,16 +588,16 @@ git commit -m "feat(tracing): link the ambient span when _meta carries the paren
 
 ```java
 @Test void an_internal_error_is_an_error_with_its_message() {
-  // failing tool → -32603: error.type "-32603", rpc.status_code "-32603",
+  // crashing tool → -32603: error.type "-32603", rpc.status_code "-32603",
   // context.getError() isInstanceOf OperationFailed, hasMessage("Internal error")
 }
 @Test void an_unknown_tool_is_not_an_error() {
-  // -32602: rpc.status_code "-32602", no error.type key, context.getError() null
+  // an unregistered tool name (or `refusing`) → -32602: rpc.status_code "-32602", no error.type key, context.getError() null
 }
 @Test void an_is_error_result_is_other_with_no_description() {
   // error.type "_OTHER", getError() OperationFailed with null message
 }
-@Test void a_forbidden_call_is_an_error() { /* refusing tool → -32001 → error.type "-32001" */ }
+@Test void a_forbidden_call_is_an_error() { /* forbidden tool → -32001 → error.type "-32001" */ }
 @Test void an_escaping_exception_is_named_canonically() {
   // a nested exception class Outer.Inner → error.type "....Outer.Inner" (not "Outer$Inner")
 }
@@ -632,7 +666,10 @@ git commit -m "feat(observe): classify JSON-RPC errors per semconv and set span 
 - Modify: `clew-http/src/main/java/org/jwcarman/clew/http/RequestLifecycle.java`, `HttpResponseSink.java`, `ClewHttpController.java` (the `onTimeout` callbacks)
 - Test: `clew-engine/src/test/java/org/jwcarman/clew/engine/observe/ObservationTest.java`,
   `clew-engine/src/test/java/org/jwcarman/clew/engine/GuardedSinkTest.java`,
-  `clew-http/src/test/java/org/jwcarman/clew/http/RequestLifecycleTest.java`, `ClewTracingTest`
+  `clew-http/src/test/java/org/jwcarman/clew/http/RequestLifecycleTest.java`; create
+  `clew-spring-boot-autoconfigure/src/test/java/org/jwcarman/clew/autoconfigure/observation/ClewTracingTimeoutIT.java`
+- Modify: `clew-engine/src/test/java/org/jwcarman/clew/engine/RecordingSink.java`: add
+  `timeOutByTransport()`, which sets both `cancelRequested()` and `timedOut()`.
 
 **Interfaces:**
 - Consumes: `OperationFailed` and the `errorType` order from Task 3.
@@ -641,8 +678,10 @@ git commit -m "feat(observe): classify JSON-RPC errors per semconv and set span 
     `cancelRequested()` is true and the cancel was the transport's time limit. A wrapping sink
     must forward it.
   - `GuardedSink.timedOut()` forwards it.
-  - `RequestLifecycle`: `void timeOut()`, which marks it timed out and then calls `close()`;
-    `boolean isTimedOut()`.
+  - `RequestLifecycle`: `void timeOut()`, which records a timeout only if this call is the one that
+    closes the request; `boolean isTimedOut()`. Implement `timeOut()` as a private
+    `close(boolean timedOut)` that sets `timedOut` inside the `closed.getAndSet(true)` winner
+    branch; `close()` delegates with `false`.
   - `HttpResponseSink.timedOut()` returns `lifecycle.isTimedOut()`.
   - `ClewRequestObservationContext`: `void setCancelled(boolean timedOut)`, `boolean isCancelled()`,
     `boolean isTimedOut()`.
@@ -656,13 +695,18 @@ git commit -m "feat(observe): classify JSON-RPC errors per semconv and set span 
   - `a_time_out_after_a_close_is_not_remembered`. The first cause wins.
 - `GuardedSinkTest`: `timed_out_is_forwarded`.
 - `ObservationTest.Requests`. Extend the cancelled-request test with a sink whose
-  `cancelRequested()` and `timedOut()` you control:
+  `cancelRequested()` and `timedOut()` you control (`RecordingSink.timeOutByTransport()` for the
+  timeout). The existing `a_cancelled_request_is_not_responded` asserts `getError()` is null, and
+  must change: a cancelled request now carries an `OperationFailed`.
   - `a_timed_out_request_is_error_type_timeout`: `error.type` is `"timeout"`, `getError()` is an
     `OperationFailed` with a null message, and `isResponded()` is false.
   - `a_disconnected_request_is_error_type_other`: `"_OTHER"`.
-- `ClewTracingTest.Status`: `a_request_past_clew_http_request_timeout_is_status_error_timeout`.
-  Use `clew.http.request-timeout=200ms` and a tool that blocks until interrupted. Await the span:
-  `StatusCode.ERROR`, and attribute `error.type` is `"timeout"`.
+- `ClewTracingTimeoutIT.a_request_past_clew_http_request_timeout_is_status_error_timeout`. MockMvc
+  never fires `AsyncListener.onTimeout`, so this runs on a real embedded Tomcat
+  (`TomcatServletWebServerAutoConfiguration`, a random port; `spring-boot-tomcat` and
+  `spring-boot-web-server` are already test scope), like `ClewHttpTimeoutIT`, and posts with
+  `java.net.http`. Use `clew.http.request-timeout=200ms` and a tool that blocks until interrupted.
+  Await the span: `StatusCode.ERROR`, and attribute `error.type` is `"timeout"`.
 
 - [ ] **Step 2: Run them to verify they fail**
 
@@ -681,7 +725,8 @@ Expected: FAIL on the missing methods.
 
 - [ ] **Step 4: Run the tests**
 
-Run: as Step 2, then `./mvnw -q test -pl clew-spring-boot-autoconfigure -am -Dtest='ClewTracingTest,AuditingObservationHandlerTest' -Dsurefire.failIfNoSpecifiedTests=false`
+Run: as Step 2, then `./mvnw -q test -pl clew-spring-boot-autoconfigure -am -Dtest='ClewTracingTest,AuditingObservationHandlerTest' -Dsurefire.failIfNoSpecifiedTests=false`.
+The IT runs under failsafe: `./mvnw -q verify -pl clew-spring-boot-autoconfigure -am -Dit.test=ClewTracingTimeoutIT -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false`
 Expected: PASS. The audit still records `incomplete`.
 
 - [ ] **Step 5: Module gate and commit**
@@ -705,6 +750,11 @@ git commit -m "feat(observe): timeouts and disconnects are errors with error.typ
 - Modify: `clew-http/src/main/java/org/jwcarman/clew/http/ClewHttpController.java` (`startRequest`)
 - Modify: `clew-spring-boot-autoconfigure/src/main/java/org/jwcarman/clew/autoconfigure/ClewProperties.java`, `ClewEngineAutoConfiguration.java` (`clewObservations`), `observation/ClewReceiverTracingObservationHandler.java` (`tagSpan`), `src/main/resources/META-INF/spring-configuration-metadata.json`
 - Test: `clew-engine/src/test/java/org/jwcarman/clew/engine/NetworkPeerTest.java`, `RequestContextTest.java`, `observe/ObservationTest.java`; `ClewTracingTest`; `ClewMeterTagsTest`; `ClewConfigurationMetadataTest` (unchanged, must pass)
+- Modify (callers broken by the signature changes):
+  `clew-spring-boot-autoconfigure/src/test/java/org/jwcarman/clew/autoconfigure/actuate/AuditingObservationHandlerTest.java`,
+  `clew-engine/src/test/java/org/jwcarman/clew/engine/observe/ObservationEdgesTest.java` (`request(...)`),
+  `clew-spring-boot-autoconfigure/src/test/java/org/jwcarman/clew/autoconfigure/ClewPropertiesTest.java`
+  (line ~186, `new ClewProperties(null, null, replay, null, null, null)`)
 
 **Interfaces:**
 - Consumes: the `NETWORK_PROTOCOL_*` keys (Task 1) and the handler (Task 2).
@@ -722,11 +772,14 @@ git commit -m "feat(observe): timeouts and disconnects are errors with error.typ
     - `withoutHeaders()` keeps it; stdio never sets one.
   - `ClewObservations(ObservationRegistry registry, boolean recordClientAddress)`. A one-argument
     constructor delegates with `false`, and `NOOP` uses `false`.
-  - `ClewRequestObservationContext`: a constructor parameter `NetworkPeer peer`, nullable, and
-    `getPeer()`.
+  - `ClewRequestObservationContext` keeps its six-argument constructor, which delegates with a null
+    peer, so `AuditingObservationHandlerTest`, `ObservationEdgesTest` and Task 1's `ClewMeterTagsTest`
+    keep compiling. The seven-argument one takes `NetworkPeer peer` last, nullable, and there is
+    `getPeer()`. It keeps Task 4's `setCancelled`.
   - The engine passes `peer` when `recordClientAddress`, else `peer.withoutClient()`, or null.
-  - `ClewProperties.Observability(@DefaultValue("false") boolean recordClientAddress)` as the
-    component `observability`, bound to `clew.observability.record-client-address`.
+  - `ClewProperties.Observability(@DefaultValue("false") boolean recordClientAddress)` as the new
+    last component `@DefaultValue Observability observability` (like its siblings), bound to
+    `clew.observability.record-client-address`. Update `ClewPropertiesTest`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -863,6 +916,21 @@ same tables, and the reviewer judges the manual as a whole against the finished 
 **Files:**
 - Modify: `docs/guides/observability.md`, `llms.txt` (the observations bullet, about lines 98–104),
   `CHANGELOG.md` (the observability entries under `[Unreleased] / Added`, about lines 892–909)
+- Modify: `docs/notes/observability-semconv.md`. It is published (`mkdocs.yml` nav includes `notes/`)
+  and contradicts the new behaviour. Correct, in place:
+  - The attribute table: `rpc.response.status_code` becomes `rpc.status_code`, set whenever the
+    response has an error code, even a caller-error code; `mcp.protocol.version` is bounded
+    (`_OTHER` for an unsupported value) and present only when the client sent one;
+    `jsonrpc.protocol.version` is never set (clew speaks only 2.0); `gen_ai.prompt.name` also
+    covers `completion/complete` with a prompt ref; add `network.protocol.name` and
+    `network.protocol.version` over HTTP.
+  - "Left out on purpose": `client.address` and `client.port` are opt-in through
+    `clew.observability.record-client-address`, and `network.protocol.version` is no longer left out.
+  - Errors: caller-error codes (-32700, -32600, -32601, -32602, -32002) are not errors and carry no
+    `error.type`; an `isError` result is `error.type=_OTHER` (not `tool_error`) with status ERROR
+    and no description; a JSON-RPC error is status ERROR described by its message; timeouts are
+    `timeout` and disconnects `_OTHER`; the audit outcome stays `tool_error`.
+  - Trace context: when `_meta` carries the parent, the HTTP span is linked, not dropped.
 
 **Interfaces:**
 - Consumes: every name and constant of Tasks 1–6, `ClewMeterTags.PAD` (Task 1) and the property
@@ -906,7 +974,17 @@ Keep its section order, and change what each says:
 - **"Turning observations off".** The prefixes still match the new names.
 - **"MDC".** The new keys and a `logging.pattern.level` using them.
 - **"Audit".** `outcome=tool_error` beside `error.type=_OTHER`.
-- **End.** A link to `examples/observability/README.md`, and from there the dashboard.
+- **New "What is not observed" addendum.** An exception that escapes the engine is recorded by its
+  canonical name, with status ERROR. The -32603 the transport then writes is not on the span or the
+  metric.
+- **End.** Link to the example with the absolute GitHub URL, as `docs/examples.md` does:
+  `https://github.com/jwcarman/clew/tree/main/examples/observability`. A relative link out of
+  `docs/` breaks `mkdocs build --strict`.
+
+- [ ] **Step 1b: Update `docs/notes/observability-semconv.md`**
+
+Make the corrections listed under Files for that note. Re-read it against the finished code, with
+the same attention as the guide.
 
 - [ ] **Step 2: Update `llms.txt` and the CHANGELOG**
 
@@ -922,8 +1000,14 @@ Keep its section order, and change what each says:
 
 - [ ] **Step 3: Verify the docs against the code**
 
-Run: ``grep -n 'rpc.response.status_code\|tool_error\|`none`\|mcp\.tool`\|mcp\.task\.id\|`clew\.task\.round`\|`clew\.step`' docs/guides/observability.md llms.txt``
-Expected: only the audit's `outcome=tool_error` lines match.
+Run: ``grep -n 'rpc.response.status_code\|tool_error\|`none`\|mcp\.tool`\|mcp\.task\.id' docs/guides/observability.md docs/notes/observability-semconv.md llms.txt``
+Expected: only the audit's `outcome=tool_error` lines match. If `PAD` is `none`, the guide's
+"Prometheus and OTLP" section legitimately mentions `` `none` ``: exclude that section.
+
+The names `` `clew.task.round` `` and `` `clew.step` `` are legitimate span prefixes (P7), so they are
+not in that pattern. Check the meter names separately:
+`grep -n 'clew_task_round_seconds\|clew_step_seconds\|clew\.task\.round` meter\|clew\.step` meter' docs/guides/observability.md llms.txt`
+Expected: no match.
 
 Run: `mkdocs build --strict` if `mkdocs.yml` is set up locally, else skip.
 Expected: no warnings.
@@ -931,7 +1015,7 @@ Expected: no warnings.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add docs/guides/observability.md llms.txt CHANGELOG.md
+git add docs/guides/observability.md docs/notes/observability-semconv.md llms.txt CHANGELOG.md
 git commit -m "docs: observability follows the OTel MCP conventions"
 ```
 
@@ -957,8 +1041,14 @@ git commit -m "docs: observability follows the OTel MCP conventions"
 - Create: `examples/observability/README.md`, `requests.http`, `http-client.env.json`
 - Create: `examples/observability/src/test/java/org/jwcarman/clew/examples/observability/ObservabilityExampleTest.java`, `DashboardTest.java`
 - Modify: `examples/pom.xml` (modules), `.github/workflows/examples.yml` (the `-pl` list),
-  `docs/examples.md` (table row and run section), `docs/guides/observability.md` (the README
-  link, if Task 7 left a placeholder)
+  `docs/examples.md` (table row, run section and Port table), `CHANGELOG.md` (the example-apps line,
+  which lists "http, tasks, secured and stdio"), `llms.txt` (the Examples line, "four runnable
+  apps": five, adding observability)
+- Modify: `examples/example-test-support/src/main/java/org/jwcarman/clew/examples/support/McpTestClient.java`:
+  `send` merges into an existing `_meta` (`sent.withObjectProperty("_meta")`) instead of replacing
+  it; add a test in example-test-support if it has tests. `TrafficGenerator` uses the same merge
+  rule. Prefer one helper that builds the headers and `_meta`, so the generator does not duplicate
+  the client.
 
 **Interfaces:**
 - Consumes: every span and meter name and key from Tasks 1–6.
@@ -976,10 +1066,13 @@ The example's contents:
   - `io.micrometer:micrometer-tracing` (the generator uses `Tracer` and `Propagator`);
   - `io.opentelemetry:opentelemetry-api`;
   - `io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0`. It is not Boot-managed:
-    pin it with a property in this pom, at the release whose `opentelemetry-api` is Boot's 1.68.0.
-    `2.33.1-alpha` is in `~/.m2`; check with `./mvnw dependency:tree -pl examples/observability`.
+    pin it with a property in this pom, at the release built on `opentelemetry-api` 1.68.x.
+    `2.33.1-alpha` is in `~/.m2` but is built on 1.67.0. If no release is built on 1.68.x, keep
+    `2.33.1-alpha` and note in the pom comment that Boot's BOM lifts the API to 1.68.0. Check with
+    `./mvnw dependency:tree -pl examples/observability`.
   - Test: `example-test-support`, `spring-boot-test`, `assertj-core`, `awaitility`,
-    `opentelemetry-sdk-testing` and `opentelemetry-sdk-trace`. Also Boot 4.2.1's test
+    `io.micrometer:micrometer-core` (for `MeterRegistry`; `io.micrometer` is not in the examples'
+    ignore list), `opentelemetry-sdk-testing` and `opentelemetry-sdk-trace`. Also Boot 4.2.1's test
     auto-configuration that turns tracing and metrics back on in `@SpringBootTest`. Boot turns
     them off in tests; in 4.x the annotations are `@AutoConfigureTracing` and `@AutoConfigureMetrics`.
     Check the artifact that holds them on Maven Central for 4.2.1.
@@ -1001,13 +1094,16 @@ The example's contents:
     - `plan_route`, `prompts/get`, `completion/complete`, both resource reads, and a
       `survey_trail` every tenth tick.
   - Every other call opens a CLIENT span (`tracer.spanBuilder().kind(Span.Kind.CLIENT)`) and
-    injects it into `_meta` with the `Propagator`, so Tempo shows both parent shapes of D1.
-  - It reads the server port from `local.server.port`.
+    injects it into `_meta` with the `Propagator`, so Tempo shows both parent shapes of D1. It merges
+    into `_meta`, as `McpTestClient.send` now does.
+  - It records the server port from an `@EventListener(WebServerInitializedEvent.class)`
+    (`event.getWebServer().getPort()`), and skips ticks until it has one. `local.server.port` is set
+    only after the web server starts, so an `@Value` constructor argument would fail startup.
 - **`LogExport`.** An `InitializingBean` calling `OpenTelemetryAppender.install(openTelemetry)`.
   `logback-spring.xml` adds the `OpenTelemetryAppender` beside Boot's console appender. Follow
   Boot 4.2's reference section on OpenTelemetry logging.
 - **`application.properties`:**
-  - `server.port=8093`, `spring.application.name=trailhead-observability`;
+  - `server.port=8095`, `spring.application.name=trailhead-observability`;
   - `management.tracing.sampling.probability=1.0`;
   - `management.otlp.metrics.export.base-time-unit=seconds`, `management.otlp.metrics.export.step=10s`;
   - `management.metrics.distribution.percentiles-histogram.clew.step.duration=true`, and the same
@@ -1016,7 +1112,7 @@ The example's contents:
 - **`compose.yaml`:**
   - The license header and a comment: "Started by Spring Boot's Docker Compose support".
   - Service `lgtm`, image `grafana/otel-lgtm:<newest release tag>`. Pin it, never `latest`.
-  - Ports `"8094:3000"`, `"4317"` and `"4318"`. Boot reads the ephemeral OTLP ports (P10).
+  - Ports `"3000:3000"`, `"4317"` and `"4318"`. Boot reads the ephemeral OTLP ports (P10).
   - Volumes mount `grafana/dashboards.yaml` and `grafana/clew-mcp.json` where the image's Grafana
     provisions dashboards. Read the path first:
     `docker run --rm --entrypoint sh grafana/otel-lgtm:<tag> -c 'ls -R /otel-lgtm/grafana/conf/provisioning'`.
@@ -1037,13 +1133,13 @@ The example's contents:
 - **`README.md`.** Follow `examples/tasks/README.md`'s shape:
   - what it shows, and the prerequisites (Docker);
   - the install line from `docs/examples.md`, then `../../mvnw spring-boot:run -Dspring-boot.run.arguments=--trailhead.traffic.enabled=true`;
-  - open `http://localhost:8094`, then the "clew MCP" dashboard;
+  - open `http://localhost:3000`, then the "clew MCP" dashboard;
   - a walkthrough: an error spike by `error.type`; click a trace; the parent and link; a task's
     root round span with its step children; from the trace ID to its logs;
   - the D7 property and why it is set;
   - a table of the failure inputs.
 - **`docs/examples.md`.** A row: `observability`, "Spans, metrics and logs in Grafana (OTel
-  semconv)", 8093, Docker.
+  semconv)", 8095, Docker. Add 8095 and Grafana's 3000 to the Port table too.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1051,8 +1147,11 @@ The example's contents:
 - `@SpringBootTest(webEnvironment = RANDOM_PORT)` with the tracing and metrics test annotations,
   `management.otlp.metrics.export.enabled=false`, and a `@TestConfiguration` with an
   `InMemorySpanExporter` bean.
+- It sets `management.tracing.export.otlp.enabled=false` and
+  `management.logging.export.otlp.enabled=false`, and registers the replay key with
+  `@DynamicPropertySource` and `TestKeys`, as `HttpExampleTest` does.
 - It uses `McpTestClient`, and `client.send(...)` with a raw `_meta` traceparent for the link
-  case.
+  case (`send` merges into `_meta`; see Files).
 - Each test awaits its span with Awaitility. `@Nested` classes:
 
 ```java
@@ -1112,11 +1211,14 @@ Run: as Step 2. Expected: PASS, with no Docker running.
 
 - [ ] **Step 5: Verify it by hand with Docker**
 
-From `examples/observability`, run
-`../../mvnw spring-boot:run -Dspring-boot.run.arguments=--trailhead.traffic.enabled=true`
-(the reactor must be built first with `./mvnw -q package -DskipTests -pl examples/observability -am`;
-never `install` on a branch). After a minute:
-- `curl -s 'http://localhost:8094/api/datasources/proxy/uid/<prometheus uid>/api/v1/label/__name__/values' | tr , '\n' | grep -E 'mcp_|clew_'`
+Build the branch with `./mvnw -q package -DskipTests -pl examples/observability -am`, then run the
+repackaged jar from `examples/observability`, so Boot's Compose support finds `compose.yaml`:
+`java -jar target/example-observability-*.jar --trailhead.traffic.enabled=true`. From the repo
+root, add `--spring.docker.compose.file=examples/observability/compose.yaml`.
+`spring-boot:run` would resolve clew from `~/.m2`, which is main's (never `install` on a branch),
+and would show the old names. The README keeps the `spring-boot:run` line for users, who install
+first. After a minute:
+- `curl -s 'http://localhost:3000/api/datasources/proxy/uid/<prometheus uid>/api/v1/label/__name__/values' | tr , '\n' | grep -E 'mcp_|clew_'`
   lists `mcp_server_operation_duration_seconds_bucket`, `clew_task_round_duration_seconds_bucket`
   and `clew_step_duration_seconds_bucket`. If the translated names differ, fix the dashboard and
   `DashboardTest` to the real names.
@@ -1131,7 +1233,7 @@ Run: `./mvnw -Pci verify -pl examples/observability -am`. Expected: BUILD SUCCES
 headers, dependency analysis and Sonar-relevant checks passing.
 
 ```bash
-git add examples/pom.xml examples/observability .github/workflows/examples.yml docs/examples.md docs/guides/observability.md
+git add examples/pom.xml examples/example-test-support examples/observability .github/workflows/examples.yml docs/examples.md CHANGELOG.md llms.txt
 git commit -m "feat(examples): observability example with a Grafana dashboard on otel-lgtm"
 ```
 
@@ -1146,6 +1248,6 @@ git commit -m "feat(examples): observability example with a Grafana dashboard on
   `ClewRuntimeHints`.
 - [ ] SonarCloud: zero new issues on the branch.
 - [ ] `grep -rn '"none"\|rpc.response\|TOOL_ERROR\|"mcp\.tool"\|"mcp\.method"' clew-engine/src/main/java/org/jwcarman/clew/engine/observe clew-spring-boot-autoconfigure/src/main/java/org/jwcarman/clew/autoconfigure/observation`
-  returns nothing.
+  returns nothing. If `PAD` is `none`, exclude `ClewMeterTags.java` from the grep.
 - [ ] Re-read `docs/guides/observability.md` against the final code: every key, name, property and
   value matches.
