@@ -21,10 +21,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -115,8 +112,8 @@ import tools.jackson.databind.node.ObjectNode;
  * status at most once per {@link TaskSettings#statusInterval()}; a report within the interval is
  * dropped, as a later one replaces it.
  *
- * <p>The heartbeat is a one-shot job that schedules the next one when it ends, however it ends, so
- * no exception thrown in one tick stops the ticks after it; it is logged once at WARN.
+ * <p>The {@link Heartbeat} owns the heartbeat's thread: whatever escapes a tick is its to log, and
+ * the next tick runs as scheduled. The renewal failures of one tick are logged once, at WARN.
  */
 public final class TaskRunner implements AutoCloseable {
 
@@ -133,9 +130,8 @@ public final class TaskRunner implements AutoCloseable {
   private final Round.Services services;
   private final Clock clock;
   private final ThreadFactory threads;
-  private final ScheduledExecutorService scheduler;
   private final StoreRetry retry;
-  private final AtomicReference<ScheduledFuture<?>> heartbeat = new AtomicReference<>();
+  private final Heartbeat.Handle heartbeat;
   private final ConcurrentHashMap<String, TaskExecution> executions = new ConcurrentHashMap<>();
   private final AtomicInteger running = new AtomicInteger();
   private final AtomicBoolean closed = new AtomicBoolean();
@@ -148,8 +144,8 @@ public final class TaskRunner implements AutoCloseable {
    * @param services what each task's round needs
    * @param clock the time leases and states are stamped with
    * @param threads makes each execution's thread; virtual threads are expected
-   * @param heartbeat runs the heartbeat, one tick at a time; the runner cancels its job on close,
-   *     but never shuts it down
+   * @param heartbeat runs the heartbeat, one tick at a time; the runner closes its handle on close,
+   *     but never shuts down what runs it
    */
   public TaskRunner(
       TaskStore store,
@@ -157,7 +153,7 @@ public final class TaskRunner implements AutoCloseable {
       Round.Services services,
       Clock clock,
       ThreadFactory threads,
-      ScheduledExecutorService heartbeat) {
+      Heartbeat heartbeat) {
     this(store, settings, services, clock, threads, heartbeat, StoreRetry.REAL);
   }
 
@@ -168,16 +164,17 @@ public final class TaskRunner implements AutoCloseable {
       Round.Services services,
       Clock clock,
       ThreadFactory threads,
-      ScheduledExecutorService heartbeat,
+      Heartbeat heartbeat,
       StoreRetry.Sleeper sleeper) {
     this.store = Objects.requireNonNull(store, "store");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.services = Objects.requireNonNull(services, "services");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.threads = Objects.requireNonNull(threads, "threads");
-    this.scheduler = Objects.requireNonNull(heartbeat, "heartbeat");
     this.retry = new StoreRetry(this.clock, sleeper);
-    armHeartbeat();
+    this.heartbeat =
+        Objects.requireNonNull(heartbeat, "heartbeat")
+            .every(settings.heartbeatInterval(), this::beat);
   }
 
   /**
@@ -470,7 +467,7 @@ public final class TaskRunner implements AutoCloseable {
     if (closed.getAndSet(true)) {
       return;
     }
-    heartbeat.get().cancel(false);
+    heartbeat.close();
     executions.values().forEach(this::stopAndRelease);
   }
 
@@ -901,38 +898,6 @@ public final class TaskRunner implements AutoCloseable {
   /** The release of {@code held}: it ends now, so it has expired, and it keeps the token. */
   private Lease releaseOf(Lease held) {
     return new Lease(held.owner(), clock.instant(), held.token());
-  }
-
-  /** Schedules the next tick, unless the runner is closed. */
-  private void armHeartbeat() {
-    if (closed.get()) {
-      return;
-    }
-    long delay = settings.heartbeatInterval().toNanos();
-    ScheduledFuture<?> next = scheduler.schedule(this::tick, delay, TimeUnit.NANOSECONDS);
-    heartbeat.set(next);
-    // A close between the check above and the set cancelled the previous tick, not this one.
-    if (closed.get()) {
-      next.cancel(false);
-    }
-  }
-
-  /**
-   * One heartbeat; the next is scheduled however this one ends. An exception that ends it is logged
-   * once at WARN.
-   */
-  private void tick() {
-    try {
-      beat();
-    } catch (RuntimeException e) {
-      LOG.warn(
-          "A heartbeat on node {} ended with {}; the next heartbeat runs as scheduled",
-          settings.nodeId(),
-          e.getClass().getName(),
-          e);
-    } finally {
-      armHeartbeat();
-    }
   }
 
   /** Renews every lease; the failures of one tick are logged once, at WARN. */

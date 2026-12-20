@@ -33,8 +33,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
@@ -76,6 +74,7 @@ import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.ForwardingTaskStore;
+import org.jwcarman.clew.engine.task.Heartbeat;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
@@ -281,7 +280,10 @@ class ToolHandlersTaskTest {
           TaskSettings.Limits.defaults());
   private final List<Thread> taskThreads = new CopyOnWriteArrayList<>();
   private final ThreadFactory virtual = Thread.ofVirtual().name("task-", 0).factory();
-  private final ScheduledExecutorService heartbeat = Executors.newSingleThreadScheduledExecutor();
+
+  /** A heartbeat that never ticks: nothing here runs as long as its ten-second interval. */
+  private final Heartbeat heartbeat = (interval, tick) -> () -> {};
+
   private final Round.Services services =
       new Round.Services(new ElicitationShapes(json), json, json, ReplaySettings.DEFAULTS);
   private final TaskRunner runner =
@@ -344,7 +346,6 @@ class ToolHandlersTaskTest {
   void stop_tasks() throws InterruptedException {
     awaitTasks();
     runner.close();
-    heartbeat.shutdownNow();
     handlerLogger.detachAppender(logs);
     handlerLogger.setLevel(originalLevel);
     handlerLogger.setAdditive(originalAdditive);

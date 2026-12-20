@@ -921,7 +921,7 @@ class TaskRunnerTest {
       clock.advance(HEARTBEAT);
       heartbeat.beat();
 
-      assertThat(heartbeat.delaysNanos()).isNotEmpty().allMatch(d -> d == HEARTBEAT.toNanos());
+      assertThat(heartbeat.intervals()).isNotEmpty().allMatch(HEARTBEAT::equals);
       assertThat(stored().lease().owner()).isEqualTo(NODE_A);
       assertThat(stored().lease().expiresAt()).isAfterOrEqualTo(T0.plus(HEARTBEAT).plus(LEASE));
       assertThat(work.interrupted).isFalse();
@@ -1043,7 +1043,7 @@ class TaskRunnerTest {
       assertThat(work.cancelledSeen).isTrue();
       assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
       assertThat(stored().phase().outcome()).isNull();
-      assertThat(heartbeat.allCancelled()).isTrue();
+      assertThat(heartbeat.allClosed()).isTrue();
     }
 
     @Test
