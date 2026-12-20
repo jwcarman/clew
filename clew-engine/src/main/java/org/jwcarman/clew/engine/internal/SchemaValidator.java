@@ -36,6 +36,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.jwcarman.clew.engine.LogSafe;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -177,13 +178,15 @@ public final class SchemaValidator {
    * mismatches of its alternatives, which only repeat it, are left out.
    *
    * <p>Several things fail closed whatever the schema says. A number too large for a double (such
-   * as {@code 1e400}, which parses as infinity) is {@value #OUT_OF_RANGE}. All patterns of one call
-   * share one step budget; when it runs out, the call has one {@value #TOO_COSTLY} violation,
-   * first, in place of the pattern mismatches it caused, even where the pattern sat under {@code
-   * not}, {@code patternProperties} or {@code if}. A call that fills one list of errors (its own or
-   * a branch's) to {@value #MAX_ERRORS}, or builds {@value #MAX_WORK} errors in all, stops: {@value
-   * #TOO_MANY} comes first, then what was found until then. A check that overflows the stack makes
-   * the call's only violation {@value #TOO_LARGE}.
+   * as {@code 1e400}, which parses as infinity) is {@value #OUT_OF_RANGE}; so is a number the
+   * library cannot convert to compare with a bound (such as {@code 1e19} against an integer {@code
+   * minimum}), which makes that the call's only violation. All patterns of one call share one step
+   * budget; when it runs out, the call has one {@value #TOO_COSTLY} violation, first, in place of
+   * the pattern mismatches it caused, even where the pattern sat under {@code not}, {@code
+   * patternProperties} or {@code if}. A call that fills one list of errors (its own or a branch's)
+   * to {@value #MAX_ERRORS}, or builds {@value #MAX_WORK} errors in all, stops: {@value #TOO_MANY}
+   * comes first, then what was found until then. A check that overflows the stack makes the call's
+   * only violation {@value #TOO_LARGE}.
    */
   public List<SchemaViolation> validate(JsonNode instance) {
     Bounded context = new Bounded();
@@ -195,6 +198,10 @@ public final class SchemaValidator {
       schema.validate(context, instance, OutputFormat.DEFAULT, AS_IS);
     } catch (TooManyErrors _) {
       stopped = true;
+    } catch (JacksonException _) {
+      // networknt converts a number to compare it with a bound, which fails past a long's range
+      // (1e19 against an integer minimum, say).
+      return List.of(new SchemaViolation("", OUT_OF_RANGE));
     } catch (StackOverflowError _) {
       // Thrown by networknt's own recursive format checks (hostname, uri-template) on a huge value.
       return List.of(new SchemaViolation("", TOO_LARGE));
@@ -297,8 +304,17 @@ public final class SchemaValidator {
     return true;
   }
 
+  /** Whether {@code node} is a number a double cannot hold, such as {@code 1E+999999999}. */
   private static boolean isNonFinite(JsonNode node) {
-    return node.isFloatingPointNumber() && !Double.isFinite(node.doubleValue());
+    if (!node.isFloatingPointNumber()) {
+      return false;
+    }
+    try {
+      return !Double.isFinite(node.doubleValue());
+    } catch (JacksonException _) {
+      // A decimal past a double's range refuses to convert rather than becoming infinity.
+      return true;
+    }
   }
 
   /** A type mismatch reported for a non-finite number, which {@value #OUT_OF_RANGE} replaces. */

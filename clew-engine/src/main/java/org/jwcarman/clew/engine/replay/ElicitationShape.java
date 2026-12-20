@@ -407,13 +407,7 @@ final class ElicitationShape {
         filtered.set(property.name(), node);
       }
     }
-    List<SchemaViolation> violations;
-    try {
-      violations = form.validator().validate(filtered);
-    } catch (JacksonException e) {
-      // A number the validator cannot convert, such as a decimal beyond a double's range.
-      throw new IllegalArgumentException("The elicited content cannot be validated", e);
-    }
+    List<SchemaViolation> violations = form.validator().validate(filtered);
     if (!violations.isEmpty()) {
       throw new IllegalArgumentException(
           "The elicited content does not match the requested schema: "
@@ -587,9 +581,13 @@ final class ElicitationShape {
     ObjectNode alone = NODES.objectNode();
     alone.set(property.name(), node);
     String pointer = "/" + property.name().replace("~", "~0").replace("/", "~1");
+    // A violation at the root is about this lone value, such as a number out of range.
     List<SchemaViolation> broken =
         validator.validate(alone).stream()
-            .filter(v -> v.pointer().equals(pointer) || v.pointer().startsWith(pointer + "/"))
+            .filter(v ->
+                v.pointer().isEmpty()
+                    || v.pointer().equals(pointer)
+                    || v.pointer().startsWith(pointer + "/"))
             .toList();
     if (!broken.isEmpty()) {
       throw new IllegalArgumentException(

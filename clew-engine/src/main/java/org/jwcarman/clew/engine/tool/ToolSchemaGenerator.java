@@ -27,6 +27,7 @@ import com.github.victools.jsonschema.module.jackson.JacksonOption;
 import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.Type;
+import java.math.BigInteger;
 import java.net.URI;
 import java.net.URL;
 import java.time.Duration;
@@ -103,8 +104,9 @@ import tools.jackson.databind.node.ObjectNode;
  * (see {@link AnnotationModules}) when their jars are on the class path; a {@code Map}'s values are
  * described under {@code additionalProperties}. {@code OptionalInt} and {@code OptionalLong} are
  * described as {@code integer}, {@code OptionalDouble} as {@code number}. A {@code float}, {@code
- * double} or {@code byte} (and their wrappers and {@code OptionalDouble}) is bounded by its range,
- * so a value it would bind wrongly (as an infinity, or a negative byte) is refused.
+ * double}, {@code byte} or {@code long} (and their wrappers and {@code Optional}s) is bounded by
+ * its range, so a value it would bind wrongly (as an infinity, a negative byte, or {@link
+ * Long#MAX_VALUE}) is refused.
  *
  * <p>Known gaps, where the schema can disagree with binding: {@code @JsonUnwrapped} is not handled,
  * so an unwrapped child may get a wrong {@code required} set; a {@code @Nullable} on a type
@@ -134,20 +136,39 @@ public final class ToolSchemaGenerator {
   private static final String FORMAT = "format";
 
   /**
-   * A number type's JSON type and the range it binds without loss, given as {@code minimum} and
-   * {@code maximum}.
+   * A number type's JSON type and the bounds within which it binds without loss, as keywords and
+   * values in order.
    */
-  private record Range(String type, Number minimum, Number maximum) {}
+  private record Range(String type, List<Map.Entry<String, Number>> bounds) {}
 
-  private static final Range FLOAT_RANGE = new Range("number", -Float.MAX_VALUE, Float.MAX_VALUE);
+  private static final String MINIMUM = "minimum";
+  private static final String MAXIMUM = "maximum";
+
+  private static final Range FLOAT_RANGE =
+      new Range(
+          "number",
+          List.of(Map.entry(MINIMUM, -Float.MAX_VALUE), Map.entry(MAXIMUM, Float.MAX_VALUE)));
   private static final Range DOUBLE_RANGE =
-      new Range("number", -Double.MAX_VALUE, Double.MAX_VALUE);
-  private static final Range BYTE_RANGE = new Range(INTEGER, Byte.MIN_VALUE, Byte.MAX_VALUE);
+      new Range(
+          "number",
+          List.of(Map.entry(MINIMUM, -Double.MAX_VALUE), Map.entry(MAXIMUM, Double.MAX_VALUE)));
+  private static final Range BYTE_RANGE =
+      new Range(
+          INTEGER, List.of(Map.entry(MINIMUM, Byte.MIN_VALUE), Map.entry(MAXIMUM, Byte.MAX_VALUE)));
+
+  /**
+   * A {@code long} has only an exclusive maximum of 2^63: a long-valued {@code minimum} would make
+   * the validator convert each argument to a long, which fails past the long range.
+   */
+  private static final Range LONG_RANGE =
+      new Range(
+          INTEGER, List.of(Map.entry("exclusiveMaximum", BigInteger.ONE.shiftLeft(Long.SIZE - 1))));
 
   /**
    * The number types the binding mapper would read wrongly beyond their range, rather than refuse:
    * a {@code float} or {@code double} reads a number past its largest finite value as an infinity,
-   * and a {@code byte} reads 128 to 255 as negative.
+   * a {@code byte} reads 128 to 255 as negative, and a {@code long} reads 2^63 written as a decimal
+   * ({@code 9223372036854775808.0}) as {@link Long#MAX_VALUE}.
    */
   private static final Map<Class<?>, Range> RANGES =
       Map.of(
@@ -157,22 +178,24 @@ public final class ToolSchemaGenerator {
           Double.class, DOUBLE_RANGE,
           OptionalDouble.class, DOUBLE_RANGE,
           byte.class, BYTE_RANGE,
-          Byte.class, BYTE_RANGE);
+          Byte.class, BYTE_RANGE,
+          long.class, LONG_RANGE,
+          Long.class, LONG_RANGE,
+          OptionalLong.class, LONG_RANGE);
 
   /**
    * The types whose generator default disagrees with what the binding mapper writes and reads, with
-   * the type (and format) that agrees: the {@code OptionalInt} and {@code OptionalLong}, which the
-   * generator does not know; a {@code byte[]} (base64) and {@code char[]}, which it writes as one
-   * string; a {@code LocalTime}, which has no offset, so is not an RFC 3339 {@code time}; a {@code
-   * Duration} or {@code Period}, which may be negative ({@code PT-1M}), so is not an RFC 3339
-   * {@code duration}; a {@code URI}, which may be relative; and {@code URL}, {@code Locale}, {@code
-   * Year}, {@code YearMonth}, {@code MonthDay} and {@code ZoneOffset}, which it writes as scalars.
-   * Each entry is the definition's keywords and values, in pairs.
+   * the type (and format) that agrees: an {@code OptionalInt}, which the generator does not know; a
+   * {@code byte[]} (base64) and {@code char[]}, which it writes as one string; a {@code LocalTime},
+   * which has no offset, so is not an RFC 3339 {@code time}; a {@code Duration} or {@code Period},
+   * which may be negative ({@code PT-1M}), so is not an RFC 3339 {@code duration}; a {@code URI},
+   * which may be relative; and {@code URL}, {@code Locale}, {@code Year}, {@code YearMonth}, {@code
+   * MonthDay} and {@code ZoneOffset}, which it writes as scalars. Each entry is the definition's
+   * keywords and values, in pairs.
    */
   private static final Map<Class<?>, List<String>> FIXED_TYPES =
       Map.ofEntries(
           Map.entry(OptionalInt.class, List.of(TYPE, INTEGER)),
-          Map.entry(OptionalLong.class, List.of(TYPE, INTEGER)),
           Map.entry(byte[].class, List.of(TYPE, STRING, "contentEncoding", "base64")),
           Map.entry(char[].class, List.of(TYPE, STRING)),
           Map.entry(LocalTime.class, List.of(TYPE, STRING)),
@@ -306,8 +329,9 @@ public final class ToolSchemaGenerator {
     if (range != null) {
       ObjectNode definition = binding.createObjectNode();
       definition.put(TYPE, range.type());
-      definition.set("minimum", binding.valueToTree(range.minimum()));
-      definition.set("maximum", binding.valueToTree(range.maximum()));
+      range
+          .bounds()
+          .forEach(bound -> definition.set(bound.getKey(), binding.valueToTree(bound.getValue())));
       return inline(definition);
     }
     List<String> fixed = FIXED_TYPES.get(type);

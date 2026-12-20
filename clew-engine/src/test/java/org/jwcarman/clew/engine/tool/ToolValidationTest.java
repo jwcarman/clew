@@ -39,6 +39,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.RecordingSink;
@@ -114,6 +116,18 @@ class ToolValidationTest {
     public String scale(float factor) {
       runs.incrementAndGet();
       return "scale " + factor;
+    }
+
+    @ClewTool
+    public String small(byte value) {
+      runs.incrementAndGet();
+      return "small " + value;
+    }
+
+    @ClewTool
+    public String large(long value) {
+      runs.incrementAndGet();
+      return "large " + value;
     }
 
     @ClewTool
@@ -250,6 +264,38 @@ class ToolValidationTest {
       assertThat(beyond.at(TEXT).asString()).startsWith("/factor: must have a maximum value of");
       assertThat(within.at(TEXT).asString()).isEqualTo("scale 1.5");
       assertThat(bean.runs).hasValue(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1e19", "-1e19", "1e300"})
+    void a_decimal_far_beyond_long_range_is_a_tool_error(String value) {
+      MethodRegistry methods = register(tool("small"));
+
+      JsonNode result = call(methods, "small", "{\"value\": " + value + "}");
+
+      assertThat(result.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(result.at(TEXT).asString()).contains(SchemaValidator.OUT_OF_RANGE);
+      assertThat(bean.runs).hasValue(0);
+    }
+
+    @Test
+    void two_to_the_63_written_as_a_decimal_is_refused_for_a_long() {
+      MethodRegistry methods = register(tool("large"));
+
+      JsonNode result = call(methods, "large", "{\"value\": 9223372036854775808.0}");
+
+      assertThat(result.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(bean.runs).hasValue(0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"9223372036854775807", "-9223372036854775808"})
+    void the_long_limits_are_accepted(String value) {
+      MethodRegistry methods = register(tool("large"));
+
+      JsonNode result = call(methods, "large", "{\"value\": " + value + "}");
+
+      assertThat(result.at(TEXT).asString()).isEqualTo("large " + value);
     }
 
     @Test

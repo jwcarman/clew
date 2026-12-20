@@ -1009,6 +1009,35 @@ class ElicitationShapeTest {
       assertRefused(OneLong.class, "{\"value\":9223372036854775808}");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"1e19", "-1e19", "1e300"})
+    void a_decimal_far_beyond_long_range_is_refused_for_a_byte(String value) {
+      assertRefused(OneByte.class, "{\"value\":" + value + "}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1e19", "-1e19", "1e300"})
+    void a_default_far_beyond_long_range_fails_naming_the_component(String value) {
+      ElicitationShape shape = shape(OneByte.class);
+      ElicitationOptions options =
+          ElicitationOptions.of(form -> form.defaultValue("value", new BigDecimal(value)));
+
+      assertThatThrownBy(() -> shape.requestedSchema(options))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(OneByte.class.getName() + ".value");
+    }
+
+    @Test
+    void two_to_the_63_written_as_a_decimal_is_refused_for_a_long() {
+      assertRefused(OneLong.class, "{\"value\":9223372036854775808.0}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"9223372036854775807", "-9223372036854775808"})
+    void the_long_limits_are_accepted(String value) {
+      assertThat(answered(OneLong.class, "{\"value\":" + value + "}", form -> {})).isNull();
+    }
+
     @Test
     void a_float_answer_beyond_float_range_is_refused() {
       assertRefused(OneFloat.class, "{\"value\":1e39}");
