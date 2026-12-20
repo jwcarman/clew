@@ -24,13 +24,9 @@
 #                script starts as clew-acceptance-redis on port 6390, and stops on exit)
 #   stdio        the stdio app, driven as a subprocess by StdioProcessIT
 #
-# Usage: ./native-acceptance.sh [--leg conformance|jdbc|redis|stdio]... [--keep] [--host <ssh-host>]
-#                               [--no-mise]
+# Usage: ./native-acceptance.sh [--leg conformance|jdbc|redis|stdio]... [--host <ssh-host>] [--no-mise]
 #
 #   --leg <name>   Run only this leg; repeatable. All four legs run by default.
-#   --keep         Keep each leg's binary in target/native-acceptance/bin (the smoke legs build
-#                  to the same path, so the second would overwrite the first). With --host, keep
-#                  the remote clone instead of deleting it.
 #   --host <host>  Run on another machine over ssh (key-based: BatchMode is on). The committed
 #                  HEAD travels as a git bundle, which is cloned into a temporary directory under
 #                  the remote home and deleted afterwards. The working tree must be clean. The
@@ -69,7 +65,6 @@ die() {
 }
 
 LEGS=()
-KEEP=false
 USE_MISE=true
 HOST=""
 ARGS=("$@")
@@ -82,10 +77,6 @@ while [[ $# -gt 0 ]]; do
         *) die "unknown leg '$2' (conformance, jdbc, redis or stdio)" ;;
       esac
       shift 2
-      ;;
-    --keep)
-      KEEP=true
-      shift
       ;;
     --no-mise)
       USE_MISE=false
@@ -138,12 +129,8 @@ run_on_host() {
   cleanup_host() {
     rm -rf "${local_tmp}"
     if [[ -n "${remote_dir}" ]]; then
-      if [[ "${KEEP}" == true ]]; then
-        echo "Kept the remote clone: ${HOST}:${remote_dir}/clew"
-      else
-        local rm_cmd="rm -rf '${remote_dir}'"
-        remote <<<"${rm_cmd}" || echo "Could not delete ${HOST}:${remote_dir}" >&2
-      fi
+      local rm_cmd="rm -rf '${remote_dir}'"
+      remote <<<"${rm_cmd}" || echo "Could not delete ${HOST}:${remote_dir}" >&2
     fi
   }
   trap cleanup_host EXIT
@@ -398,18 +385,10 @@ run_leg() {
   RES_SIZE+=("$(size_of "${LEG_BINARY}")")
   if [[ ${status} -eq 0 ]]; then
     RES_STATUS+=("PASS")
-    if [[ "${KEEP}" == true && -f "${LEG_BINARY}" ]]; then
-      mkdir -p "${OUT}/bin"
-      cp "${LEG_BINARY}" "${OUT}/bin/${leg}"
-    fi
   else
     RES_STATUS+=("FAIL")
     echo "== ${leg}: FAILED. Log: ${LOG}; last 30 lines:" >&2
     tail -n 30 "${LOG}" >&2
-    if [[ "${KEEP}" == true && -f "${LEG_BINARY}" ]]; then
-      mkdir -p "${OUT}/bin"
-      cp "${LEG_BINARY}" "${OUT}/bin/${leg}"
-    fi
   fi
 }
 
