@@ -18,7 +18,6 @@ package org.jwcarman.clew.engine.handler;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedType;
 import java.lang.reflect.Parameter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -34,9 +33,8 @@ import java.util.Set;
  *
  * <p>The known {@code @Nullable} annotations are JSpecify's, Jakarta's, JSR-305's ({@code
  * javax.annotation}), Spring's ({@code org.springframework.lang}), JetBrains', the Checker
- * Framework's, AndroidX's and SpotBugs' ({@code edu.umd.cs.findbugs.annotations}). Each is loaded
- * once, if it is on the class path, and matched by type; any other annotation named {@code
- * Nullable} is not honoured.
+ * Framework's, AndroidX's and SpotBugs' ({@code edu.umd.cs.findbugs.annotations}), matched by their
+ * fully qualified names; any other annotation named {@code Nullable} is not honoured.
  */
 public final class Nullability {
 
@@ -44,8 +42,7 @@ public final class Nullability {
       Set.of(Optional.class, OptionalInt.class, OptionalLong.class, OptionalDouble.class);
 
   /**
-   * The class names of the known {@code @Nullable} annotations, each loaded by name if it is on the
-   * class path; clew's AOT hints register each one, so a native image loads them too.
+   * The class names of the known {@code @Nullable} annotations; clew's AOT hints register each one.
    */
   public static final List<String> KNOWN_ANNOTATIONS =
       List.of(
@@ -58,38 +55,19 @@ public final class Nullability {
           "androidx.annotation.Nullable",
           "edu.umd.cs.findbugs.annotations.Nullable");
 
-  private static final List<Class<?>> NULLABLES = load(KNOWN_ANNOTATIONS);
-
   private Nullability() {}
-
-  /** The named annotations that are on the class path; an absent one is skipped. */
-  private static List<Class<?>> load(List<String> names) {
-    List<Class<?>> found = new ArrayList<>();
-    for (String name : names) {
-      try {
-        found.add(Class.forName(name, false, Nullability.class.getClassLoader()));
-      } catch (ClassNotFoundException | LinkageError _) {
-        // Not on the class path, so nothing can carry it. A native image built with exact
-        // reachability metadata throws a LinkageError for a name it has no registration for.
-      }
-    }
-    return List.copyOf(found);
-  }
 
   /** Whether {@code type} is one of the {@code Optional} kinds. */
   public static boolean isOptional(Class<?> type) {
     return OPTIONALS.contains(type);
   }
 
-  /** Whether {@code annotation} is one of the known {@code @Nullable} annotations, by type. */
+  /**
+   * Whether {@code annotation} is one of the known {@code @Nullable} annotations, by name: nothing
+   * is loaded to compare it with.
+   */
   public static boolean isNullable(Annotation annotation) {
-    Class<? extends Annotation> type = annotation.annotationType();
-    for (Class<?> nullable : NULLABLES) {
-      if (nullable == type) {
-        return true;
-      }
-    }
-    return false;
+    return KNOWN_ANNOTATIONS.contains(annotation.annotationType().getName());
   }
 
   /** Whether {@code type}, if any, carries a type-use {@code @Nullable}. */

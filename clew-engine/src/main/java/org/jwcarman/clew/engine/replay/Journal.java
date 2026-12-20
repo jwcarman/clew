@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -177,7 +178,7 @@ final class Journal {
     List<JournalEntry> entries = new ArrayList<>();
     List<Written> written = new ArrayList<>();
     try {
-      if (!node.isArray()) {
+      if (node == null || !node.isArray()) {
         throw new IllegalArgumentException("a journal is an array");
       }
       int last = node.size() - 1;
@@ -190,14 +191,14 @@ final class Journal {
         JournalEntry read =
             new JournalEntry(
                 position,
-                kind(entry.get(KIND).stringValue()),
-                entry.get(NAME).stringValue(),
-                entry.get(FINGERPRINT).stringValue(),
+                kind(entry.required(KIND).stringValue()),
+                entry.required(NAME).stringValue(),
+                entry.required(FINGERPRINT).stringValue(),
                 value);
         entries.add(read);
         written.add(written(read));
       }
-    } catch (RuntimeException e) {
+    } catch (JacksonException | IllegalArgumentException e) {
       throw new IllegalArgumentException("The journal is malformed", e);
     }
     return new Journal(List.copyOf(entries), List.copyOf(written));

@@ -25,6 +25,7 @@ import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import org.jwcarman.clew.engine.internal.RandomIds;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -232,14 +233,14 @@ public final class RequestStateCodec {
       JsonNode node = exact.read(plaintext);
       JsonNode principal = node.get(PRINCIPAL);
       return new TokenPayload(
-          node.get(METHOD).stringValue(),
-          node.get(TARGET).stringValue(),
-          node.get(ARGUMENTS),
+          node.required(METHOD).stringValue(),
+          node.required(TARGET).stringValue(),
+          node.required(ARGUMENTS),
           principal == null ? null : principal.stringValue(),
-          Instant.ofEpochMilli(node.get(ISSUED_AT).longValue()),
-          node.get(EXECUTION_ID).stringValue(),
-          Journal.fromJson(node.get(JOURNAL)));
-    } catch (RuntimeException _) {
+          Instant.ofEpochMilli(node.required(ISSUED_AT).longValue()),
+          node.required(EXECUTION_ID).stringValue(),
+          Journal.fromJson(node.required(JOURNAL)));
+    } catch (JacksonException | IllegalArgumentException _) {
       throw new InvalidRequestState("payload is not valid");
     }
   }

@@ -142,8 +142,9 @@ public final class ClewOAuth2Configurer
    * for that path with a trailing {@code /} (which a filter such as Spring's {@code
    * UrlHandlerFilter} may map onto the endpoint), the first chain that matches a request to it must
    * hold the filter a {@code ClewOAuth2Configurer}, this one or another, adds for that path, as
-   * Spring Security's filter chain picks the first match. A chain whose matcher fails on the probe
-   * request counts as matching, so a doubt fails rather than passes, and the message says so.
+   * Spring Security's filter chain picks the first match. A chain whose matcher asks the probe
+   * request for what a dry run cannot answer counts as matching, so a doubt fails rather than
+   * passes, and the message says so; any other failure of a matcher propagates.
    *
    * @param chains the chains in the order Spring Security tries them, as {@code
    *     FilterChainProxy.getFilterChains()} gives them
@@ -199,13 +200,14 @@ public final class ClewOAuth2Configurer
   private static Probe probe(SecurityFilterChain chain, HttpServletRequest probe) {
     try {
       return new Probe(chain.matches(probe), null);
-    } catch (RuntimeException e) {
+    } catch (UnsupportedOperationException e) {
+      // Spring's FilterInvocation request refuses what a dry run cannot answer (a remote address).
       return new Probe(true, e);
     }
   }
 
   /** Whether a chain matched the probe request, and what it threw if it could not tell. */
-  private record Probe(boolean matches, RuntimeException failure) {}
+  private record Probe(boolean matches, UnsupportedOperationException failure) {}
 
   /** Fills in the metadata document: Spring's filter has set the defaults it knows. */
   private void describe(OAuth2ProtectedResourceMetadata.Builder metadata) {

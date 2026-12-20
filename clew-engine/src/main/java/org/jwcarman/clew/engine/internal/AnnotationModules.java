@@ -103,7 +103,7 @@ public final class AnnotationModules {
     try {
       Class.forName(className, false, AnnotationModules.class.getClassLoader());
       return true;
-    } catch (ClassNotFoundException | LinkageError _) {
+    } catch (ClassNotFoundException _) {
       return false;
     }
   }

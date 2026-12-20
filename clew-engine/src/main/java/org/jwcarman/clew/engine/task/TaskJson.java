@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.task;
 
 import java.math.BigDecimal;
 import java.util.Objects;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
@@ -73,7 +74,7 @@ public final class TaskJson {
     Objects.requireNonNull(text, "text");
     try {
       return MAPPER.readTree(text);
-    } catch (RuntimeException e) {
+    } catch (JacksonException e) {
       throw new IllegalArgumentException("Cannot read the JSON text: " + e.getMessage(), e);
     }
   }

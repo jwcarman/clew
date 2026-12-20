@@ -220,9 +220,8 @@ final class RedisTaskFields {
           .lease(leaseOf(fields))
           .attempts(Math.toIntExact(number(fields, ATTEMPTS)))
           .build();
-    } catch (IllegalArgumentException e) {
-      throw e;
-    } catch (RuntimeException e) {
+    } catch (ArithmeticException e) {
+      // Attempts beyond an int; the field readers throw IllegalArgumentException themselves.
       throw new IllegalArgumentException(
           "Cannot rebuild the task from its fields: " + e.getMessage(), e);
     }

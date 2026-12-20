@@ -81,6 +81,7 @@ import org.springframework.core.MethodIntrospector;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.util.ClassUtils;
+import org.springframework.util.ReflectionUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -560,13 +561,14 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private static void warnAboutInterfaceOnlyHandlers(String beanName, Class<?> userClass) {
     try {
       for (Class<?> iface : ClassUtils.getAllInterfacesForClassAsSet(userClass)) {
-        for (Method declared : iface.getDeclaredMethods()) {
+        for (Method declared : ReflectionUtils.getDeclaredMethods(iface)) {
           warnIfInterfaceOnly(beanName, userClass, iface, declared);
         }
       }
-    } catch (LinkageError | IllegalStateException e) {
+    } catch (IllegalStateException e) {
       // This check runs for every bean, clew's or not, so an interface naming a class absent from
-      // the classpath must never fail startup: skip the check for this bean.
+      // the classpath must never fail startup: skip the check for this bean. Spring's
+      // ReflectionUtils reports the LinkageError as the cause of an IllegalStateException.
       if (!isUnresolvableClass(e)) {
         throw e;
       }
@@ -626,9 +628,10 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
           .stream()
           .sorted(Comparator.comparing(Method::toGenericString))
           .toList();
-    } catch (LinkageError | IllegalStateException e) {
+    } catch (IllegalStateException e) {
       // A bean class whose method signatures name classes absent from the classpath cannot hold
-      // handlers we could describe; skip it as Spring's own method scanners do.
+      // handlers we could describe; skip it as Spring's own method scanners do. Spring's
+      // ReflectionUtils reports the LinkageError as the cause of an IllegalStateException.
       if (!isUnresolvableClass(e)) {
         throw e;
       }
@@ -638,10 +641,10 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   /**
-   * Returns whether {@code failure} is a class that cannot be linked, either directly or as the
-   * cause that Spring's reflection helpers wrap in an {@link IllegalStateException}.
+   * Returns whether {@code failure} wraps a class that cannot be linked, the cause that Spring's
+   * reflection helpers wrap in an {@link IllegalStateException}.
    */
-  private static boolean isUnresolvableClass(Throwable failure) {
-    return failure instanceof LinkageError || failure.getCause() instanceof LinkageError;
+  private static boolean isUnresolvableClass(IllegalStateException failure) {
+    return failure.getCause() instanceof LinkageError;
   }
 }
