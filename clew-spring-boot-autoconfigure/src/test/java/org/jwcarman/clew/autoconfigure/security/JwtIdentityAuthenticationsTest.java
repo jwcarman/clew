@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure.oauth2;
+package org.jwcarman.clew.autoconfigure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,8 +32,6 @@ import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
-import org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfiguration;
-import org.jwcarman.clew.autoconfigure.security.IdentityAuthentications;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;

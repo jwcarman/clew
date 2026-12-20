@@ -13,13 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure.oauth2;
+package org.jwcarman.clew.autoconfigure.security;
 
 import java.time.Instant;
 import java.util.List;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.autoconfigure.security.IdentityAuthentications;
-import org.jwcarman.clew.autoconfigure.security.PlainIdentityAuthentications;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -38,10 +36,10 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  * nbf}), held as epoch seconds in the identity, become instants again. An identity with no issuer,
  * and the anonymous one, are rebuilt by {@link PlainIdentityAuthentications}.
  */
-public final class JwtIdentityAuthentications implements IdentityAuthentications {
+final class JwtIdentityAuthentications implements IdentityAuthentications {
 
   /** The value of every rebuilt token, which was never a real one. */
-  public static final String TOKEN_VALUE = "clew-rebuilt";
+  static final String TOKEN_VALUE = "clew-rebuilt";
 
   private static final List<String> TIME_CLAIMS =
       List.of(JwtClaimNames.IAT, JwtClaimNames.EXP, JwtClaimNames.NBF);
@@ -56,7 +54,7 @@ public final class JwtIdentityAuthentications implements IdentityAuthentications
    * @param converter turns the synthetic token into an authentication, as the resource server turns
    *     a real one
    */
-  public JwtIdentityAuthentications(Converter<Jwt, ? extends Authentication> converter) {
+  JwtIdentityAuthentications(Converter<Jwt, ? extends Authentication> converter) {
     this.converter = converter;
   }
 

@@ -17,15 +17,15 @@ package org.jwcarman.clew.autoconfigure.task;
 
 /**
  * The class each durable store module is recognized by: its store's auto-configuration runs only
- * when the class is on the classpath.
+ * when the class is on the classpath. {@code ClewRuntimeHints} lists both for a native image.
  */
-public final class ClewTaskStores {
+final class ClewTaskStores {
 
   /** The class of {@code clew-task-redis}'s store. */
-  public static final String REDIS_STORE_CLASS = "org.jwcarman.clew.task.redis.RedisTaskStore";
+  static final String REDIS_STORE_CLASS = "org.jwcarman.clew.task.redis.RedisTaskStore";
 
   /** The class of {@code clew-task-jdbc}'s store. */
-  public static final String JDBC_STORE_CLASS = "org.jwcarman.clew.task.jdbc.JdbcTaskStore";
+  static final String JDBC_STORE_CLASS = "org.jwcarman.clew.task.jdbc.JdbcTaskStore";
 
   private ClewTaskStores() {}
 }

@@ -13,16 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.actuate;
 
-import org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandler;
+import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.springframework.boot.actuate.audit.AuditEventRepository;
 import org.springframework.boot.actuate.audit.listener.AuditApplicationEvent;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 
@@ -32,8 +31,6 @@ import org.springframework.context.annotation.Bean;
  * {@code management.auditevents.enabled} not false. So an event is published only when it will be
  * stored. Boot adds the handler to its {@code ObservationRegistry}; without one, nothing is
  * observed and nothing is audited. It needs no web server.
- *
- * <p>The handler backs off to the application's own {@link AuditingObservationHandler} bean.
  */
 // By name: Actuator's auto-configuration module is optional.
 @AutoConfiguration(
@@ -45,7 +42,6 @@ import org.springframework.context.annotation.Bean;
 public class ClewActuatorAutoConfiguration {
 
   @Bean
-  @ConditionalOnMissingBean
   AuditingObservationHandler clewAuditingObservationHandler(ApplicationEventPublisher publisher) {
     return new AuditingObservationHandler(publisher);
   }

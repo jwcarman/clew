@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure.oauth2;
+package org.jwcarman.clew.autoconfigure.security;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
@@ -21,7 +21,6 @@ import java.util.List;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
-import org.jwcarman.clew.autoconfigure.security.IdentityAuthentications;
 import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.http.ClewIdentityResolver;
 import org.jwcarman.clew.oauth2.ClewOAuth2Configurer;
@@ -99,7 +98,7 @@ public class ClewOAuth2AutoConfiguration {
 
   private static final String METADATA_PATH = "/.well-known/oauth-protected-resource";
 
-  /** Probed by name; {@link ClewOAuth2RuntimeHints} registers it for a native image. */
+  /** Probed by name; {@code ClewRuntimeHints} lists it for a native image. */
   static final String DISPATCHER_SERVLET_PATH =
       "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath";
 

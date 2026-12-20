@@ -36,6 +36,7 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
+import org.jwcarman.clew.autoconfigure.aot.ProbedNames;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
@@ -621,6 +622,19 @@ class ClewMethodSecurityAutoConfigurationTest {
                         .onType(Policy.class)
                         .withMemberCategory(MemberCategory.INVOKE_DECLARED_METHODS));
           });
+    }
+  }
+
+  @Nested
+  class Probes {
+
+    @Test
+    void every_class_this_package_probes_is_a_native_hint() {
+      assertThat(ProbedNames.all())
+          .contains(
+              ClewOAuth2AutoConfiguration.DISPATCHER_SERVLET_PATH,
+              MethodSecurityHandlerAccess.ROLES_ALLOWED,
+              MethodSecurityHandlerAccess.GRANTED_AUTHORITY_DEFAULTS);
     }
   }
 }

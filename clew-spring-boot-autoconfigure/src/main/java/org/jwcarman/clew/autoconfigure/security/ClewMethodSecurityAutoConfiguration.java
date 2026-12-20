@@ -60,7 +60,8 @@ import org.springframework.security.core.context.SecurityContextHolderStrategy;
  * auto-configuration, whose {@code IdentityAuthentications} it must see first; the scanner reads
  * the access lazily, so the order against the engine's auto-configuration does not matter.
  */
-@AutoConfiguration(afterName = "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2AutoConfiguration")
+@AutoConfiguration(
+    afterName = "org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfiguration")
 @ConditionalOnClass(PreAuthorizeAuthorizationManager.class)
 public class ClewMethodSecurityAutoConfiguration {
 

@@ -58,9 +58,9 @@ import org.springframework.util.ClassUtils;
  * in {@code application.properties} turns it off. Inside a {@code @SpringBootTest} context it does
  * nothing unless {@code clew.stdio.enabled} is {@code true} (see {@link StdioActivation}).
  */
-public final class StdioOutputGuard implements EnvironmentPostProcessor, Ordered {
+final class StdioOutputGuard implements EnvironmentPostProcessor, Ordered {
 
-  /** Probed by name, as is {@link #HTTP}; {@link StdioRuntimeHints} registers both. */
+  /** Probed by name, as is {@link #HTTP}; {@code ClewRuntimeHints} lists both. */
   static final String TRANSPORT = "org.jwcarman.clew.stdio.StdioTransport";
 
   static final String HTTP = "org.jwcarman.clew.http.ClewHttpController";
@@ -143,7 +143,7 @@ public final class StdioOutputGuard implements EnvironmentPostProcessor, Ordered
    * when the application was not started by {@code SpringApplication}, it captures it now and
    * redirects {@code System.out} to standard error.
    */
-  public static OutputStream protocolOut() {
+  static OutputStream protocolOut() {
     return capture(StdioOutputGuard::standardOutput, StdioOutputGuard::standardError);
   }
 

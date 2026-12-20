@@ -26,6 +26,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
 import org.jwcarman.clew.model.Role;
@@ -128,6 +130,49 @@ class ClewRuntimeHintsTest {
   @Nested
   class Probed_names {
 
+    /** Every class name clew probes, engine and auto-configuration alike; each is a hint. */
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "jakarta.annotation.Nullable",
+          "org.springframework.lang.Nullable",
+          "org.jspecify.annotations.Nullable",
+          "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath",
+          "jakarta.annotation.security.RolesAllowed",
+          "org.springframework.security.config.core.GrantedAuthorityDefaults",
+          "org.jwcarman.clew.stdio.StdioTransport",
+          "org.jwcarman.clew.http.ClewHttpController",
+          "org.jwcarman.clew.task.redis.RedisTaskStore",
+          "org.jwcarman.clew.task.jdbc.JdbcTaskStore"
+        })
+    void each_probe_is_listed_and_registered_when_present(String name) {
+      assertThat(ClewRuntimeHints.probedNames()).contains(name);
+      assertThat(ClassUtils.isPresent(name, LOADER)).as(name).isTrue();
+      assertThat(hints()).as(name).matches(REFLECTION.onType(TypeReference.of(name)));
+    }
+
+    @Test
+    void the_probes_are_exactly_these() {
+      assertThat(ClewRuntimeHints.probedNames())
+          .containsExactlyInAnyOrder(
+              "org.jspecify.annotations.Nullable",
+              "jakarta.annotation.Nullable",
+              "javax.annotation.Nullable",
+              "org.springframework.lang.Nullable",
+              "org.jetbrains.annotations.Nullable",
+              "org.checkerframework.checker.nullness.qual.Nullable",
+              "androidx.annotation.Nullable",
+              "edu.umd.cs.findbugs.annotations.Nullable",
+              "jakarta.validation.constraints.NotNull",
+              "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath",
+              "jakarta.annotation.security.RolesAllowed",
+              "org.springframework.security.config.core.GrantedAuthorityDefaults",
+              "org.jwcarman.clew.stdio.StdioTransport",
+              "org.jwcarman.clew.http.ClewHttpController",
+              "org.jwcarman.clew.task.redis.RedisTaskStore",
+              "org.jwcarman.clew.task.jdbc.JdbcTaskStore");
+    }
+
     @Test
     void present_probed_names_are_registered() {
       RuntimeHints hints = hints();
@@ -171,7 +216,7 @@ class ClewRuntimeHintsTest {
   class Registration {
 
     @Test
-    void every_registrar_is_listed_in_aot_factories() {
+    void the_one_registrar_is_listed_in_aot_factories() {
       assertThat(
               SpringFactoriesLoader.forResourceLocation(AOT_FACTORIES, LOADER)
                   .load(RuntimeHintsRegistrar.class)
@@ -179,12 +224,7 @@ class ClewRuntimeHintsTest {
                   .map(registrar -> registrar.getClass().getName())
                   .filter(name -> name.startsWith("org.jwcarman.clew.autoconfigure."))
                   .toList())
-          .containsExactlyInAnyOrder(
-              ClewRuntimeHints.class.getName(),
-              "org.jwcarman.clew.autoconfigure.oauth2.ClewOAuth2RuntimeHints",
-              "org.jwcarman.clew.autoconfigure.security.MethodSecurityRuntimeHints",
-              "org.jwcarman.clew.autoconfigure.stdio.StdioRuntimeHints",
-              "org.jwcarman.clew.autoconfigure.task.TaskStoreRuntimeHints");
+          .containsExactly(ClewRuntimeHints.class.getName());
     }
   }
 

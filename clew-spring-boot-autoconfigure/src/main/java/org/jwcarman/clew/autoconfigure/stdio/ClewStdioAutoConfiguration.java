@@ -15,7 +15,6 @@
  */
 package org.jwcarman.clew.autoconfigure.stdio;
 
-import org.jwcarman.clew.autoconfigure.BannerTransport;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
@@ -68,12 +67,6 @@ public class ClewStdioAutoConfiguration {
   @ConditionalOnMissingBean
   StdioStreams clewStdioStreams() {
     return new StdioStreams(System.in, StdioOutputGuard.protocolOut());
-  }
-
-  /** What the startup banner says about this transport. */
-  @Bean
-  BannerTransport clewStdioBannerTransport() {
-    return new BannerTransport("stdio");
   }
 
   @Bean(destroyMethod = "close")

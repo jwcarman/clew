@@ -47,7 +47,7 @@ import org.springframework.context.ApplicationEventPublisher;
  * <p>A failing audit repository is not caught, as Boot's own {@code AuditListener} does not catch
  * it either: it is the application's own code.
  */
-public final class AuditingObservationHandler
+final class AuditingObservationHandler
     implements ObservationHandler<ClewRequestObservationContext> {
 
   private static final String TOOLS_CALL = "tools/call";
@@ -61,7 +61,7 @@ public final class AuditingObservationHandler
    *
    * @param publisher where the events go; the application context
    */
-  public AuditingObservationHandler(ApplicationEventPublisher publisher) {
+  AuditingObservationHandler(ApplicationEventPublisher publisher) {
     this.publisher = publisher;
   }
 

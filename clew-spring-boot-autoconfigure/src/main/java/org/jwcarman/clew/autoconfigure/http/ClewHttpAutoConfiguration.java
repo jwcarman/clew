@@ -16,7 +16,6 @@
 
 package org.jwcarman.clew.autoconfigure.http;
 
-import org.jwcarman.clew.autoconfigure.BannerTransport;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -53,12 +52,6 @@ public class ClewHttpAutoConfiguration {
   @Bean
   ClewHttpSettings clewHttpSettings(ClewProperties properties) {
     return toSettings(properties.http());
-  }
-
-  /** What the startup banner says about this transport. */
-  @Bean
-  BannerTransport clewHttpBannerTransport(ClewProperties properties) {
-    return new BannerTransport("Streamable HTTP at " + properties.http().path());
   }
 
   /** Reads the caller from the servlet request's user principal, unless the user has a resolver. */

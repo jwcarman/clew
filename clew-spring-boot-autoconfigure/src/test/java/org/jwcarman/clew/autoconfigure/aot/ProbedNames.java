@@ -13,5 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/** Prompt-template support for the clew auto-configuration. */
-package org.jwcarman.clew.autoconfigure.prompt;
+
+package org.jwcarman.clew.autoconfigure.aot;
+
+import java.util.List;
+
+/**
+ * Opens {@link ClewRuntimeHints#probedNames()} to the tests of the packages that probe, so each can
+ * check that its own constants are registered for a native image.
+ */
+public final class ProbedNames {
+
+  private ProbedNames() {}
+
+  /** Returns every class name the native hints register when present. */
+  public static List<String> all() {
+    return ClewRuntimeHints.probedNames();
+  }
+}

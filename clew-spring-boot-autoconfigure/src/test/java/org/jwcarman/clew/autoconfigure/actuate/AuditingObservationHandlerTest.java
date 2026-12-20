@@ -36,7 +36,6 @@ import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
-import org.jwcarman.clew.autoconfigure.ClewActuatorAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfiguration;

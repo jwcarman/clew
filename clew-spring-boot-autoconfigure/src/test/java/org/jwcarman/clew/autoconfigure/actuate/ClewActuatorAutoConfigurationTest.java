@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure;
+package org.jwcarman.clew.autoconfigure.actuate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -24,7 +24,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandler;
+import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.springframework.boot.actuate.audit.AuditEventRepository;
 import org.springframework.boot.actuate.audit.InMemoryAuditEventRepository;
 import org.springframework.boot.actuate.audit.listener.AuditApplicationEvent;
@@ -100,25 +101,6 @@ class ClewActuatorAutoConfigurationTest {
           .withBean(AuditEventRepository.class, InMemoryAuditEventRepository::new)
           .withPropertyValues("management.auditevents.enabled=false")
           .run(context -> assertThat(context).doesNotHaveBean(AuditingObservationHandler.class));
-    }
-  }
-
-  @Nested
-  class Application_beans {
-
-    @Test
-    void an_application_audit_handler_is_the_only_one() {
-      runner
-          .withBean(AuditEventRepository.class, InMemoryAuditEventRepository::new)
-          .withBean(
-              "ownAuditing",
-              AuditingObservationHandler.class,
-              () -> new AuditingObservationHandler(_ -> {}))
-          .run(context -> {
-            assertThat(context).hasSingleBean(AuditingObservationHandler.class);
-            assertThat(context.getBeansOfType(AuditingObservationHandler.class))
-                .containsOnlyKeys("ownAuditing");
-          });
     }
   }
 

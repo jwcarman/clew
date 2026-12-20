@@ -83,11 +83,11 @@ import org.springframework.util.ClassUtils;
  */
 final class MethodSecurityHandlerAccess implements HandlerAccess {
 
-  /** Probed by name; {@link MethodSecurityRuntimeHints} registers it for a native image. */
+  /** Probed by name; {@code ClewRuntimeHints} lists it for a native image. */
   static final String GRANTED_AUTHORITY_DEFAULTS =
       "org.springframework.security.config.core.GrantedAuthorityDefaults";
 
-  /** Probed by name; {@link MethodSecurityRuntimeHints} registers it for a native image. */
+  /** Probed by name; {@code ClewRuntimeHints} lists it for a native image. */
   static final String ROLES_ALLOWED = "jakarta.annotation.security.RolesAllowed";
 
   /** The JSR-250 annotations, by type name: Jakarta Annotations is optional. */

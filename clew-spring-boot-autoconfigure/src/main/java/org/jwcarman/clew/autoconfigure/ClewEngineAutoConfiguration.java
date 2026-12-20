@@ -26,8 +26,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewPromptTemplates;
-import org.jwcarman.clew.autoconfigure.prompt.PlaceholderPromptTemplates;
-import org.jwcarman.clew.autoconfigure.task.ClewTaskRunnerLifecycle;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
@@ -133,6 +131,12 @@ public class ClewEngineAutoConfiguration {
 
   /** The prefix of each task execution's virtual thread name, followed by a counter. */
   static final String TASK_THREAD_PREFIX = "clew-task-";
+
+  /** The stdio transport's bean, defined by {@code ClewStdioAutoConfiguration}. */
+  static final String STDIO_TRANSPORT_BEAN = "clewStdioTransport";
+
+  /** The HTTP transport's controller bean, defined by {@code ClewHttpAutoConfiguration}. */
+  static final String HTTP_CONTROLLER_BEAN = "clewHttpController";
 
   /** Clew's own mapper, for the MCP wire only. */
   private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
@@ -506,11 +510,30 @@ public class ClewEngineAutoConfiguration {
       ResourceRegistry resources,
       CompletionRegistry completions,
       ReplayKeys replayKeys,
-      ObjectProvider<BannerTransport> transport,
+      ClewProperties properties,
       ApplicationContext context) {
-    BannerTransport described = transport.getIfAvailable(() -> BannerTransport.ENGINE_ONLY);
     return new ClewStartupBanner(
-        tools, prompts, resources, completions, replayKeys, described.description(), context);
+        tools,
+        prompts,
+        resources,
+        completions,
+        replayKeys,
+        transport(context, properties),
+        context);
+  }
+
+  /**
+   * How clients reach the server, as the banner says it: the transport whose auto-configuration
+   * defined its bean, else engine only.
+   */
+  private static String transport(ListableBeanFactory beans, ClewProperties properties) {
+    if (beans.containsBeanDefinition(STDIO_TRANSPORT_BEAN)) {
+      return "stdio";
+    }
+    if (beans.containsBeanDefinition(HTTP_CONTROLLER_BEAN)) {
+      return "Streamable HTTP at " + properties.http().path();
+    }
+    return "engine only";
   }
 
   /**

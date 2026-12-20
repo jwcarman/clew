@@ -28,8 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.jwcarman.clew.autoconfigure.LogCapture;
-import org.jwcarman.clew.autoconfigure.task.jdbc.ClewJdbcTaskStoreAutoConfiguration;
-import org.jwcarman.clew.autoconfigure.task.redis.ClewRedisTaskStoreAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.aot.ProbedNames;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
@@ -253,6 +252,16 @@ class TaskStoreSelectionTest {
           .contains("JDBC")
           .contains("MEMORY")
           .contains("REDIS");
+    }
+  }
+
+  @Nested
+  class Probes {
+
+    @Test
+    void every_store_class_the_conditions_probe_is_a_native_hint() {
+      assertThat(ProbedNames.all())
+          .contains(ClewTaskStores.REDIS_STORE_CLASS, ClewTaskStores.JDBC_STORE_CLASS);
     }
   }
 }

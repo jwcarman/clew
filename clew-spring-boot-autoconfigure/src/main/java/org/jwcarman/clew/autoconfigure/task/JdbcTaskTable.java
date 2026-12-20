@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure.task.jdbc;
+package org.jwcarman.clew.autoconfigure.task;
 
 import java.sql.DatabaseMetaData;
 import java.util.Set;

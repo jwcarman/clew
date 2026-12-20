@@ -38,19 +38,35 @@ import org.springframework.util.ClassUtils;
  * <ul>
  *   <li>binding hints for every type in {@code org.jwcarman.clew.model} and its spec-area
  *       subpackages, found by scanning them, so a new model type needs no list kept in step;
- *   <li>a type hint for each class name the engine probes with {@code Class.forName}, when it is
- *       present: the known {@code @Nullable} annotations and the annotation-module markers. A
- *       missing one would fail silently (Decision 8). Autoconfigure's own probes are registered by
- *       a registrar in each probing package;
+ *   <li>a type hint for each class name clew probes to see whether a library is present, when it is
+ *       present at build time: the engine's known {@code @Nullable} annotations and
+ *       annotation-module markers, and the auto-configuration's own probes. In a native image, a
+ *       probe for an unregistered class would say it is absent, and the code would silently take
+ *       the other branch (Decision 8);
  *   <li>the public methods of Swagger's {@code @Schema}, whose deprecated {@code required} the
  *       engine reads by name to refuse it;
  *   <li>the conventional prompt-template location {@code prompts/**} (Decision 7).
  * </ul>
  */
-public final class ClewRuntimeHints implements RuntimeHintsRegistrar {
+final class ClewRuntimeHints implements RuntimeHintsRegistrar {
 
   /** Where prompt templates conventionally live, as Thymeleaf's live under {@code templates/}. */
   static final String PROMPTS = "prompts/**";
+
+  /** The class names the auto-configuration probes, by the package that probes them. */
+  private static final List<String> AUTOCONFIGURE_PROBES =
+      List.of(
+          // security: ClewOAuth2AutoConfiguration
+          "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath",
+          // security: MethodSecurityHandlerAccess
+          "jakarta.annotation.security.RolesAllowed",
+          "org.springframework.security.config.core.GrantedAuthorityDefaults",
+          // stdio: StdioOutputGuard
+          "org.jwcarman.clew.stdio.StdioTransport",
+          "org.jwcarman.clew.http.ClewHttpController",
+          // task: ClewTaskStores
+          "org.jwcarman.clew.task.redis.RedisTaskStore",
+          "org.jwcarman.clew.task.jdbc.JdbcTaskStore");
 
   @Override
   public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
@@ -67,12 +83,15 @@ public final class ClewRuntimeHints implements RuntimeHintsRegistrar {
   }
 
   /**
-   * The class names the engine loads with {@code Class.forName} to see whether a library is
-   * present. Autoconfigure's own probes are registered beside them, by each package's registrar.
+   * The class names clew loads to see whether a library is present: the engine's, and the
+   * auto-configuration's. The auto-configuration's are written out here, since the classes that
+   * probe them keep their constants to their own packages; a test in each probing package checks
+   * that its constants are listed.
    */
   static List<String> probedNames() {
     List<String> names = new ArrayList<>(Nullability.KNOWN_ANNOTATIONS);
     names.addAll(AnnotationModules.MARKERS);
+    names.addAll(AUTOCONFIGURE_PROBES);
     return names;
   }
 

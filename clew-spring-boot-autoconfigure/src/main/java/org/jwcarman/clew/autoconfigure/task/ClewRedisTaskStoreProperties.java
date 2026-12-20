@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.autoconfigure.task.redis;
+package org.jwcarman.clew.autoconfigure.task;
 
 import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
