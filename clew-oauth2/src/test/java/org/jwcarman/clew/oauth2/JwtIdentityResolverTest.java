@@ -205,10 +205,11 @@ class JwtIdentityResolverTest {
     }
 
     @Test
-    void an_integer_beyond_long_stays_a_big_integer() {
+    void an_integer_claim_beyond_long_is_left_out() {
       BigInteger huge = BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE);
 
-      assertThat(claims(List.of("n"), jwt -> jwt.claim("n", huge))).containsOnly(entry("n", huge));
+      assertThat(claims(List.of("n", "s"), jwt -> jwt.claim("n", huge).claim("s", "kept")))
+          .containsOnly(entry("s", "kept"));
     }
 
     @Test

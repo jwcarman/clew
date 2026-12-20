@@ -44,9 +44,9 @@ import tools.jackson.core.io.JsonStringEncoder;
  *     value is held in one kind: a {@code String} or {@code Boolean} as it is; a {@code Long},
  *     {@code Integer}, {@code Short} or {@code Byte} as a {@code Long}, and a {@code BigInteger}
  *     too when it fits one; a finite {@code Double} or {@code Float} as a {@code Double}; a {@code
- *     List} of non-null strings as an immutable {@code List<String>}. Any other value, null or a
- *     non-finite number among them, is rejected, so that a handler sees the same claims whether it
- *     runs on the request or as a task on another node
+ *     List} of non-null strings as an immutable {@code List<String>}. Any other value, null, a
+ *     non-finite number or an integer beyond {@code Long} among them, is rejected, so that a
+ *     handler sees the same claims whether it runs on the request or as a task on another node
  */
 public record ClewIdentity(String issuer, String subject, Map<String, Object> claims) {
 
@@ -90,7 +90,7 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
       if (kind == null) {
         throw new IllegalArgumentException(
             ("The claim '%s' holds %s, which no claim may hold: claims are strings, booleans,"
-                    + " integers, finite numbers and lists of strings")
+                    + " integers within a long, finite numbers and lists of strings")
                 .formatted(name, value == null ? "null" : "a " + value.getClass().getName()));
       }
       normalized.put(name, kind);
@@ -106,13 +106,13 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
    * <ul>
    *   <li>a {@code String} or a {@code Boolean} stays as it is;
    *   <li>a {@code Long}, {@code Integer}, {@code Short} or {@code Byte} becomes a {@code Long},
-   *       and a {@code BigInteger} too when it fits one, staying a {@code BigInteger} otherwise;
+   *       and a {@code BigInteger} too when it fits one;
    *   <li>a finite {@code Double} or {@code Float} becomes a {@code Double};
    *   <li>a {@code List} of non-null strings becomes an immutable copy, a {@code List<String>}.
    * </ul>
    *
-   * Anything else, null, a non-finite number, a {@code BigDecimal}, a set, a map or a list holding
-   * anything but strings among them, gives null.
+   * Anything else, null, a non-finite number, a {@code BigInteger} beyond {@code Long}, a {@code
+   * BigDecimal}, a set, a map or a list holding anything but strings among them, gives null.
    *
    * @param value a candidate claim value
    * @return the value in its claim kind; null when it is none
@@ -125,7 +125,7 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
       case Integer number -> number.longValue();
       case Short number -> number.longValue();
       case Byte number -> number.longValue();
-      case BigInteger big -> big.bitLength() < Long.SIZE ? (Object) big.longValue() : big;
+      case BigInteger big when big.bitLength() < Long.SIZE -> big.longValue();
       case Double number when Double.isFinite(number) -> number;
       case Float number when Float.isFinite(number) -> number.doubleValue();
       case List<?> list when list.stream().allMatch(String.class::isInstance) -> List.copyOf(list);

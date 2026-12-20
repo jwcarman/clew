@@ -20,7 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.jwcarman.clew.engine.task.TaskFixtures.T0;
 
 import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -120,18 +119,13 @@ class TaskIdentityTest {
     }
 
     @Test
-    void a_big_integer_and_a_whole_double_keep_their_kinds() {
-      BigInteger huge = BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE);
-      ClewIdentity caller = new ClewIdentity(null, "bob", Map.of("huge", huge, "whole", 2.0));
+    void a_whole_double_keeps_its_kind() {
+      ClewIdentity caller = new ClewIdentity(null, "bob", Map.of("whole", 2.0));
 
       ObjectNode claims = (ObjectNode) TaskIdentity.attributes(caller, WIRE).get("identity");
 
-      assertThat(claims.get("claims").get("huge").isBigInteger()).isTrue();
-      assertThat(claims.get("claims").get("huge").bigIntegerValue()).isEqualTo(huge);
       assertThat(claims.get("claims").get("whole").isDouble()).isTrue();
-      assertThat(TaskIdentity.of(request(caller)).claims())
-          .containsEntry("huge", huge)
-          .containsEntry("whole", 2.0d);
+      assertThat(TaskIdentity.of(request(caller)).claims()).containsEntry("whole", 2.0d);
     }
   }
 
@@ -176,7 +170,7 @@ class TaskIdentityTest {
       ObjectNode attributes =
           object(
               "{\"identity\":{\"subject\":\"bob\",\"claims\":{\"int\":3,"
-                  + "\"long\":5000000000,\"huge\":123456789012345678901234567890,"
+                  + "\"long\":5000000000,"
                   + "\"fraction\":0.5,\"flag\":false,\"name\":\"b\",\"tags\":[\"x\",\"y\"],"
                   + "\"none\":[],\"whole\":2.0}}}");
 
@@ -185,7 +179,6 @@ class TaskIdentityTest {
       assertThat(claims)
           .containsEntry("int", 3L)
           .containsEntry("long", 5_000_000_000L)
-          .containsEntry("huge", new BigInteger("123456789012345678901234567890"))
           .containsEntry("fraction", 0.5)
           .containsEntry("flag", false)
           .containsEntry("name", "b")
@@ -270,7 +263,8 @@ class TaskIdentityTest {
           "{\"identity\":{\"subject\":\"bob\",\"claims\":\"x\"}}",
           "{\"identity\":{\"subject\":\"bob\",\"claims\":{\"mixed\":[1,\"a\"]}}}",
           "{\"identity\":{\"subject\":\"bob\",\"claims\":{\"nested\":{\"k\":\"v\"}}}}",
-          "{\"identity\":{\"subject\":\"bob\",\"claims\":{\"huge\":1e400}}}"
+          "{\"identity\":{\"subject\":\"bob\",\"claims\":{\"huge\":1e400}}}",
+          "{\"identity\":{\"subject\":\"bob\",\"claims\":{\"huge\":9223372036854775808}}}"
         })
     void are_refused(String attributes) {
       TaskRequest request = request(BOB.key(), object(attributes));
