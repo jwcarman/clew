@@ -19,6 +19,7 @@ import java.math.BigInteger;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.core.io.JsonStringEncoder;
 
 /**
  * Who is calling: the issuer that vouched for the caller, the caller's subject at that issuer, and
@@ -48,8 +49,6 @@ import java.util.Map;
  *     runs on the request or as a task on another node
  */
 public record ClewIdentity(String issuer, String subject, Map<String, Object> claims) {
-
-  private static final char[] HEX = "0123456789ABCDEF".toCharArray();
 
   /** The unauthenticated caller: no issuer, no subject and no claims. */
   public static final ClewIdentity ANONYMOUS = new ClewIdentity(null, null, Map.of());
@@ -143,59 +142,30 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
    * Returns the key that tells callers apart: always the two-element JSON array text {@code
    * ["<issuer>","<subject>"]}, with {@code null} in place of a missing issuer (as in {@code
    * [null,"bob"]}), so that no two issuer and subject pairs share a key whatever their strings
-   * hold; null when anonymous.
+   * hold; null when anonymous. The strings are escaped by Jackson's {@link JsonStringEncoder}, as
+   * clew's wire mapper writes them.
    */
   public String key() {
     if (subject == null) {
       return null;
     }
-    StringBuilder json =
-        new StringBuilder((issuer == null ? 4 : issuer.length() + 2) + subject.length() + 5);
-    json.append('[');
+    JsonStringEncoder encoder = JsonStringEncoder.getInstance();
+    StringBuilder json = new StringBuilder("[");
     if (issuer == null) {
       json.append("null");
     } else {
-      appendJsonString(json, issuer);
+      json.append('"');
+      encoder.quoteAsString(issuer, json);
+      json.append('"');
     }
-    json.append(',');
-    appendJsonString(json, subject);
-    return json.append(']').toString();
+    json.append(",\"");
+    encoder.quoteAsString(subject, json);
+    return json.append("\"]").toString();
   }
 
   /** Returns the issuer and subject; the claims are left out, so that logs never show them. */
   @Override
   public String toString() {
     return "ClewIdentity[issuer=" + issuer + ", subject=" + subject + "]";
-  }
-
-  /**
-   * Appends {@code text} as a JSON string literal, escaped exactly as clew's wire mapper (a default
-   * Jackson {@code JsonMapper}) writes it: {@code "} and {@code \} are backslash-escaped, the
-   * control characters below U+0020 use their short escape where JSON has one, and otherwise a
-   * backslash, {@code u00} and two upper-case hex digits; every other character is written as it
-   * is.
-   */
-  private static void appendJsonString(StringBuilder json, String text) {
-    json.append('"');
-    for (int i = 0; i < text.length(); i++) {
-      char c = text.charAt(i);
-      switch (c) {
-        case '"' -> json.append("\\\"");
-        case '\\' -> json.append("\\\\");
-        case '\b' -> json.append("\\b");
-        case '\f' -> json.append("\\f");
-        case '\n' -> json.append("\\n");
-        case '\r' -> json.append("\\r");
-        case '\t' -> json.append("\\t");
-        default -> {
-          if (c < 0x20) {
-            json.append("\\u00").append(HEX[c >> 4]).append(HEX[c & 0xF]);
-          } else {
-            json.append(c);
-          }
-        }
-      }
-    }
-    json.append('"');
   }
 }
