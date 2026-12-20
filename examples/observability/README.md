@@ -29,7 +29,8 @@ dashboard fills by itself. Leave it out to send only your own requests (`request
 Open <http://localhost:3000> (no login), then Dashboards, "clew MCP". The metrics are pushed every
 10 seconds and Prometheus queries look back a few minutes, so give the panels a minute or two.
 
-Grafana uses host port 3000. The OTLP ports, 4317 and 4318, are published on ports Docker picks;
+Grafana uses host port 3000, bound to localhost on purpose: it logs everyone in as admin and the
+OTLP receivers accept anything, so `compose.yaml` publishes nothing to the network. The OTLP ports, 4317 and 4318, are published on ports Docker picks;
 Boot reads them and points the trace, metric and log exporters there, so nothing names them.
 
 The app logs a warning that it has no `clew.replay.active-key`: it seals request state with a key
