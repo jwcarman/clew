@@ -84,11 +84,15 @@ so do not assume a type or annotation exists until the docs describe it. The rul
 - `ClewIdentity(issuer, subject, claims)` holds claims as `String`, `Boolean`, `Long`, `Double` or
   `List<String>` only; any other value is rejected. A task keeps the creator's identity as a
   snapshot in the store in plain text.
-- Method security: with Spring Security on the classpath, `@PreAuthorize`, `@PostAuthorize`,
-  `@Secured` and JSR-250 annotations work on handlers with no `@EnableMethodSecurity`. A hidden
-  handler looks unknown; a denied call is -32001. Startup refuses `@PreFilter`, `@PostFilter`,
-  `@AuthorizeReturnObject`, `SecurityContextHolder` `MODE_GLOBAL`, and on a `@ClewTask` tool
-  `@PostAuthorize` or an expression that reads an argument.
+- Method security: with Spring Security on the classpath, declare `@EnableMethodSecurity` (with
+  `securedEnabled` or `jsr250Enabled` for those families); its proxy enforces `@PreAuthorize`,
+  `@PostAuthorize`, `@PreFilter`, `@PostFilter`, `@Secured`, JSR-250 and
+  `@HandleAuthorizationDenied` on handlers. Startup fails, naming the flag, for an annotation no
+  proxy applies (AspectJ mode is unsupported). clew still asks the argument-free check first, so a
+  hidden handler looks unknown (that expression runs twice per call, three times per
+  `resources/read`); a denied call is -32001. Each task run is checked as its rebuilt caller, so
+  list `scope` in `clew.oauth2.identity-claims`. Startup also refuses `@AuthorizeReturnObject`
+  and `SecurityContextHolder` `MODE_GLOBAL`.
 - Observations come from Boot's one `ObservationRegistry` (two registries or two `Clock` beans fail
   startup): `mcp.server.operation.duration`, `clew.task.round`, `clew.step`. Rename or rekey them
   with a bean implementing `GlobalObservationConvention<ClewRequestObservationContext>` (or

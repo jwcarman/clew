@@ -147,7 +147,9 @@ dashboard of `error.type` values counts tool errors and JSON-RPC errors apart.
 
 **Denials** are Spring Security's own events. Declare an `AuthorizationEventPublisher` bean and a
 call that method security refuses publishes an `AuthorizationDeniedEvent`, which Boot's
-`AuthorizationAuditListener` stores as `AUTHORIZATION_FAILURE`:
+`AuthorizationAuditListener` stores as `AUTHORIZATION_FAILURE`. Spring's interceptors in the proxy
+publish a refusal inside the call. clew publishes a refusal at call start, where it hides a
+handler from the caller. One call is never published twice:
 
 ```java
 @Bean

@@ -62,6 +62,7 @@ as prior art, never copied. mocapi had its own `Guard` SPI, `@RequiresScope`/`@R
      worse than showing one that a call then refuses.
 3. **clew enforces every annotation itself; no proxy is required** (revised in Task 3 review; for
    James).
+   - *Superseded 2026-12-20 by R1/R6–R8 of the proxy plan.*
    - clew enforces all of Spring's method-security annotations on a handler, whether or not a
      proxy wraps the bean. It uses Spring's own authorization managers and expression handler,
      built once per handler and only for the annotations present:
@@ -107,6 +108,7 @@ as prior art, never copied. mocapi had its own `Guard` SPI, `@RequiresScope`/`@R
      `AnonymousAuthenticationToken`, so it is only ever forbidden.
    - The exception's message never reaches the client.
 5. **Which `Authentication`.**
+   - *Amended 2026-12-20 by R6 and R5 of the proxy plan.*
    - A live request (a list, a plain call, or a task's acceptance) uses the `SecurityContextHolder`
      on the handler thread. `ClewHttpController` already propagates it through the context
      snapshot, by way of Spring Security's `SecurityContextHolderThreadLocalAccessor`.
@@ -132,6 +134,7 @@ as prior art, never copied. mocapi had its own `Guard` SPI, `@RequiresScope`/`@R
    - This is a conversion hook, not a guard SPI. Spec §9.3's "not a rebuilt Spring
      Authentication" is revised accordingly.
 7. **Tasks.**
+   - *Superseded 2026-12-20 by R1/R6–R8 of the proxy plan.*
    - Access is decided once, at acceptance, by the argument-free check at the start of
      `tools/call`.
    - The first run, `tasks/update` resumes and takeovers do not check again. Ownership still
@@ -140,6 +143,7 @@ as prior art, never copied. mocapi had its own `Guard` SPI, `@RequiresScope`/`@R
    - An argument-dependent expression on a `@ClewTask` tool fails startup: a task tool that
      cannot step hands off before its arguments are bound.
 8. **Spring Security absent.**
+   - *Amended 2026-12-20 by R6 and R5 of the proxy plan.*
    - `ClewMethodSecurityAutoConfiguration` is `@ConditionalOnClass(PreAuthorizeAuthorizationManager)`
      and runs after `ClewOAuth2AutoConfiguration`, whose `IdentityAuthentications` it must see
      first. The scanner reads the access through an `ObjectProvider`, so its order against

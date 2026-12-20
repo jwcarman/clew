@@ -164,20 +164,22 @@ server, and the two scopes.
   desktop app, one IDE plugin), and every user of that application shares it. Nor by
   `preferred_username`, which can change and in some identity providers the user can edit.
   `trail_report` uses `azp` only to say which client asked.
-- Spring Security turns each scope in the token's `scope` claim into a `SCOPE_` authority. clew
-  checks the annotations itself: there is no `@EnableMethodSecurity` and no proxy.
+- Spring Security turns each scope in the token's `scope` claim into a `SCOPE_` authority. The
+  app declares `@EnableMethodSecurity(securedEnabled = true)`, and Spring's proxy enforces the
+  annotations when clew calls the handler; startup fails without it.
 
 ## Why `scope` is in `identity-claims`
 
-`survey_trail` is a `@ClewTask`. Access is decided once, when the task is accepted, with the
-request's own token. The task then runs on a background thread with no request and no token, so
+`survey_trail` is a `@ClewTask`. It runs on a background thread with no request and no token, so
 clew rebuilds the caller there from the `ClewIdentity` it saved: a `Jwt` with only the claims named
-in `clew.oauth2.identity-claims`, converted the way Spring converts a real one. With `scope` listed,
-the rebuilt caller holds the same `SCOPE_` authorities, and anything in the run that checks them
+in `clew.oauth2.identity-claims`, converted the way Spring converts a real one. Every run, resume
+and takeover goes through Spring's proxy as that rebuilt caller, so the `hasAuthority` check on
+`survey_trail` is decided again on each run. With `scope` listed, the rebuilt caller holds the same
+`SCOPE_` authorities, and the check passes for the ranger. Anything else in the run that checks them
 (a downstream bean secured with method security, or `SecurityContextHolder`) sees the ranger.
 The survey's result shows it: `fernhollow-loop surveyed by trailhead-ranger with SCOPE_trails:read,
 SCOPE_trails:write`, and `SecuredExampleIT` asserts it. Without `scope` in the list, the run's
-caller would have no `SCOPE_` authorities.
+caller would have no `SCOPE_` authorities and the proxy would fail the task with -32001.
 
 `azp` is listed so that `ctx.identity().claims().get("azp")` names the client in `trail_report`
 and in the survey. The claims are kept in the task store until the task expires, so list only the
