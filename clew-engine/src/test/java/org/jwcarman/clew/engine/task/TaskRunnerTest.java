@@ -1858,16 +1858,18 @@ class TaskRunnerTest {
     }
 
     @Test
-    void an_expired_lease_still_fails_a_fail_policy_task_on_a_full_node()
+    void a_full_node_leaves_a_lost_fail_policy_task_to_a_node_with_room()
         throws InterruptedException {
+      // A FAIL-policy takeover claims on a slot like any other, so a full node claims nothing.
       fill();
-      store.create(claimed(ID, NODE_B, TakeoverPolicy.FAIL));
+      TaskRecord lost = claimed(ID, NODE_B, TakeoverPolicy.FAIL);
+      store.create(lost);
       clock.advance(LEASE);
 
-      assertThat(full.takeOverIfAbandoned(stored(), tool -> (t, ctx) -> RESULT)).isPresent();
+      assertThat(full.takeOverIfAbandoned(stored(), tool -> (t, ctx) -> RESULT)).isEmpty();
 
-      assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
-      assertThat(stored().phase().statusMessage()).isEqualTo("Task execution was lost");
+      assertThat(stored().phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(stored().lease()).isEqualTo(lost.lease());
     }
 
     /** A handoff after {@code taking} finds a free slot: the new task runs under a live lease. */
@@ -3035,6 +3037,72 @@ class TaskRunnerTest {
         assertThat(stored().phase().state()).isEqualTo(TaskState.FAILED);
         assertThat(stored().attempts()).isOne();
       }
+    }
+  }
+
+  @Nested
+  class Fail_policy_takeover {
+
+    private static final String LOST = "Task execution was lost";
+
+    /** A FAIL-policy task node B held, its lease expired: its execution was lost. */
+    private TaskRecord lostByNodeB() {
+      store.create(claimed(ID, NODE_B, TakeoverPolicy.FAIL));
+      clock.advance(LEASE);
+      return stored();
+    }
+
+    @Test
+    void fail_policy_takeover_claims_then_settles_failed() throws InterruptedException {
+      TaskRunner single = capped(1);
+      Blocking filling = new Blocking();
+      try {
+        TaskRecord read = lostByNodeB();
+
+        Optional<TaskRecord> after =
+            single.takeOverIfAbandoned(read, tool -> (task, ctx) -> RESULT);
+        List<Write> calls = store.calls();
+        // The takeover's slot is freed, no more and no less: one execution fills the node.
+        TaskRecord running = single.handOff(unleased(OTHER), filling);
+        filling.started.await();
+        TaskRecord parked = single.handOff(unleased("task-3"), (task, ctx) -> RESULT);
+
+        assertThat(calls).containsExactly(Write.CLAIM, Write.SETTLE);
+        assertThat(store.claimLeases()).singleElement().extracting(Lease::owner).isEqualTo(NODE_A);
+        assertThat(store.settleLeases()).isEqualTo(store.claimLeases());
+        TaskRecord failed = stored();
+        assertThat(failed.phase().state()).isEqualTo(TaskState.FAILED);
+        assertThat(failed.phase().outcome()).isEqualTo(error(-32603, LOST));
+        assertThat(failed.lease()).isNull();
+        assertThat(after).contains(failed);
+        assertThat(running.lease()).isNotNull();
+        assertThat(parked.lease()).isNull();
+      } finally {
+        filling.release.countDown();
+        single.close();
+      }
+    }
+
+    @Test
+    void a_fail_policy_task_claimed_but_never_settled_is_failed_by_the_next_reader() {
+      TaskRecord read = lostByNodeB();
+      store.failNext(Write.SETTLE, 1);
+
+      runner.takeOverIfAbandoned(read, tool -> (task, ctx) -> RESULT);
+      TaskRecord claimedOnly = stored();
+      clock.advance(LEASE);
+      Optional<TaskRecord> after =
+          runner.takeOverIfAbandoned(stored(), tool -> (task, ctx) -> RESULT);
+
+      assertThat(claimedOnly.phase().state()).isEqualTo(TaskState.WORKING);
+      assertThat(claimedOnly.lease().owner()).isEqualTo(NODE_A);
+      TaskRecord failed = stored();
+      assertThat(failed.phase().state()).isEqualTo(TaskState.FAILED);
+      assertThat(failed.phase().outcome()).isEqualTo(error(-32603, LOST));
+      assertThat(failed.lease()).isNull();
+      assertThat(after).contains(failed);
+      assertThat(threads.threads()).isEmpty();
+      assertThat(runner.isRunning(ID)).isFalse();
     }
   }
 

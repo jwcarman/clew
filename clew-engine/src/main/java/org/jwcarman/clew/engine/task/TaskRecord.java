@@ -43,7 +43,7 @@ import tools.jackson.databind.node.ObjectNode;
  * @param lease the lease of the node that runs the task, or null for none
  * @param attempts how many times the task was started again after it had run: each {@linkplain
  *     #claim claim} that replaces an expired lease counts, a lease a crash left or one a node
- *     shutting down {@linkplain TaskStore#releaseLease released}; a claim of a task with no lease
+ *     shutting down released (renewed to a deadline of now); a claim of a task with no lease
  *     (parked and never started, or resumed after input with no lease) does not; never negative
  */
 public record TaskRecord(

@@ -96,10 +96,10 @@ public interface TaskStore {
    * <p>Guard: the task is {@code WORKING}, has not expired at {@code now}, and holds no lease or
    * one that has expired at {@code now}. Effect: the lease becomes {@code lease}, the phase's
    * {@code lastUpdatedAt} becomes {@code now}, and {@code attempts} grows by one if the task held
-   * an expired lease (its execution crashed, outlived its lease, or was {@linkplain #releaseLease
-   * released}), and stays as it is if it held none (it was parked and never started, or resumed
-   * after an input round with no lease). The status message, journal and input are kept. This is
-   * {@link TaskRecord#claim}.
+   * an expired lease (its execution crashed, outlived its lease, or was released: {@linkplain
+   * #renewLease renewed} to a deadline of now), and stays as it is if it held none (it was parked
+   * and never started, or resumed after an input round with no lease). The status message, journal
+   * and input are kept. This is {@link TaskRecord#claim}.
    *
    * @param taskId the task
    * @param lease the new lease
@@ -109,27 +109,14 @@ public interface TaskStore {
   Optional<TaskRecord> claim(String taskId, Lease lease, Instant now);
 
   /**
-   * Fails a task whose execution was lost.
-   *
-   * <p>Guard: the task is {@code WORKING}, has not expired at {@code now}, and holds a lease that
-   * has expired at {@code now}. A task with no lease is waiting for a node to run it, not lost, so
-   * it is not failed. Effect: the state becomes {@code FAILED} with {@code error} as the outcome
-   * and {@code lastUpdatedAt} {@code now}; the status message becomes the error's message ({@link
-   * TaskRecord#failedStatus}); the journal is kept, and the input and the lease are cleared. This
-   * is {@link TaskRecord#settle} with {@code FAILED}.
-   *
-   * @param taskId the task
-   * @param error the JSON-RPC error the task fails with
-   * @param now when the task fails
-   * @return the task after it failed, if the guard held
-   */
-  Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now);
-
-  /**
    * Renews the lease of a running task.
    *
    * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked.
    * Effect: the lease becomes {@code next}. Nothing else changes, not even {@code lastUpdatedAt}.
+   *
+   * <p>A node shutting down gracefully releases a lease by renewing it to the same owner and a
+   * deadline of now: the lease has then expired, so any node {@linkplain #claim claims} the task at
+   * once, and that claim, a takeover of an expired lease, counts an attempt.
    *
    * @param taskId the task
    * @param held the lease the caller runs under
@@ -137,26 +124,6 @@ public interface TaskStore {
    * @return whether the guard held and the lease was renewed
    */
   boolean renewLease(String taskId, Lease held, Lease next);
-
-  /**
-   * Releases the lease of a running task, so that any node may {@linkplain #claim claim} it at
-   * once: a node shutting down gracefully hands its tasks over without waiting for the leases to
-   * expire.
-   *
-   * <p>Guard: the task is {@code WORKING} and its lease is {@code held}. Expiry is not checked:
-   * neither the lease's deadline nor the task's ttl. Effect: the lease's deadline becomes {@code
-   * now}, its owner kept, so the lease has expired: any node claims the task at once, and that
-   * claim, a takeover of an expired lease, counts an attempt. A task whose execution ends its node
-   * gracefully, time after time, is therefore capped like one that crashes it. Nothing else
-   * changes, not even {@code lastUpdatedAt}; a task past its ttl is released like any other, if the
-   * store still holds it, and its ttl is not extended.
-   *
-   * @param taskId the task
-   * @param held the lease the caller runs under
-   * @param now when the release happens: the released lease's deadline
-   * @return whether the guard held and the lease was released
-   */
-  boolean releaseLease(String taskId, Lease held, Instant now);
 
   /**
    * Records the journal of a running task.

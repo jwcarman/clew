@@ -29,7 +29,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 
 /** An in-memory store that runs a test's hook on each write's thread before the write. */
-final class HookedStore implements TaskStore {
+final class HookedStore extends ForwardingTaskStore {
 
   /** The message of what a failing write throws. */
   static final String STORE_DOWN = "store down";
@@ -45,7 +45,6 @@ final class HookedStore implements TaskStore {
     RELEASE_LEASE
   }
 
-  private final InMemoryTaskStore delegate;
   private final Map<Write, AtomicInteger> failures = counters();
   private final Map<Write, AtomicInteger> lostReplies = counters();
   private final Map<Write, AtomicInteger> attempts = counters();
@@ -56,10 +55,12 @@ final class HookedStore implements TaskStore {
   private final AtomicReference<Runnable> afterRenewal = new AtomicReference<>(() -> {});
   private final AtomicInteger statusWrites = new AtomicInteger();
   private final List<Lease> claimLeases = new CopyOnWriteArrayList<>();
+  private final List<Lease> settleLeases = new CopyOnWriteArrayList<>();
+  private final List<Write> calls = new CopyOnWriteArrayList<>();
   private volatile boolean ignoreMutations;
 
   HookedStore(InMemoryTaskStore delegate) {
-    this.delegate = delegate;
+    super(delegate);
   }
 
   /** Runs {@code hook} before every later write, with the task ID. */
@@ -88,6 +89,16 @@ final class HookedStore implements TaskStore {
   /** The lease of every claim made so far, in order, whether or not it applied. */
   List<Lease> claimLeases() {
     return List.copyOf(claimLeases);
+  }
+
+  /** The lease of every settle made so far, in order, whether or not it applied. */
+  List<Lease> settleLeases() {
+    return List.copyOf(settleLeases);
+  }
+
+  /** Every call of a write a test can make throw, in order, the failed ones included. */
+  List<Write> calls() {
+    return List.copyOf(calls);
   }
 
   /**
@@ -126,8 +137,8 @@ final class HookedStore implements TaskStore {
    * hook.
    */
   void moveLease(String taskId, Lease other) {
-    Lease current = delegate.get(taskId).orElseThrow().lease();
-    if (!delegate.renewLease(taskId, current, other)) {
+    Lease current = get(taskId).orElseThrow().lease();
+    if (!super.renewLease(taskId, current, other)) {
       throw new IllegalStateException("Task " + taskId + " is not working under a lease");
     }
   }
@@ -135,29 +146,24 @@ final class HookedStore implements TaskStore {
   @Override
   public TaskRecord create(TaskRecord initial) {
     beforeCreate.get().accept(initial.taskId());
-    return delegate.create(initial);
-  }
-
-  @Override
-  public Optional<TaskRecord> get(String taskId) {
-    return delegate.get(taskId);
+    return super.create(initial);
   }
 
   @Override
   public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
     claimLeases.add(lease);
     return attempt(
-        Write.CLAIM, () -> writes(taskId) ? delegate.claim(taskId, lease, now) : Optional.empty());
-  }
-
-  @Override
-  public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
-    return writes(taskId) ? delegate.failAbandoned(taskId, error, now) : Optional.empty();
+        Write.CLAIM, () -> writes(taskId) ? super.claim(taskId, lease, now) : Optional.empty());
   }
 
   @Override
   public boolean renewLease(String taskId, Lease held, Lease next) {
-    boolean renewed = writes(taskId) && delegate.renewLease(taskId, held, next);
+    if (next.expiresAt().isBefore(held.expiresAt())) {
+      // A renewal that brings the deadline forward is a release, as a closing node makes it.
+      return attempt(
+          Write.RELEASE_LEASE, () -> writes(taskId) && super.renewLease(taskId, held, next));
+    }
+    boolean renewed = writes(taskId) && super.renewLease(taskId, held, next);
     if (renewed) {
       afterRenewal.get().run();
     }
@@ -165,16 +171,9 @@ final class HookedStore implements TaskStore {
   }
 
   @Override
-  public boolean releaseLease(String taskId, Lease held, Instant now) {
-    return attempt(
-        Write.RELEASE_LEASE, () -> writes(taskId) && delegate.releaseLease(taskId, held, now));
-  }
-
-  @Override
   public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
     return attempt(
-        Write.RECORD_JOURNAL,
-        () -> writes(taskId) && delegate.recordJournal(taskId, held, journal));
+        Write.RECORD_JOURNAL, () -> writes(taskId) && super.recordJournal(taskId, held, journal));
   }
 
   @Override
@@ -182,13 +181,14 @@ final class HookedStore implements TaskStore {
     statusWrites.incrementAndGet();
     return attempt(
         Write.REPORT_STATUS,
-        () -> writes(taskId) && delegate.reportStatus(taskId, held, message, now));
+        () -> writes(taskId) && super.reportStatus(taskId, held, message, now));
   }
 
   @Override
   public boolean settle(String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
+    settleLeases.add(held);
     return attempt(
-        Write.SETTLE, () -> writes(taskId) && delegate.settle(taskId, held, state, outcome, now));
+        Write.SETTLE, () -> writes(taskId) && super.settle(taskId, held, state, outcome, now));
   }
 
   @Override
@@ -201,8 +201,7 @@ final class HookedStore implements TaskStore {
       Instant now) {
     return attempt(
         Write.AWAIT_INPUT,
-        () ->
-            writes(taskId) && delegate.awaitInput(taskId, held, key, pendingRequest, journal, now));
+        () -> writes(taskId) && super.awaitInput(taskId, held, key, pendingRequest, journal, now));
   }
 
   @Override
@@ -212,18 +211,13 @@ final class HookedStore implements TaskStore {
         Write.RESUME,
         () ->
             writes(taskId)
-                ? delegate.resume(taskId, owner, inputResponses, lease, now)
+                ? super.resume(taskId, owner, inputResponses, lease, now)
                 : Optional.empty());
   }
 
   @Override
   public boolean cancel(String taskId, String owner, Instant now) {
-    return writes(taskId) && delegate.cancel(taskId, owner, now);
-  }
-
-  @Override
-  public ActiveCounts countActive(String owner, Instant now) {
-    return delegate.countActive(owner, now);
+    return writes(taskId) && super.cancel(taskId, owner, now);
   }
 
   /**
@@ -232,6 +226,7 @@ final class HookedStore implements TaskStore {
    */
   private <T> T attempt(Write write, Supplier<T> call) {
     attempts.get(write).incrementAndGet();
+    calls.add(write);
     if (take(failures, write)) {
       throw new IllegalStateException(STORE_DOWN);
     }

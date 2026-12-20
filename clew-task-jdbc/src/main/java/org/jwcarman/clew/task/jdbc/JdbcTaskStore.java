@@ -184,30 +184,9 @@ public final class JdbcTaskStore implements TaskStore {
   }
 
   @Override
-  public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
-    Objects.requireNonNull(error, "error");
-    Objects.requireNonNull(now, "now");
-    return updateAndRead(
-        taskId,
-        sql.failAbandoned,
-        millis(now),
-        json(error),
-        text(TaskRecord.failedStatus(error)),
-        text(taskId),
-        millis(now),
-        millis(now));
-  }
-
-  @Override
   public boolean renewLease(String taskId, Lease held, Lease next) {
     Objects.requireNonNull(next, "next");
     return fenced(sql.renewLease, taskId, held, text(next.owner()), millis(next.expiresAt()));
-  }
-
-  @Override
-  public boolean releaseLease(String taskId, Lease held, Instant now) {
-    Objects.requireNonNull(now, "now");
-    return fenced(sql.releaseLease, taskId, held, millis(now));
   }
 
   @Override

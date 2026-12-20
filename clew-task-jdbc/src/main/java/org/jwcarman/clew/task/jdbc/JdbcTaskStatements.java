@@ -83,10 +83,6 @@ final class JdbcTaskStatements {
           + LEASE_EXPIRES_AT
           + " <= ?)";
 
-  /** Takes now twice: a working, live task whose lease has expired; its execution was lost. */
-  private static final String LOST =
-      state(TaskState.WORKING) + AND + LIVE + AND + LEASE_EXPIRES_AT + " <= ?";
-
   /** Takes the owner. */
   private static final String NAMED = OWNER + SET;
 
@@ -101,9 +97,7 @@ final class JdbcTaskStatements {
   final String select;
   final String selectLive;
   final String claim;
-  final String failAbandoned;
   final String renewLease;
-  final String releaseLease;
   final String recordJournal;
   final String reportStatus;
   final String complete;
@@ -169,21 +163,7 @@ final class JdbcTaskStatements {
             + SET
             + BY_ID
             + ABANDONED;
-    failAbandoned =
-        update
-            + ended(TaskState.FAILED)
-            + COMMA
-            + OUTCOME
-            + SET
-            + COMMA
-            + STATUS_MESSAGE
-            + SET
-            + COMMA
-            + FORGET
-            + BY_ID
-            + LOST;
     renewLease = update + LEASE_OWNER + SET + COMMA + LEASE_EXPIRES_AT + SET + BY_ID + HELD;
-    releaseLease = update + LEASE_EXPIRES_AT + SET + BY_ID + HELD;
     recordJournal = update + JOURNAL + SET + BY_ID + HELD;
     reportStatus = update + STATUS_MESSAGE + SET + COMMA + LAST_UPDATED_AT + SET + BY_ID + HELD;
     complete =

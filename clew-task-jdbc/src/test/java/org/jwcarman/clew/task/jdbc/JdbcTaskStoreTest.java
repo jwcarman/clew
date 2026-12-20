@@ -301,17 +301,6 @@ class JdbcTaskStoreTest {
     }
 
     @Test
-    void a_lease_release_leaves_the_journal_untouched_and_expires_the_lease_now() {
-      plantJournal();
-
-      assertThat(store.releaseLease(TASK_ID, OWN, NOW)).isTrue();
-
-      assertThat(column(JOURNAL, String.class)).isEqualTo(PLANTED);
-      assertThat(column("lease_owner", String.class)).isEqualTo(OWN.owner());
-      assertThat(column("lease_expires_at", Long.class)).isEqualTo(NOW.toEpochMilli());
-    }
-
-    @Test
     void a_status_report_leaves_the_journal_untouched() {
       plantJournal();
 

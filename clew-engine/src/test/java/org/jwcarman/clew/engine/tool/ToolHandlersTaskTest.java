@@ -31,7 +31,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -76,8 +75,8 @@ import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.task.ActiveCounts;
+import org.jwcarman.clew.engine.task.ForwardingTaskStore;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
-import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskRunner;
@@ -89,7 +88,6 @@ import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -218,8 +216,7 @@ class ToolHandlersTaskTest {
   }
 
   /** A store that counts creates and remembers the created IDs. */
-  private static final class CountingStore implements TaskStore {
-    private final TaskStore delegate;
+  private static final class CountingStore extends ForwardingTaskStore {
     private final List<String> created = new CopyOnWriteArrayList<>();
     private volatile CountDownLatch countGate;
     private volatile String stalledOwner;
@@ -227,77 +224,14 @@ class ToolHandlersTaskTest {
     private final CountDownLatch unstall = new CountDownLatch(1);
 
     CountingStore(TaskStore delegate) {
-      this.delegate = delegate;
+      super(delegate);
     }
 
     @Override
     public TaskRecord create(TaskRecord initial) {
-      TaskRecord stored = delegate.create(initial);
+      TaskRecord stored = super.create(initial);
       created.add(stored.taskId());
       return stored;
-    }
-
-    @Override
-    public Optional<TaskRecord> get(String taskId) {
-      return delegate.get(taskId);
-    }
-
-    @Override
-    public Optional<TaskRecord> claim(String taskId, Lease lease, Instant now) {
-      return delegate.claim(taskId, lease, now);
-    }
-
-    @Override
-    public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
-      return delegate.failAbandoned(taskId, error, now);
-    }
-
-    @Override
-    public boolean renewLease(String taskId, Lease held, Lease next) {
-      return delegate.renewLease(taskId, held, next);
-    }
-
-    @Override
-    public boolean releaseLease(String taskId, Lease held, Instant now) {
-      return delegate.releaseLease(taskId, held, now);
-    }
-
-    @Override
-    public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
-      return delegate.recordJournal(taskId, held, journal);
-    }
-
-    @Override
-    public boolean reportStatus(String taskId, Lease held, String message, Instant now) {
-      return delegate.reportStatus(taskId, held, message, now);
-    }
-
-    @Override
-    public boolean settle(
-        String taskId, Lease held, TaskState state, JsonNode outcome, Instant now) {
-      return delegate.settle(taskId, held, state, outcome, now);
-    }
-
-    @Override
-    public boolean awaitInput(
-        String taskId,
-        Lease held,
-        String key,
-        JsonNode pendingRequest,
-        ArrayNode journal,
-        Instant now) {
-      return delegate.awaitInput(taskId, held, key, pendingRequest, journal, now);
-    }
-
-    @Override
-    public Optional<TaskRecord> resume(
-        String taskId, String owner, JsonNode inputResponses, Lease lease, Instant now) {
-      return delegate.resume(taskId, owner, inputResponses, lease, now);
-    }
-
-    @Override
-    public boolean cancel(String taskId, String owner, Instant now) {
-      return delegate.cancel(taskId, owner, now);
     }
 
     @Override
@@ -310,7 +244,7 @@ class ToolHandlersTaskTest {
         stalled.countDown();
         awaitQuietly(unstall);
       }
-      return delegate.countActive(owner, now);
+      return super.countActive(owner, now);
     }
 
     /**

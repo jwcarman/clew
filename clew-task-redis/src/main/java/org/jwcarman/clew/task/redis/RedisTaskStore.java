@@ -78,9 +78,8 @@ public final class RedisTaskStore implements TaskStore {
   /**
    * What every script over one task starts with: {@code key}, the task's key and its first key, and
    * functions over the task's fields. {@code held} is the fence of a running task's writes; {@code
-   * abandoned} is the guard of a claim, and {@code lost} of a failed takeover. {@code deactivate}
-   * removes the task from the active set and its owner's, which a script that calls it takes as its
-   * second and third keys.
+   * abandoned} is the guard of a claim. {@code deactivate} removes the task from the active set and
+   * its owner's, which a script that calls it takes as its second and third keys.
    */
   private static final String PRELUDE =
       """
@@ -98,7 +97,6 @@ public final class RedisTaskStore implements TaskStore {
         local expires = field('lease_expires_at')
         return not expires or tonumber(expires) <= tonumber(now)
       end
-      local function lost(now) return field('lease_expires_at') and abandoned(now) end
       local function owns(owner, named)
         local stored = field('owner')
         if named == '1' then return stored == owner end
@@ -175,38 +173,12 @@ public final class RedisTaskStore implements TaskStore {
           return fields()
           """);
 
-  /**
-   * Takes now, the error text, the error's message, and 1 if it has one; returns the task's fields,
-   * or none.
-   */
-  private static final DefaultRedisScript<String> FAIL_ABANDONED =
-      fetching(
-          """
-          if not lost(ARGV[1]) then return false end
-          phase('FAILED', ARGV[1])
-          redis.call('HSET', key, 'outcome', ARGV[2])
-          status(ARGV[3], ARGV[4])
-          release()
-          forget()
-          deactivate()
-          return fields()
-          """);
-
   /** Takes the held lease's owner and deadline, then the next lease's. */
   private static final DefaultRedisScript<Long> RENEW_LEASE =
       script(
           """
           if not held(ARGV[1], ARGV[2]) then return 0 end
           lease(ARGV[3], ARGV[4])
-          return 1
-          """);
-
-  /** Takes the held lease's owner and deadline, then now: the released lease's deadline. */
-  private static final DefaultRedisScript<Long> RELEASE_LEASE =
-      script(
-          """
-          if not held(ARGV[1], ARGV[2]) then return 0 end
-          redis.call('HSET', key, 'lease_expires_at', ARGV[3])
           return 1
           """);
 
@@ -352,9 +324,7 @@ public final class RedisTaskStore implements TaskStore {
         CREATE,
         COUNT_ACTIVE,
         CLAIM,
-        FAIL_ABANDONED,
         RENEW_LEASE,
-        RELEASE_LEASE,
         RECORD_JOURNAL,
         REPORT_STATUS,
         SETTLE,
@@ -418,30 +388,11 @@ public final class RedisTaskStore implements TaskStore {
   }
 
   @Override
-  public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
-    String status = TaskRecord.failedStatus(error);
-    return fetch(
-        FAIL_ABANDONED,
-        keysOf(taskId),
-        List.of(
-            RedisTaskFields.millis(now),
-            RedisTaskFields.text(error),
-            orEmpty(status),
-            named(status)));
-  }
-
-  @Override
   public boolean renewLease(String taskId, Lease held, Lease next) {
     return run(
         RENEW_LEASE,
         only(taskId),
         fenced(held, next.owner(), RedisTaskFields.millis(next.expiresAt())));
-  }
-
-  @Override
-  public boolean releaseLease(String taskId, Lease held, Instant now) {
-    Objects.requireNonNull(now, "now");
-    return run(RELEASE_LEASE, only(taskId), fenced(held, RedisTaskFields.millis(now)));
   }
 
   @Override

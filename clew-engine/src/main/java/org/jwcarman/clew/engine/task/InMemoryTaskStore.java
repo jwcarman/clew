@@ -69,28 +69,9 @@ public final class InMemoryTaskStore implements TaskStore {
   }
 
   @Override
-  public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
-    Objects.requireNonNull(error, "error");
-    Objects.requireNonNull(now, "now");
-    return apply(
-        taskId,
-        current -> lost(current, now),
-        current -> current.settle(TaskState.FAILED, error, now));
-  }
-
-  @Override
   public boolean renewLease(String taskId, Lease held, Lease next) {
     Objects.requireNonNull(next, "next");
     return fenced(taskId, held, current -> current.withLease(next));
-  }
-
-  @Override
-  public boolean releaseLease(String taskId, Lease held, Instant now) {
-    Objects.requireNonNull(now, "now");
-    return fenced(
-        taskId,
-        held,
-        current -> current.withLease(Lease.builder().owner(held.owner()).expiresAt(now).build()));
   }
 
   @Override
@@ -224,11 +205,6 @@ public final class InMemoryTaskStore implements TaskStore {
     return task.phase().state() == TaskState.WORKING
         && !task.expired(now)
         && (lease == null || lease.expired(now));
-  }
-
-  /** A working, live task whose lease has expired: its execution was lost. */
-  private static boolean lost(TaskRecord task, Instant now) {
-    return task.lease() != null && abandoned(task, now);
   }
 
   private static boolean owns(TaskRecord task, String owner) {

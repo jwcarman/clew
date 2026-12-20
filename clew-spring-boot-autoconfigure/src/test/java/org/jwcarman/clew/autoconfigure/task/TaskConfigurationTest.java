@@ -128,18 +128,8 @@ class TaskConfigurationTest {
     }
 
     @Override
-    public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
-      return delegate.failAbandoned(taskId, error, now);
-    }
-
-    @Override
     public boolean renewLease(String taskId, Lease held, Lease next) {
       return delegate.renewLease(taskId, held, next);
-    }
-
-    @Override
-    public boolean releaseLease(String taskId, Lease held, Instant now) {
-      return delegate.releaseLease(taskId, held, now);
     }
 
     @Override
@@ -214,7 +204,7 @@ class TaskConfigurationTest {
     }
   }
 
-  /** A store whose lease releases fail once its {@link Connection} has stopped. */
+  /** A store whose lease renewals, releases included, fail once its {@link Connection} stops. */
   public static class ConnectedStore extends CountingStore {
     private final Connection connection;
 
@@ -223,11 +213,11 @@ class TaskConfigurationTest {
     }
 
     @Override
-    public boolean releaseLease(String taskId, Lease held, Instant now) {
+    public boolean renewLease(String taskId, Lease held, Lease next) {
       if (!connection.isRunning()) {
         throw new IllegalStateException("The connection has stopped");
       }
-      return super.releaseLease(taskId, held, now);
+      return super.renewLease(taskId, held, next);
     }
   }
 
@@ -252,18 +242,8 @@ class TaskConfigurationTest {
     }
 
     @Override
-    public Optional<TaskRecord> failAbandoned(String taskId, JsonNode error, Instant now) {
-      return delegate.failAbandoned(taskId, error, now);
-    }
-
-    @Override
     public boolean renewLease(String taskId, Lease held, Lease next) {
       return delegate.renewLease(taskId, held, next);
-    }
-
-    @Override
-    public boolean releaseLease(String taskId, Lease held, Instant now) {
-      return delegate.releaseLease(taskId, held, now);
     }
 
     @Override
