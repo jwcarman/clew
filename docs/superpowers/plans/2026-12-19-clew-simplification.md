@@ -1081,6 +1081,33 @@ after the cut, except where a step says "fails first".
     - `a_schema_nullable_on_a_record_component_fails_startup_naming_the_fix`;
     - `an_optional_component_is_not_required_and_a_primitive_is`;
     - delete the tests that pinned `requiredMode = REQUIRED` forcing a component required.
+- [ ] **Step 3d: LLM-friendly defaults (James, 2026-12-19).**
+  - **Names:** a handler's default name becomes its method name in snake_case (`findTrails` →
+    `find_trails`; an acronym stays one word, as `HandlerNames` does today). Update
+    `HandlerNames`, its tests and the `@ClewTool`/`@ClewPrompt`/`@ClewResource`/
+    `@ClewResourceTemplate` Javadoc. Remove explicit `name = "…"` from examples, tests and fixtures
+    wherever it now equals the default.
+  - **Handler descriptions are required:** a tool, prompt, resource or resource template whose
+    `description` is blank (after `${…}` resolution) fails startup:
+    `IllegalStateException("add description = \"…\" to @ClewTool on TrailTools.findTrails")`,
+    naming the annotation, the class and the method.
+  - **Model-facing parameter descriptions are required:** every tool parameter, every component of
+    a record a tool takes as its arguments, every prompt argument and every resource-template
+    variable needs `@Schema(description = …)`. A blank one fails startup:
+    "add @Schema(description = \"…\") to parameter maxMiles of TrailTools.findTrails" (for a
+    record component, name the record and the component). Injected parameters (`ClewContext`,
+    `ClewIdentity`, and any other parameter clew resolves itself) are exempt. Elicited records are
+    exempt: their forms are for people, and titles stay optional everywhere.
+  - **Fixtures:** add descriptions across `clew-conformance`, `clew-native-smoke`, `clew-stdio-it`,
+    `clew-benchmarks`, `examples/` and the engine and autoconfigure tests. A test that builds a
+    deliberately bare handler goes through the scanner's own failure path, not around it.
+  - **Tests:**
+    - `the_default_name_is_snake_case`;
+    - `a_tool_without_a_description_fails_startup_naming_the_fix`;
+    - `a_tool_parameter_without_a_description_fails_startup_naming_the_fix`;
+    - `a_record_argument_component_without_a_description_fails_startup_naming_record_and_component`;
+    - `an_injected_context_parameter_needs_no_description`;
+    - `an_elicited_record_needs_no_descriptions`.
 - [ ] **Step 4: C4.**
   - **Delete:** `ClewParam.required()` and the `clewParam.required()` term at
     `HandlerMethod:199`, its one reader. `HandlerParameter.required()` (read at
