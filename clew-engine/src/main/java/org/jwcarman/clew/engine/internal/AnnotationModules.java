@@ -39,9 +39,9 @@ import tools.jackson.databind.node.ObjectNode;
  * AnchoredJakartaModule}). {@code NOT_NULLABLE_FIELD_IS_REQUIRED} and {@code
  * NOT_NULLABLE_METHOD_IS_REQUIRED} are left off on purpose: victools combines required checks with
  * "any", so a {@code @NotNull} would override {@code RequiredFields}, which already makes every
- * field required except an {@code Optional}, a {@code @Nullable} or {@code @JsonProperty(isRequired
- * = FALSE)}, and on a result also leaves out what the mapper may omit. A {@code @NotNull} field is
- * required anyway; one that was opted out stays opted out.
+ * field required except an {@code Optional} or a {@code @Nullable}, and on a result also leaves out
+ * what the mapper may omit. A {@code @NotNull} field is required anyway; one that was opted out
+ * stays opted out.
  *
  * <p>Swagger: the module's defaults, so {@code @Schema} gives title, description, example, bounds,
  * lengths, format, {@code multipleOf}, pattern (left unanchored, as OpenAPI means it), allowable

@@ -85,13 +85,19 @@ public final class SchemaAnnotations {
   /**
    * Swagger's deprecated {@code required} attribute. It is read by name because it is deprecated,
    * yet victools still reads it on a record component, so clew must see it to refuse it; clew's
-   * native hints register {@code Schema}'s methods for this call.
+   * native hints register {@code Schema}'s methods for this call. It fails closed: an attribute
+   * clew cannot read is one it cannot refuse, so startup stops.
+   *
+   * @throws IllegalStateException if the attribute cannot be read
    */
   private static boolean deprecatedRequired(Schema annotation) {
     try {
       return Boolean.TRUE.equals(Schema.class.getMethod("required").invoke(annotation));
-    } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException _) {
-      return false;
+    } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
+      throw new IllegalStateException(
+          "clew could not read @Schema(required), so it cannot check that the attribute is unset;"
+              + " startup stops rather than let it decide what is optional",
+          e);
     }
   }
 }

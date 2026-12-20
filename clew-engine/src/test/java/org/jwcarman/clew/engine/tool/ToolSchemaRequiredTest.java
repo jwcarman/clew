@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -89,15 +90,36 @@ class ToolSchemaRequiredTest {
 
   record Renamed(
       @Schema(description = "The temp c") @JsonProperty("temp_c") double tempC,
-      @Schema(description = "The wind kph") @JsonProperty(value = "wind_kph", required = true)
-          double windKph,
+      @Schema(description = "The wind kph") @JsonProperty("wind_kph") double windKph,
       @Schema(description = "The note text") @JsonProperty("note_text") @Nullable String noteText,
-      @Schema(description = "The gust kph")
-          @JsonProperty(value = "gust_kph", isRequired = OptBoolean.FALSE)
-          Double gustKph,
-      @Schema(description = "The direction")
-          @JsonProperty(value = "dir", isRequired = OptBoolean.TRUE)
+      @Schema(description = "The gust kph") @JsonProperty("gust_kph") @Nullable Double gustKph,
+      @Schema(description = "The direction") @JsonProperty("dir") String direction) {}
+
+  record OptedOut(
+      @Schema(description = "The gust") @JsonProperty(isRequired = OptBoolean.FALSE) String gust) {}
+
+  record OptedIn(
+      @Schema(description = "The direction") @JsonProperty(isRequired = OptBoolean.TRUE)
           String direction) {}
+
+  record Forced(
+      @Schema(description = "The wind") @JsonProperty(value = "wind", required = true)
+          String wind) {}
+
+  /** The opt-out sits on the getter, not the field. */
+  public static class GetterOptOut {
+    @Schema(description = "The gust")
+    private String gust;
+
+    @JsonProperty(value = "gust", isRequired = OptBoolean.FALSE)
+    public String getGust() {
+      return gust;
+    }
+
+    public void setGust(String gust) {
+      this.gust = gust;
+    }
+  }
 
   record Shipment(
       @Schema(description = "The tracking number") String trackingNumber,
@@ -237,12 +259,12 @@ class ToolSchemaRequiredTest {
     }
   }
 
-  abstract static class PersonMixin {
+  abstract static class OptingOutPersonMixin {
     @JsonProperty(value = "previous", isRequired = OptBoolean.FALSE)
     List<Address> previous;
   }
 
-  /** The opt-outs sit on the getter and the setter, not the field. */
+  /** The nullables sit on the getter and the setter, not the field. */
   public static class Accessors {
     @Schema(description = "The gust")
     private String gust;
@@ -253,7 +275,7 @@ class ToolSchemaRequiredTest {
     @Schema(description = "The id")
     private String id;
 
-    @JsonProperty(value = "gust", isRequired = OptBoolean.FALSE)
+    @Nullable
     public String getGust() {
       return gust;
     }
@@ -313,6 +335,31 @@ class ToolSchemaRequiredTest {
     @ClewTool(description = "Profile")
     public Profile profile(@Schema(description = "The profile") Profile profile) {
       return profile;
+    }
+
+    @ClewTool(description = "Opted out")
+    public String optedOut(@Schema(description = "The value") OptedOut value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Opted in")
+    public String optedIn(@Schema(description = "The value") OptedIn value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Forced")
+    public String forced(@Schema(description = "The value") Forced value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Getter opt out")
+    public String getterOptOut(@Schema(description = "The value") GetterOptOut value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool(description = "Opted out result")
+    public OptedOut optedOutResult() {
+      return new OptedOut("calm");
     }
 
     @ClewTool(description = "Renamed")
@@ -543,12 +590,56 @@ class ToolSchemaRequiredTest {
     }
 
     @Test
-    void json_property_required_false_is_honoured() {
-      var schema = input("renamed");
+    void json_property_is_required_false_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("optedOut");
 
-      var renamed = deref(schema, schema.at("/properties/renamed"));
-      assertThat(renamed.get("properties").propertyNames()).contains("gust_kph");
-      assertThat(required(renamed)).doesNotContain("gust_kph");
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'gust' of " + OptedOut.class.getName())
+          .hasMessageContaining("@JsonProperty(isRequired = FALSE)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void json_property_is_required_false_on_a_result_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("optedOutResult");
+
+      assertThatThrownBy(() -> generator.outputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'gust' of " + OptedOut.class.getName())
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void json_property_is_required_true_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("optedIn");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'direction' of " + OptedIn.class.getName())
+          .hasMessageContaining("@JsonProperty(isRequired = TRUE)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void json_property_required_true_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("forced");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'wind' of " + Forced.class.getName())
+          .hasMessageContaining("@JsonProperty(required = true)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void json_property_is_required_on_a_getter_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("getterOptOut");
+
+      assertThatThrownBy(() -> generator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("field 'gust' of " + GetterOptOut.class.getName())
+          .hasMessageContaining("@JsonProperty(isRequired = FALSE)");
     }
   }
 
@@ -669,7 +760,7 @@ class ToolSchemaRequiredTest {
     }
 
     @Test
-    void is_required_false_on_a_getter_and_nullable_on_a_setter_parameter_are_honoured() {
+    void a_nullable_on_a_getter_and_on_a_setter_parameter_are_honoured() {
       var schema = input("child");
 
       var child = deref(schema, schema.at("/properties/child"));
@@ -679,18 +770,29 @@ class ToolSchemaRequiredTest {
     }
 
     @Test
-    void a_mixin_may_supply_the_nullable_and_the_is_required_false() {
+    void a_mixin_may_supply_the_nullable() {
       ObjectMapper mixedIn =
-          JsonMapper.builder()
-              .addMixIn(Address.class, JakartaTools.AddressMixin.class)
-              .addMixIn(Person.class, PersonMixin.class)
-              .build();
+          JsonMapper.builder().addMixIn(Address.class, JakartaTools.AddressMixin.class).build();
       var schema = new ToolSchemaGenerator(mixedIn).inputSchema(signature("people"));
 
       var person = deref(schema, schema.at("/properties/person"));
-      assertThat(required(person)).containsExactlyInAnyOrder("name", "address");
+      assertThat(required(person)).containsExactlyInAnyOrder("name", "address", "previous");
       var address = deref(schema, person.at("/properties/address"));
       assertThat(required(address)).containsExactlyInAnyOrder("street");
+    }
+
+    @Test
+    void a_mixin_is_required_false_fails_startup_naming_the_fix() {
+      ObjectMapper mixedIn =
+          JsonMapper.builder().addMixIn(Person.class, OptingOutPersonMixin.class).build();
+      ToolSchemaGenerator mixedInGenerator = new ToolSchemaGenerator(mixedIn);
+      ToolSignature sig = signature("people");
+
+      assertThatThrownBy(() -> mixedInGenerator.inputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'previous' of " + Person.class.getName())
+          .hasMessageContaining("@JsonProperty(isRequired = FALSE)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
     }
 
     @Test

@@ -64,20 +64,17 @@ class ToolSchemaCarryOversTest {
   }
 
   record Opted(
-      @Schema(description = "The alias")
-          @JsonProperty(value = "alias", isRequired = OptBoolean.FALSE)
-          String alias,
-      @Schema(description = "The count") @JsonProperty(isRequired = OptBoolean.FALSE) int count,
+      @Schema(description = "The alias") @JsonProperty("alias") String alias,
+      @Schema(description = "The count") int count,
       @Schema(description = "The name") String name) {}
 
   record Included(
-      @Schema(description = "The always")
-          @JsonInclude(JsonInclude.Include.ALWAYS)
-          @JsonProperty(isRequired = OptBoolean.FALSE)
-          String always,
-      @Schema(description = "The by default") @JsonProperty(isRequired = OptBoolean.FALSE)
-          String byDefault,
+      @Schema(description = "The always") @JsonInclude(JsonInclude.Include.ALWAYS) String always,
+      @Schema(description = "The by default") String byDefault,
       @Schema(description = "The name") String name) {}
+
+  record OptedOut(
+      @Schema(description = "The count") @JsonProperty(isRequired = OptBoolean.FALSE) int count) {}
 
   record PrimitiveComponent(@Schema(description = "The count") @Nullable int count) {}
 
@@ -117,6 +114,11 @@ class ToolSchemaCarryOversTest {
     @ClewTool(description = "Opted")
     public Opted opted(@Schema(description = "The opted") Opted opted) {
       return opted;
+    }
+
+    @ClewTool(description = "Opted out")
+    public OptedOut optedOut() {
+      return new OptedOut(1);
     }
 
     @ClewTool(description = "Included")
@@ -286,7 +288,7 @@ class ToolSchemaCarryOversTest {
   }
 
   @Nested
-  class Is_required_false_in_results {
+  class Inclusion_in_results {
 
     private final ObjectMapper omitting =
         JsonMapper.builder()
@@ -294,21 +296,19 @@ class ToolSchemaCarryOversTest {
             .build();
 
     @Test
-    void is_required_false_output_fields_follow_inclusion() {
+    void output_fields_follow_inclusion() {
       ObjectNode omits =
           new ToolSchemaGenerator(omitting).outputSchema(signature("opted")).orElseThrow();
       ObjectNode writes = generator.outputSchema(signature("opted")).orElseThrow();
 
-      // A mapper that omits null: the field may be missing, and is never written as null.
+      // A mapper that omits null: only the primitive is always there.
       assertThat(required(deref(omits, omits))).containsExactlyInAnyOrder("count");
       assertThat(deref(omits, omits).at("/properties/alias/type").asString()).isEqualTo("string");
-      // A mapper that always writes it: required, but null when the value is.
+      // A mapper that always writes: every field is there.
       JsonNode opted = deref(writes, writes);
       assertThat(required(opted)).containsExactlyInAnyOrder("alias", "count", "name");
-      assertThat(opted.at("/properties/alias/type").valueStream().map(JsonNode::asString))
-          .containsExactly("string", "null");
-      assertThat(opted.at("/properties/count/type").asString()).isEqualTo("integer");
-      assertThat(errors(writes, mapper.valueToTree(new Opted(null, 1, "n")))).isEmpty();
+      assertThat(opted.at("/properties/alias/type").asString()).isEqualTo("string");
+      assertThat(errors(writes, mapper.valueToTree(new Opted("a", 1, "n")))).isEmpty();
       assertThat(errors(omits, omitting.valueToTree(new Opted(null, 1, "n")))).isEmpty();
     }
 
@@ -319,18 +319,18 @@ class ToolSchemaCarryOversTest {
       JsonNode included = deref(schema, schema);
 
       assertThat(required(included)).containsExactlyInAnyOrder("always");
-      assertThat(included.at("/properties/always/type").valueStream().map(JsonNode::asString))
-          .containsExactly("string", "null");
-      assertThat(errors(schema, omitting.valueToTree(new Included(null, null, "n")))).isEmpty();
+      assertThat(errors(schema, omitting.valueToTree(new Included("a", null, "n")))).isEmpty();
     }
 
     @Test
-    void the_input_schema_still_leaves_the_opted_out_field_optional_and_non_null() {
-      ObjectNode schema = generator.inputSchema(signature("opted"));
-      JsonNode opted = deref(schema, schema.at("/properties/opted"));
+    void is_required_false_on_a_result_component_fails_startup_naming_the_fix() {
+      ToolSignature sig = signature("optedOut");
 
-      assertThat(required(opted)).containsExactlyInAnyOrder("name");
-      assertThat(opted.at("/properties/alias/type").asString()).isEqualTo("string");
+      assertThatThrownBy(() -> generator.outputSchema(sig))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'count' of " + OptedOut.class.getName())
+          .hasMessageContaining("@JsonProperty(isRequired = FALSE)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
     }
   }
 }
