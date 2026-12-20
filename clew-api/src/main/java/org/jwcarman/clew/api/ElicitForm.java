@@ -42,15 +42,16 @@ import java.util.function.Function;
  * or {@code Set} of strings is asked for only with choices. An answer outside the choices is
  * rejected like any other invalid answer.
  *
- * <p>Everything is checked when the elicit runs: a component the record does not have, choices on
- * another kind of component, no choices or repeated values, or a default that does not fit fail
- * with an {@link IllegalArgumentException} naming the record and the component. A later call for
- * the same component replaces an earlier one.
+ * <p>Everything is checked when the elicit asks or takes the answer: a component the record does
+ * not have, choices on another kind of component, no choices or repeated values, or a default that
+ * does not fit fail with an {@link IllegalArgumentException} naming the record and the component. A
+ * later call for the same component replaces an earlier one.
  *
  * <p>Values and defaults are written with the application's {@code JsonMapper}, as the answer is
  * read, so a {@code LocalDate} default or an enum constant is written as that mapper writes it. The
  * form is built per call, so choices and defaults may differ from one round of a request to the
- * next: an answer already recorded stands.
+ * next. An answer is checked against the choices of the round that receives it; once recorded, it
+ * stands, and a later round replays it without building the form.
  *
  * <p>Clew implements this interface; do not implement it yourself.
  */

@@ -237,8 +237,9 @@ public interface ClewContext {
    * @param name the input request's key, matching {@code [A-Za-z0-9_.-]{1,64}}
    * @param message the message shown to the user
    * @param type the record the user fills in, as for {@link #elicit(String, String, Class)}
-   * @param form customizes the form; called on every round, so its choices and defaults may differ
-   *     between rounds of one request
+   * @param form customizes the form; called on each round that asks or takes the answer, so its
+   *     choices and defaults may differ between rounds of one request, and not once the answer is
+   *     recorded
    * @param <T> the record type
    * @return the user's answer: accepted with a value, declined or cancelled
    * @throws IllegalArgumentException if the name is invalid or an earlier elicit in this execution

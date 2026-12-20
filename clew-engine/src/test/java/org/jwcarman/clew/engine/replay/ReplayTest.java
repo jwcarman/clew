@@ -746,8 +746,8 @@ class ReplayTest {
               .journal();
 
       assertThat(opened).isEqualTo(first.round().journal());
-      assertThat(JSON.writeValueAsBytes(opened.toJson(JSON)))
-          .isEqualTo(JSON.writeValueAsBytes(first.round().journal().toJson(JSON)));
+      assertThat(JSON.writeValueAsBytes(opened.toJson()))
+          .isEqualTo(JSON.writeValueAsBytes(first.round().journal().toJson()));
     }
 
     @Test

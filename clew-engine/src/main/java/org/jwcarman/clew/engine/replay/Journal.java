@@ -138,9 +138,9 @@ final class Journal {
     return Optional.of(entries.getLast()).filter(JournalEntry::pending);
   }
 
-  /** The journal as clew's wire JSON, built with clew's wire mapper. */
-  ArrayNode toJson(ObjectMapper wire) {
-    ArrayNode array = wire.createArrayNode();
+  /** The journal as clew's wire JSON: a new array of the entries' wire objects. */
+  ArrayNode toJson() {
+    ArrayNode array = JsonNodeFactory.instance.arrayNode();
     written.forEach(entry -> array.add(entry.node()));
     return array;
   }

@@ -219,7 +219,7 @@ public final class RequestStateCodec {
     }
     node.put(ISSUED_AT, payload.issuedAt().toEpochMilli());
     node.put(EXECUTION_ID, payload.executionId());
-    node.set(JOURNAL, payload.journal().toJson(wire));
+    node.set(JOURNAL, payload.journal().toJson());
     return wire.writeValueAsBytes(node);
   }
 

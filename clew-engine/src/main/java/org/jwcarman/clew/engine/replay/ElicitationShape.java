@@ -114,7 +114,9 @@ import tools.jackson.databind.node.ObjectNode;
  * are the choices offered in this call. Only the schema's properties are then given to the
  * application's binding mapper, which builds the record, as it does for tool arguments; a value the
  * mapper refuses (an integer too large for an {@code int}, say) is rejected like any other invalid
- * answer. Extra keys are ignored whatever the mapper's unknown-property setting.
+ * answer. Extra keys are ignored whatever the mapper's unknown-property setting. An integer the
+ * client writes as a decimal ({@code 3.0}) arrives as a double, as the wire parses it, so one above
+ * 2^53 has already lost precision when it is read; an integer written as an integer stays exact.
  *
  * <p>What the client fills in is the user's data, so the application's binding mapper decides it:
  * its own introspection of the record (through {@link BindingIntrospection}, which tool schemas use
@@ -247,8 +249,17 @@ final class ElicitationShape {
     }
   }
 
-  /** A schema that is sent, with the validator of the full schema it is merged into. */
-  private record Form(ObjectNode schema, SchemaValidator validator) {}
+  /**
+   * A form as one round asks for it: the schema sent, with the validator of the full schema it is
+   * merged into.
+   */
+  record Form(ObjectNode schema, SchemaValidator validator) {
+
+    /** A copy of the {@code requestedSchema}; changing it changes nothing here. */
+    ObjectNode requestedSchema() {
+      return schema.deepCopy();
+    }
+  }
 
   private final Class<?> type;
   private final ObjectMapper binding;
@@ -366,7 +377,7 @@ final class ElicitationShape {
    *     default that does not fit, or leave a {@code List<String>} component without choices
    */
   ObjectNode requestedSchema(ElicitationOptions options) {
-    return form(options).schema().deepCopy();
+    return form(options).requestedSchema();
   }
 
   /**
@@ -398,7 +409,16 @@ final class ElicitationShape {
    *     #requestedSchema(ElicitationOptions)} for options that do not fit
    */
   Object read(JsonNode content, ElicitationOptions options) {
-    Form form = form(options);
+    return read(content, form(options));
+  }
+
+  /**
+   * Reads accepted content as {@link #read(JsonNode)} does, holding it to the choices of {@code
+   * form}.
+   *
+   * @throws IllegalArgumentException as {@link #read(JsonNode)}
+   */
+  Object read(JsonNode content, Form form) {
     if (content == null || !content.isObject()) {
       throw new IllegalArgumentException("The elicited content must be an object");
     }
@@ -423,8 +443,12 @@ final class ElicitationShape {
     }
   }
 
-  /** The form with no options as built once, or the form of {@code options}, built now. */
-  private Form form(ElicitationOptions options) {
+  /**
+   * The form with no options as built once, or the form of {@code options}, built now.
+   *
+   * @throws IllegalArgumentException as {@link #requestedSchema(ElicitationOptions)}
+   */
+  Form form(ElicitationOptions options) {
     Objects.requireNonNull(options, "options");
     return plain != null && options.isEmpty() ? plain : compile(options);
   }

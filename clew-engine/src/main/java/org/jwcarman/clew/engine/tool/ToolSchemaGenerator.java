@@ -69,6 +69,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
 import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -144,24 +145,33 @@ public final class ToolSchemaGenerator {
 
   /**
    * A number type's JSON type and the bounds within which it binds without loss, as keywords and
-   * values in order.
+   * values in order. The bounds are clew's own schema keywords, so they are plain number nodes,
+   * never written by the application's mapper.
    */
-  private record Range(String type, List<Map.Entry<String, Number>> bounds) {}
+  private record Range(String type, List<Map.Entry<String, JsonNode>> bounds) {}
 
+  private static final JsonNodeFactory NUMBERS = JsonNodeFactory.instance;
   private static final String MINIMUM = "minimum";
   private static final String MAXIMUM = "maximum";
 
   private static final Range FLOAT_RANGE =
       new Range(
           "number",
-          List.of(Map.entry(MINIMUM, -Float.MAX_VALUE), Map.entry(MAXIMUM, Float.MAX_VALUE)));
+          List.of(
+              Map.entry(MINIMUM, NUMBERS.numberNode(-Float.MAX_VALUE)),
+              Map.entry(MAXIMUM, NUMBERS.numberNode(Float.MAX_VALUE))));
   private static final Range DOUBLE_RANGE =
       new Range(
           "number",
-          List.of(Map.entry(MINIMUM, -Double.MAX_VALUE), Map.entry(MAXIMUM, Double.MAX_VALUE)));
+          List.of(
+              Map.entry(MINIMUM, NUMBERS.numberNode(-Double.MAX_VALUE)),
+              Map.entry(MAXIMUM, NUMBERS.numberNode(Double.MAX_VALUE))));
   private static final Range BYTE_RANGE =
       new Range(
-          INTEGER, List.of(Map.entry(MINIMUM, Byte.MIN_VALUE), Map.entry(MAXIMUM, Byte.MAX_VALUE)));
+          INTEGER,
+          List.of(
+              Map.entry(MINIMUM, NUMBERS.numberNode((int) Byte.MIN_VALUE)),
+              Map.entry(MAXIMUM, NUMBERS.numberNode((int) Byte.MAX_VALUE))));
 
   /**
    * A {@code long} has only an exclusive maximum of 2^63: a long-valued {@code minimum} would make
@@ -169,7 +179,11 @@ public final class ToolSchemaGenerator {
    */
   private static final Range LONG_RANGE =
       new Range(
-          INTEGER, List.of(Map.entry("exclusiveMaximum", BigInteger.ONE.shiftLeft(Long.SIZE - 1))));
+          INTEGER,
+          List.of(
+              Map.entry(
+                  "exclusiveMaximum",
+                  NUMBERS.numberNode(BigInteger.ONE.shiftLeft(Long.SIZE - 1)))));
 
   /**
    * The number types the binding mapper would read wrongly beyond their range, rather than refuse:
@@ -372,9 +386,7 @@ public final class ToolSchemaGenerator {
     if (range != null) {
       ObjectNode definition = binding.createObjectNode();
       definition.put(TYPE, range.type());
-      range
-          .bounds()
-          .forEach(bound -> definition.set(bound.getKey(), binding.valueToTree(bound.getValue())));
+      range.bounds().forEach(bound -> definition.set(bound.getKey(), bound.getValue()));
       return inline(definition);
     }
     List<String> fixed = FIXED_TYPES.get(type);

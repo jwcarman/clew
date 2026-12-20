@@ -209,7 +209,7 @@ class JournalTest {
 
     @Test
     void entries_are_written_as_k_n_f_v_objects() {
-      ArrayNode array = sample().toJson(wire);
+      ArrayNode array = sample().toJson();
 
       assertThat(array.get(0))
           .isEqualTo(
@@ -222,7 +222,7 @@ class JournalTest {
 
     @Test
     void pending_entry_omits_v() {
-      ArrayNode array = sample().toJson(wire);
+      ArrayNode array = sample().toJson();
 
       assertThat(array.get(3))
           .isEqualTo(tree("{\"k\":\"elicit\",\"n\":\"address\",\"f\":\"fp-address\"}"));
@@ -233,7 +233,7 @@ class JournalTest {
     void round_trips_through_json() {
       Journal journal = sample();
 
-      Journal copy = Journal.fromJson(tree(wire.writeValueAsString(journal.toJson(wire))));
+      Journal copy = Journal.fromJson(tree(wire.writeValueAsString(journal.toJson())));
 
       assertThat(copy).isEqualTo(journal);
       assertThat(copy.at(1).orElseThrow().value().isNull()).isTrue();
@@ -257,7 +257,7 @@ class JournalTest {
     @Test
     void encoded_size_counts_utf8_bytes() {
       Journal journal = Journal.empty().append(step(0, "s", tree("\"é\"")));
-      String text = wire.writeValueAsString(journal.toJson(wire));
+      String text = wire.writeValueAsString(journal.toJson());
 
       assertThat(journal.encodedSize())
           .isEqualTo(text.getBytes(StandardCharsets.UTF_8).length)
@@ -318,7 +318,7 @@ class JournalTest {
     }
 
     private int written(Journal journal) {
-      return wire.writeValueAsBytes(journal.toJson(wire)).length;
+      return wire.writeValueAsBytes(journal.toJson()).length;
     }
 
     @Test
@@ -333,7 +333,7 @@ class JournalTest {
       journal = journal.answer(tree("{\"action\":\"accept\",\"content\":{\"ok\":true}}"));
       assertThat(journal.encodedSize())
           .isEqualTo(written(journal))
-          .isEqualTo(journal.toJson(wire).toString().getBytes(StandardCharsets.UTF_8).length);
+          .isEqualTo(journal.toJson().toString().getBytes(StandardCharsets.UTF_8).length);
       journal = journal.append(step(2, "nothing", JsonNodeFactory.instance.nullNode()));
       assertThat(journal.encodedSize()).isEqualTo(written(journal));
     }
@@ -353,7 +353,7 @@ class JournalTest {
     @Test
     void a_journal_read_from_json_is_sized_like_one_built_by_appending() {
       Journal journal = sample();
-      Journal read = Journal.fromJson(journal.toJson(wire));
+      Journal read = Journal.fromJson(journal.toJson());
 
       assertThat(read.encodedSize()).isEqualTo(written(journal));
       assertThat(read.answer(tree("{\"action\":\"cancel\"}")).encodedSize())
@@ -387,14 +387,14 @@ class JournalTest {
       Journal one = Journal.empty().append(step(0, "a", tree("1")));
       Journal pending = one.append(elicit(1, "b", null));
       Journal answered = pending.answer(tree("{\"action\":\"decline\"}"));
-      ArrayNode before = pending.toJson(wire);
-      ArrayNode after = answered.toJson(wire);
+      ArrayNode before = pending.toJson();
+      ArrayNode after = answered.toJson();
 
-      assertThat(one.toJson(wire).get(0)).isSameAs(after.get(0)).isSameAs(before.get(0));
+      assertThat(one.toJson().get(0)).isSameAs(after.get(0)).isSameAs(before.get(0));
       assertThat(after.get(1)).isNotSameAs(before.get(1));
       assertThat(before.get(1).has("v")).isFalse();
       assertThat(after.get(1).get("v")).isEqualTo(tree("{\"action\":\"decline\"}"));
-      assertThat(before).isNotSameAs(pending.toJson(wire));
+      assertThat(before).isNotSameAs(pending.toJson());
     }
   }
 }

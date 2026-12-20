@@ -58,7 +58,9 @@ The rules:
    `IllegalArgumentException`.
 
 A round that reaches a different call from the one recorded at its position, or that returns before
-every recorded call, has diverged: the request fails with invalid params (-32602).
+every recorded call, has diverged: the request fails with invalid params (-32602). An elicit is
+identified by its name, its message and its record's form, enum titles from `@Schema(title)`
+included, so retitling a constant makes a request or task that recorded that elicit diverge.
 
 The `requestState` token is bound to the request's method, target, arguments and caller, and is
 valid for `clew.replay.token-ttl` (10 minutes). It is reusable within that time and not
@@ -108,8 +110,9 @@ the constant, or by its name when it has none.
 
 ### Choices and defaults known at run time
 
-Pass a customizer to the four-argument `elicit`. It receives an `ElicitForm`, called on every
-round, so its choices and defaults may differ between rounds of one request:
+Pass a customizer to the four-argument `elicit`. It receives an `ElicitForm`, called on each
+round that asks or takes the answer, so its choices and defaults may differ between rounds of one
+request:
 
 ```java
 Trip trip =
@@ -128,12 +131,15 @@ Trip trip =
 - `defaultValue(component, value)` sets the default, overriding a static `@Schema(defaultValue)`.
   It must fit the component's type and bounds, and be one of the choices if there are any.
 
-An answer outside the choices is rejected like any other invalid answer. A component the record
+An answer is checked against the choices of the round that receives it, not the round that asked.
+An answer outside them is rejected like any other invalid answer. Once recorded, an answer stands:
+a later round replays it without calling the customizer, so the choices may change, or run out,
+after the user has answered. A component the record
 does not have, choices on another kind of component, no choices or repeated values, or a default
 that does not fit fail with an `IllegalArgumentException` naming the record and the component.
-Values and defaults are written with the application's `JsonMapper`. Each distinct form costs one
-schema compile in the elicit it is passed to, so choices built from per-call data are compiled on
-every request.
+Values and defaults are written with the application's `JsonMapper`. Each form costs one schema
+compile in the round that asks or takes the answer, so choices built from per-call data are
+compiled on each of those rounds.
 
 ### What the form can show
 

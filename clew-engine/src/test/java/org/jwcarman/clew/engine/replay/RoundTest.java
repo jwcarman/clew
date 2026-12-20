@@ -716,6 +716,36 @@ class RoundTest {
     }
 
     @Test
+    void a_recorded_answer_replays_after_its_choices_shrink_to_none() {
+      String answers =
+          "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}},"
+              + "\"other\":{\"action\":\"accept\",\"content\":{\"name\":\"Grace\"}}}";
+      Round first = round(Journal.empty(), ADA);
+      first.elicit(KEY, MESSAGE, Name.class, form -> form.choose("name", List.of("Ada"), n -> n));
+      Throwable asked = catchThrowable(() -> first.elicit("other", MESSAGE, Name.class));
+      AtomicInteger customized = new AtomicInteger();
+
+      // The second round: the choices the first elicit offered are gone, and its answer stands.
+      Round second = round(first.journal(), answers);
+      ElicitResult<Name> replayed =
+          second.elicit(
+              KEY,
+              MESSAGE,
+              Name.class,
+              form -> {
+                customized.incrementAndGet();
+                form.choose("name", List.<String>of(), n -> n);
+              });
+      ElicitResult<Name> answered = second.elicit("other", MESSAGE, Name.class);
+
+      assertThat(asked).isNotNull();
+      assertThat(first.suspended()).isTrue();
+      assertThat(replayed).isEqualTo(new Accepted<>(new Name("Ada")));
+      assertThat(answered).isEqualTo(new Accepted<>(new Name("Grace")));
+      assertThat(customized).hasValue(0);
+    }
+
+    @Test
     void pending_elicit_answered_by_response_records_accept() {
       Journal pending = pendingName();
 
@@ -1624,7 +1654,7 @@ class RoundTest {
       Round round = round(answeredName());
 
       assertThat(round.journalJson())
-          .isEqualTo(answeredName().toJson(JSON))
+          .isEqualTo(answeredName().toJson())
           .isNotSameAs(round.journalJson());
     }
   }
@@ -1637,7 +1667,7 @@ class RoundTest {
     private static Round.TaskInputs inputs(Journal journal, String responses) {
       return new Round.TaskInputs(
           EXEC,
-          journal.toJson(JSON),
+          journal.toJson(),
           responses == null ? null : JSON.readTree(responses),
           object(FORM),
           NO_ARGUMENTS);
@@ -1712,7 +1742,7 @@ class RoundTest {
 
       assertThat(result).isEqualTo(new Accepted<>(new Name("Ada")));
       assertThat(recorded).hasSize(1);
-      assertThat(recorded.getLast()).isEqualTo(answeredName().toJson(JSON));
+      assertThat(recorded.getLast()).isEqualTo(answeredName().toJson());
     }
 
     @Test
@@ -1725,7 +1755,7 @@ class RoundTest {
       assertThat(thrown).isExactlyInstanceOf(InputRequiredSignal.class);
       assertThat(round.pendingInput().orElseThrow().key()).isEqualTo(KEY);
       assertThat(recorded).hasSize(1);
-      assertThat(round.journalJson()).isEqualTo(pendingName().toJson(JSON));
+      assertThat(round.journalJson()).isEqualTo(pendingName().toJson());
     }
 
     @Test
@@ -1885,7 +1915,7 @@ class RoundTest {
 
     @Test
     void the_task_journal_is_not_changed() {
-      ArrayNode journal = pendingName().toJson(JSON);
+      ArrayNode journal = pendingName().toJson();
       ArrayNode copy = journal.deepCopy();
       Round round =
           Round.forTask(

@@ -458,9 +458,11 @@ public final class Round {
    * Replays an elicit as {@link #elicit(String, String, Class)} does, with the choices and defaults
    * {@code form} gives merged into the form for this round. They are not part of the elicit's
    * identity: a journal recorded under other choices still replays, and the answer is checked
-   * against the choices of the round that takes it.
+   * against the choices of the round that takes it. An answer already recorded stands, whatever the
+   * choices of a later round.
    *
-   * @param form customizes the form; called once per call
+   * @param form customizes the form; called at most once per call, and not when the answer is
+   *     already recorded
    * @throws IllegalArgumentException as {@link #elicit(String, String, Class)}, and if the form
    *     names a component the type does not have, puts choices on a component that cannot have
    *     them, or gives a default that does not fit
@@ -480,8 +482,6 @@ public final class Round {
     requireOutsideStep();
     requireUnused(key, at);
     ElicitationShape shape = services.shapes().shape(type);
-    ElicitationOptions options = ElicitationOptions.of(form);
-    ObjectNode schema = shape.requestedSchema(options);
     // Identity is the type's own form: choices and defaults may change from round to round.
     String fingerprint = Fingerprint.elicit(key, message, shape.identitySchema());
     Optional<JournalEntry> recorded = journal.at(at);
@@ -489,15 +489,19 @@ public final class Round {
       JournalEntry entry = recorded.get();
       expect(entry, Kind.ELICIT, key, fingerprint);
       if (!entry.pending()) {
+        // The answer stands: the choices of this round are neither asked for nor checked.
         position++;
         return result(key, entry.value(), type);
       }
     }
+    // Built only to ask or to take the answer; a form that does not fit fails the handler here,
+    // before the answer is read.
+    ElicitationShape.Form asked = shape.form(ElicitationOptions.of(form));
     Optional<JsonNode> response = responses.get(key);
     if (response.isEmpty()) {
-      throw suspend(key, message, schema, fingerprint, recorded.isEmpty());
+      throw suspend(key, message, asked.requestedSchema(), fingerprint, recorded.isEmpty());
     }
-    JsonNode tree = answer(key, response.get(), shape, options);
+    JsonNode tree = answer(key, response.get(), shape, asked);
     if (recorded.isPresent()) {
       journal = journal.answer(tree);
     } else {
@@ -566,7 +570,7 @@ public final class Round {
    * in it are shared with the round: keep it, but do not change it.
    */
   public ArrayNode journalJson() {
-    return journal.toJson(services.wire());
+    return journal.toJson();
   }
 
   /**
@@ -714,13 +718,13 @@ public final class Round {
    * every later round reads.
    */
   private JsonNode answer(
-      String key, JsonNode response, ElicitationShape shape, ElicitationOptions options) {
+      String key, JsonNode response, ElicitationShape shape, ElicitationShape.Form asked) {
     InputResponses.Answer answer;
     Object value = null;
     try {
       answer = InputResponses.answer(key, response);
       if (ACCEPT.equals(answer.action())) {
-        value = shape.read(answer.content(), options);
+        value = shape.read(answer.content(), asked);
       }
     } catch (InvalidParams e) {
       throw fail(e);

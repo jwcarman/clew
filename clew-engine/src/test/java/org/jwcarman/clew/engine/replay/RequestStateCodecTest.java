@@ -195,7 +195,7 @@ class RequestStateCodecTest {
       assertThat(json.get("t").stringValue()).isEqualTo("greet");
       assertThat(json.get("i").longValue()).isEqualTo(1_766_000_000_123L);
       assertThat(json.get("x").stringValue()).isEqualTo("exec-123");
-      assertThat(json.get("j")).isEqualTo(payload(null).journal().toJson(wire));
+      assertThat(json.get("j")).isEqualTo(payload(null).journal().toJson());
       assertThat(bytes).hasSize(HEADER + NONCE + open(activeKey, token).length + 16);
     }
 
