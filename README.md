@@ -1133,9 +1133,17 @@ SecurityFilterChain actuator(HttpSecurity http) {
 ## Native image
 
 A clew application builds as a GraalVM native image, over HTTP and over stdio. CI builds four images
-on every push to `main` (Liberica NIK 25): the conformance app, against which the full MCP
+every week and on demand (Liberica NIK 25), not on pull requests or pushes: the conformance app, against which the full MCP
 conformance suite runs; a secured app with OAuth2, method security, validation, prompts, tasks and
 Actuator, once on JDBC and once on Redis; and a stdio app, driven as a subprocess.
+
+Contributors run the same four legs with `./native-acceptance.sh`. It installs Liberica NIK 25 and
+Node.js LTS with [mise](https://mise.jdx.dev) (never touching your mise config), builds the images,
+runs each against its tests (the redis leg starts a `redis:8-alpine` container, which needs Docker)
+and prints a table of results, test counts, build times and binary sizes. `--leg <name>` (repeatable:
+`conformance`, `jdbc`, `redis`, `stdio`) runs only some legs; `--host <ssh-host>` runs the committed
+`HEAD` on another machine, over a git bundle and a throwaway clone; `--keep` keeps the binaries (or,
+with `--host`, the remote clone). Logs are in `target/native-acceptance/`.
 
 Build with Spring Boot's `native` profile. With `spring-boot-starter-parent` as the parent:
 

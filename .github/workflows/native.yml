@@ -15,22 +15,24 @@
 #
 
 # GraalVM native images of clew's fixture apps, each run against the tests its JVM build passes.
-# Four legs: conformance, smoke on jdbc, smoke on redis, and stdio. Not on pull requests: each leg
-# builds the modules it needs and a native image, which is slow and memory-hungry. It runs on every
-# push to main, and the milestone gate dispatches it on the draft PR's branch.
+# Four legs: conformance, smoke on jdbc, smoke on redis, and stdio, each run by
+# ./native-acceptance.sh --leg <leg> (the same script contributors run locally; the redis leg starts
+# its own redis:8-alpine container on the runner). Not on pull requests and not on every push: each
+# leg builds the modules it needs and a native image, which is slow and memory-hungry. It runs
+# weekly, on Monday at 06:00 UTC, and on demand (workflow_dispatch); a regression is caught within
+# a week.
 
 name: Native
 
 on:
-  push:
-    branches:
-      - "main"
+  schedule:
+    - cron: "0 6 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Per ref, so a push to main never cancels a dispatch on another branch.
+# Per ref, so a dispatch on another branch never cancels the scheduled run.
 concurrency:
   group: native-${{ github.ref }}
   cancel-in-progress: true
@@ -59,22 +61,17 @@ jobs:
         with:
           node-version: 'lts/*'
 
-      - name: Build the native conformance image
-        run: |
-          native-image --version
-          ./mvnw -B -Pnative -pl clew-conformance -am package -DskipTests
-
-      - name: Run the MCP conformance suite against the image
-        env:
-          CLEW_CONFORMANCE_BINARY: clew-conformance/target/clew-conformance
-        run: clew-conformance/run-conformance.sh
+      - name: Run the native conformance leg
+        run: ./native-acceptance.sh --no-mise --leg conformance
 
       - name: Upload the conformance app log
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-conformance-app-log
-          path: clew-conformance/target/conformance-app.log
+          path: |
+            target/native-acceptance
+            clew-conformance/target/conformance-app.log
           if-no-files-found: ignore
           retention-days: 5
 
@@ -85,12 +82,6 @@ jobs:
       fail-fast: false
       matrix:
         store: [jdbc, redis]
-    services:
-      # Only the redis leg needs a server: an empty image skips the service on the jdbc leg.
-      redis:
-        image: ${{ matrix.store == 'redis' && 'redis:8-alpine' || '' }}
-        ports:
-          - 6390:6379
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -106,26 +97,19 @@ jobs:
           # Avoids the GitHub API rate limit when the action resolves the distribution.
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build the native smoke image
+      - name: Run the native smoke leg
         env:
           STORE: ${{ matrix.store }}
-        run: |
-          native-image --version
-          # -DskipITs too: install runs failsafe, which -DskipTests alone leaves on in the store
-          # modules (their Testcontainers ITs belong to the main build).
-          ./mvnw -B -Pnative -Dnative.store="${STORE}" -pl clew-native-smoke -am install -DskipTests -DskipITs
-
-      - name: Run the smoke tests against the image
-        env:
-          STORE: ${{ matrix.store }}
-        run: clew-native-smoke/native-smoke.sh "${STORE}"
+        run: ./native-acceptance.sh --no-mise --leg "${STORE}"
 
       - name: Upload the smoke app log
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-smoke-${{ matrix.store }}-app-log
-          path: clew-native-smoke/target/native-smoke.log
+          path: |
+            target/native-acceptance
+            clew-native-smoke/target/native-smoke.log
           if-no-files-found: ignore
           retention-days: 5
 
@@ -147,18 +131,16 @@ jobs:
           # Avoids the GitHub API rate limit when the action resolves the distribution.
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      # The image is built in package, so failsafe's StdioProcessIT runs against it in the same
-      # command; -Dtest=none and the it.test filter keep every other test out of the reactor.
-      - name: Build the native stdio image and run the subprocess tests against it
-        run: |
-          native-image --version
-          ./mvnw -B -Pnative -pl clew-stdio-it -am verify -Dit.test=StdioProcessIT -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dclew.stdio.binary="$PWD/clew-stdio-it/target/clew-stdio-it"
+      - name: Run the native stdio leg
+        run: ./native-acceptance.sh --no-mise --leg stdio
 
       - name: Upload the subprocess test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-stdio-reports
-          path: clew-stdio-it/target/failsafe-reports
+          path: |
+            target/native-acceptance
+            clew-stdio-it/target/failsafe-reports
           if-no-files-found: ignore
           retention-days: 5

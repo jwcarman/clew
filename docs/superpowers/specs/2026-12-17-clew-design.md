@@ -1138,8 +1138,8 @@ Native is a first-class target, not a follow-up.
   matters most there. The stdout guard runs from `spring.factories`, the guard's
   `web-application-type=none` default applies, logs go to standard error only, and the process
   exits 0 when standard input ends. The first response comes in tens of milliseconds.
-- **CI** (`native.yml`) runs on every push to main and on dispatch, never on pull requests, which
-  run the JVM build. Four legs, each against a native image: the conformance app with the full
+- **CI** (`native.yml`) runs weekly and on dispatch, never on pull requests or pushes (pull requests
+  run the JVM build), each leg through `native-acceptance.sh`. Four legs, each against a native image: the conformance app with the full
   conformance suite (also covering the in-memory task store), `clew-native-smoke` on JDBC and on
   Redis (OAuth2, method security, validation, prompts, tasks and Actuator), and `clew-stdio-it`'s
   subprocess tests.

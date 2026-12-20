@@ -14,7 +14,7 @@ in CI. Each request, task round and step is a Micrometer observation, with MDC k
     (HTTP) and the `clew-stdio-it` app (stdio, Decisions 17–18). Every failure they show is
     recorded, then fixed in one task, with hints driven only by those failures.
   - Schemas are still generated at startup; the hints make that work in native (Decision 1).
-  - `.github/workflows/native.yml` runs the images on pushes to main and on dispatch.
+  - `.github/workflows/native.yml` runs the images weekly and on dispatch, through `native-acceptance.sh`.
 - **Observability** (Decision 2, per `docs/notes/observability-semconv.md`). `clew-engine` uses
   the Micrometer Observation API directly, with no clew SPI: its own contexts and
   `ObservationConvention`s, `ObservationRegistry.NOOP` by default. Autoconfigure passes in Boot's
@@ -196,8 +196,8 @@ Spring Security 7.2.1 (its `SecurityHintsRegistrar`s), Micrometer Observation (a
      loses a nullability or an annotation keyword, or a `@RolesAllowed` gate is skipped.
    - Only names visible to clew's own class loader count, as on the JVM today; a native image has
      one loader anyway.
-9. **Native CI** is `.github/workflows/native.yml`, on `push` to main and `workflow_dispatch`
-   only. (updated 2026-12-19)
+9. **Native CI** is `.github/workflows/native.yml`, on a weekly `schedule` and `workflow_dispatch`
+   only, each leg running `./native-acceptance.sh --leg <leg>`. (updated 2026-12-19)
    - It is not on pull requests (§13). Each leg rebuilds the reactor with `-am` and an image, about
      10–12 minutes of wall clock.
    - It uses `graalvm/setup-graalvm` (pinned by SHA) with `distribution: liberica` and
@@ -234,7 +234,7 @@ Spring Security 7.2.1 (its `SecurityHintsRegistrar`s), Micrometer Observation (a
     (`native-image --version` prints `native-image 25.0.5.1`), not via SDKMAN.
     - Check with `native-image --version` before any native step.
     - If it is missing, use `mise install java@liberica-nik-openjdk25-25.0.5.1+1`, or skip local
-      native and rely on dispatching `native.yml` on the draft PR.
+      native and run `./native-acceptance.sh --host <ssh-host>` on a machine that has it.
 12. **Health is Boot's `HealthIndicator`, contributor `clewTaskStore`** (Task 8).
     (updated 2026-12-19)
     - A `ClewTaskStoreHealthIndicator` bean, only when `spring-boot-health` is on the classpath,
@@ -956,7 +956,8 @@ the type (Decision 5), plus the resources already known to be needed:
   - native:
     - if `native-image --version` works locally: the native conformance, the `jdbc` native smoke
       and the native stdio run;
-    - always: dispatch `native.yml` on the draft PR's branch, with all four legs green;
+    - always: `./native-acceptance.sh` on the Mac and `./native-acceptance.sh --host hodor` (Linux),
+      with all four legs green; `native.yml` is weekly and is not dispatched at the gate;
   - coverage ≥95% in every module;
   - a whole-branch review on Opus, one fix wave, and a re-review;
   - Sonar showing 0 issues on the draft PR;

@@ -889,4 +889,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   declares a handler method, so an annotation inherited from either is enforced.
 - Under Spring AOT, the handler scan reads only the beans AOT marked as holding handlers.
 - A native CI workflow: the MCP conformance suite, a secured smoke app on JDBC and on Redis, and
-  the stdio subprocess tests, each against a native image, on every push to `main`.
+  the stdio subprocess tests, each against a native image, run weekly.
