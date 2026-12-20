@@ -115,8 +115,8 @@ classPath:
 - {name: org.jwcarman.clew.stdio.StdioTransportTest$A_failure_after_the_response$1,
   hash: 1407578040, hierarchicalHash: 124547a10}
 - {name: org.jwcarman.clew.stdio.StdioTransportTest$Bad_lines, hash: 2249516837, hierarchicalHash: 175f3bc0e}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing, hash: 2663477086, hierarchicalHash: 18ea04447}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing$1, hash: 4007531034, hierarchicalHash: 18d9f8178}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing, hash: 2574675593, hierarchicalHash: '189554372'}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing$1, hash: 4007531034, hierarchicalHash: 1885480a3}
 - {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures, hash: 623972651, hierarchicalHash: 1150fe614}
 - {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$1, hash: 753978172, hierarchicalHash: 5221dc67}
 - {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$2, hash: 3767604893, hierarchicalHash: 105c227c8}
