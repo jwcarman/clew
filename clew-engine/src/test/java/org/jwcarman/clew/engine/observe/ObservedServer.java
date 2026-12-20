@@ -66,6 +66,7 @@ import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.StringConverter;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
@@ -152,6 +153,12 @@ final class ObservedServer {
       throw new ClewProtocolException(ProtocolError.invalidParams("No such city"));
     }
 
+    @ClewTool(description = "Forbidden")
+    public String forbidden() {
+      throw new ClewProtocolException(
+          ProtocolError.of(ErrorCodes.FORBIDDEN, ErrorCodes.FORBIDDEN_MESSAGE));
+    }
+
     @ClewTool(description = "Mdc")
     public String mdc() {
       seen.mdc.add(copyOfMdc());
@@ -210,6 +217,12 @@ final class ObservedServer {
     @ClewPrompt(description = "Greeting")
     public String greeting(@Schema(description = "The name") String name) {
       return "Hello, " + name;
+    }
+
+    /** An untranslated exception in a prompt is answered -32603; in a tool it is an isError. */
+    @ClewPrompt(description = "Crashing")
+    public String crashing() {
+      throw new IllegalStateException("the cause stays in the log");
     }
   }
 

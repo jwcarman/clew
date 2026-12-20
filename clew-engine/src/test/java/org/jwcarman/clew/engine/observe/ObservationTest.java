@@ -179,7 +179,8 @@ class ObservationTest {
       assertThat(low(unknownMethod, "mcp.method.name")).isEqualTo("_OTHER");
       assertThat(unknownMethod.getContextualName()).isEqualTo("_OTHER");
       assertThat(unknownMethod.getMethod()).isNull();
-      assertThat(low(unknownMethod, "error.type")).isEqualTo("-32601");
+      assertThat(low(unknownMethod, "rpc.status_code")).isEqualTo("-32601");
+      assertThat(low(unknownMethod, "error.type")).isNull();
       assertThat(low(unknownTool, "mcp.method.name")).isEqualTo("tools/call");
       assertThat(low(unknownTool, "gen_ai.tool.name")).isNull();
       assertThat(unknownTool.getContextualName()).isEqualTo("tools/call");
@@ -191,25 +192,71 @@ class ObservationTest {
     }
 
     @Test
-    void a_json_rpc_error_sets_error_type_and_status_code() {
+    void an_internal_error_is_an_error_with_its_message() {
       ObservedServer server = server(TestObservationRegistry.create());
 
       JsonRpcError error =
           (JsonRpcError)
               server.send(
-                  "tools/call", "{\"name\":\"refusing\"}", server.client(ObservedServer.PLAIN));
+                  "prompts/get", "{\"name\":\"crashing\"}", server.client(ObservedServer.PLAIN));
 
-      assertThat(error.code()).isEqualTo(-32602);
+      assertThat(error.code()).isEqualTo(-32603);
       ClewRequestObservationContext context = last(server);
-      assertThat(context.getErrorCode()).isEqualTo(-32602);
       assertThat(context.isResponded()).isTrue();
-      assertThat(low(context, "error.type")).isEqualTo("-32602");
-      assertThat(low(context, "rpc.status_code")).isEqualTo("-32602");
-      assertThat(low(context, "gen_ai.tool.name")).isEqualTo("refusing");
+      assertThat(low(context, "error.type")).isEqualTo("-32603");
+      assertThat(low(context, "rpc.status_code")).isEqualTo("-32603");
+      assertThat(low(context, "gen_ai.prompt.name")).isEqualTo("crashing");
+      assertThat(context.getError())
+          .isInstanceOf(OperationFailed.class)
+          .hasMessage("Internal error")
+          .hasNoCause();
+      assertThat(context.getError().getStackTrace()).isEmpty();
     }
 
     @Test
-    void an_is_error_result_sets_tool_error() {
+    void an_unknown_tool_is_not_an_error() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      JsonRpcError error =
+          (JsonRpcError)
+              server.send(
+                  "tools/call", "{\"name\":\"nothing\"}", server.client(ObservedServer.PLAIN));
+
+      assertThat(error.code()).isEqualTo(-32602);
+      ClewRequestObservationContext context = last(server);
+      assertThat(low(context, "rpc.status_code")).isEqualTo("-32602");
+      assertThat(lowKeys(context)).doesNotContain("error.type");
+      assertThat(context.getError()).isNull();
+    }
+
+    @Test
+    void a_refusing_tool_is_a_caller_error_too() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.send("tools/call", "{\"name\":\"refusing\"}", server.client(ObservedServer.PLAIN));
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(context.getErrorCode()).isEqualTo(-32602);
+      assertThat(low(context, "rpc.status_code")).isEqualTo("-32602");
+      assertThat(low(context, "gen_ai.tool.name")).isEqualTo("refusing");
+      assertThat(lowKeys(context)).doesNotContain("error.type");
+      assertThat(context.getError()).isNull();
+    }
+
+    @Test
+    void a_forbidden_call_is_an_error() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.send("tools/call", "{\"name\":\"forbidden\"}", server.client(ObservedServer.PLAIN));
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(low(context, "error.type")).isEqualTo("-32001");
+      assertThat(low(context, "rpc.status_code")).isEqualTo("-32001");
+      assertThat(context.getError()).isInstanceOf(OperationFailed.class).hasMessage("Forbidden");
+    }
+
+    @Test
+    void an_is_error_result_is_other_with_no_description() {
       ObservedServer server = server(TestObservationRegistry.create());
 
       JsonNode result =
@@ -220,10 +267,57 @@ class ObservationTest {
       ClewRequestObservationContext context = last(server);
       assertThat(context.isError()).isTrue();
       assertThat(context.isResponded()).isTrue();
-      assertThat(low(context, "error.type")).isEqualTo("tool_error");
+      assertThat(low(context, "error.type")).isEqualTo("_OTHER");
       assertThat(low(context, "rpc.status_code")).isNull();
-      // No exception reached the engine, so the span's status is left unset.
+      assertThat(context.getError()).isInstanceOf(OperationFailed.class).hasMessage(null);
+      assertThat(allValues(context)).noneMatch(value -> value.contains("The order is gone"));
+    }
+
+    @Test
+    void a_success_has_no_error_signal() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.result(
+          "tools/call",
+          "{\"name\":\"echo\",\"arguments\":{\"text\":\"hi\"}}",
+          server.client(ObservedServer.PLAIN));
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(lowKeys(context)).doesNotContain("error.type");
       assertThat(context.getError()).isNull();
+    }
+
+    /** Thrown by a method nobody registered, to be named by its canonical name. */
+    static final class Inner extends RuntimeException {
+      private static final long serialVersionUID = 1L;
+
+      Inner() {
+        super("nested");
+      }
+    }
+
+    @Test
+    void an_escaping_exception_is_named_canonically() {
+      ObservedServer server = server(TestObservationRegistry.create());
+      server.methods.register(
+          "test/nested",
+          (params, ctx, sink) -> {
+            throw new Inner();
+          });
+      RequestContext client = server.client(ObservedServer.PLAIN);
+
+      assertThatThrownBy(() -> server.send("test/nested", "{}", client)).isInstanceOf(Inner.class);
+
+      assertThat(low(last(server), "error.type"))
+          .isEqualTo(ObservationTest.class.getCanonicalName() + ".Requests.Inner");
+    }
+
+    @Test
+    void an_anonymous_exception_is_named_by_its_binary_name() {
+      RuntimeException anonymous = new RuntimeException("x") {};
+
+      assertThat(DefaultClewRequestObservationConvention.errorTypeOf(anonymous))
+          .isEqualTo(anonymous.getClass().getName());
     }
 
     @Test
@@ -349,10 +443,10 @@ class ObservationTest {
     void a_json_rpc_error_carries_rpc_status_code() {
       ObservedServer server = server(TestObservationRegistry.create());
 
-      server.send("tools/call", "{\"name\":\"refusing\"}", server.client(ObservedServer.PLAIN));
+      server.send("prompts/get", "{\"name\":\"crashing\"}", server.client(ObservedServer.PLAIN));
 
       ClewRequestObservationContext context = last(server);
-      assertThat(low(context, "rpc.status_code")).isEqualTo("-32602");
+      assertThat(low(context, "rpc.status_code")).isEqualTo("-32603");
       assertThat(lowKeys(context)).doesNotContain("rpc.response.status_code");
     }
 

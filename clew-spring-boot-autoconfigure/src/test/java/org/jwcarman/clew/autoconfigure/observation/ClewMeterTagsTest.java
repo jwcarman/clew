@@ -38,6 +38,7 @@ import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Kind;
 import org.jwcarman.clew.engine.observe.DefaultClewRequestObservationConvention;
+import org.jwcarman.clew.engine.observe.OperationFailed;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -135,6 +136,16 @@ class ClewMeterTagsTest {
       assertThat(meters.find(DURATION).timer().getId().getTag("error")).isNull();
       assertThat(meters.find("other").timer().getId().getTag("error"))
           .isEqualTo(IllegalStateException.class.getSimpleName());
+    }
+
+    @Test
+    void the_timer_of_a_failed_request_has_no_error_tag() {
+      Observation failed = observations.request(request("tools/call", "echo"));
+      failed.start();
+      failed.error(new OperationFailed("Internal error"));
+      failed.stop();
+
+      assertThat(meters.find(DURATION).timer().getId().getTag("error")).isNull();
     }
   }
 

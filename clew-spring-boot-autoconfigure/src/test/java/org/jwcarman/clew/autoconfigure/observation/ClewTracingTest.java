@@ -21,6 +21,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.handler.PropagatingReceiverTracingObservationHandler;
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -31,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -38,7 +41,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
@@ -118,6 +123,19 @@ class ClewTracingTest {
     }
   }
 
+  /** A tool that fails as the model can see, and a prompt that fails as it cannot. */
+  public static class Failers {
+    @ClewTool(description = "Failing")
+    public String failing() {
+      throw new ClewToolException("The order is gone");
+    }
+
+    @ClewPrompt(description = "Crashing")
+    public String crashing() {
+      throw new IllegalStateException("the cause stays in the log");
+    }
+  }
+
   /** A {@code tools/call greet} whose {@code _meta} also carries {@code extraMeta}, if any. */
   private static String call(String extraMeta) {
     return "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"greet\","
@@ -191,12 +209,17 @@ class ClewTracingTest {
 
   /** A POST of {@code body} to {@code /mcp}, as a client sends it. */
   private static MockHttpServletRequestBuilder request(String body) {
+    return request("tools/call", "greet", body);
+  }
+
+  /** A POST of {@code body}, which names {@code method} and {@code name}, to {@code /mcp}. */
+  private static MockHttpServletRequestBuilder request(String method, String name, String body) {
     return MockMvcRequestBuilders.post("/mcp")
         .contentType(MediaType.APPLICATION_JSON)
         .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
         .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
-        .header("Mcp-Method", "tools/call")
-        .header("Mcp-Name", "greet")
+        .header("Mcp-Method", method)
+        .header("Mcp-Name", name)
         .content(body);
   }
 
@@ -331,6 +354,82 @@ class ClewTracingTest {
             SpanData mcp = one(exporter, TOOL_SPAN);
             assertThat(mcp.getParentSpanId()).isEqualTo(httpSpan(exporter).getSpanId());
             assertThat(mcp.getLinks()).isEmpty();
+          });
+    }
+  }
+
+  /** A call of {@code method} on {@code name}, with the arguments of {@code params}. */
+  private static String callOf(String method, String name) {
+    return "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\""
+        + method
+        + "\",\"params\":{\"name\":\""
+        + name
+        + "\",\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\""
+        + ProtocolVersion.CURRENT
+        + "\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}\n";
+  }
+
+  /** The one span of a call of {@code method} on {@code name}, exported. */
+  private SpanData spanOf(String method, String name) throws Exception {
+    return spanOf(method, name, method + " " + name);
+  }
+
+  /** The one span, named {@code spanName}, of a call of {@code method} on {@code name}. */
+  private SpanData spanOf(String method, String name, String spanName) throws Exception {
+    AtomicReference<SpanData> span = new AtomicReference<>();
+    traced()
+        .withBean(Failers.class)
+        .run(context -> {
+          perform(mockMvc(context), request(method, name, callOf(method, name)));
+          span.set(one(context.getBean(InMemorySpanExporter.class), spanName));
+        });
+    return span.get();
+  }
+
+  @Nested
+  class Status {
+
+    @Test
+    void an_internal_error_is_status_error_described_by_its_message() throws Exception {
+      SpanData span = spanOf("prompts/get", "crashing");
+
+      assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
+      assertThat(span.getStatus().getDescription()).isEqualTo("Internal error");
+      assertThat(span.getAttributes().get(AttributeKey.stringKey("error.type")))
+          .isEqualTo("-32603");
+      assertThat(span.getAttributes().get(AttributeKey.stringKey("rpc.status_code")))
+          .isEqualTo("-32603");
+    }
+
+    @Test
+    void an_is_error_result_is_status_error_without_a_description() throws Exception {
+      SpanData span = spanOf("tools/call", "failing");
+
+      assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
+      assertThat(span.getStatus().getDescription()).isEmpty();
+      assertThat(span.getAttributes().get(AttributeKey.stringKey("error.type")))
+          .isEqualTo("_OTHER");
+    }
+
+    @Test
+    void an_unknown_tool_leaves_the_status_unset() throws Exception {
+      SpanData span = spanOf("tools/call", "nothing", "tools/call");
+
+      assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.UNSET);
+      assertThat(span.getAttributes().get(AttributeKey.stringKey("rpc.status_code")))
+          .isEqualTo("-32602");
+      assertThat(span.getAttributes().get(AttributeKey.stringKey("error.type"))).isNull();
+    }
+
+    @Test
+    void a_success_leaves_the_status_unset_and_has_no_error_type() {
+      traced()
+          .run(context -> {
+            post(mockMvc(context), CALL);
+
+            SpanData span = one(context.getBean(InMemorySpanExporter.class), TOOL_SPAN);
+            assertThat(span.getStatus().getStatusCode()).isEqualTo(StatusCode.UNSET);
+            assertThat(span.getAttributes().get(AttributeKey.stringKey("error.type"))).isNull();
           });
     }
   }

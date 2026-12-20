@@ -21,6 +21,7 @@ import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationConvention;
 import java.util.List;
 import org.jwcarman.clew.engine.ProtocolVersions;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 
 /**
@@ -61,8 +62,10 @@ public class DefaultClewRequestObservationConvention
   public static final String OPERATION_NAME = "gen_ai.operation.name";
 
   /**
-   * {@code error.type}: the JSON-RPC error code, {@value #TOOL_ERROR}, the class of an {@link
-   * Error} thrown by a request its transport cancelled, which got no response; else absent.
+   * {@code error.type}, only when the operation failed: the JSON-RPC error code when {@link
+   * ErrorCodes#isError} counts it, {@value #OTHER} for a tool result with {@code isError}, else the
+   * canonical class name of an exception that escaped. A caller error such as an unknown tool has
+   * none; its code is {@value #STATUS_CODE}.
    */
   public static final String ERROR_TYPE = "error.type";
 
@@ -102,9 +105,6 @@ public class DefaultClewRequestObservationConvention
   /** The {@code gen_ai.operation.name} of a {@code tools/call}. */
   public static final String EXECUTE_TOOL = "execute_tool";
 
-  /** The {@code error.type} of a tool result with {@code isError: true}. */
-  public static final String TOOL_ERROR = "tool_error";
-
   static final String TOOLS_CALL = "tools/call";
   static final String PROMPTS_GET = "prompts/get";
   static final String COMPLETION_COMPLETE = "completion/complete";
@@ -129,7 +129,7 @@ public class DefaultClewRequestObservationConvention
 
   private static final KeyValue OTHER_VERSION = KeyValue.of(PROTOCOL_VERSION, OTHER);
   private static final KeyValue EXECUTE = KeyValue.of(OPERATION_NAME, EXECUTE_TOOL);
-  private static final KeyValue TOOL_ERROR_TYPE = KeyValue.of(ERROR_TYPE, TOOL_ERROR);
+  private static final KeyValue OTHER_ERROR = KeyValue.of(ERROR_TYPE, OTHER);
   private static final KeyValue TCP =
       KeyValue.of(NETWORK_TRANSPORT, ClewRequestObservationContext.TCP);
   private static final KeyValue PIPE =
@@ -211,16 +211,34 @@ public class DefaultClewRequestObservationConvention
     return PROMPTS_GET.equals(method) || COMPLETION_COMPLETE.equals(method);
   }
 
+  /**
+   * The canonical name of what was thrown, as the conventions have it for an exception: {@code
+   * Outer.Inner}, not {@code Outer$Inner}. An anonymous or local class has none, so its binary name
+   * stands.
+   *
+   * @param thrown what was thrown
+   * @return its class's name
+   */
+  public static String errorTypeOf(Throwable thrown) {
+    Class<?> type = thrown.getClass();
+    String canonical = type.getCanonicalName();
+    return canonical == null ? type.getName() : canonical;
+  }
+
   private static KeyValue errorType(ClewRequestObservationContext context) {
     Integer code = context.getErrorCode();
     if (code != null) {
-      return KeyValue.of(ERROR_TYPE, code.toString());
+      // A caller error has a status code but is no failure, so it has no error.type.
+      return ErrorCodes.isError(code) ? KeyValue.of(ERROR_TYPE, code.toString()) : null;
     }
     if (context.isError()) {
-      return TOOL_ERROR_TYPE;
+      return OTHER_ERROR;
     }
-    // Only an Error in a cancelled request is recorded without a response; its class is bounded.
+    // What escaped, or the Error of a request its transport cancelled; the signal that clew
+    // itself passes to the observation says nothing the fields above have not.
     Throwable error = context.getError();
-    return error == null ? null : KeyValue.of(ERROR_TYPE, error.getClass().getName());
+    return error == null || error instanceof OperationFailed
+        ? null
+        : KeyValue.of(ERROR_TYPE, errorTypeOf(error));
   }
 }
