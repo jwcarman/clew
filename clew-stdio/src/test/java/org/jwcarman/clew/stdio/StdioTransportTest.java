@@ -16,6 +16,7 @@
 package org.jwcarman.clew.stdio;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -33,6 +34,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -61,6 +63,10 @@ class StdioTransportTest {
 
   private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
   private static final int MAX_BYTES = 4 * 1024 * 1024;
+
+  /** How long a test watches for something that must not happen. */
+  private static final Duration QUIET = Duration.ofMillis(300);
+
   private static final StdioSettings DEFAULTS =
       new StdioSettings(MAX_BYTES, Duration.ofSeconds(10));
   private static final StdioSettings SHORT_GRACE =
@@ -811,6 +817,10 @@ class StdioTransportTest {
   private final class StuckInput extends InputStream {
     private final byte[] data;
     private final CountDownLatch unblock = new CountDownLatch(1);
+
+    /** Counted down once the read is past the data and blocked. */
+    private final CountDownLatch blocked = new CountDownLatch(1);
+
     private final AtomicBoolean failOnUnblock = new AtomicBoolean();
     private int position;
 
@@ -838,6 +848,7 @@ class StdioTransportTest {
         position += count;
         return count;
       }
+      blocked.countDown();
       try {
         unblock.await();
       } catch (InterruptedException _) {
@@ -855,9 +866,12 @@ class StdioTransportTest {
     }
   }
 
-  private void settle() throws InterruptedException {
-    // Nothing signals that something did not happen; a bounded timed wait lets stray work surface.
-    assertThat(new CountDownLatch(1).await(300, TimeUnit.MILLISECONDS)).isFalse();
+  /**
+   * Asserts {@code condition} holds for a short window: nothing signals that something did not
+   * happen, so stray work gets that long to surface.
+   */
+  private static void staysTrue(Callable<Boolean> condition) {
+    await().during(QUIET).atMost(QUIET.plusSeconds(5)).until(condition);
   }
 
   @Nested
@@ -904,9 +918,7 @@ class StdioTransportTest {
 
       transport.close();
       release.countDown();
-      settle();
-
-      assertThat(out.lines()).isEmpty();
+      staysTrue(() -> out.lines().isEmpty());
       stuck.unblock.countDown();
       awaitEnd(reader);
     }
@@ -942,9 +954,7 @@ class StdioTransportTest {
       awaitQuietly(entered);
       transport.close();
       release.countDown();
-      settle();
-
-      assertThat(out.lines()).isEmpty();
+      staysTrue(() -> out.lines().isEmpty());
       stuck.unblock.countDown();
       awaitEnd(reader);
     }
@@ -956,7 +966,7 @@ class StdioTransportTest {
           new StdioTransport(
               new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, stuck, out, DEFAULTS);
       Thread reader = runInBackground(transport);
-      settle();
+      awaitQuietly(stuck.blocked);
       transport.close();
 
       stuck.unblock.countDown();
@@ -984,9 +994,7 @@ class StdioTransportTest {
 
       transport.close();
       transport.run();
-      settle();
-
-      assertThat(entered.getCount()).isEqualTo(1);
+      staysTrue(() -> entered.getCount() == 1);
     }
 
     @Test
@@ -1019,9 +1027,10 @@ class StdioTransportTest {
 
       awaitEnd(reader);
       awaitQuietly(cancelled);
-      settle();
-      assertThat(logged(Level.ERROR, "Request thread for test/block failed")).isFalse();
-      assertThat(logged(Level.DEBUG, "cancelled; no response sent")).isTrue();
+      await()
+          .atMost(Duration.ofSeconds(10))
+          .until(() -> logged(Level.DEBUG, "cancelled; no response sent"));
+      staysTrue(() -> !logged(Level.ERROR, "Request thread for test/block failed"));
     }
 
     @Test
