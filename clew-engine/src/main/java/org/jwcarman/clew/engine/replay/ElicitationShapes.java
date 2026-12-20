@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import org.jwcarman.clew.engine.handler.AnnotationText;
-import org.jwcarman.clew.engine.internal.NativeImage;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import tools.jackson.databind.ObjectMapper;
 
@@ -28,8 +27,7 @@ import tools.jackson.databind.ObjectMapper;
  * per class and cached.
  *
  * <p>Types are not visible at startup, so a type outside the flat-schema rule fails the call that
- * elicits it, every time; a failed shape is not cached. In a native image, a record with no
- * components to ask for fails too, naming the {@code @RegisterReflectionForBinding} it needs.
+ * elicits it, every time; a failed shape is not cached.
  */
 public final class ElicitationShapes {
 
@@ -58,21 +56,8 @@ public final class ElicitationShapes {
    * The shape of {@code type}.
    *
    * @throws IllegalArgumentException naming the type and component, if it cannot be elicited
-   * @throws IllegalStateException in a native image, if the record shows no components
    */
   ElicitationShape shape(Class<?> type) {
-    return shapes.computeIfAbsent(
-        type, t -> inImageChecked(t, ElicitationShape.of(t, binding, text, generator)));
-  }
-
-  /**
-   * In a native image, a record that shows no components is one the image has no reflection hints
-   * for: the handler names it only in its body. That fails naming the type and the fix.
-   */
-  private static ElicitationShape inImageChecked(Class<?> type, ElicitationShape shape) {
-    if (shape.isEmpty() && NativeImage.inImage()) {
-      throw NativeImage.missingBinding(type, null);
-    }
-    return shape;
+    return shapes.computeIfAbsent(type, t -> ElicitationShape.of(t, binding, text, generator));
   }
 }

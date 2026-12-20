@@ -24,7 +24,6 @@ import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.api.TranslatedError;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.internal.Cancellation;
-import org.jwcarman.clew.engine.internal.NativeImage;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.methodical.MethodInvocationException;
@@ -32,7 +31,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.exc.InvalidDefinitionException;
 
 /**
  * Turns a handler's failure into the JSON-RPC error the client receives: the one place a {@link
@@ -89,18 +87,13 @@ public final class HandlerFailures {
     try {
       data = error.data() == null ? null : mapper.valueToTree(error.data());
     } catch (RuntimeException e) {
-      // In a native image, data Jackson cannot describe is a type named only in a handler's body.
-      RuntimeException logged =
-          NativeImage.inImage() && e instanceof InvalidDefinitionException
-              ? NativeImage.missingBinding(error.data().getClass(), e)
-              : e;
       LOG.warn(
           "The data of protocol error {} from {} could not be serialized; the client was told only"
               + " \"{}\"",
           error.code(),
           LogSafe.clientString(handlerLabel),
           ErrorCodes.INTERNAL_ERROR_MESSAGE,
-          logged);
+          e);
       return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
     }
     return new JsonRpcException.ProtocolError(error.code(), error.message(), data);

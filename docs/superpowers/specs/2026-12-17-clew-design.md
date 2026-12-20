@@ -1050,9 +1050,9 @@ Native is a first-class target, not a follow-up.
   - binding hints for parameter and return types, resolved against the bean's class;
   - a resource hint for a `@ClewTool(inputSchema)` file.
 - Types a handler names only in its body (elicited records, step result types, error data) are
-  the application's to register, with Spring's `@RegisterReflectionForBinding`. In a native image,
-  a Jackson definition failure for one of them, or an elicited record that shows no components,
-  fails naming the type and that annotation.
+  the application's to register, with Spring's `@RegisterReflectionForBinding`. Without it, a
+  native image fails with GraalVM's own error, which names the type; clew adds no error of its
+  own (M9 plan Decision 6).
 - Schemas are generated at startup in native too (§7, amended in M9): the binding hints above are
   the reflection the generator needs, so there is no build-time schema path.
 - `ClewRuntimeHints` registers clew's own Spring-free types: every type in `clew-model` (found by

@@ -165,10 +165,16 @@ Spring Security 7.2.1 (its `SecurityHintsRegistrar`s), Micrometer Observation (a
      {}`);
    - error data types put in `ClewToolException`, `ClewProtocolException` or a `TranslatedError`.
 
-   In a native image (`System.getProperty("org.graalvm.nativeimage.imagecode") != null`), a
-   Jackson `InvalidDefinitionException` for such a type, or an elicitation shape with no
-   properties, is rethrown. The new exception names the type and says to add
-   `@RegisterReflectionForBinding(<Type>.class)`.
+   (updated 2026-12-19, James, after Tasks 2–3) clew adds no error of its own for a missing
+   hint. Task 1 built one, and Task 5 deleted it: it fired for 1 of the 8 cases the Task 2
+   baseline probed, because a record without hints fails inside GraalVM with an `Error`
+   (`UnsupportedFeatureError: Record components not available for record class <Type>`), not
+   with the Jackson exception clew could catch. GraalVM's own message already names the type, and
+   the server logs it at ERROR with the request's method; the client gets `-32603`. So clew relies
+   on that message, the README's `@RegisterReflectionForBinding` section, and the native smoke
+   tests, which prove the annotation covers elicited types, steps and error data. One case stays
+   silent: a POJO (not a record) used as error data, which Jackson 3 writes as `{}` without its
+   hints; the README (Task 10) says so.
 
    6c's `ElicitationShape` also reads `getRecordComponents`, `getDeclaredConstructors`,
    constructor-parameter annotations and `getEnumConstants`. The binding hints are expected to
@@ -413,9 +419,9 @@ None of these is native or observability work.
    They are still there after the request, and clew's keys are gone. Task 6 has
    `previous_mdc_values_are_restored`.
 4. **A native app with an elicitation type, a `TypeRef` step and error data used only in a
-   handler body.** With `@RegisterReflectionForBinding` they work. Without it, the error names the
-   type. Task 1 has `a_missing_binding_hint_names_the_type` (JVM, simulating the image property).
-   Tasks 3 and 4 cover the working path natively over HTTP and stdio.
+   handler body.** With `@RegisterReflectionForBinding` they work. Without it, GraalVM's error
+   names the type (Decision 6; clew adds none). Tasks 3 and 4 cover the working path natively over
+   HTTP and stdio, and Task 3's evidence runs showed the failing path.
 5. **The Prometheus registry with tool calls that succeed, fail with `-32602` and return
    `isError`.** All three are recorded under one meter name with identical tag keys. Task 6 has
    `every_outcome_has_the_same_tag_keys`, using `SimpleMeterRegistry` plus
@@ -453,7 +459,8 @@ None of these is native or observability work.
     `engine/handler/internal/HandlerContext.java` and `engine/handler/HandlerFailures.java`
     (error data): the native-only error of Decision 6, through a new
     `engine/internal/NativeImage.java` with `static boolean inImage()` and
-    `static IllegalStateException missingBinding(Type type, Exception cause)`;
+    `static IllegalStateException missingBinding(Type type, Exception cause)` (deleted in Task 5,
+    per Decision 6's update; `inImage()` stays for the prompt-template advice);
   - `autoconfigure/prompt/PlaceholderPromptTemplates.java`: add the native advice to `load`'s
     missing-resource message.
 - Test: `.../autoconfigure/ClewHandlerAotProcessorTest.java`, `.../aot/ClewRuntimeHintsTest.java`

@@ -288,11 +288,6 @@ final class ElicitationShape {
     this.full = SchemaValidator.compile(withUniqueSets(generator.argumentSchema(type), properties));
   }
 
-  /** Whether the shape asks for nothing: its record has no components the mapper binds. */
-  boolean isEmpty() {
-    return properties.isEmpty();
-  }
-
   /**
    * The full schema with {@code uniqueItems} on each {@code Set<String>} property: the form cannot
    * say it, but a set answer with a repeated value is wrong.
