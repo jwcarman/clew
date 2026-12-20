@@ -23,6 +23,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Type;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -615,13 +616,12 @@ class ClewEngineAutoConfigurationTest {
   /** Handlers whose titles and descriptions hold placeholders. */
   public static class Placeholders {
     @ClewTool(title = "Weather in ${clew.test.city}", description = "Looks up ${clew.test.city}")
-    public String weather(
-        @ClewParam(description = "A city such as ${clew.test.city}") String city) {
+    public String weather(@Schema(description = "A city such as ${clew.test.city}") String city) {
       return city;
     }
 
     @ClewPrompt(title = "Tour of ${clew.test.city}", description = "Plans ${clew.test.city}")
-    public String tour(@ClewParam(description = "Days in ${clew.test.city}") String days) {
+    public String tour(@Schema(description = "Days in ${clew.test.city}") String days) {
       return days;
     }
 

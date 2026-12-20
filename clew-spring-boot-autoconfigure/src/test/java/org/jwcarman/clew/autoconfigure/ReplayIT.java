@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
@@ -48,7 +49,6 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.model.server.ProtocolVersion;
@@ -175,7 +175,7 @@ class ReplayIT {
   public record Who(String name) {}
 
   /** A form field whose title comes from a property placeholder. */
-  public record Titled(@ClewParam(title = "${clew.test.form-title}") String name) {}
+  public record Titled(@Schema(title = "${clew.test.form-title}") String name) {}
 
   /** What the user is asked for next. */
   public record Day(String day) {}
@@ -397,7 +397,7 @@ class ReplayIT {
     }
 
     @Test
-    void a_clew_param_title_resolves_its_placeholder() {
+    void a_schema_title_resolves_its_placeholder() {
       JsonNode request = result(main().first("ask-titled")).get("inputRequests").get("titled");
 
       assertThat(request.at("/params/requestedSchema/properties/name/title").asString())

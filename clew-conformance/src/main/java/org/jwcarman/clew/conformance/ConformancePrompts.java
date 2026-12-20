@@ -15,8 +15,8 @@
  */
 package org.jwcarman.clew.conformance;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.model.Role;
 import org.jwcarman.clew.model.content.EmbeddedResource;
@@ -37,8 +37,8 @@ public class ConformancePrompts {
       name = "test_prompt_with_arguments",
       description = "A prompt that substitutes its two arguments")
   public String promptWithArguments(
-      @ClewParam(description = "First test argument") String arg1,
-      @ClewParam(description = "Second test argument") String arg2) {
+      @Schema(description = "First test argument") String arg1,
+      @Schema(description = "Second test argument") String arg2) {
     return "Prompt with arguments: arg1='%s', arg2='%s'".formatted(arg1, arg2);
   }
 
@@ -46,7 +46,7 @@ public class ConformancePrompts {
       name = "test_prompt_with_embedded_resource",
       description = "A prompt that embeds a resource")
   public List<PromptMessage> promptWithEmbeddedResource(
-      @ClewParam(description = "URI of the resource to embed") String resourceUri) {
+      @Schema(description = "URI of the resource to embed") String resourceUri) {
     return List.of(
         PromptMessage.of(
             Role.USER,

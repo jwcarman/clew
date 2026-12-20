@@ -31,6 +31,7 @@ import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serial;
 import java.lang.reflect.Method;
 import java.time.Clock;
@@ -259,7 +260,7 @@ class ToolHandlersTest {
     }
 
     @ClewTool(name = "greet", title = "Greeter", description = "Says hello")
-    public String greet(@ClewParam(description = "Who to greet") String name) {
+    public String greet(@Schema(description = "Who to greet") String name) {
       return "Hello, " + name;
     }
 

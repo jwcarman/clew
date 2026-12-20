@@ -25,6 +25,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.time.LocalDate;
 import java.util.AbstractList;
@@ -36,6 +37,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -46,7 +48,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewToolException;
@@ -97,9 +98,9 @@ class PromptHandlersTest {
   public static class Prompts {
     @ClewPrompt(name = "greeting", title = "Greeting", description = "Greets someone")
     public String greeting(
-        @ClewParam(description = "Who to greet") String name,
+        @Schema(description = "Who to greet") String name,
         Optional<Tone> tone,
-        @ClewParam(required = false) Integer times) {
+        @Nullable Integer times) {
       return "Hello, %s (%s, %s)".formatted(name, tone.orElse(Tone.CASUAL), times);
     }
 

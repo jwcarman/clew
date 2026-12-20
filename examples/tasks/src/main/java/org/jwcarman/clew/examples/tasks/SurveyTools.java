@@ -16,12 +16,12 @@
 
 package org.jwcarman.clew.examples.tasks;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import java.util.ArrayList;
 import java.util.List;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
@@ -43,8 +43,8 @@ public class SurveyTools {
   @ClewTask
   @ClewTool(name = "survey_trail", description = "Surveys a trail checkpoint by checkpoint")
   public SurveyReport surveyTrail(
-      @ClewParam(description = "A trail id, such as fernhollow-loop") String trailId,
-      @ClewParam(description = "How many checkpoints to walk, 1 to 10") @Positive @Max(10)
+      @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
+      @Schema(description = "How many checkpoints to walk, 1 to 10") @Positive @Max(10)
           int checkpoints,
       ClewContext ctx) {
     List<String> notes = new ArrayList<>();
@@ -61,7 +61,7 @@ public class SurveyTools {
       name = "trail_status",
       description = "Reports the condition of a trail",
       readOnly = Hint.TRUE)
-  public String trailStatus(@ClewParam(description = "A trail id") String trailId) {
+  public String trailStatus(@Schema(description = "A trail id") String trailId) {
     return "%s is open".formatted(trailId);
   }
 

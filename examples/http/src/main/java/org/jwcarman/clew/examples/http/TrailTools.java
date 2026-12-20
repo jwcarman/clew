@@ -16,9 +16,9 @@
 
 package org.jwcarman.clew.examples.http;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.Hint;
@@ -54,7 +54,7 @@ public class TrailTools {
    */
   @ClewTool(name = "plan_hike", description = "Plans a day hike: the forecast and the route")
   public String planHike(
-      @ClewParam(description = "A trail id, as listed in trails://index") String trailId,
+      @Schema(description = "A trail id, as listed in trails://index") String trailId,
       ClewContext ctx) {
     Trail trail = trail(trailId);
     String forecast = ctx.step("forecast", String.class, () -> forecast(trail));

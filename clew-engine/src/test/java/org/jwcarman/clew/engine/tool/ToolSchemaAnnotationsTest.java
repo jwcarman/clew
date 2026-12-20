@@ -47,7 +47,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.internal.SchemaViolation;
@@ -85,8 +84,7 @@ class ToolSchemaAnnotationsTest {
       @Schema(minimum = "1", maximum = "10", example = "7") int rating,
       @Schema(pattern = "[A-Z]{2}") String country,
       @Schema(allowableValues = {"metric", "imperial"}) String units,
-      @Schema(defaultValue = "metric") String preferred,
-      @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String loose) {}
+      @Schema(defaultValue = "metric") String preferred) {}
 
   record Opted(@NotNull Optional<String> maybe, @NotNull @Nullable String nullable) {}
 
@@ -111,9 +109,11 @@ class ToolSchemaAnnotationsTest {
       @ArraySchema(arraySchema = @Schema(description = "Some codes")) List<String> codes,
       @Min(5) @Schema(minimum = "1") int jakartaFirst) {}
 
-  record Flagged(
-      @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Optional<String> forced,
-      @Schema(nullable = true) String maybeNull) {}
+  record Flagged(@Schema(nullable = true) String maybeNull) {}
+
+  record Moded(@Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String loose) {}
+
+  record Mixed(Optional<String> note, int count) {}
 
   /** A bean whose constraints sit on the getters. */
   public static class Bean {
@@ -168,12 +168,6 @@ class ToolSchemaAnnotationsTest {
         @Size(max = 5) Address address,
         Address shared) {
       return "";
-    }
-
-    @ClewTool
-    public String described(
-        @ClewParam(description = "from clew") @Schema(description = "from swagger") String both) {
-      return both;
     }
 
     @ClewTool
@@ -257,10 +251,23 @@ class ToolSchemaAnnotationsTest {
     }
 
     @ClewTool
-    public String flaggedParameters(
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Optional<String> forced,
-        @Schema(nullable = true) String maybeNull,
-        @Schema(nullable = true) int primitive) {
+    public String moded(Moded value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool
+    public String mixed(Mixed value) {
+      return String.valueOf(value);
+    }
+
+    @ClewTool
+    public String requiredModeParameter(
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Optional<String> forced) {
+      return String.valueOf(forced);
+    }
+
+    @ClewTool
+    public String nullableParameter(@Schema(nullable = true) String maybeNull) {
       return maybeNull;
     }
 
@@ -285,13 +292,15 @@ class ToolSchemaAnnotationsTest {
     }
   }
 
+  private static Method method(String name) {
+    return Arrays.stream(Tools.class.getMethods())
+        .filter(m -> m.getName().equals(name))
+        .findFirst()
+        .orElseThrow();
+  }
+
   private static ToolSignature signature(String name) {
-    Method method =
-        Arrays.stream(Tools.class.getMethods())
-            .filter(m -> m.getName().equals(name))
-            .findFirst()
-            .orElseThrow();
-    return ToolSignature.of(method, Tools.class);
+    return ToolSignature.of(method(name), Tools.class);
   }
 
   private static JsonNode deref(JsonNode root, JsonNode node) {
@@ -383,15 +392,6 @@ class ToolSchemaAnnotationsTest {
       assertThat(properties.at("/units/enum").valueStream().map(JsonNode::asString))
           .containsExactly("metric", "imperial");
       assertThat(properties.at("/preferred/default").asString()).isEqualTo("metric");
-    }
-
-    @Test
-    void a_not_required_mode_leaves_the_schema_as_clew_decides() {
-      JsonNode schema = generator.inputSchema(signature("documented"));
-      JsonNode documented = deref(schema, schema.at("/properties/value"));
-
-      assertThat(documented.get("required").valueStream().map(JsonNode::asString))
-          .contains("loose");
     }
   }
 
@@ -550,31 +550,64 @@ class ToolSchemaAnnotationsTest {
   }
 
   @Nested
-  class Swagger_required_and_nullable {
-
-    private final JsonNode parameters = generator.inputSchema(signature("flaggedParameters"));
-    private final JsonNode schema = generator.inputSchema(signature("flagged"));
-    private final JsonNode component = deref(schema, schema.at("/properties/value"));
+  class The_java_type_alone_decides_what_is_optional {
 
     @Test
-    void required_mode_required_adds_to_the_required_rule() {
-      assertThat(component.get("required").valueStream().map(JsonNode::asString))
-          .contains("forced");
-      assertThat(parameters.get("required").valueStream().map(JsonNode::asString))
-          .contains("forced");
+    void a_schema_required_mode_on_a_parameter_fails_startup_naming_the_fix() {
+      Method method = method("requiredModeParameter");
+
+      assertThatThrownBy(() -> ToolSignature.of(method, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName() + ".requiredModeParameter")
+          .hasMessageContaining("parameter 'forced'")
+          .hasMessageContaining("@Schema(requiredMode = REQUIRED)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
     }
 
     @Test
-    void nullable_adds_null_to_the_type() {
-      assertThat(component.at("/properties/maybeNull/type").valueStream().map(JsonNode::asString))
-          .containsExactlyInAnyOrder("string", "null");
-      assertThat(parameters.at("/properties/maybeNull/type").valueStream().map(JsonNode::asString))
-          .containsExactlyInAnyOrder("string", "null");
+    void a_schema_nullable_on_a_parameter_fails_startup_naming_the_fix() {
+      Method method = method("nullableParameter");
+
+      assertThatThrownBy(() -> ToolSignature.of(method, Tools.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("parameter 'maybeNull'")
+          .hasMessageContaining("@Schema(nullable = true)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
     }
 
     @Test
-    void nullable_on_a_primitive_parameter_changes_nothing() {
-      assertThat(parameters.at("/properties/primitive/type").asString()).isEqualTo("integer");
+    void a_schema_nullable_on_a_record_component_fails_startup_naming_the_fix() {
+      ToolSignature flagged = signature("flagged");
+
+      assertThatThrownBy(() -> generator.inputSchema(flagged))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName() + ".flagged")
+          .hasMessageContaining("component 'maybeNull' of " + Flagged.class.getName())
+          .hasMessageContaining("@Schema(nullable = true)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+      assertThatThrownBy(() -> generator.outputSchema(flagged))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'maybeNull' of " + Flagged.class.getName());
+    }
+
+    @Test
+    void a_schema_required_mode_on_a_record_component_fails_startup_naming_the_fix() {
+      ToolSignature moded = signature("moded");
+
+      assertThatThrownBy(() -> generator.inputSchema(moded))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("component 'loose' of " + Moded.class.getName())
+          .hasMessageContaining("@Schema(requiredMode = NOT_REQUIRED)")
+          .hasMessageContaining("declare it Optional or @Nullable instead");
+    }
+
+    @Test
+    void an_optional_component_is_not_required_and_a_primitive_is() {
+      JsonNode schema = generator.inputSchema(signature("mixed"));
+      JsonNode mixed = deref(schema, schema.at("/properties/value"));
+
+      assertThat(mixed.get("required").valueStream().map(JsonNode::asString))
+          .containsExactly("count");
     }
   }
 
@@ -688,17 +721,6 @@ class ToolSchemaAnnotationsTest {
       assertThat(address.has("maxLength")).isFalse();
       assertThat(address.has("maxItems")).isFalse();
       assertThat(address.has("maxProperties")).isFalse();
-    }
-  }
-
-  @Nested
-  class Description_precedence {
-
-    @Test
-    void clew_param_description_wins_over_schema_description() {
-      JsonNode schema = generator.inputSchema(signature("described"));
-
-      assertThat(schema.at("/properties/both/description").asString()).isEqualTo("from clew");
     }
   }
 }

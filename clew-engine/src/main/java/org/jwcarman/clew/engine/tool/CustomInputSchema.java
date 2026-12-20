@@ -114,8 +114,8 @@ final class CustomInputSchema {
     }
     if (parameter.required() && !required.contains(name)) {
       throw new IllegalStateException(
-          ("%s: the argument '%s' is required (declare it Optional or @ClewParam(required = false)"
-                  + " otherwise), but the input schema's top-level \"required\" does not list it")
+          ("%s: the argument '%s' is required (declare it Optional or @Nullable otherwise), but"
+                  + " the input schema's top-level \"required\" does not list it")
               .formatted(subject, name));
     }
     JsonNode header = property.get(ToolSchemaGenerator.X_MCP_HEADER);

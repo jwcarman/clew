@@ -171,8 +171,10 @@ public class ClewEngineAutoConfiguration {
   }
 
   @Bean
-  ToolSchemaGenerator clewToolSchemaGenerator(ObjectProvider<JsonMapper> applicationMapper) {
-    return new ToolSchemaGenerator(binding(applicationMapper));
+  ToolSchemaGenerator clewToolSchemaGenerator(
+      ObjectProvider<JsonMapper> applicationMapper, Environment environment) {
+    return new ToolSchemaGenerator(
+        binding(applicationMapper), environment::resolveRequiredPlaceholders);
   }
 
   @Bean

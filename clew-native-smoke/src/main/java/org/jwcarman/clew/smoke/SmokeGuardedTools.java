@@ -16,10 +16,10 @@
 
 package org.jwcarman.clew.smoke;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.security.RolesAllowed;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.springframework.security.access.annotation.Secured;
@@ -46,14 +46,14 @@ public class SmokeGuardedTools {
   /** A bean reference in the expression: {@code @smokePolicy} is {@link SmokeApp.SmokePolicy}. */
   @PreAuthorize("hasAuthority('PERM_smoke:write') and @smokePolicy.open()")
   @ClewTool(name = "write_note", description = "Writes the note")
-  public String writeNote(@ClewParam(description = "The note's text") String text) {
+  public String writeNote(@Schema(description = "The note's text") String text) {
     return "wrote " + text;
   }
 
   /** Depends on an argument, so every caller sees it and a call as someone else is refused. */
   @PreAuthorize("#signer == authentication.name")
   @ClewTool(name = "sign", description = "Signs in your own name")
-  public String sign(@ClewParam(description = "Your subject") String signer) {
+  public String sign(@Schema(description = "Your subject") String signer) {
     return "signed by " + signer;
   }
 

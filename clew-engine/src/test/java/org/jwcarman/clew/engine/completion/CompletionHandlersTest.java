@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -45,7 +46,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResource;
@@ -150,7 +150,7 @@ class CompletionHandlersTest {
 
   public static class Completers {
     @ClewCompletion(prompt = "greeting", argument = "name")
-    public List<String> names(String name, @ClewParam(required = false) String tone) {
+    public List<String> names(String name, @Nullable String tone) {
       return CITIES.stream()
           .filter(city -> city.startsWith(name))
           .map(city -> tone == null ? city : tone + ":" + city)

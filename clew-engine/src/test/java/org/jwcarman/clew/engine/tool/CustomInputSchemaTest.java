@@ -88,6 +88,11 @@ class CustomInputSchemaTest {
     }
 
     @ClewTool
+    public String counted(int count) {
+      return String.valueOf(count);
+    }
+
+    @ClewTool
     public String ratio(@ClewParam(header = "Ratio") double ratio) {
       return String.valueOf(ratio);
     }
@@ -370,6 +375,25 @@ class CustomInputSchemaTest {
           .hasMessageStartingWith("Tool 'register'")
           .hasMessageContaining("'region'")
           .hasMessageContaining("required");
+    }
+
+    @Test
+    void a_required_primitive_error_names_optional_or_nullable() throws Exception {
+      Method method = Tools.class.getMethod("counted", int.class);
+      RegisteredTool tool =
+          RegisteredTool.of(
+              ToolSignature.of(method, Tools.class),
+              new ToolSchemaGenerator(json),
+              new Tools(),
+              json,
+              false);
+      ObjectNode supplied =
+          schema("{\"type\": \"object\", \"properties\": {\"count\": {\"type\": \"integer\"}}}");
+
+      assertThatThrownBy(() -> tool.withInputSchema(supplied))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("'count'")
+          .hasMessageContaining("declare it Optional or @Nullable");
     }
 
     @Test

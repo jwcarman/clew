@@ -22,29 +22,28 @@ import jakarta.validation.constraints.Size;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewParam;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Runs in its own surefire execution with {@code jakarta.validation-api} and {@code
- * swagger-annotations} off the class path: a form gets no keywords from those annotations, but
- * {@code @ClewParam} still gives its title and description.
+ * Runs in its own surefire execution with {@code jakarta.validation-api} off the class path: a form
+ * gets no keywords from its constraints, but {@code @Schema} still gives the title and description.
  */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
-class ElicitationWithoutAnnotationJarsTest {
+class ElicitationWithoutJakartaValidationTest {
 
   record Annotated(
-      @Size(max = 4) @Schema(title = "Ignored") String name,
-      @ClewParam(title = "Age", description = "In years") int age) {}
+      @Size(max = 4) @Schema(title = "Name") String name,
+      @Schema(title = "Age", description = "In years") int age) {}
 
   @Test
-  void a_form_without_the_annotation_jars_has_only_what_clew_param_says() {
+  void a_form_without_jakarta_validation_has_only_what_schema_says() {
     JsonMapper binding = JsonMapper.builder().build();
 
     assertThat(ElicitationShape.of(Annotated.class, binding).requestedSchema().at("/properties"))
         .isEqualTo(
             binding.readTree(
-                "{\"name\":{\"type\":\"string\"},\"age\":{\"type\":\"integer\","
-                    + "\"title\":\"Age\",\"description\":\"In years\"}}"));
+                "{\"name\":{\"type\":\"string\",\"title\":\"Name\"},"
+                    + "\"age\":{\"type\":\"integer\",\"title\":\"Age\","
+                    + "\"description\":\"In years\"}}"));
   }
 }

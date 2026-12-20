@@ -16,6 +16,7 @@
 
 package org.jwcarman.clew.conformance;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
@@ -86,7 +87,7 @@ public class ConformanceTools {
    */
   @ClewTool(name = "test_header_param", description = "Routes to a region named in a header")
   public String headerParam(
-      @ClewParam(header = "Region", description = "The region to route to") String region) {
+      @Schema(description = "The region to route to") @ClewParam(header = "Region") String region) {
     return "Routed to " + region;
   }
 

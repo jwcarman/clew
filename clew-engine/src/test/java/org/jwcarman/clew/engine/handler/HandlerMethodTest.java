@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -28,6 +29,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Future;
 import java.util.concurrent.SubmissionPublisher;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -64,14 +66,12 @@ class HandlerMethodTest {
         @ClewParam(name = "fromClewParam") @Named("ignored") String a,
         @Named("notUsed") String b,
         String fromParameterName,
-        @ClewParam(name = "", description = "blank name falls through") String d) {
+        @Schema(description = "blank name falls through") @ClewParam(name = "") String d) {
       return a + b + fromParameterName + d;
     }
 
     public String optionals(
-        @ClewParam(required = true) Optional<String> opt,
-        @ClewParam(required = false, description = "A note") String note,
-        @ClewParam(description = "") String plain) {
+        Optional<String> opt, @Nullable @Schema(description = "A note") String note, String plain) {
       return plain;
     }
 
@@ -88,8 +88,7 @@ class HandlerMethodTest {
       return city + ctx;
     }
 
-    public String annotatedContext(
-        String city, @ClewParam(required = true, description = "Ignored") ClewContext ctx) {
+    public String annotatedContext(String city, @ClewParam(name = "context") ClewContext ctx) {
       return city + ctx;
     }
 

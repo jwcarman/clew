@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.tool;
 
 import com.github.victools.jsonschema.generator.CustomDefinition;
 import com.github.victools.jsonschema.generator.FieldScope;
+import com.github.victools.jsonschema.generator.MethodScope;
 import com.github.victools.jsonschema.generator.Option;
 import com.github.victools.jsonschema.generator.OptionPreset;
 import com.github.victools.jsonschema.generator.SchemaBuilder;
@@ -25,6 +26,7 @@ import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.generator.SchemaVersion;
 import com.github.victools.jsonschema.module.jackson.JacksonOption;
 import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.Type;
 import java.math.BigInteger;
@@ -51,10 +53,12 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
+import org.jwcarman.clew.engine.internal.SchemaAnnotations;
 import org.jwcarman.clew.engine.internal.UnsupportedAnnotationException;
 import org.jwcarman.clew.model.content.ContentBlock;
 import org.jwcarman.clew.model.tool.CallToolResult;
@@ -125,6 +129,7 @@ public final class ToolSchemaGenerator {
   private static final String DEFS = "$defs";
   private static final String REF = "$ref";
   private static final String TYPE = "type";
+  private static final String TITLE = "title";
   private static final String NULL = "null";
   private static final String INTEGER = "integer";
 
@@ -217,6 +222,9 @@ public final class ToolSchemaGenerator {
 
   private final ObjectMapper mapper;
 
+  /** Resolves the placeholders in {@code @Schema} titles and descriptions. */
+  private final AnnotationText text;
+
   /** Describes what the binding mapper reads: tool arguments. */
   private final SchemaGenerator inputGenerator;
 
@@ -241,10 +249,20 @@ public final class ToolSchemaGenerator {
    * names and which members exist, and it builds the schema nodes.
    */
   public ToolSchemaGenerator(ObjectMapper binding) {
+    this(binding, AnnotationText.VERBATIM);
+  }
+
+  /**
+   * As {@link #ToolSchemaGenerator(ObjectMapper)}, resolving the placeholders in each
+   * {@code @Schema} title and description with {@code text}.
+   */
+  public ToolSchemaGenerator(ObjectMapper binding, AnnotationText text) {
     this.mapper = binding;
+    this.text = text;
     this.inputGenerator =
         generator(
             binding,
+            text,
             field ->
                 readNames
                     .computeIfAbsent(
@@ -263,6 +281,7 @@ public final class ToolSchemaGenerator {
     this.outputGenerator =
         generator(
             binding,
+            text,
             field ->
                 writtenNames
                     .computeIfAbsent(
@@ -288,6 +307,7 @@ public final class ToolSchemaGenerator {
    */
   private static SchemaGenerator generator(
       ObjectMapper binding,
+      AnnotationText text,
       Function<FieldScope, String> name,
       Predicate<FieldScope> dropped,
       RequiredFields required) {
@@ -302,6 +322,12 @@ public final class ToolSchemaGenerator {
     config.forFields().withIgnoreCheck(dropped);
     config.forFields().withRequiredCheck(required::isRequired);
     config.forFields().withNullableCheck(required::isNullable);
+    // Registered before the Swagger module so they win: victools takes the first text it is given.
+    config.forFields().withTitleResolver(field -> schemaText(field, text, TITLE, Schema::title));
+    config
+        .forFields()
+        .withDescriptionResolver(
+            field -> schemaText(field, text, "description", Schema::description));
     config
         .forTypesInGeneral()
         .withCustomDefinitionProvider(
@@ -349,6 +375,34 @@ public final class ToolSchemaGenerator {
       return new CustomDefinition(enumDefinition(type, binding));
     }
     return null;
+  }
+
+  /**
+   * A field's {@code @Schema} title or description (on the field or its getter) with its
+   * placeholders resolved, or null when it has none. A container's items are left to the Swagger
+   * module, which reads them from {@code @ArraySchema(schema)}.
+   */
+  private static String schemaText(
+      FieldScope field, AnnotationText text, String keyword, Function<Schema, String> attribute) {
+    if (field.isFakeContainerItemScope()) {
+      return null;
+    }
+    Schema annotation = SchemaAnnotations.schemaOf(field.getRawMember());
+    if (annotation == null) {
+      MethodScope getter = field.findGetter();
+      annotation = getter == null ? null : SchemaAnnotations.schemaOf(getter.getRawMember());
+    }
+    String raw = annotation == null ? "" : attribute.apply(annotation);
+    if (raw.isEmpty()) {
+      return null;
+    }
+    Class<?> owner = field.getDeclaringType().getErasedType();
+    return AnnotationText.resolve(
+        text,
+        owner.getName(),
+        "@Schema %s of %s '%s'"
+            .formatted(keyword, owner.isRecord() ? "component" : "field", field.getDeclaredName()),
+        raw);
   }
 
   private static CustomDefinition inline(ObjectNode definition) {
@@ -421,7 +475,7 @@ public final class ToolSchemaGenerator {
   public ObjectNode inputSchema(ToolSignature sig) {
     try {
       return buildInputSchema(sig);
-    } catch (RequiredFields.PrimitiveNullable | UnsupportedAnnotationException e) {
+    } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
       throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
     }
   }
@@ -439,11 +493,12 @@ public final class ToolSchemaGenerator {
       }
       ObjectNode reference = builder.createSchemaReference(schemaType(parameter.type()));
       AnnotationModules.applyTo(declared[i], reference, mapper);
+      resolveTitle(reference, sig, parameter);
       references.put(parameter, reference);
-      if (nullableParameter(declared[i])) {
+      if (Nullability.isNullable(declared[i])) {
         nullable.add(parameter);
       }
-      if (parameter.required() || AnnotationModules.requiredByAnnotation(declared[i])) {
+      if (parameter.required()) {
         required.add(parameter.name());
       }
     }
@@ -465,9 +520,18 @@ public final class ToolSchemaGenerator {
     return schema;
   }
 
-  private static boolean nullableParameter(Parameter declared) {
-    return Nullability.isNullable(declared)
-        || (!declared.getType().isPrimitive() && AnnotationModules.nullableByAnnotation(declared));
+  /** A parameter's {@code @Schema} title with its placeholders resolved, as its description is. */
+  private void resolveTitle(ObjectNode reference, ToolSignature sig, HandlerParameter parameter) {
+    JsonNode title = reference.get(TITLE);
+    if (title != null && title.isString()) {
+      reference.put(
+          TITLE,
+          AnnotationText.resolve(
+              text,
+              sig.subject(),
+              "@Schema title of parameter '%s'".formatted(parameter.name()),
+              title.asString()));
+    }
   }
 
   private ObjectNode propertyOf(
@@ -508,7 +572,7 @@ public final class ToolSchemaGenerator {
         schema.set(DEFS, defs);
       }
       return schema;
-    } catch (RequiredFields.PrimitiveNullable | UnsupportedAnnotationException e) {
+    } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
       throw new IllegalArgumentException(type.getName() + ": " + e.getMessage(), e);
     }
   }
@@ -524,7 +588,7 @@ public final class ToolSchemaGenerator {
     }
     try {
       return Optional.of(buildOutputSchema(sig));
-    } catch (RequiredFields.PrimitiveNullable | UnsupportedAnnotationException e) {
+    } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
       throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
     }
   }

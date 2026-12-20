@@ -67,7 +67,6 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
@@ -99,7 +98,7 @@ import tools.jackson.databind.node.ObjectNode;
  * a known {@code @Nullable} (see {@link Nullability}).
  *
  * <p>The form carries only the vocabulary the MCP elicitation form allows. A component's {@code
- * title} and {@code description} come from {@link ClewParam} (or a Swagger {@code @Schema}); its
+ * title} and {@code description} come from its Swagger {@code @Schema}, placeholders resolved; its
  * bounds ({@code minLength}, {@code maxLength}, {@code minimum}, {@code maximum}, and {@code
  * minItems} and {@code maxItems} of a multi-select) and {@code default} come from the same Jakarta
  * Validation and Swagger annotations that shape tool schemas, through {@link AnnotationModules}, so
@@ -283,7 +282,7 @@ final class ElicitationShape {
   }
 
   /**
-   * The shape of {@code type}, with {@code @ClewParam} titles and descriptions resolved by {@code
+   * The shape of {@code type}, with {@code @Schema} titles and descriptions resolved by {@code
    * text}, and {@code generator} giving the full schema an answer must also satisfy.
    *
    * @throws IllegalArgumentException as {@link #of(Class, ObjectMapper)}, and if a primitive
@@ -331,7 +330,10 @@ final class ElicitationShape {
         type, binding, List.copyOf(properties), generator.argumentSchema(type));
   }
 
-  /** The canonical constructor's parameter for a component, where {@code @ClewParam} sits. */
+  /**
+   * The canonical constructor's parameter for a component, where a parameter-only annotation, such
+   * as a declaration {@code @Nullable}, sits.
+   */
   private static Optional<Parameter> constructorParameter(Class<?> owner, int index) {
     Class<?>[] types =
         Arrays.stream(owner.getRecordComponents())
@@ -696,7 +698,7 @@ final class ElicitationShape {
    * @param component the component
    * @param constructorParameter the canonical constructor's parameter for the component
    * @param binding the binding mapper
-   * @param text resolves placeholders in {@code @ClewParam} titles and descriptions
+   * @param text resolves placeholders in {@code @Schema} titles and descriptions
    */
   private record Component(
       Class<?> owner,
@@ -754,9 +756,9 @@ final class ElicitationShape {
 
     /**
      * The keywords of this component besides its type: what the Jakarta Validation and Swagger
-     * annotations on it say (the mapping tool schemas use), then {@code @ClewParam}'s title and
-     * description, limited to the form's vocabulary. A default that is not a value of the field's
-     * kind is left out.
+     * annotations on it say (the mapping tool schemas use), with the placeholders in its
+     * {@code @Schema} title and description resolved, limited to the form's vocabulary. A default
+     * that is not a value of the field's kind is left out.
      */
     private ObjectNode keywords(Kind kind, List<String> values, String format) {
       ObjectNode annotated = NODES.objectNode();
@@ -764,12 +766,8 @@ final class ElicitationShape {
       for (AnnotatedElement carrier : carriers()) {
         AnnotationModules.applyTo(carrier, annotated, binding);
       }
-      constructorParameter
-          .map(parameter -> parameter.getAnnotation(ClewParam.class))
-          .ifPresent(clew -> {
-            putText(annotated, TITLE, resolved(TITLE, clew.title()));
-            putText(annotated, DESCRIPTION, resolved(DESCRIPTION, clew.description()));
-          });
+      resolveText(annotated, TITLE);
+      resolveText(annotated, DESCRIPTION);
       if (format != null) {
         annotated.put(FORMAT, format);
       }
@@ -800,18 +798,17 @@ final class ElicitationShape {
       }
     }
 
-    /** A {@code @ClewParam} text with its placeholders resolved, as tool descriptions are. */
-    private String resolved(String attribute, String raw) {
-      return AnnotationText.resolve(
-          text,
-          owner.getName(),
-          "@ClewParam %s of component '%s'".formatted(attribute, component.getName()),
-          raw);
-    }
-
-    private static void putText(ObjectNode node, String keyword, String text) {
-      if (!text.isEmpty()) {
-        node.put(keyword, text);
+    /** Resolves the placeholders in a {@code @Schema} text, as tool descriptions are. */
+    private void resolveText(ObjectNode annotated, String keyword) {
+      JsonNode raw = annotated.get(keyword);
+      if (raw != null && raw.isString()) {
+        annotated.put(
+            keyword,
+            AnnotationText.resolve(
+                text,
+                owner.getName(),
+                "@Schema %s of component '%s'".formatted(keyword, component.getName()),
+                raw.asString()));
       }
     }
 
@@ -929,7 +926,13 @@ final class ElicitationShape {
         throw new IllegalStateException(enumType.getName() + "." + constant.name(), e);
       }
       JsonNode title = annotated.get(TITLE);
-      return title != null && title.isString() ? title.stringValue() : constant.name();
+      return title != null && title.isString()
+          ? AnnotationText.resolve(
+              text,
+              enumType.getName(),
+              "@Schema title of constant '%s'".formatted(constant.name()),
+              title.stringValue())
+          : constant.name();
     }
 
     /** Checks that the mapper reads {@code written} back as {@code constant}. */

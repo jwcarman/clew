@@ -16,7 +16,7 @@
 
 package org.jwcarman.clew.smoke;
 
-import org.jwcarman.clew.api.ClewParam;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.jwcarman.clew.api.ClewTool;
 import org.springframework.stereotype.Component;
 
@@ -41,7 +41,7 @@ public final class SmokeCatalog {
   public abstract static class Catalog<T> {
 
     @ClewTool(name = "catalog", description = "Files an item and returns it")
-    public T file(@ClewParam(description = "The item to file") T item) {
+    public T file(@Schema(description = "The item to file") T item) {
       return item;
     }
   }

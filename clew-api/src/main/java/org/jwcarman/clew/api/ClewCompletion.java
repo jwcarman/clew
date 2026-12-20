@@ -53,9 +53,9 @@ import java.lang.annotation.Target;
  * Spring Boot any type with a {@code Converter} or {@code Formatter} bean. A parameter type that
  * cannot be converted fails startup. A client need not send context arguments, so every parameter
  * other than the completed argument (and a {@code ClewContext}) must be an {@code Optional} or
- * carry {@code @ClewParam(required = false)} on a reference type, or startup fails naming it; a
- * primitive fails too, since its absent value could not be told from a sent one. A value that fails
- * to convert gets invalid params naming it.
+ * carry a known {@code @Nullable} on a reference type, or startup fails naming it; a primitive
+ * fails too, since its absent value could not be told from a sent one. A value that fails to
+ * convert gets invalid params naming it.
  *
  * <p><strong>Results.</strong> The method returns a {@code List<String>} or a whole {@code
  * CompleteResult} (its {@code total}, {@code hasMore} and {@code _meta} are kept; a null {@code

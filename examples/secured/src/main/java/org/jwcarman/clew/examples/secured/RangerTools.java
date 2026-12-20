@@ -16,9 +16,9 @@
 
 package org.jwcarman.clew.examples.secured;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
@@ -44,7 +44,7 @@ public class RangerTools {
       description = "Reports a trail's condition",
       readOnly = Hint.TRUE)
   public String trailReport(
-      @ClewParam(description = "A trail id, such as fernhollow-loop") String trailId,
+      @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
       ClewContext ctx) {
     return "%s: clear and dry. Reported to %s"
         .formatted(trailId, ctx.identity().claims().get("azp"));
@@ -57,8 +57,8 @@ public class RangerTools {
   @PreAuthorize("hasAuthority('SCOPE_trails:write')")
   @ClewTool(name = "close_trail", description = "Closes a trail")
   public String closeTrail(
-      @ClewParam(description = "A trail id") String trailId,
-      @ClewParam(description = "Why the trail is closed") String reason) {
+      @Schema(description = "A trail id") String trailId,
+      @Schema(description = "Why the trail is closed") String reason) {
     return "%s is closed: %s".formatted(trailId, reason);
   }
 
@@ -76,8 +76,8 @@ public class RangerTools {
   @PreAuthorize("#signer == authentication.name")
   @ClewTool(name = "sign_logbook", description = "Signs a trail's logbook in your own name")
   public String signLogbook(
-      @ClewParam(description = "A trail id") String trailId,
-      @ClewParam(description = "Your subject (the sub of your token)") String signer) {
+      @Schema(description = "A trail id") String trailId,
+      @Schema(description = "Your subject (the sub of your token)") String signer) {
     return "%s signed the logbook at %s".formatted(signer, trailId);
   }
 
@@ -90,8 +90,7 @@ public class RangerTools {
   @ClewTask
   @PreAuthorize("hasAuthority('SCOPE_trails:write')")
   @ClewTool(name = "survey_trail", description = "Surveys a trail, as a task")
-  public String surveyTrail(
-      @ClewParam(description = "A trail id") String trailId, ClewContext ctx) {
+  public String surveyTrail(@Schema(description = "A trail id") String trailId, ClewContext ctx) {
     // azp names the client application: fine for saying which client, never for ownership.
     Object client = ctx.identity().claims().get("azp");
     return ctx.step(

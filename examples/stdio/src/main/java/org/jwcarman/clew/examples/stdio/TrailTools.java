@@ -16,9 +16,9 @@
 
 package org.jwcarman.clew.examples.stdio;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
 import org.slf4j.Logger;
@@ -39,8 +39,8 @@ public class TrailTools {
 
   /** The form {@code request_permit} shows. */
   public record PermitRequest(
-      @ClewParam(title = "Trailhead", description = "A trail id from find_trails") String trailhead,
-      @ClewParam(title = "Party size", description = "How many people are hiking") int partySize) {}
+      @Schema(title = "Trailhead", description = "A trail id from find_trails") String trailhead,
+      @Schema(title = "Party size", description = "How many people are hiking") int partySize) {}
 
   private static final List<Trail> TRAILS =
       List.of(
@@ -53,7 +53,7 @@ public class TrailTools {
       description = "Finds the trails no longer than a number of miles",
       readOnly = Hint.TRUE)
   public List<Trail> findTrails(
-      @ClewParam(description = "The longest trail to list, in miles") int maxMiles) {
+      @Schema(description = "The longest trail to list, in miles") int maxMiles) {
     LOG.info("find_trails: up to {} miles", maxMiles);
     return TRAILS.stream().filter(trail -> trail.miles() <= maxMiles).toList();
   }

@@ -16,8 +16,9 @@
 
 package org.jwcarman.clew.conformance;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
@@ -59,15 +60,15 @@ public class ConformanceTasks {
   public record Answer(String name, boolean confirm) {}
 
   @ClewTool(name = "greet", description = "Greets someone by name, synchronously")
-  public String greet(@ClewParam(description = "Who to greet") String name) {
+  public String greet(@Schema(description = "Who to greet") String name) {
     return "Hello, %s!".formatted(name);
   }
 
   @ClewTool(name = "slow_compute", description = "Works for a number of seconds, as a task")
   @ClewTask
   public String slowCompute(
-      @ClewParam(description = "How many seconds to work") int seconds,
-      @ClewParam(description = "A label to echo", required = false) String label,
+      @Schema(description = "How many seconds to work") int seconds,
+      @Nullable @Schema(description = "A label to echo") String label,
       ClewContext ctx) {
     String done =
         ctx.step(
@@ -107,7 +108,7 @@ public class ConformanceTasks {
   @ClewTool(name = "confirm_delete", description = "Asks for confirmation, then deletes a file")
   @ClewTask
   public String confirmDelete(
-      @ClewParam(description = "The file to delete") String filename, ClewContext ctx) {
+      @Schema(description = "The file to delete") String filename, ClewContext ctx) {
     String found = ctx.step("lookup", String.class, () -> filename);
     Confirm answer =
         ctx.elicit("confirm", "Delete %s?".formatted(found), Confirm.class).orElseThrow();

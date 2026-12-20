@@ -16,12 +16,14 @@
 
 package org.jwcarman.clew.autoconfigure.aot;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
 import java.util.List;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
 import org.jwcarman.clew.model.Role;
 import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
+import org.springframework.aot.hint.MemberCategory;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
@@ -40,6 +42,8 @@ import org.springframework.util.ClassUtils;
  *       present: the known {@code @Nullable} annotations and the annotation-module markers. A
  *       missing one would fail silently (Decision 8). Autoconfigure's own probes are registered by
  *       a registrar in each probing package;
+ *   <li>the public methods of Swagger's {@code @Schema}, whose deprecated {@code required} the
+ *       engine reads by name to refuse it;
  *   <li>the conventional prompt-template location {@code prompts/**} (Decision 7).
  * </ul>
  */
@@ -57,6 +61,8 @@ public final class ClewRuntimeHints implements RuntimeHintsRegistrar {
     for (String name : probedNames()) {
       hints.reflection().registerTypeIfPresent(classLoader, name);
     }
+    // The engine reads Schema's deprecated required attribute by name, to refuse it.
+    hints.reflection().registerType(Schema.class, MemberCategory.INVOKE_PUBLIC_METHODS);
     hints.resources().registerPattern(PROMPTS);
   }
 

@@ -110,14 +110,14 @@ public record CompletionSignature(CompletionRef ref, String argument, HandlerMet
       if (parameter.type().erasure().isPrimitive()) {
         throw new IllegalStateException(
             ("%s has the primitive context parameter '%s', whose absent value could not be told"
-                    + " from one the client sent; declare it Optional or @ClewParam(required ="
-                    + " false) on a reference type; clients need not send context.arguments")
+                    + " from one the client sent; declare it Optional or @Nullable (on the boxed"
+                    + " type); clients need not send context.arguments")
                 .formatted(subject, parameter.name()));
       }
       if (parameter.required()) {
         throw new IllegalStateException(
-            ("%s has the required context parameter '%s'; declare it Optional or"
-                    + " @ClewParam(required = false); clients need not send context.arguments")
+            ("%s has the required context parameter '%s'; declare it Optional or @Nullable;"
+                    + " clients need not send context.arguments")
                 .formatted(subject, parameter.name()));
       }
     }

@@ -123,6 +123,7 @@
                                 <ignoredUsedUndeclaredDependency>tools.jackson.core:*</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>jakarta.*:*</ignoredUsedUndeclaredDependency>
                                 <ignoredUsedUndeclaredDependency>org.slf4j:*</ignoredUsedUndeclaredDependency>
+                                <ignoredUsedUndeclaredDependency>io.swagger.core.v3:swagger-annotations</ignoredUsedUndeclaredDependency>
                             </ignoredUsedUndeclaredDependencies>
                             <!-- Jackson comes with the starter, and only the tests read replies
                                  with it (and catch its JacksonException). -->

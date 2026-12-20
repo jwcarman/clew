@@ -31,22 +31,23 @@ import java.lang.annotation.Target;
  * ASCII. A method carries only one clew handler annotation: a prompt method that is also annotated
  * as a tool (or any other handler) fails startup.
  *
- * <p><strong>Arguments.</strong> Each parameter is a prompt argument, named and described with
- * {@link ClewParam}; a {@link ClewContext} parameter is not. Prompt arguments arrive as strings and
- * are converted to the parameter's type: {@code String}, a primitive or its wrapper, an enum (by
- * constant name), {@code UUID}, {@code URI}, {@code BigInteger}, {@code BigDecimal}, a {@code
- * java.time} value type (ISO-8601) or an {@code Optional} of one. Under Spring Boot the conversion
- * is Spring's ({@code ApplicationConversionService}) with the application's {@code Converter},
- * {@code GenericConverter} and {@code Formatter} beans added, so an application type with a
- * converter works as it does for a {@code @PathVariable}. Spring's conversion is used as it is, so
- * it is looser than clew's own default: a {@code boolean} also accepts {@code yes}, {@code on} or
- * {@code 1}, values are trimmed, and a comma-separated value converts to a collection. A parameter
- * type that cannot be converted fails startup naming the parameter. An {@code Optional} parameter,
- * or one with {@code @ClewParam(required = false)}, is an optional argument. A missing required
- * argument, or a value that fails to convert, fails the request with invalid params naming the
- * argument. Every argument value the client sends must be a JSON string, whether the method
- * declares it or not: any other value, {@code null} included, fails the request with invalid params
- * naming the argument. String arguments the method does not declare are ignored.
+ * <p><strong>Arguments.</strong> Each parameter is a prompt argument, named by the parameter (or
+ * {@link ClewParam#name()}) and described by its Swagger {@code @Schema(description)}; a {@link
+ * ClewContext} parameter is not. Prompt arguments arrive as strings and are converted to the
+ * parameter's type: {@code String}, a primitive or its wrapper, an enum (by constant name), {@code
+ * UUID}, {@code URI}, {@code BigInteger}, {@code BigDecimal}, a {@code java.time} value type
+ * (ISO-8601) or an {@code Optional} of one. Under Spring Boot the conversion is Spring's ({@code
+ * ApplicationConversionService}) with the application's {@code Converter}, {@code GenericConverter}
+ * and {@code Formatter} beans added, so an application type with a converter works as it does for a
+ * {@code @PathVariable}. Spring's conversion is used as it is, so it is looser than clew's own
+ * default: a {@code boolean} also accepts {@code yes}, {@code on} or {@code 1}, values are trimmed,
+ * and a comma-separated value converts to a collection. A parameter type that cannot be converted
+ * fails startup naming the parameter. An {@code Optional} parameter, or a non-primitive one with a
+ * known {@code @Nullable}, is an optional argument. A missing required argument, or a value that
+ * fails to convert, fails the request with invalid params naming the argument. Every argument value
+ * the client sends must be a JSON string, whether the method declares it or not: any other value,
+ * {@code null} included, fails the request with invalid params naming the argument. String
+ * arguments the method does not declare are ignored.
  *
  * <p><strong>Results.</strong> The method returns a {@code String} (one user text message), any
  * content block such as {@code TextContent} or {@code ImageContent} (one user message), a {@code

@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure.aot;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -154,6 +155,15 @@ class ClewRuntimeHintsTest {
               assertThat(hints)
                   .as(name)
                   .matches(REFLECTION.onType(TypeReference.of(name)).negate()));
+    }
+  }
+
+  @Nested
+  class Swagger_schema {
+
+    @Test
+    void schema_attributes_are_invocable_by_name() {
+      assertThat(hints()).matches(REFLECTION.onMethodInvocation(Schema.class, "required"));
     }
   }
 

@@ -45,6 +45,11 @@
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-engine</artifactId>
         </dependency>
+        <!-- The native hints name @Schema, which the engine reads reflectively. -->
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-http</artifactId>

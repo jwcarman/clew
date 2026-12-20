@@ -33,17 +33,17 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Runs in its own surefire execution with {@code jakarta.validation-api} and {@code
- * swagger-annotations} off the class path: the annotated types still load (the JVM skips an
- * annotation it cannot find), and their schemas are exactly what plain types get.
+ * Runs in its own surefire execution with {@code jakarta.validation-api} off the class path: the
+ * annotated types still load (the JVM skips an annotation it cannot find), and their schemas get
+ * what {@code @Schema} says but no Jakarta keywords.
  */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
-class WithoutAnnotationJarsTest {
+class WithoutJakartaValidationTest {
 
   record Annotated(
       @NotBlank @Size(min = 2, max = 9) @Schema(description = "A name", example = "Ann")
           String name,
-      int age) {}
+      @Schema(description = "An age") int age) {}
 
   static class Tools {
     @ClewTool
@@ -71,27 +71,28 @@ class WithoutAnnotationJarsTest {
   }
 
   @Test
-  void the_annotation_jars_are_really_absent() {
+  void the_jakarta_validation_jar_is_really_absent() {
     assertThatThrownBy(() -> Class.forName("jakarta.validation.constraints.NotBlank"))
-        .isInstanceOf(ClassNotFoundException.class);
-    assertThatThrownBy(() -> Class.forName("io.swagger.v3.oas.annotations.media.Schema"))
         .isInstanceOf(ClassNotFoundException.class);
   }
 
   @Test
-  void without_the_annotation_jars_nothing_changes() {
+  void without_jakarta_validation_only_schema_keywords_are_written() {
     ObjectNode input = generator.inputSchema(signature());
     ObjectNode output = generator.outputSchema(signature()).orElseThrow();
     JsonNode annotated = input.at("/properties/value");
 
     assertThat(annotated.get("properties"))
-        .hasToString("{\"age\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"}}");
+        .hasToString(
+            "{\"age\":{\"type\":\"integer\",\"description\":\"An age\"},"
+                + "\"name\":{\"type\":\"string\",\"description\":\"A name\","
+                + "\"examples\":[\"Ann\"]}}");
     assertThat(annotated.get("required")).hasToString("[\"age\",\"name\"]");
-    assertThat(output.at("/properties/name")).hasToString("{\"type\":\"string\"}");
+    assertThat(output.at("/properties/name/minLength")).isEmpty();
   }
 
   @Test
-  void annotated_tool_parameters_get_no_keywords_either() {
+  void annotated_tool_parameters_get_no_jakarta_keywords_either() {
     Method method =
         Arrays.stream(Tools.class.getMethods())
             .filter(m -> m.getName().equals("direct"))
@@ -99,6 +100,7 @@ class WithoutAnnotationJarsTest {
             .orElseThrow();
     ObjectNode input = generator.inputSchema(ToolSignature.of(method, Tools.class));
 
-    assertThat(input.at("/properties/name")).hasToString("{\"type\":\"string\"}");
+    assertThat(input.at("/properties/name"))
+        .hasToString("{\"type\":\"string\",\"description\":\"A name\",\"examples\":[\"Ann\"]}");
   }
 }

@@ -22,12 +22,14 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -96,8 +98,8 @@ class ToolSchemaGeneratorTest {
 
     @ClewTool
     public String mixed(
-        @ClewParam(description = "The city to look up") String city,
-        @ClewParam(required = false) Integer days,
+        @Schema(description = "The city to look up") String city,
+        @Nullable Integer days,
         Optional<String> units) {
       return city;
     }
@@ -215,6 +217,13 @@ class ToolSchemaGeneratorTest {
     @ClewTool
     public String sharedSky(@ClewParam(header = "From") Sky from, Sky to) {
       return "";
+    }
+
+    @ClewTool
+    public String renamed(
+        @ClewParam(name = "city_name", header = "City") @Schema(description = "The city")
+            String city) {
+      return city;
     }
 
     @ClewTool
@@ -356,6 +365,22 @@ class ToolSchemaGeneratorTest {
     }
 
     @Test
+    void an_optional_argument_is_not_required() {
+      var schema = input("mixed");
+
+      assertThat(schema.get("required").valueStream().map(JsonNode::asString))
+          .doesNotContain("units");
+    }
+
+    @Test
+    void a_nullable_argument_is_not_required() {
+      var schema = input("mixed");
+
+      assertThat(schema.get("required").valueStream().map(JsonNode::asString))
+          .doesNotContain("days");
+    }
+
+    @Test
     void optional_parameter_is_described_by_its_element_type_or_null() {
       var schema = input("mixed");
 
@@ -364,7 +389,7 @@ class ToolSchemaGeneratorTest {
     }
 
     @Test
-    void descriptions_from_clew_param() {
+    void a_schema_description_on_a_tool_parameter_reaches_the_input_schema() {
       var schema = input("mixed");
 
       assertThat(schema.at("/properties/city/description").asString())
@@ -402,6 +427,17 @@ class ToolSchemaGeneratorTest {
       assertThat(schema.at("/properties/region/x-mcp-header").asString()).isEqualTo("Region");
       assertThat(schema.at("/properties/region/type").asString()).isEqualTo("string");
       assertThat(schema.at("/properties/query").has("x-mcp-header")).isFalse();
+    }
+
+    @Test
+    void clew_param_name_and_header_still_apply() {
+      var schema = input("renamed");
+
+      assertThat(schema.get("properties").propertyNames()).containsExactly("city_name");
+      assertThat(schema.at("/properties/city_name/x-mcp-header").asString()).isEqualTo("City");
+      assertThat(schema.at("/properties/city_name/description").asString()).isEqualTo("The city");
+      assertThat(schema.get("required").valueStream().map(JsonNode::asString))
+          .containsExactly("city_name");
     }
 
     @Test

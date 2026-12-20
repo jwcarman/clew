@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.jwcarman.clew.api.ClewContext;
-import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.specular.TypeRef;
@@ -53,7 +52,7 @@ public class SmokeTools {
 
   /** An elicited answer, named only in {@link #ask}'s body. */
   public record Answer(
-      Mood mood, @ClewParam(title = "Your name") String name, @Size(max = 8) String nickname) {}
+      Mood mood, @Schema(title = "Your name") String name, @Size(max = 8) String nickname) {}
 
   /**
    * A task with two steps: the first journals a {@code List<Receipt>} through a {@link TypeRef},
@@ -62,7 +61,7 @@ public class SmokeTools {
   @ClewTask
   @ClewTool(name = "tally", description = "Tallies receipts, as a task")
   public String tally(
-      @ClewParam(description = "How many receipts to tally") int count, ClewContext ctx) {
+      @Schema(description = "How many receipts to tally") int count, ClewContext ctx) {
     List<Receipt> items =
         ctx.step(
             "items",

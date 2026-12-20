@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -104,13 +105,13 @@ class CompletionSignatureTest {
     }
 
     @ClewCompletion(prompt = "greeting", argument = "name")
-    public List<String> primitiveContext(String name, @ClewParam(required = false) int count) {
+    public List<String> primitiveContext(String name, int count) {
       return List.of(name + count);
     }
 
     @ClewCompletion(prompt = "greeting", argument = "name")
     public List<String> optionalContext(
-        String name, Optional<String> tone, @ClewParam(required = false) Integer count) {
+        String name, Optional<String> tone, @Nullable Integer count) {
       return List.of(name + tone + count);
     }
 
@@ -247,8 +248,7 @@ class CompletionSignatureTest {
           .hasMessageContaining("Completers.requiredContext")
           .hasMessageContaining("parameter 'tone'")
           .hasMessageContaining(
-              "declare it Optional or @ClewParam(required = false); clients need not send"
-                  + " context.arguments");
+              "declare it Optional or @Nullable; clients need not send context.arguments");
     }
 
     @Test
@@ -260,6 +260,15 @@ class CompletionSignatureTest {
           .hasMessageContaining("Completers.primitiveContext")
           .hasMessageContaining("parameter 'count'")
           .hasMessageContaining("primitive");
+    }
+
+    @Test
+    void a_required_primitive_error_names_optional_or_nullable() {
+      Method m = method("primitiveContext");
+
+      assertThatThrownBy(() -> CompletionSignature.of(m, Completers.class, STRINGS))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("declare it Optional or @Nullable");
     }
 
     @Test

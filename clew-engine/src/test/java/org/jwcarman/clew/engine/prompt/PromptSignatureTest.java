@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.prompt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.time.LocalDate;
@@ -26,6 +27,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -69,8 +71,8 @@ class PromptSignatureTest {
 
     @ClewPrompt
     public String arguments(
-        @ClewParam(name = "lang", description = "The language") String language,
-        @ClewParam(required = false) String style,
+        @Schema(description = "The language") @ClewParam(name = "lang") String language,
+        @Nullable String style,
         Optional<Tone> tone,
         int count) {
       return language + style + tone + count;

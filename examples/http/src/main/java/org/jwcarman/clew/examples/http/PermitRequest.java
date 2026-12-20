@@ -16,17 +16,17 @@
 
 package org.jwcarman.clew.examples.http;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.LocalDate;
-import org.jwcarman.clew.api.ClewParam;
 
 /**
  * The form {@code request_permit} shows. Each component becomes a field: {@code @ClewParam} gives
  * it a title and a description, and the Jakarta annotations become its limits.
  */
 public record PermitRequest(
-    @ClewParam(title = "Trailhead", description = "Where the hike starts") String trailhead,
-    @ClewParam(title = "Party size", description = "How many people are hiking") @Min(1) @Max(12)
+    @Schema(title = "Trailhead", description = "Where the hike starts") String trailhead,
+    @Schema(title = "Party size", description = "How many people are hiking") @Min(1) @Max(12)
         int partySize,
-    @ClewParam(title = "Date", description = "The day of the hike") LocalDate date) {}
+    @Schema(title = "Date", description = "The day of the hike") LocalDate date) {}
