@@ -19,11 +19,15 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Retries an execution's fenced store write whose outcome is unknown because the store threw, while
- * the execution still holds the task.
+ * the execution still holds the task; and, in {@link #recover}, the one place the runner catches a
+ * store failure.
  *
  * <p>A write is made at most three times, pausing 50 ms, then 200 ms, between attempts. A write the
  * store refused ({@code false}) is not retried: the lease was lost. The retries end early once the
@@ -60,6 +64,23 @@ final class StoreRetry {
   }
 
   /**
+   * Makes {@code call}; if it throws, returns what {@code onFailure} makes of the failure. The task
+   * store is a plug-in, so the runner catches its failures here, and only where it acts on one:
+   * retrying, failing or stopping, or reading back an outcome the failure left unknown.
+   *
+   * @param call the store call, or the step that makes it
+   * @param onFailure what the caller does about a failure; it may rethrow
+   * @return the call's result, or the failure's
+   */
+  static <T> T recover(Supplier<T> call, Function<RuntimeException, T> onFailure) {
+    try {
+      return call.get();
+    } catch (RuntimeException e) {
+      return onFailure.apply(e);
+    }
+  }
+
+  /**
    * Makes the write, again after each failure while retries are left.
    *
    * @param execution the execution whose lease fences the write
@@ -85,15 +106,19 @@ final class StoreRetry {
   }
 
   private boolean write(TaskExecution execution, BooleanSupplier write, boolean afterStop) {
-    int attempt = 0;
-    while (true) {
-      try {
-        return write.getAsBoolean();
-      } catch (RuntimeException e) {
-        if (attempt == PAUSES.size() || !pause(execution, PAUSES.get(attempt), afterStop)) {
-          throw e;
-        }
-        attempt++;
+    for (int attempt = 0; ; attempt++) {
+      int made = attempt;
+      Optional<Boolean> applied =
+          recover(
+              () -> Optional.of(write.getAsBoolean()),
+              e -> {
+                if (made == PAUSES.size() || !pause(execution, PAUSES.get(made), afterStop)) {
+                  throw e;
+                }
+                return Optional.empty();
+              });
+      if (applied.isPresent()) {
+        return applied.get();
       }
     }
   }

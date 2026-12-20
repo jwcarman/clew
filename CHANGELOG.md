@@ -439,7 +439,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Progress reported inside a task becomes its status message, not a notification, written at
   most once per `clew.tasks.status-interval`; a report within the interval is dropped, and so is
   one made while a resumed or taken-over handler replays its journal, so the status never goes
-  back. A failed task's status message is its error's message.
+  back. A status write the store throws on reaches the handler from its progress call. A failed
+  task's status message is its error's message.
 - Takeover. The node running a task holds a lease that a heartbeat renews. The heartbeat never
   waits on one task's store call: a renewal that finds a write of the task in flight is made by
   that write before it lets go, so a task that writes all the time keeps its lease. A `tasks/get` or
