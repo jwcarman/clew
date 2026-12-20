@@ -4,8 +4,8 @@
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** a showcase MCP server that someone can download as one native binary, add to an MCP
-client as a command, and be running clew, with no JDK or Maven. It also ships as an HTTP container.
+**Goal:** a showcase MCP server that someone can try with one `docker run` line, with no JDK or
+Maven: clew as a native image, over stdio (launched by an MCP client) or over Streamable HTTP.
 
 **Architecture:** three unpublished Maven modules under `examples/everything/`:
 - `everything-core`: the handlers, transport-agnostic;
@@ -13,8 +13,8 @@ client as a command, and be running clew, with no JDK or Maven. It also ships as
 - `everything-http`: a Streamable HTTP app.
 
 Each app is a native image, because the transport is fixed when the image is built. After each
-GitHub release, a workflow builds the stdio binaries per platform and attaches them to the
-release. It also pushes a multi-arch HTTP image to ghcr.io. It never blocks the Maven release.
+GitHub release, a workflow builds both apps natively for linux/amd64 and linux/arm64 (four native
+builds) and pushes two multi-arch images to ghcr.io. It never blocks the Maven release.
 
 **Tech Stack:** Java 25, Spring Boot 4.2, clew's two starters, GraalVM Liberica NIK 25 through
 `native-maven-plugin`, GitHub Actions, Docker buildx and `actions/attest-build-provenance`.
@@ -22,7 +22,7 @@ release. It also pushes a multi-arch HTTP image to ghcr.io. It never blocks the 
 **Spec:** roadmap row 10a in `docs/superpowers/plans/2026-12-17-clew-roadmap.md` (James,
 2026-12-19), and the decisions below.
 
-**When:** after 0.1.0 ships, since the binaries attach to a release, and after 9b. 9b may rename
+**When:** after 0.1.0 ships, since the images are published per release, and after 9b. 9b may rename
 or remove API this plan names. Re-check every API name here against main before Task 1.
 
 ## Decisions for James (recommended answers; edit before execution)
@@ -31,9 +31,9 @@ or remove API this plan names. Re-check every API name here against main before 
 |---|---|---|
 | D1 | Module layout | Three modules (core, stdio, http). The transport is fixed at image build time, so two apps share one handler module. |
 | D2 | The roadmap's "tool hidden by method security" | **Leave it out.** Over stdio and in an unauthenticated container, every caller is `ClewIdentity.ANONYMOUS`, so a hidden tool is simply never seen, and there's nothing to demonstrate. The docs page points to `examples/secured`, which shows it with a real identity provider. |
-| D3 | Platforms | macOS arm64, Linux x64 and Linux arm64 (runners `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`). Windows is added only if someone asks. |
-| D4 | Container | `ghcr.io/jwcarman/clew-everything:<version>` and `:latest`, for linux/amd64 and linux/arm64, on `gcr.io/distroless/base-debian12`, as non-root user 65532, on port 8080. Provenance comes from GitHub artifact attestations; no cosign keys. |
-| D5 | macOS Gatekeeper | No Apple notarization (it needs a paid developer account). The docs give the one-line `xattr -d com.apple.quarantine` fix. Notarization can follow later. |
+| D3 | Distribution | **Containers only** (James, 2026-12-19). No downloadable binaries; they can be added later from the same `everything` acceptance leg if anyone asks. Docker covers macOS (Apple silicon and Intel), Windows and Linux. Runners: `ubuntu-24.04` and `ubuntu-24.04-arm`. |
+| D4 | Images | Two images, both native, each for linux/amd64 and linux/arm64 (James, 2026-12-19; no JVM variants): `ghcr.io/jwcarman/clew-everything` (HTTP, port 8080) and `ghcr.io/jwcarman/clew-everything-stdio` (run with `docker run -i --rm`). Tags `<version>` and `latest`. Base `gcr.io/distroless/base-debian12`, non-root user 65532. Provenance from GitHub artifact attestations; no cosign keys. |
+| D5 | JVM vs native | No JVM images. The docs show a JVM-vs-native table (startup time, memory) measured by `native-acceptance.sh`, which already builds both (James, 2026-12-19). |
 | D6 | Theme and names | A small labyrinth domain to match the brand (Ariadne's thread). The tool names are in Task 1. Rename freely; the names are the only thing a user types. |
 | D7 | Task store | In-memory. Tasks show progress, cancel and steps, but don't survive a restart. The docs say so and point to `examples/tasks` for durable stores. |
 
@@ -55,17 +55,18 @@ or remove API this plan names. Re-check every API name here against main before 
 
 ## Review Focus
 
-1. **A user downloads the macOS binary and it won't open.** Gatekeeper quarantines it. They expect
-   the docs to give the exact fix next to the download (Task 5).
-2. **A client launches the binary and then closes stdin or kills the process.** The binary must
+1. **A client config adds `-t` or leaves out `-i`.** With `-t` the terminal mangles the protocol;
+   without `-i` stdin is closed and the server exits at once. The docs snippets must be exact and
+   say why (Task 5); the stdio IT runs the image exactly as the snippet does (Task 4).
+2. **A client launches the stdio image and then closes stdin or stops it.** The server must
    exit promptly, leaving nothing behind and no task half-written: within
    `clew.stdio.shutdown-grace` on end of input, and at once on SIGTERM (Task 3's native leg).
 3. **Someone runs the container with no environment, or runs two at once.** Each starts on 8080,
    needs no key, and keeps its own in-memory tasks. A `tasks/get` for an unknown or lost id gets
    a clean error, not a 500 (Task 1).
-4. **Someone downloads the wrong architecture.** The asset names state the OS and CPU
-   (`clew-everything-<version>-macos-arm64`, and so on), and the docs table maps each to its
-   machine (Task 4 and Task 5).
+4. **Someone pulls on an Apple-silicon Mac or an arm64 server.** The multi-arch manifest must
+   serve the arm64 image, not run amd64 under emulation. Task 4 checks the manifest lists both
+   platforms.
 5. **A client sends a call that fails validation, such as a negative step count.** The client
    gets a tool error naming the constraint, not a protocol error (Task 1).
 
@@ -171,33 +172,44 @@ The handler set. Each row is one handler and shows the feature named in its last
   the Mac. Expected: PASS, with the test count equal to the JVM count.
 - [ ] **Step 3:** add a test, `exits_promptly_on_sigterm`, to the binary run: start the stdio
   binary, send SIGTERM, and require the process to exit within 2 s (Review Focus 2).
-- [ ] **Step 4:** run `./native-acceptance.sh --leg everything --host hodor`. Expected: PASS.
-- [ ] **Step 5:** commit as `build(everything): native images and an acceptance leg`.
+- [ ] **Step 4:** measure JVM against native in the `everything` leg: startup to the first
+  response (stdio: time from launch to the `server/discover` reply; HTTP: launch to the first 200)
+  and peak RSS, three runs each, median reported. Add the four numbers per app to the script's
+  summary table.
+- [ ] **Step 5:** run `./native-acceptance.sh --leg everything --host hodor`. Expected: PASS, and
+  the summary shows the JVM and native numbers.
+- [ ] **Step 6:** commit as `build(everything): native images, an acceptance leg and JVM-vs-native numbers`.
 
 ### Task 4: the release workflow
 
 **Files:**
 - Create: `.github/workflows/everything.yml`.
-- Create: `examples/everything/everything-http/Dockerfile`: distroless base, the binary copied
-  in, `USER 65532`, `EXPOSE 8080`, `ENTRYPOINT ["/clew-everything-http"]`.
+- Create: `examples/everything/everything-http/Dockerfile` and
+  `examples/everything/everything-stdio/Dockerfile`: distroless base, the binary copied in,
+  `USER 65532`, `ENTRYPOINT ["/<binary>"]`; the HTTP one also `EXPOSE 8080`.
 
 **Interfaces:**
-- Release assets, named `clew-everything-<version>-<os>-<arch>`, where `os` is `macos` or
-  `linux` and `arch` is `arm64` or `x64`. Each has a `.sha256` file beside it.
-- The image is `ghcr.io/jwcarman/clew-everything:<version>` and `:latest`.
+- Images `ghcr.io/jwcarman/clew-everything` and `ghcr.io/jwcarman/clew-everything-stdio`, tags
+  `<version>` and `latest`, platforms linux/amd64 and linux/arm64.
 
 - [ ] **Step 1:** write the workflow:
   - triggers: `release: published`, and `workflow_dispatch` with a `dry-run` boolean input that
-    builds everything and publishes nothing;
-  - a matrix job per D3 runner builds the stdio binary with
-    `./native-acceptance.sh --no-mise --leg everything`, so the binary is tested before it ships;
-  - it uploads with `gh release upload` and attests with `actions/attest-build-provenance`;
-  - two Linux jobs build the HTTP binary per architecture and push per-arch images;
-  - a final job joins them with `docker buildx imagetools create` and attests the image.
-- [ ] **Step 2:** run `actionlint`. Expected: clean.
-- [ ] **Step 3:** dispatch with `dry-run=true` on the branch. Expected: every job green, and
-  nothing uploaded or pushed.
-- [ ] **Step 4:** commit as `ci(everything): release binaries and container`.
+    builds and tests everything and pushes nothing;
+  - a matrix job per D3 runner builds both apps with
+    `./native-acceptance.sh --no-mise --leg everything`, so each binary is tested before it ships,
+    then builds and pushes the two per-arch images;
+  - a final job joins each image's two architectures with `docker buildx imagetools create` and
+    attests both with `actions/attest-build-provenance`;
+  - permissions: `contents: read`, `packages: write`, `id-token: write`, `attestations: write`,
+    on the jobs that need them only.
+- [ ] **Step 2:** add a smoke step after the join: `docker run -i --rm` the stdio image, exactly as
+  the docs snippet does, piping one `server/discover` request; and `docker run -d -p` the HTTP
+  image and send one request. Check `docker buildx imagetools inspect` lists both platforms
+  (Review Focus 1 and 4).
+- [ ] **Step 3:** run `actionlint`. Expected: clean.
+- [ ] **Step 4:** dispatch with `dry-run=true` on the branch. Expected: every job green, and
+  nothing pushed.
+- [ ] **Step 5:** commit as `ci(everything): release container images`.
 
 ### Task 5: "Try clew in a minute" docs
 
@@ -208,19 +220,18 @@ The handler set. Each row is one handler and shows the feature named in its last
   gets one line.
 
 - [ ] **Step 1:** write `docs/try-clew.md`:
-  - a download table mapping each asset to its machine (Review Focus 4);
-  - `chmod +x`, plus the macOS `xattr -d com.apple.quarantine <file>` line (Review Focus 1);
-  - client config snippets for Claude Desktop (`claude_desktop_config.json`), Claude Code
-    (`claude mcp add`) and VS Code (`.vscode/mcp.json`);
-  - the container: `docker run -p 8080:8080 ghcr.io/jwcarman/clew-everything`, plus the MCP
-    Inspector URL;
+  - stdio client config snippets that run `docker run -i --rm ghcr.io/jwcarman/clew-everything-stdio`,
+    for Claude Desktop (`claude_desktop_config.json`), Claude Code (`claude mcp add`) and VS Code
+    (`.vscode/mcp.json`), with one line on why `-i` and never `-t` (Review Focus 1);
+  - HTTP: `docker run -p 8080:8080 ghcr.io/jwcarman/clew-everything`, plus the MCP Inspector URL;
+  - the JVM-vs-native table from Task 3's numbers, with the machine they were measured on;
   - "what to try", one line per handler from Task 1's table;
   - "how much code is this?", the handler line count with a link to `everything-core`;
   - D7's note that tasks don't survive a restart.
 - [ ] **Step 2:** run `mkdocs build --strict`, using mkdocs-material at `docs.yml`'s version.
   Expected: clean.
-- [ ] **Step 3:** follow the page by hand on the Mac with the dry-run binary, using Claude
-  Desktop or Claude Code. Every "what to try" line must work.
+- [ ] **Step 3:** follow the page by hand on the Mac with the dry-run images (loaded locally),
+  using Claude Desktop or Claude Code. Every "what to try" line must work.
 - [ ] **Step 4:** commit as `docs: try clew in a minute`.
 
 ### Gate
