@@ -20,11 +20,12 @@ import org.jwcarman.clew.engine.task.TaskStore;
 import tools.jackson.databind.node.ArrayNode;
 
 /**
- * A node's task store whose lease renewals wait at the node's {@value Probe#RENEWAL} gate before
- * they reach the store, as a heartbeat stalled by a long pause or a slow store would. Its
- * executions go on writing meanwhile, so once another node takes a task over they are zombie
- * writers; each journal write the store refuses is counted in {@link Probe} as a run of {@value
- * Probe#REFUSED_JOURNAL}. Everything else goes to the store as it is.
+ * A node's task store whose journal writes wait at the node's {@value Probe#JOURNAL} gate before
+ * they reach the store, as a write stalled by a long pause or a slow network would. The write holds
+ * its execution's lock meanwhile, so the node's renewals wait behind it and its lease lapses; once
+ * another node takes the task over, the stalled write is a zombie's. Each journal write the store
+ * refuses is counted in {@link Probe} as a run of {@value Probe#REFUSED_JOURNAL}. Everything else
+ * goes to the store as it is.
  */
 final class StallingTaskStore extends ForwardingTaskStore {
 
@@ -36,13 +37,8 @@ final class StallingTaskStore extends ForwardingTaskStore {
   }
 
   @Override
-  public boolean renewLease(String taskId, Lease held, Lease next) {
-    Probe.stallRenewal(node);
-    return super.renewLease(taskId, held, next);
-  }
-
-  @Override
   public boolean recordJournal(String taskId, Lease held, ArrayNode journal) {
+    Probe.stallJournal(node);
     boolean recorded = super.recordJournal(taskId, held, journal);
     if (!recorded) {
       Probe.ran(node, Probe.REFUSED_JOURNAL);

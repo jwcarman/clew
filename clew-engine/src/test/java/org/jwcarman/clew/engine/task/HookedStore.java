@@ -54,6 +54,7 @@ final class HookedStore extends ForwardingTaskStore {
       new AtomicReference<>(taskId -> {});
   private final AtomicReference<Runnable> afterRenewal = new AtomicReference<>(() -> {});
   private final AtomicInteger statusWrites = new AtomicInteger();
+  private final AtomicInteger readFailures = new AtomicInteger();
   private final List<Lease> claimLeases = new CopyOnWriteArrayList<>();
   private final List<Lease> settleLeases = new CopyOnWriteArrayList<>();
   private final List<Write> calls = new CopyOnWriteArrayList<>();
@@ -117,6 +118,11 @@ final class HookedStore extends ForwardingTaskStore {
     lostReplies.get(write).set(times);
   }
 
+  /** Makes the next {@code times} reads throw, as a store whose connection dropped would. */
+  void failNextReads(int times) {
+    readFailures.set(times);
+  }
+
   /** Makes every later call of {@code write} throw before it reaches the store. */
   void failAlways(Write write) {
     failNext(write, Integer.MAX_VALUE);
@@ -147,6 +153,14 @@ final class HookedStore extends ForwardingTaskStore {
   public TaskRecord create(TaskRecord initial) {
     beforeCreate.get().accept(initial.taskId());
     return super.create(initial);
+  }
+
+  @Override
+  public Optional<TaskRecord> get(String taskId) {
+    if (readFailures.getAndUpdate(n -> n > 0 ? n - 1 : 0) > 0) {
+      throw new IllegalStateException(STORE_DOWN);
+    }
+    return super.get(taskId);
   }
 
   @Override

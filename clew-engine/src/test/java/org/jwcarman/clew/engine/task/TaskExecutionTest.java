@@ -21,7 +21,10 @@ import static org.jwcarman.clew.engine.task.TaskFixtures.T0;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ThreadFactory;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -35,9 +38,6 @@ class TaskExecutionTest {
   private static final Lease OWN = new Lease("node-a", T0.plus(Duration.ofSeconds(30)), "token");
   private static final Lease RENEWED =
       new Lease("node-a", T0.plus(Duration.ofSeconds(40)), "token");
-  private static final Lease LAST = new Lease("node-a", T0.plus(Duration.ofSeconds(60)), "token");
-  private static final Lease LATER = new Lease("node-a", T0.plus(Duration.ofSeconds(50)), "token");
-  private static final Lease OTHER = new Lease("node-b", T0.plus(Duration.ofSeconds(30)), "token");
 
   private final TrackedThreads threads = new TrackedThreads();
 
@@ -77,84 +77,61 @@ class TaskExecutionTest {
   class Holding_a_lease {
 
     @Test
-    void holds_its_own_lease_only() {
+    void a_write_is_made_under_its_own_lease() {
       TaskExecution execution = execution();
+      List<Lease> seen = new ArrayList<>();
 
-      assertThat(execution.leases()).containsExactly(OWN);
+      assertThat(execution.fenced(seen::add)).isTrue();
+      assertThat(seen).containsExactly(OWN);
       assertThat(execution.lease()).isEqualTo(OWN);
     }
 
     @Test
-    void accepts_the_lease_being_renewed_after_its_own() {
+    void a_renewal_the_store_holds_replaces_the_lease() {
       TaskExecution execution = execution();
 
-      execution.renewing(RENEWED, T0);
+      assertThat(execution.renew(held -> RENEWED)).isTrue();
 
-      assertThat(execution.leases()).containsExactly(OWN, RENEWED);
-      assertThat(execution.leases()).doesNotContain(OTHER);
-    }
-
-    @Test
-    void holds_only_the_renewed_lease_once_the_renewal_is_done() {
-      TaskExecution execution = execution();
-      execution.renewing(RENEWED, T0);
-
-      execution.renewed(RENEWED);
-
-      assertThat(execution.leases()).containsExactly(RENEWED);
       assertThat(execution.lease()).isEqualTo(RENEWED);
+      List<Lease> seen = new ArrayList<>();
+      execution.fenced(seen::add);
+      assertThat(seen).containsExactly(RENEWED);
     }
 
     @Test
-    void keeps_accepting_an_unconfirmed_renewal_alongside_a_later_one() {
+    void a_renewal_is_made_from_the_lease_held() {
       TaskExecution execution = execution();
-      execution.renewing(RENEWED, T0);
+      List<Lease> held = new ArrayList<>();
 
-      execution.renewing(LATER, T0);
+      execution.renew(lease -> {
+        held.add(lease);
+        return RENEWED;
+      });
 
-      assertThat(execution.leases()).containsExactly(OWN, LATER, RENEWED);
+      assertThat(held).containsExactly(OWN);
     }
 
     @Test
-    void drops_an_unconfirmed_renewal_that_has_expired_when_a_later_one_is_added() {
+    void a_renewal_that_finds_no_lease_of_its_own_keeps_the_lease_and_reports_the_loss() {
       TaskExecution execution = execution();
-      execution.renewing(RENEWED, T0);
-      execution.renewing(LATER, T0);
 
-      execution.renewing(LAST, RENEWED.expiresAt());
+      assertThat(execution.renew(held -> null)).isFalse();
 
-      assertThat(execution.leases()).containsExactly(OWN, LAST, LATER);
-      assertThat(execution.pendingLeases()).isEqualTo(2);
+      assertThat(execution.lease()).isEqualTo(OWN);
     }
 
     @Test
-    void keeps_the_newest_unconfirmed_renewal_even_once_it_has_expired() {
+    void a_renewal_that_throws_keeps_the_lease() {
       TaskExecution execution = execution();
-      execution.renewing(RENEWED, T0);
+      UnaryOperator<Lease> failing =
+          held -> {
+            throw new IllegalStateException("store down");
+          };
 
-      execution.renewing(LAST, LAST.expiresAt());
+      assertThatThrownBy(() -> execution.renew(failing)).isInstanceOf(IllegalStateException.class);
 
-      assertThat(execution.leases()).containsExactly(OWN, LAST, RENEWED);
-    }
-
-    @Test
-    void never_drops_its_own_lease_however_late() {
-      TaskExecution execution = execution();
-
-      execution.renewing(LAST, LAST.expiresAt());
-
-      assertThat(execution.leases()).containsExactly(OWN, LAST);
-    }
-
-    @Test
-    void drops_every_unconfirmed_renewal_once_a_later_one_is_confirmed() {
-      TaskExecution execution = execution();
-      execution.renewing(RENEWED, T0);
-      execution.renewing(LATER, T0);
-
-      execution.renewed(LATER);
-
-      assertThat(execution.leases()).containsExactly(LATER);
+      assertThat(execution.lease()).isEqualTo(OWN);
+      assertThat(execution.fenced(held -> true)).isTrue();
     }
   }
 

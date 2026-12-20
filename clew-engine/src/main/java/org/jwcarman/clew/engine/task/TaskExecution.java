@@ -17,12 +17,13 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
 
@@ -32,23 +33,19 @@ import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
  * last word.
  *
  * <p>The lease fences the execution's writes: a write applies only while the stored lease is this
- * execution's own. While the heartbeat renews it, the renewed lease is accepted as well, and a
- * write refused under the leases it read reads them again, so a write racing the renewal is not
- * refused. A renewal whose outcome is unknown, because the store threw, may have applied: its lease
- * stays accepted, alongside any later one, until a renewal is confirmed or it has expired and a
- * newer one has been minted. Every lease accepted is one this execution made.
+ * execution's own. The execution holds exactly one lease, and a lock serializes its renewal against
+ * the execution's fenced writes, so a write is never made under a lease a renewal is replacing.
  */
 final class TaskExecution {
 
   private final String taskId;
   private final Instant deadline;
   private final Thread thread;
-  private final AtomicReference<Lease> lease;
   private final TakeoverPolicy onTakeover;
-  private final AtomicReference<List<Lease>> pending = new AtomicReference<>(List.of());
+  private final ReentrantLock lock = new ReentrantLock();
   private final AtomicReference<Instant> lastStatus = new AtomicReference<>();
-  private final AtomicReference<Instant> lastStatusFailureLogged = new AtomicReference<>();
   private final AtomicReference<Outcome> stopReason = new AtomicReference<>();
+  private volatile Lease lease;
   private volatile boolean stopped;
 
   /**
@@ -73,7 +70,7 @@ final class TaskExecution {
       Thread.UncaughtExceptionHandler uncaught) {
     this.taskId = Objects.requireNonNull(taskId, "taskId");
     this.deadline = Objects.requireNonNull(deadline, "deadline");
-    this.lease = new AtomicReference<>(Objects.requireNonNull(lease, "lease"));
+    this.lease = Objects.requireNonNull(lease, "lease");
     this.onTakeover = Objects.requireNonNull(onTakeover, "onTakeover");
     Thread made = threads.newThread(() -> body.accept(this));
     if (made == null) {
@@ -96,9 +93,9 @@ final class TaskExecution {
     thread.start();
   }
 
-  /** The lease the execution runs under, not counting one it is being renewed to. */
+  /** The lease the execution runs under. */
   Lease lease() {
-    return lease.get();
+    return lease;
   }
 
   /** Whether the task's ttl has run out at {@code now}. */
@@ -107,100 +104,57 @@ final class TaskExecution {
   }
 
   /**
-   * The leases this execution's writes may be fenced by: its own, then each one a renewal not yet
-   * confirmed may have stored, newest first. A write is tried under each in turn.
+   * Makes a write fenced by the lease, holding the lock, so no renewal replaces the lease while the
+   * write is made.
+   *
+   * @param write the store write, given the lease; whether it applied
+   * @return whether the write applied
    */
-  List<Lease> leases() {
-    // The order is load-bearing: renewed() writes lease before it clears pending, so reading
-    // pending first means a reader that finds it cleared reads the new lease after it. Reading
-    // lease first could see the old lease, then a cleared pending, and refuse a valid write.
-    List<Lease> unconfirmed = pending.get();
-    Lease current = lease.get();
-    List<Lease> all = new ArrayList<>(unconfirmed.size() + 1);
-    all.add(current);
-    for (Lease next : unconfirmed.reversed()) {
-      if (!all.contains(next)) {
-        all.add(next);
-      }
+  boolean fenced(Predicate<Lease> write) {
+    lock.lock();
+    try {
+      return write.test(lease);
+    } finally {
+      lock.unlock();
     }
-    return List.copyOf(all);
   }
 
   /**
-   * Accepts {@code next} as well, from just before the store is asked to renew to it until a
-   * renewal is confirmed.
+   * Renews the lease, holding the lock, so no fenced write is made while the lease is replaced.
    *
-   * <p>Unconfirmed leases that have expired at {@code now} are dropped, except the newest: a lease
-   * that has expired may be taken over by any node, so writing under it again could only fail or be
-   * lost, and the worst a dropped one causes is a conservative stop. So while renewals keep
-   * failing, at most one lease per heartbeat within a lease duration is kept, plus the newest.
+   * @param renewal the store call, given the lease held; the lease the store now holds for this
+   *     execution, or null if it holds none of this execution's; what it throws leaves the lease as
+   *     it was
+   * @return whether the execution still holds the task
    */
-  void renewing(Lease next, Instant now) {
-    Objects.requireNonNull(next, "next");
-    Objects.requireNonNull(now, "now");
-    pending.updateAndGet(leases -> {
-      List<Lease> kept = new ArrayList<>(leases.size() + 1);
-      int newest = leases.size() - 1;
-      for (int i = 0; i < leases.size(); i++) {
-        Lease unconfirmed = leases.get(i);
-        if (i == newest || unconfirmed.expiresAt().isAfter(now)) {
-          kept.add(unconfirmed);
-        }
+  boolean renew(UnaryOperator<Lease> renewal) {
+    lock.lock();
+    try {
+      Lease stored = renewal.apply(lease);
+      if (stored == null) {
+        return false;
       }
-      kept.add(next);
-      return List.copyOf(kept);
-    });
-  }
-
-  /** How many renewals are unconfirmed. */
-  int pendingLeases() {
-    return pending.get().size();
-  }
-
-  /** The store renewed the lease to {@code next}: no earlier renewal can be stored any more. */
-  void renewed(Lease next) {
-    lease.set(next);
-    pending.set(List.of());
+      lease = stored;
+      return true;
+    } finally {
+      lock.unlock();
+    }
   }
 
   /**
    * Whether a status reported at {@code now} is due: the first is, and after it one at least {@code
-   * interval} after the last one written.
+   * interval} after the last one attempted.
    */
   boolean statusDue(Instant now, Duration interval) {
     Instant last = lastStatus.get();
     return last == null || !now.isBefore(last.plus(interval));
   }
 
-  /** How a failed status write is logged. */
-  enum StatusFailure {
-    /** The first failure since a status was last written: logged in full. */
-    FIRST,
-    /** A failure at least the quiet period after the last one logged: logged briefly. */
-    REPEAT,
-    /** A failure within the quiet period of the last one logged: not logged. */
-    QUIET
-  }
-
   /**
-   * A status write failed at {@code now}: how to log it, so that an outage logs its first failure
-   * and then at most one per {@code quiet}.
+   * A status reported at {@code now} was attempted, whether it was written or failed; the next is
+   * due an interval after it.
    */
-  StatusFailure statusFailed(Instant now, Duration quiet) {
-    while (true) {
-      Instant last = lastStatusFailureLogged.get();
-      if (last != null && now.isBefore(last.plus(quiet))) {
-        return StatusFailure.QUIET;
-      }
-      if (lastStatusFailureLogged.compareAndSet(last, now)) {
-        return last == null ? StatusFailure.FIRST : StatusFailure.REPEAT;
-      }
-    }
-  }
-
-  /** A status reported at {@code now} was written; the next failure is a first one again. */
-  void statusWritten(Instant now) {
-    lastStatusFailureLogged.set(null);
+  void statusAttempted(Instant now) {
     lastStatus.accumulateAndGet(
         now, (last, next) -> last == null || next.isAfter(last) ? next : last);
   }

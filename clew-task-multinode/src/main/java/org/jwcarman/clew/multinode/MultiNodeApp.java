@@ -65,20 +65,20 @@ public class MultiNodeApp {
   public static final String NODE_ID = "clew.tasks.node-id";
 
   /**
-   * The property that puts this node's task store behind a {@link StallingTaskStore}, so its lease
-   * renewals wait at its {@value Probe#RENEWAL} gate.
+   * The property that puts this node's task store behind a {@link StallingTaskStore}, so its
+   * journal writes wait at its {@value Probe#JOURNAL} gate.
    */
-  public static final String STALLED_RENEWALS = "multinode.stalled-renewals";
+  public static final String STALLED_JOURNAL = "multinode.stalled-journal";
 
   /** Static, so the post-processor is in place before the task store is created. */
   @Bean
-  @ConditionalOnProperty(STALLED_RENEWALS)
-  static BeanPostProcessor stalledRenewals(Environment environment) {
-    return new StallRenewals(environment.getRequiredProperty(NODE_ID));
+  @ConditionalOnProperty(STALLED_JOURNAL)
+  static BeanPostProcessor stalledJournal(Environment environment) {
+    return new StallJournal(environment.getRequiredProperty(NODE_ID));
   }
 
   /** Puts the task store behind a {@link StallingTaskStore}. */
-  private record StallRenewals(String node) implements BeanPostProcessor {
+  private record StallJournal(String node) implements BeanPostProcessor {
 
     @Override
     public Object postProcessAfterInitialization(Object bean, String beanName) {

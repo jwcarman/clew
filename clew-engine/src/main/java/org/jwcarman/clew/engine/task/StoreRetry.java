@@ -17,8 +17,6 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
@@ -30,7 +28,7 @@ import java.util.function.BooleanSupplier;
  * <p>A write is made at most three times, pausing 50 ms, then 200 ms, between attempts. A write the
  * store refused ({@code false}) is not retried: the lease was lost. The retries end early once the
  * execution is stopped (unless the write is the closing runner's own release), once the pause
- * before the next attempt would outlast every lease it may hold, or once its thread is interrupted
+ * before the next attempt would outlast the lease it holds, or once its thread is interrupted
  * during a pause; the last failure then escapes.
  */
 final class StoreRetry {
@@ -64,7 +62,7 @@ final class StoreRetry {
   /**
    * Makes the write, again after each failure while retries are left.
    *
-   * @param execution the execution whose leases fence the write
+   * @param execution the execution whose lease fences the write
    * @param write the fenced write; whether it applied
    * @return whether the write applied
    * @throws RuntimeException the last failure, if no attempt returned
@@ -75,9 +73,9 @@ final class StoreRetry {
 
   /**
    * Makes a write for an execution the closing runner has stopped, such as releasing its lease,
-   * again after each failure while retries are left and the leases last.
+   * again after each failure while retries are left and the lease lasts.
    *
-   * @param execution the stopped execution whose leases fence the write
+   * @param execution the stopped execution whose lease fences the write
    * @param write the fenced write; whether it applied
    * @return whether the write applied
    * @throws RuntimeException the last failure, if no attempt returned
@@ -103,7 +101,7 @@ final class StoreRetry {
   /** Pauses before another attempt; whether one should be made. */
   private boolean pause(TaskExecution execution, Duration pause, boolean afterStop) {
     boolean ended = !afterStop && execution.stopped();
-    if (ended || !clock.instant().plus(pause).isBefore(leaseEnd(execution))) {
+    if (ended || !clock.instant().plus(pause).isBefore(execution.lease().expiresAt())) {
       return false;
     }
     try {
@@ -113,13 +111,5 @@ final class StoreRetry {
       return false;
     }
     return afterStop || !execution.stopped();
-  }
-
-  /** When the latest lease the execution may hold ends. */
-  private static Instant leaseEnd(TaskExecution execution) {
-    return execution.leases().stream()
-        .map(Lease::expiresAt)
-        .max(Comparator.naturalOrder())
-        .orElseThrow();
   }
 }

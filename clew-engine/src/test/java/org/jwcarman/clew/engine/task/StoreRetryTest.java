@@ -135,16 +135,14 @@ class StoreRetryTest {
   }
 
   @Test
-  void the_newest_lease_bounds_the_retries() {
+  void the_lease_bounds_the_retries() {
     StoreRetry retry = new StoreRetry(clock, sleeps::add);
-    // The own lease has 100 ms left, but a renewal the store may have applied has longer.
+    // The lease has 100 ms left: room for the first pause, not the second.
     clock.advance(Duration.ofSeconds(30).minus(Duration.ofMillis(100)));
-    execution.renewing(
-        new Lease("node-a", T0.plus(Duration.ofSeconds(40)), "token"), clock.instant());
 
     assertThatThrownBy(() -> retry.write(execution, this::failing))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage("store down 3");
-    assertThat(sleeps).hasSize(2);
+        .hasMessage("store down 2");
+    assertThat(sleeps).containsExactly(Duration.ofMillis(50));
   }
 }
