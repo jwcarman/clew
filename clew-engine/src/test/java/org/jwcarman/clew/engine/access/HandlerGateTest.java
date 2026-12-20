@@ -238,7 +238,8 @@ class HandlerGateTest {
     void with_gate_keeps_everything_else_on_a_tool() {
       ToolSignature signature = ToolSignature.of(method("slow"), Handlers.class);
       RegisteredTool tool =
-          RegisteredTool.of(signature, new ToolSchemaGenerator(mapper), new Handlers(), mapper)
+          RegisteredTool.of(
+                  signature, new ToolSchemaGenerator(mapper), new Handlers(), mapper, false)
               .withTask(method("slow").getAnnotation(ClewTask.class));
 
       RegisteredTool gated = tool.withGate(gate);
@@ -255,7 +256,8 @@ class HandlerGateTest {
     void with_gate_keeps_everything_else_on_a_tool_without_task_or_output() {
       ToolSignature signature = ToolSignature.of(method("ping"), Handlers.class);
       RegisteredTool tool =
-          RegisteredTool.of(signature, new ToolSchemaGenerator(mapper), new Handlers(), mapper);
+          RegisteredTool.of(
+              signature, new ToolSchemaGenerator(mapper), new Handlers(), mapper, false);
 
       RegisteredTool gated = tool.withGate(gate);
 

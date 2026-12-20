@@ -144,50 +144,14 @@ public final class ToolHandlers {
    * @param validateInput whether each call's arguments are checked against the tool's advertised
    *     input schema before they are bound
    */
-  public record Options(Tasks tasks, boolean validateInput) {
-
-    /** Runs task tools with {@code tasks} (null for none) and validates input. */
-    public static Options of(Tasks tasks) {
-      return new Options(tasks, true);
-    }
-  }
+  public record Options(Tasks tasks, boolean validateInput) {}
 
   /**
    * Creates handlers over the registry that translate tool exceptions with {@code translators} and
    * send a protocol error through {@code failures}. {@code mapper} writes the user's values with
    * the binding mapper; {@code wire}, clew's own mapper, writes the results around them. {@code
-   * replay} gives each request the round its steps and elicits run in.
-   */
-  public ToolHandlers(
-      ToolRegistry tools,
-      ToolResultMapper mapper,
-      ExceptionTranslators translators,
-      HandlerFailures failures,
-      ObjectMapper wire,
-      Replay replay) {
-    this(tools, mapper, translators, failures, wire, replay, Options.of(null));
-  }
-
-  /**
-   * Creates handlers, as {@link #ToolHandlers(ToolRegistry, ToolResultMapper, ExceptionTranslators,
-   * HandlerFailures, ObjectMapper, Replay)} does, that run task tools as tasks.
-   *
-   * @param tasks what runs task tools as tasks; null when no tool is a task tool
-   */
-  public ToolHandlers(
-      ToolRegistry tools,
-      ToolResultMapper mapper,
-      ExceptionTranslators translators,
-      HandlerFailures failures,
-      ObjectMapper wire,
-      Replay replay,
-      Tasks tasks) {
-    this(tools, mapper, translators, failures, wire, replay, Options.of(tasks));
-  }
-
-  /**
-   * Creates handlers, as {@link #ToolHandlers(ToolRegistry, ToolResultMapper, ExceptionTranslators,
-   * HandlerFailures, ObjectMapper, Replay)} does, that run as {@code options} says.
+   * replay} gives each request the round its steps and elicits run in; {@code options} says how the
+   * handlers run.
    */
   public ToolHandlers(
       ToolRegistry tools,

@@ -45,6 +45,7 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.model.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -183,7 +184,8 @@ class StdioTransportTest {
   }
 
   private StdioTransport transport(StdioSettings settings) {
-    return new StdioTransport(new ClewEngine(registry), WIRE, in, out, settings);
+    return new StdioTransport(
+        new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, in, out, settings);
   }
 
   private StdioTransport transport() {
@@ -473,7 +475,11 @@ class StdioTransportTest {
       in.line("not json").end();
 
       new StdioTransport(
-              new ClewEngine(registry, serverInfo), WIRE, in, out, StdioSettings.DEFAULTS)
+              new ClewEngine(registry, serverInfo, ClewObservations.NOOP),
+              WIRE,
+              in,
+              out,
+              StdioSettings.DEFAULTS)
           .run();
 
       assertThat(
@@ -549,7 +555,11 @@ class StdioTransportTest {
           };
       StdioTransport transport =
           new StdioTransport(
-              new ClewEngine(registry), WIRE, unclosable, out, StdioSettings.DEFAULTS);
+              new ClewEngine(registry, null, ClewObservations.NOOP),
+              WIRE,
+              unclosable,
+              out,
+              StdioSettings.DEFAULTS);
 
       transport.close();
 
@@ -566,7 +576,13 @@ class StdioTransportTest {
             }
           };
 
-      new StdioTransport(new ClewEngine(registry), WIRE, broken, out, StdioSettings.DEFAULTS).run();
+      new StdioTransport(
+              new ClewEngine(registry, null, ClewObservations.NOOP),
+              WIRE,
+              broken,
+              out,
+              StdioSettings.DEFAULTS)
+          .run();
 
       assertThat(out.lines()).isEmpty();
       assertThat(logged(Level.WARN, "Reading the input failed")).isTrue();
@@ -583,7 +599,13 @@ class StdioTransportTest {
           };
       in.line(request(1, "test/echo")).line("not json").end();
 
-      new StdioTransport(new ClewEngine(registry), WIRE, in, broken, StdioSettings.DEFAULTS).run();
+      new StdioTransport(
+              new ClewEngine(registry, null, ClewObservations.NOOP),
+              WIRE,
+              in,
+              broken,
+              StdioSettings.DEFAULTS)
+          .run();
 
       assertThat(logs.list.stream().filter(e -> e.getLevel() == Level.WARN)).hasSize(1);
       assertThat(logged(Level.WARN, "Writing to the protocol stream failed")).isTrue();
@@ -679,7 +701,8 @@ class StdioTransportTest {
             }
           };
       StdioTransport transport =
-          new StdioTransport(new ClewEngine(registry), WIRE, in, full, SHORT_GRACE);
+          new StdioTransport(
+              new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, in, full, SHORT_GRACE);
       try {
         Thread reader = runInBackground(transport);
         in.line(request(1, "test/echo")).line(request(2, "test/echo")).end();

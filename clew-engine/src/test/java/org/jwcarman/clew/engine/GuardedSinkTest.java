@@ -13,16 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.internal;
+package org.jwcarman.clew.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -33,7 +33,7 @@ class GuardedSinkTest {
   private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
   private final RecordingSink delegate = new RecordingSink();
-  private final GuardedSink sink = new GuardedSink(delegate);
+  private final GuardedSink sink = new GuardedSink(delegate, UnaryOperator.identity());
   private final JsonRpcResult result = new JsonRpcResult(NODES.numberNode(1), NODES.objectNode());
   private final JsonRpcNotification progress =
       new JsonRpcNotification("notifications/progress", null);

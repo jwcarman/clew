@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.Objects;
 import org.jwcarman.clew.api.ClewPromptTemplate;
 import org.jwcarman.clew.api.ClewPromptTemplates;
-import org.jwcarman.clew.engine.internal.NativeImage;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.util.PlaceholderResolutionException;
 import org.springframework.util.PropertyPlaceholderHelper;
@@ -109,21 +108,20 @@ public final class PlaceholderPromptTemplates implements ClewPromptTemplates {
       throw new IllegalArgumentException("Prompt template '" + path + "' is not valid UTF-8", e);
     } catch (IOException e) {
       throw new IllegalArgumentException(
-          "Prompt template '" + path + "' cannot be read from the classpath" + nativeAdvice(), e);
+          "Prompt template '" + path + "' cannot be read from the classpath" + missingAdvice(), e);
     }
     return compile(text);
   }
 
   /**
-   * In a native image only the resources registered at build time exist: clew registers {@code
-   * prompts/**}, and any other path needs the application's own hint.
+   * A missing prompt has two fixes: put it on the classpath, and, for a native image, which holds
+   * only the resources registered at build time (clew registers {@code prompts/**} only), register
+   * the path with a {@code RuntimeHintsRegistrar}.
    */
-  private static String nativeAdvice() {
-    return NativeImage.inImage()
-        ? "; a native image holds only the resources registered at build time, and clew registers"
-            + " prompts/** only, so register this path with a RuntimeHintsRegistrar"
-            + " (hints.resources().registerPattern) and rebuild the image"
-        : "";
+  private static String missingAdvice() {
+    return "; add it to the classpath, and in a native image register this path with a"
+        + " RuntimeHintsRegistrar (hints.resources().registerPattern), because clew registers"
+        + " prompts/** only";
   }
 
   /** The first private-use character that {@code text} does not contain. */

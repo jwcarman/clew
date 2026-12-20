@@ -59,7 +59,8 @@ class ToolRegistryTest {
         sig,
         new ToolSchemaGenerator(json).inputSchema(sig),
         null,
-        new HandlerInvoker(sig.handler(), new Tools(), json));
+        new HandlerInvoker(sig.handler(), new Tools(), json),
+        null);
   }
 
   @Nested
@@ -112,7 +113,8 @@ class ToolRegistryTest {
               translators,
               new HandlerFailures(translators, json, json),
               json,
-              TestReplays.replay(json))
+              TestReplays.replay(json),
+              new ToolHandlers.Options(null, true))
           .registerWith(new MethodRegistry());
       var late = tool("second");
 

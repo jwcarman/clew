@@ -57,7 +57,7 @@ class ClewEngineTest {
   private static final RequestContext CTX = context(ProtocolVersion.CURRENT);
 
   private final MethodRegistry registry = new MethodRegistry();
-  private final ClewEngine engine = new ClewEngine(registry);
+  private final ClewEngine engine = TestEngines.engine(registry);
   private final RecordingSink sink = new RecordingSink();
   private final Logger engineLogger = (Logger) LoggerFactory.getLogger(ClewEngine.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
@@ -261,55 +261,6 @@ class ClewEngineTest {
       var expected = NODES.objectNode().put("requested", "2025-01-01");
       expected.set("supported", NODES.arrayNode().add("2026-07-28"));
       assertThat(error.data()).isEqualTo(expected);
-    }
-
-    @Test
-    void missing_meta_is_invalid_params_and_never_invokes_the_handler() {
-      registry.register(
-          "ping",
-          (p, ctx, s) -> {
-            throw new AssertionError("handler must not run");
-          });
-
-      engine.handle(request("ping"), RequestContext.of(null), sink);
-
-      var error = onlyError();
-      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-      assertThat(error.message()).isEqualTo("Missing _meta");
-      assertThat(error.id()).isEqualTo(NODES.numberNode(7));
-    }
-
-    @Test
-    void meta_without_client_capabilities_is_invalid_params_and_never_invokes_the_handler() {
-      registry.register(
-          "ping",
-          (p, ctx, s) -> {
-            throw new AssertionError("handler must not run");
-          });
-
-      engine.handle(
-          request("ping"),
-          RequestContext.of(RequestMeta.notification(ProtocolVersion.CURRENT)),
-          sink);
-
-      var error = onlyError();
-      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-      assertThat(error.message()).isEqualTo("Missing client capabilities");
-      assertThat(error.id()).isEqualTo(NODES.numberNode(7));
-    }
-
-    @Test
-    void an_unsupported_version_is_reported_before_missing_client_capabilities() {
-      registry.register(
-          "ping",
-          (p, ctx, s) -> {
-            throw new AssertionError("handler must not run");
-          });
-
-      engine.handle(
-          request("ping"), RequestContext.of(RequestMeta.notification("2025-01-01")), sink);
-
-      assertThat(onlyError().code()).isEqualTo(ErrorCodes.UNSUPPORTED_PROTOCOL_VERSION);
     }
 
     @Test
@@ -692,7 +643,7 @@ class ClewEngineTest {
     private static final String KEY = "io.modelcontextprotocol/serverInfo";
 
     private final JsonNode info = NODES.objectNode().put("name", "demo").put("version", "1.2.3");
-    private final ClewEngine stamping = new ClewEngine(registry, info);
+    private final ClewEngine stamping = TestEngines.engine(registry, info);
 
     @Test
     void every_result_carries_server_info() {

@@ -30,7 +30,6 @@ import org.jwcarman.clew.engine.handler.HeaderSafe;
 import org.jwcarman.clew.engine.handler.IconSources;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.handler.StringSourced;
-import org.jwcarman.clew.engine.resource.internal.UriTemplate;
 import org.jwcarman.clew.model.Icon;
 
 /**
@@ -41,31 +40,86 @@ import org.jwcarman.clew.model.Icon;
  * <p>{@code title}, {@code description} and {@code mimeType} are null when the annotation leaves
  * them empty.
  */
-public record ResourceTemplateSignature(
-    String name,
-    String title,
-    String description,
-    String mimeType,
-    List<Icon> icons,
-    HandlerMethod handler,
-    UriTemplate template) {
+public final class ResourceTemplateSignature {
 
   /** Starts every startup error about a resource template method. */
   static final String LABEL = "Resource template method";
 
   private static final Pattern SCHEME = Pattern.compile("^[A-Za-z][A-Za-z0-9+.-]*:.*");
 
-  /** Requires the URI template (both forms), the name and the handler method. */
-  public ResourceTemplateSignature {
-    Objects.requireNonNull(name, "name");
-    Objects.requireNonNull(handler, "handler");
-    Objects.requireNonNull(template, "template");
-    icons = List.copyOf(icons);
+  private final String name;
+  private final String title;
+  private final String description;
+  private final String mimeType;
+  private final List<Icon> icons;
+  private final HandlerMethod handler;
+  private final UriTemplate template;
+
+  private ResourceTemplateSignature(
+      String name,
+      String title,
+      String description,
+      String mimeType,
+      List<Icon> icons,
+      HandlerMethod handler,
+      UriTemplate template) {
+    this.name = Objects.requireNonNull(name, "name");
+    this.title = title;
+    this.description = description;
+    this.mimeType = mimeType;
+    this.icons = List.copyOf(icons);
+    this.handler = Objects.requireNonNull(handler, "handler");
+    this.template = Objects.requireNonNull(template, "template");
+  }
+
+  /** Returns the template method's name. */
+  public String name() {
+    return name;
+  }
+
+  /** Returns the title, or null when the annotation leaves it empty. */
+  public String title() {
+    return title;
+  }
+
+  /** Returns the description, or null when the annotation leaves it empty. */
+  public String description() {
+    return description;
+  }
+
+  /** Returns the MIME type, or null when the annotation leaves it empty. */
+  public String mimeType() {
+    return mimeType;
+  }
+
+  /** Returns the template's icons. */
+  public List<Icon> icons() {
+    return icons;
+  }
+
+  /** Returns the handler method that invokes the template. */
+  public HandlerMethod handler() {
+    return handler;
   }
 
   /** Returns the URI template as written. */
   public String uriTemplate() {
     return template.template();
+  }
+
+  /** Returns the template's variable names, in the order the template names them. */
+  public List<String> variables() {
+    return template.variables();
+  }
+
+  /** Returns the template with its variable names removed; equal skeletons match the same URIs. */
+  public String skeleton() {
+    return template.skeleton();
+  }
+
+  /** Returns the parsed template, for matching a requested URI. */
+  UriTemplate parsed() {
+    return template;
   }
 
   /**

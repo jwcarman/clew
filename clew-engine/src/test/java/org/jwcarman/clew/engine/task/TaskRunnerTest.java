@@ -47,10 +47,10 @@ import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.TakeoverPolicy;
-import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.access.GatedCall;
 import org.jwcarman.clew.engine.access.RecordingGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -279,7 +279,7 @@ class TaskRunnerTest {
                     null))
             .withIdentity(TaskFixtures.ALICE_IDENTITY);
     RecordingSink sink = new RecordingSink();
-    new ClewEngine(methods)
+    TestEngines.engine(methods)
         .handle(
             new JsonRpcRequest(JSON.getNodeFactory().numberNode(1), "tasks/update", params),
             ctx,

@@ -58,6 +58,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -241,7 +242,7 @@ class ResourceHandlersTest {
   private final JsonMapper json = JsonMapper.builder().build();
   private final ResourceRegistry resources = new ResourceRegistry();
   private final MethodRegistry methods = new MethodRegistry();
-  private final ClewEngine engine = new ClewEngine(methods);
+  private final ClewEngine engine = TestEngines.engine(methods);
   private final RecordingSink sink = new RecordingSink();
   private final Logger failuresLogger = (Logger) LoggerFactory.getLogger(HandlerFailures.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
@@ -792,7 +793,7 @@ class ResourceHandlersTest {
       handlers(onlyResources).registerWith(registered);
       RecordingSink recorded = new RecordingSink();
 
-      new ClewEngine(registered)
+      TestEngines.engine(registered)
           .handle(
               new JsonRpcRequest(
                   json.getNodeFactory().numberNode(1),
@@ -812,7 +813,7 @@ class ResourceHandlersTest {
       handlers(new ResourceRegistry()).registerWith(empty);
       RecordingSink recorded = new RecordingSink();
 
-      new ClewEngine(empty)
+      TestEngines.engine(empty)
           .handle(
               new JsonRpcRequest(
                   json.getNodeFactory().numberNode(1),
@@ -902,7 +903,7 @@ class ResourceHandlersTest {
         "{\"user_context\":{\"action\":\"accept\",\"content\":{\"context\":\"billing\"}}}";
 
     private final MethodRegistry own = new MethodRegistry();
-    private final ClewEngine ownEngine = new ClewEngine(own);
+    private final ClewEngine ownEngine = TestEngines.engine(own);
 
     @BeforeEach
     void register_asking_resources() {

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.resource.internal;
+package org.jwcarman.clew.engine.resource;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
  * of catastrophic backtracking: every {@code {name}} group is possessive, and only the one {@code
  * {+name}} group backtracks.
  */
-public final class UriTemplate {
+final class UriTemplate {
 
   private static final String OPERATORS = "#./;?&=,!@|";
 

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.handler.internal;
+package org.jwcarman.clew.engine.handler;
 
 import org.jwcarman.clew.api.ClewContext;
 import tools.jackson.databind.JsonNode;
@@ -22,4 +22,4 @@ import tools.jackson.databind.JsonNode;
  * What one handler call binds its parameters from: the arguments object (null means none) and the
  * request's context.
  */
-public record Invocation(JsonNode arguments, ClewContext context) {}
+record Invocation(JsonNode arguments, ClewContext context) {}

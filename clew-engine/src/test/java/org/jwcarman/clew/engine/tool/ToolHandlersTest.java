@@ -73,6 +73,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -453,7 +454,7 @@ class ToolHandlersTest {
   private final JsonMapper json = JsonMapper.builder().build();
   private final ToolRegistry tools = new ToolRegistry();
   private final MethodRegistry methods = new MethodRegistry();
-  private final ClewEngine engine = new ClewEngine(methods);
+  private final ClewEngine engine = TestEngines.engine(methods);
   private final RecordingSink sink = new RecordingSink();
   private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(ToolHandlers.class);
   private final Logger failuresLogger = (Logger) LoggerFactory.getLogger(HandlerFailures.class);
@@ -502,7 +503,8 @@ class ToolHandlersTest {
             registered,
             new HandlerFailures(registered, json, json),
             json,
-            TestReplays.replay(json))
+            TestReplays.replay(json),
+            new ToolHandlers.Options(null, true))
         .registerWith(methods);
     originalLevel = handlerLogger.getLevel();
     originalAdditive = handlerLogger.isAdditive();
@@ -532,7 +534,8 @@ class ToolHandlersTest {
         sig,
         schemas.inputSchema(sig),
         schemas.outputSchema(sig).orElse(null),
-        new HandlerInvoker(sig.handler(), bean, json));
+        new HandlerInvoker(sig.handler(), bean, json),
+        null);
   }
 
   private void send(String method, String params) {
@@ -608,7 +611,8 @@ class ToolHandlersTest {
               none,
               new HandlerFailures(none, json, json),
               json,
-              TestReplays.replay(json))
+              TestReplays.replay(json),
+              new ToolHandlers.Options(null, true))
           .registerWith(empty);
 
       assertThat(empty.find("tools/list")).isEmpty();
@@ -1481,7 +1485,8 @@ class ToolHandlersTest {
               none,
               new HandlerFailures(none, json, json),
               json,
-              TestReplays.replay(json))
+              TestReplays.replay(json),
+              new ToolHandlers.Options(null, true))
           .registerWith(own);
       MethodHandler call = own.find("tools/call").orElseThrow();
       JsonNode params =
@@ -1525,7 +1530,7 @@ class ToolHandlersTest {
               Tools.class.getMethod("nothing"))) {
         registry.register(
             RegisteredTool.of(
-                ToolSignature.of(method, Tools.class), schemas, new Tools(), hostile));
+                ToolSignature.of(method, Tools.class), schemas, new Tools(), hostile, false));
       }
       ExceptionTranslators none = new ExceptionTranslators(List.of());
       MethodRegistry own = new MethodRegistry();
@@ -1535,7 +1540,8 @@ class ToolHandlersTest {
               none,
               new HandlerFailures(none, json, hostile),
               json,
-              TestReplays.replay(json))
+              TestReplays.replay(json),
+              new ToolHandlers.Options(null, true))
           .registerWith(own);
       return own;
     }
@@ -1575,7 +1581,7 @@ class ToolHandlersTest {
 
     private final AskingTools asking = new AskingTools();
     private final MethodRegistry own = new MethodRegistry();
-    private final ClewEngine ownEngine = new ClewEngine(own);
+    private final ClewEngine ownEngine = TestEngines.engine(own);
 
     @BeforeEach
     void register_asking_tools() {
@@ -1586,7 +1592,7 @@ class ToolHandlersTest {
           .forEach(m ->
               registry.register(
                   RegisteredTool.of(
-                      ToolSignature.of(m, AskingTools.class), schemas, asking, json)));
+                      ToolSignature.of(m, AskingTools.class), schemas, asking, json, false)));
       ExceptionTranslators none = new ExceptionTranslators(List.of());
       Replay replay =
           new Replay(
@@ -1599,7 +1605,8 @@ class ToolHandlersTest {
               none,
               new HandlerFailures(none, json, json),
               json,
-              replay)
+              replay,
+              new ToolHandlers.Options(null, true))
           .registerWith(own);
     }
 

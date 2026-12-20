@@ -52,7 +52,8 @@ public record RequestMeta(
 
   /**
    * Reads and validates a request's {@code _meta}, which the 2026-07-28 spec requires on every
-   * request with a protocol version and client capabilities.
+   * request with a protocol version and client capabilities. A transport must parse every request's
+   * {@code _meta} with this before it calls {@code ClewEngine.handle}.
    *
    * @param params the request's {@code params}, or null
    * @throws JsonRpcException.InvalidParams if {@code _meta} or a required field is missing, or the

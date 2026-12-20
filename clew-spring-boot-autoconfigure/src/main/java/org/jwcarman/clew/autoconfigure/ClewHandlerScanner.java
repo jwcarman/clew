@@ -301,7 +301,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
         prompts.all().size(),
         resources.resources().size(),
         resources.templates().size(),
-        completions.size());
+        completions.all().size());
   }
 
   /**
@@ -415,7 +415,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
           ResourceTemplateSignature.of(
               handler.method(), handler.userClass(), strings, annotationText);
       Seen current = new Seen(signature.uriTemplate(), handler.origin());
-      Seen earlier = seen.putIfAbsent(signature.template().skeleton(), current);
+      Seen earlier = seen.putIfAbsent(signature.skeleton(), current);
       if (earlier != null) {
         throw new IllegalStateException(
             ("Resource templates '%s', declared by %s, and '%s', declared by %s, differ only in"

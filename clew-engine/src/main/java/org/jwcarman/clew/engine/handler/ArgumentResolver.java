@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.handler.internal;
+package org.jwcarman.clew.engine.handler;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.Type;
@@ -26,9 +26,6 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.function.Function;
-import org.jwcarman.clew.engine.handler.ArgumentException;
-import org.jwcarman.clew.engine.handler.HandlerParameter;
-import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.methodical.ParameterInfo;
 import org.jwcarman.methodical.ParameterResolver;
 import org.jwcarman.specular.TypeRef;
@@ -43,7 +40,7 @@ import tools.jackson.databind.ObjectReader;
  * per parameter; a string resolver converts the argument's string with a {@link StringConverter}. A
  * context parameter receives the invocation's {@link Invocation#context()} instead.
  */
-public final class ArgumentResolver implements ParameterResolver<Invocation> {
+final class ArgumentResolver implements ParameterResolver<Invocation> {
 
   /** Reads one present argument into its parameter's type. */
   @FunctionalInterface

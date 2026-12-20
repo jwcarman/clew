@@ -40,6 +40,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.completion.CompletionHandlers;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
@@ -175,13 +176,13 @@ class HandlerGatesTest {
     private final ResourceRegistry resources = new ResourceRegistry();
     private final CompletionRegistry completions = new CompletionRegistry(prompts, resources);
     private final MethodRegistry methods = new MethodRegistry();
-    private final ClewEngine engine = new ClewEngine(methods);
+    private final ClewEngine engine = TestEngines.engine(methods);
     private final List<JsonRpcResponse> responses = new ArrayList<>();
 
     Rig tool(String name, HandlerGate gate) {
       Method m = method(Handlers.class, name);
       tools.register(
-          RegisteredTool.of(ToolSignature.of(m, Handlers.class), schemas, bean, json)
+          RegisteredTool.of(ToolSignature.of(m, Handlers.class), schemas, bean, json, false)
               .withGate(gate));
       return this;
     }
@@ -219,7 +220,13 @@ class HandlerGatesTest {
       ExceptionTranslators none = new ExceptionTranslators(List.of());
       HandlerFailures failures = new HandlerFailures(none, json, json);
       new ToolHandlers(
-              tools, new ToolResultMapper(json), none, failures, json, TestReplays.replay(json))
+              tools,
+              new ToolResultMapper(json),
+              none,
+              failures,
+              json,
+              TestReplays.replay(json),
+              new ToolHandlers.Options(null, true))
           .registerWith(methods);
       new PromptHandlers(
               prompts, new PromptResultMapper(json), failures, json, TestReplays.replay(json))

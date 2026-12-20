@@ -56,6 +56,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.access.SubjectGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -274,7 +275,7 @@ class CompletionHandlersTest {
   private final ResourceRegistry resources = new ResourceRegistry();
   private final CompletionRegistry completions = new CompletionRegistry(prompts, resources);
   private final MethodRegistry methods = new MethodRegistry();
-  private final ClewEngine engine = new ClewEngine(methods);
+  private final ClewEngine engine = TestEngines.engine(methods);
   private final RecordingSink sink = new RecordingSink();
   private final Logger failuresLogger = (Logger) LoggerFactory.getLogger(HandlerFailures.class);
   private final Logger handlersLogger = (Logger) LoggerFactory.getLogger(CompletionHandlers.class);
@@ -559,7 +560,7 @@ class CompletionHandlersTest {
       MethodRegistry hiddenMethods = new MethodRegistry();
       handlers(hidden).registerWith(hiddenMethods);
 
-      new ClewEngine(hiddenMethods)
+      TestEngines.engine(hiddenMethods)
           .handle(
               new JsonRpcRequest(
                   json.getNodeFactory().numberNode(7),
@@ -844,7 +845,7 @@ class CompletionHandlersTest {
       handlers(new CompletionRegistry(prompts, resources)).registerWith(empty);
       RecordingSink recorded = new RecordingSink();
 
-      new ClewEngine(empty)
+      TestEngines.engine(empty)
           .handle(
               new JsonRpcRequest(
                   json.getNodeFactory().numberNode(1), "completion/complete", json.readTree("{}")),

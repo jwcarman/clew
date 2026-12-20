@@ -61,6 +61,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.access.RecordingGate;
 import org.jwcarman.clew.engine.access.SubjectGate;
@@ -366,7 +367,7 @@ class ToolHandlersTaskTest {
           heartbeat);
   private final TaskTools bean = new TaskTools();
   private final MethodRegistry methods = new MethodRegistry();
-  private final ClewEngine engine = new ClewEngine(methods);
+  private final ClewEngine engine = TestEngines.engine(methods);
   private RecordingSink sink = new RecordingSink();
   private ToolHandlers handlers;
 
@@ -404,7 +405,7 @@ class ToolHandlersTaskTest {
             new HandlerFailures(none, json, json),
             json,
             replay,
-            new ToolHandlers.Tasks(store, runner, settings, clock));
+            new ToolHandlers.Options(new ToolHandlers.Tasks(store, runner, settings, clock), true));
     handlers.registerWith(methods);
   }
 
@@ -421,7 +422,7 @@ class ToolHandlersTaskTest {
 
   private RegisteredTool registered(Method m, ToolSchemaGenerator schemas) {
     RegisteredTool tool =
-        RegisteredTool.of(ToolSignature.of(m, TaskTools.class), schemas, bean, json);
+        RegisteredTool.of(ToolSignature.of(m, TaskTools.class), schemas, bean, json, false);
     ClewTask task = m.getAnnotation(ClewTask.class);
     return task == null ? tool : tool.withTask(task);
   }
@@ -987,7 +988,8 @@ class ToolHandlersTaskTest {
               new HandlerFailures(none, json, json),
               json,
               new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
-              new ToolHandlers.Tasks(store, runner, settings, clock));
+              new ToolHandlers.Options(
+                  new ToolHandlers.Tasks(store, runner, settings, clock), true));
       gatedHandlers.registerWith(registered);
       return gatedHandlers;
     }
@@ -1087,7 +1089,8 @@ class ToolHandlersTaskTest {
                       json,
                       new Replay(
                           new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
-                      new ToolHandlers.Tasks(store, runner, settings, clock))
+                      new ToolHandlers.Options(
+                          new ToolHandlers.Tasks(store, runner, settings, clock), true))
                   .registerWith(new MethodRegistry()))
           .doesNotThrowAnyException();
     }

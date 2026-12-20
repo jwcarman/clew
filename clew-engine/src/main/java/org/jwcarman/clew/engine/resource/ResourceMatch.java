@@ -32,7 +32,7 @@ import org.jwcarman.clew.engine.handler.HandlerInvoker;
  * @param target the registered URI or URI template, never the requested URI: what an observation
  *     and an audit record name the read by
  */
-public record ResourceMatch(
+record ResourceMatch(
     HandlerInvoker invoker,
     String mimeType,
     Map<String, String> variables,

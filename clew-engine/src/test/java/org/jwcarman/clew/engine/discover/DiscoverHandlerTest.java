@@ -30,10 +30,10 @@ import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.completion.RegisteredCompletion;
@@ -115,7 +115,7 @@ class DiscoverHandlerTest {
     MethodRegistry methods = new MethodRegistry();
     new DiscoverHandler(info, capabilities, json, instructions).registerWith(methods);
     RecordingSink sink = new RecordingSink();
-    new ClewEngine(methods)
+    TestEngines.engine(methods)
         .handle(
             new JsonRpcRequest(
                 json.getNodeFactory().numberNode(1), "server/discover", json.readTree("{}")),
@@ -138,7 +138,8 @@ class DiscoverHandlerTest {
             sig,
             new ToolSchemaGenerator(json).inputSchema(sig),
             null,
-            new HandlerInvoker(sig.handler(), new Tools(), json)));
+            new HandlerInvoker(sig.handler(), new Tools(), json),
+            null));
     return tools;
   }
 

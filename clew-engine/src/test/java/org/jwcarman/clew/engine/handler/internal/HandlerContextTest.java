@@ -47,7 +47,6 @@ import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.TestReplays;
-import org.jwcarman.clew.engine.internal.GuardedSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
@@ -300,12 +299,11 @@ class HandlerContextTest {
     @Test
     void a_cancel_the_sink_reports_is_seen_although_the_interrupt_was_swallowed() {
       sink.cancelByTransport();
-      GuardedSink cancelled = new GuardedSink(sink);
       HandlerContext context =
           new HandlerContext(
               ClewIdentity.ANONYMOUS,
               NODES.stringNode("t1"),
-              cancelled,
+              sink,
               LABEL,
               wire,
               replay.ephemeral("tools/call"));
@@ -319,12 +317,11 @@ class HandlerContextTest {
 
     @Test
     void a_sink_that_reports_no_cancel_leaves_the_context_running() {
-      GuardedSink running = new GuardedSink(sink);
       HandlerContext context =
           new HandlerContext(
               ClewIdentity.ANONYMOUS,
               NODES.stringNode("t1"),
-              running,
+              sink,
               LABEL,
               wire,
               replay.ephemeral("tools/call"));

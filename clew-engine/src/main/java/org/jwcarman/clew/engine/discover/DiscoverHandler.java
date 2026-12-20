@@ -44,12 +44,6 @@ public final class DiscoverHandler {
   private final ObjectMapper json;
   private final String instructions;
 
-  /** Creates a handler that reports the given identity and capabilities, and no instructions. */
-  public DiscoverHandler(
-      Implementation serverInfo, ServerCapabilities capabilities, ObjectMapper json) {
-    this(serverInfo, capabilities, json, null);
-  }
-
   /**
    * Creates a handler that reports the given identity, capabilities and instructions.
    *

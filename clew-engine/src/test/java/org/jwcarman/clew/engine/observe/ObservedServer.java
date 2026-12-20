@@ -333,7 +333,7 @@ final class ObservedServer {
             failures,
             json,
             replay,
-            new ToolHandlers.Tasks(store, runner, settings, clock));
+            new ToolHandlers.Options(new ToolHandlers.Tasks(store, runner, settings, clock), true));
     tools.registerWith(methods);
     PromptRegistry prompts = new PromptRegistry();
     Prompts promptBean = new Prompts();
@@ -379,7 +379,7 @@ final class ObservedServer {
         .filter(m -> m.isAnnotationPresent(ClewTool.class))
         .map(m -> {
           RegisteredTool tool =
-              RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json);
+              RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json, false);
           ClewTask task = m.getAnnotation(ClewTask.class);
           return task == null ? tool : tool.withTask(task);
         })

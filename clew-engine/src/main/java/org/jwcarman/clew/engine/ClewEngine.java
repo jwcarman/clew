@@ -20,7 +20,6 @@ import java.util.Objects;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.internal.Cancellation;
-import org.jwcarman.clew.engine.internal.GuardedSink;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -97,29 +96,12 @@ public final class ClewEngine {
   private final ClewObservations observations;
 
   /**
-   * Creates an engine over the given registry that adds nothing to its responses. Transports own
-   * the JSON codec.
-   */
-  public ClewEngine(MethodRegistry registry) {
-    this(registry, null);
-  }
-
-  /**
    * Creates an engine over the given registry that adds {@code serverInfo} to the {@code _meta} of
-   * every final response it sends. Transports own the JSON codec.
+   * every final response it sends and observes each request in {@code observations}. Transports own
+   * the JSON codec.
    *
    * @param serverInfo the server's identity as it is written on the wire, shared by every response
    *     and never modified; null to add nothing
-   */
-  public ClewEngine(MethodRegistry registry, JsonNode serverInfo) {
-    this(registry, serverInfo, ClewObservations.NOOP);
-  }
-
-  /**
-   * Creates an engine, as {@link #ClewEngine(MethodRegistry, JsonNode)} does, that observes each
-   * request in {@code observations}.
-   *
-   * @param serverInfo the server's identity as it is written on the wire; null to add nothing
    * @param observations where each request is observed; {@link ClewObservations#NOOP} for nowhere
    */
   public ClewEngine(MethodRegistry registry, JsonNode serverInfo, ClewObservations observations) {
@@ -269,16 +251,8 @@ public final class ClewEngine {
 
   private JsonRpcResponse dispatch(
       JsonRpcRequest request, RequestContext ctx, MethodHandler handler, GuardedSink sink) {
-    if (ctx.meta() == null) {
-      // The spec requires _meta on every request; a transport that did not parse one gets -32602.
-      throw new JsonRpcException.InvalidParams("Missing _meta");
-    }
     // The version comes first, so a client on another version always learns the supported ones.
     ProtocolVersions.requireSupported(ctx.protocolVersion());
-    if (ctx.meta().clientCapabilities() == null) {
-      // RequestMeta.parse enforces this on HTTP; other transports get the same rule here.
-      throw new JsonRpcException.InvalidParams(RequestMeta.MISSING_CLIENT_CAPABILITIES);
-    }
     if (handler == null) {
       throw new JsonRpcException.MethodNotFound(
           "Method not found: " + LogSafe.clientString(request.method()));

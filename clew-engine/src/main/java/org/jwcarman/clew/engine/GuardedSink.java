@@ -13,11 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.internal;
+package org.jwcarman.clew.engine;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.UnaryOperator;
-import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 
@@ -35,7 +34,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
  * engine or a handler, so a final response is finished (stamped with the server info, say) once and
  * in one place.
  */
-public final class GuardedSink implements ResponseSink {
+final class GuardedSink implements ResponseSink {
 
   private final ResponseSink delegate;
   private final UnaryOperator<JsonRpcResponse> finish;
@@ -43,18 +42,10 @@ public final class GuardedSink implements ResponseSink {
   private final AtomicBoolean responded = new AtomicBoolean();
 
   /**
-   * Wraps the transport's sink for one request, passing responses on as they are; must be created
-   * on the request thread.
-   */
-  public GuardedSink(ResponseSink delegate) {
-    this(delegate, UnaryOperator.identity());
-  }
-
-  /**
    * Wraps the transport's sink for one request, passing each response on as {@code finish} returns
    * it; must be created on the request thread.
    */
-  public GuardedSink(ResponseSink delegate, UnaryOperator<JsonRpcResponse> finish) {
+  GuardedSink(ResponseSink delegate, UnaryOperator<JsonRpcResponse> finish) {
     this.delegate = delegate;
     this.finish = finish;
   }

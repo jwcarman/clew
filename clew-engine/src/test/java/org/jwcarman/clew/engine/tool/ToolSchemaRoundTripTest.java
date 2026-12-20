@@ -723,7 +723,7 @@ class ToolSchemaRoundTripTest {
     ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
     Arrays.stream(Tools.class.getDeclaredMethods())
         .filter(m -> m.isAnnotationPresent(ClewTool.class))
-        .map(m -> RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json))
+        .map(m -> RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json, false))
         .forEach(tools::register);
     ExceptionTranslators none = new ExceptionTranslators(List.of());
     MethodRegistry methods = new MethodRegistry();
@@ -733,7 +733,8 @@ class ToolSchemaRoundTripTest {
             none,
             new HandlerFailures(none, json, json),
             json,
-            TestReplays.replay(json))
+            TestReplays.replay(json),
+            new ToolHandlers.Options(null, true))
         .registerWith(methods);
     call = methods.find("tools/call").orElseThrow();
   }

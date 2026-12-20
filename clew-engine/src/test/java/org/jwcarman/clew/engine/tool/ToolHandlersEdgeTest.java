@@ -130,7 +130,8 @@ class ToolHandlersEdgeTest {
                   sig,
                   schemas.inputSchema(sig),
                   schemas.outputSchema(sig).orElse(null),
-                  new HandlerInvoker(sig.handler(), bean, json)));
+                  new HandlerInvoker(sig.handler(), bean, json),
+                  null));
         });
     ExceptionTranslators translators =
         new ExceptionTranslators(
@@ -146,7 +147,8 @@ class ToolHandlersEdgeTest {
             translators,
             new HandlerFailures(translators, json, json),
             json,
-            TestReplays.replay(json))
+            TestReplays.replay(json),
+            new ToolHandlers.Options(null, true))
         .registerWith(methods);
     originalLevel = handlerLogger.getLevel();
     originalAdditive = handlerLogger.isAdditive();
@@ -272,7 +274,7 @@ class ToolHandlersEdgeTest {
       ToolRegistry registry = new ToolRegistry();
       registry.register(
           new RegisteredTool(
-              sig, untyped, null, new HandlerInvoker(sig.handler(), new Tools(), json)));
+              sig, untyped, null, new HandlerInvoker(sig.handler(), new Tools(), json), null));
       MethodRegistry own = new MethodRegistry();
       ExceptionTranslators none = new ExceptionTranslators(List.of());
       new ToolHandlers(
@@ -281,7 +283,8 @@ class ToolHandlersEdgeTest {
               none,
               new HandlerFailures(none, json, json),
               json,
-              TestReplays.replay(json))
+              TestReplays.replay(json),
+              new ToolHandlers.Options(null, true))
           .registerWith(own);
       MethodHandler handler = own.find(TOOLS_CALL).orElseThrow();
       JsonNode params = json.readTree("{\"name\":\"region\",\"arguments\":{\"region\":\"eu\"}}");

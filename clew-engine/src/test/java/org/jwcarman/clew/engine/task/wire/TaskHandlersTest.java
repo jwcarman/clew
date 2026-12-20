@@ -51,6 +51,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
@@ -166,7 +167,7 @@ class TaskHandlersTest {
   private ClewEngine engine(Function<String, TaskWork> work) {
     MethodRegistry methods = new MethodRegistry();
     new TaskHandlers(store, runner, settings, work, JSON, clock).registerWith(methods);
-    return new ClewEngine(methods);
+    return TestEngines.engine(methods);
   }
 
   @BeforeEach

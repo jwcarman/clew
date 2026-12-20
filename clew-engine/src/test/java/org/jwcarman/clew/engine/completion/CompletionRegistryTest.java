@@ -185,15 +185,6 @@ class CompletionRegistryTest {
     }
 
     @Test
-    void size_counts_the_completers() {
-      assertThat(registry.size()).isZero();
-      registry.register(completer("names"));
-      registry.register(completer("paths"));
-
-      assertThat(registry.size()).isEqualTo(2);
-    }
-
-    @Test
     void a_static_resource_uri_is_recognised_but_not_known() {
       assertThat(
               registry.namesStaticResource(

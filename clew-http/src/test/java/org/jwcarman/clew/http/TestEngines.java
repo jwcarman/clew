@@ -35,6 +35,7 @@ import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
@@ -198,7 +199,8 @@ final class TestEngines {
             translators,
             new HandlerFailures(translators, JSON, JSON),
             JSON,
-            REPLAY)
+            REPLAY,
+            new ToolHandlers.Options(null, true))
         .registerWith(methods);
     methods.register(
         "test/notify",
@@ -232,7 +234,7 @@ final class TestEngines {
           throw new AssertionError("an Error after the stream switched to SSE");
         });
     extras.accept(methods);
-    return new ClewEngine(methods, serverInfo);
+    return new ClewEngine(methods, serverInfo, ClewObservations.NOOP);
   }
 
   static ClewEngine create() {
@@ -245,6 +247,7 @@ final class TestEngines {
         sig,
         schemas.inputSchema(sig),
         schemas.outputSchema(sig).orElse(null),
-        new HandlerInvoker(sig.handler(), bean, JSON));
+        new HandlerInvoker(sig.handler(), bean, JSON),
+        null);
   }
 }

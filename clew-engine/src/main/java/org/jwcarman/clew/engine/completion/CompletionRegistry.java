@@ -128,11 +128,6 @@ public final class CompletionRegistry {
     return List.copyOf(ordered);
   }
 
-  /** Returns how many completers are registered. */
-  public int size() {
-    return byKey.size();
-  }
-
   /**
    * Returns whether {@code ref} is a resource reference naming a registered static resource, which
    * has no arguments to complete, that {@code caller} may read; to anyone else it is absent.
@@ -158,7 +153,7 @@ public final class CompletionRegistry {
         .forEach(template ->
             argumentNames.put(
                 CompletionRef.resourceTemplate(template.signature().uriTemplate()),
-                template.signature().template().variables()));
+                template.signature().variables()));
     frozen = true;
   }
 
@@ -167,9 +162,7 @@ public final class CompletionRegistry {
     if (ref.isPrompt()) {
       return prompts.find(ref.name()).map(prompt -> argumentNames(prompt.signature().handler()));
     }
-    return resources
-        .findTemplate(ref.name())
-        .map(template -> template.signature().template().variables());
+    return resources.findTemplate(ref.name()).map(template -> template.signature().variables());
   }
 
   private static List<String> argumentNames(HandlerMethod handler) {

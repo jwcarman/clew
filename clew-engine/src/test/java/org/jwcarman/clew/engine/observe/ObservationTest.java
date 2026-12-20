@@ -753,7 +753,6 @@ class ObservationTest {
           new ClewObservations(ObservationRegistry.create(), null, null);
 
       assertThat(observations.isNoop()).isTrue();
-      assertThat(observations.currentRequest()).isNull();
       assertThat(observations.observeStep("a", () -> "ran")).isEqualTo("ran");
     }
 

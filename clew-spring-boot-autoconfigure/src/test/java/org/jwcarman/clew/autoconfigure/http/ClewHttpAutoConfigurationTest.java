@@ -44,6 +44,7 @@ import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.http.ClewHttpSettings;
 import org.jwcarman.clew.http.ClewIdentityResolver;
@@ -121,7 +122,7 @@ class ClewHttpAutoConfigurationTest {
               ClewHttpController.class,
               () ->
                   new ClewHttpController(
-                      new ClewEngine(new MethodRegistry()),
+                      new ClewEngine(new MethodRegistry(), null, ClewObservations.NOOP),
                       new JsonRpcCodec(JsonMapper.builder().build()),
                       ClewHttpSettings.defaults()))
           .run(context -> {

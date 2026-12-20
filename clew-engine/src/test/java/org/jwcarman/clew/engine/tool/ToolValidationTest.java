@@ -147,7 +147,7 @@ class ToolValidationTest {
   private RegisteredTool tool(String method) {
     return Arrays.stream(Tools.class.getDeclaredMethods())
         .filter(m -> m.getName().equals(method))
-        .map(m -> RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json))
+        .map(m -> RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json, false))
         .findFirst()
         .orElseThrow();
   }
@@ -175,7 +175,7 @@ class ToolValidationTest {
   }
 
   private MethodRegistry register(RegisteredTool... tools) {
-    return register(new ToolResultMapper(json), ToolHandlers.Options.of(null), tools);
+    return register(new ToolResultMapper(json), new ToolHandlers.Options(null, true), tools);
   }
 
   private JsonNode call(MethodRegistry methods, String name, String arguments) {
@@ -377,10 +377,11 @@ class ToolValidationTest {
               sum.signature(),
               sum.inputSchema(),
               schema("{\"type\": \"object\", \"pattern\": \"(\"}"),
-              sum.invoker());
+              sum.invoker(),
+              null);
 
       ToolResultMapper mapper = new ToolResultMapper(json, true);
-      ToolHandlers.Options options = ToolHandlers.Options.of(null);
+      ToolHandlers.Options options = new ToolHandlers.Options(null, true);
 
       assertThatThrownBy(() -> register(mapper, options, broken))
           .isInstanceOf(IllegalStateException.class)
@@ -404,13 +405,15 @@ class ToolValidationTest {
                "properties": {"total": {"type": "integer", "maximum": 10}},
                "required": ["total"]}
               """),
-          new HandlerInvoker(sum.signature().handler(), bean, json));
+          new HandlerInvoker(sum.signature().handler(), bean, json),
+          null);
     }
 
     @Test
     void output_validation_flags_a_mismatched_result() {
       MethodRegistry methods =
-          register(new ToolResultMapper(json, true), ToolHandlers.Options.of(null), capped());
+          register(
+              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 
@@ -430,7 +433,8 @@ class ToolValidationTest {
     @Test
     void a_matching_result_passes_output_validation() {
       MethodRegistry methods =
-          register(new ToolResultMapper(json, true), ToolHandlers.Options.of(null), capped());
+          register(
+              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 3}");
 
@@ -441,7 +445,8 @@ class ToolValidationTest {
     @Test
     void a_generated_output_schema_passes_its_own_result() {
       MethodRegistry methods =
-          register(new ToolResultMapper(json, true), ToolHandlers.Options.of(null), tool("sum"));
+          register(
+              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), tool("sum"));
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 
@@ -451,7 +456,7 @@ class ToolValidationTest {
     @Test
     void output_validation_is_off_by_default() {
       ToolResultMapper mapper = new ToolResultMapper(json);
-      MethodRegistry methods = register(mapper, ToolHandlers.Options.of(null), capped());
+      MethodRegistry methods = register(mapper, new ToolHandlers.Options(null, true), capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 

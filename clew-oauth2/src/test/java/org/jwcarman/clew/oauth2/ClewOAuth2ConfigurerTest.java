@@ -37,6 +37,7 @@ import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.http.ClewHttpController;
 import org.jwcarman.clew.http.ClewHttpSettings;
 import org.jwcarman.clew.model.ProtocolVersion;
@@ -141,7 +142,7 @@ class ClewOAuth2ConfigurerTest {
                 .put("subject", identity.subject())
                 .set("claims", JSON.valueToTree(identity.claims()));
           });
-      return new ClewEngine(methods);
+      return new ClewEngine(methods, null, ClewObservations.NOOP);
     }
 
     @Bean

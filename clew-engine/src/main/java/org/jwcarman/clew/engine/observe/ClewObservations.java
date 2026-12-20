@@ -174,7 +174,7 @@ public record ClewObservations(
   }
 
   /** The context of the request the current thread is handling; null if none is observed. */
-  public ClewRequestObservationContext currentRequest() {
+  private ClewRequestObservationContext currentRequest() {
     return registry.isNoop() ? null : requestIn(registry.getCurrentObservation());
   }
 

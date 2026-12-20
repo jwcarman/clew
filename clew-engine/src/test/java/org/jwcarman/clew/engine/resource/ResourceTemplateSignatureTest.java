@@ -154,7 +154,7 @@ class ResourceTemplateSignatureTest {
       assertThat(sig.title()).isNull();
       assertThat(sig.description()).isNull();
       assertThat(sig.mimeType()).isNull();
-      assertThat(sig.template().variables()).containsExactly("bucket", "path");
+      assertThat(sig.variables()).containsExactly("bucket", "path");
     }
 
     @Test
@@ -298,8 +298,7 @@ class ResourceTemplateSignatureTest {
 
     @Test
     void every_variable_appears_in_the_signature() {
-      assertThat(List.of(signature("fileContents").template().skeleton()))
-          .containsExactly("files://{}/{+}");
+      assertThat(List.of(signature("fileContents").skeleton())).containsExactly("files://{}/{+}");
     }
   }
 }
