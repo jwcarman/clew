@@ -346,7 +346,7 @@ class ClewObservationAutoConfigurationTest {
             assertThat(registry)
                 .hasSingleObservationThat()
                 .hasNameEqualTo("clew.task.round")
-                .hasLowCardinalityKeyValue("clew.task.outcome", "none");
+                .doesNotHaveLowCardinalityKeyValueWithKey("clew.task.outcome");
           });
     }
 
@@ -485,10 +485,23 @@ class ClewObservationAutoConfigurationTest {
             serveStdin(context);
 
             assertThat(context.getBeansOfType(MeterFilter.class))
-                .containsOnlyKeys("clewOperationDurationBuckets", "propertiesMeterFilter");
+                .containsOnlyKeys(
+                    "clewOperationDurationBuckets", "clewMeterErrorTag", "propertiesMeterFilter");
             Timer timer = context.getBean(SimpleMeterRegistry.class).find(DURATION).timer();
             assertThat(timer).isNotNull();
             assertThat(boundariesInSeconds(timer)).containsExactly(1d, 2d);
+          });
+    }
+
+    @Test
+    void the_error_tag_is_dropped_from_clew_timers_on_boots_registry() {
+      withBootMetrics(stdio(CALL))
+          .run(context -> {
+            serveStdin(context);
+
+            Timer timer = context.getBean(SimpleMeterRegistry.class).find(DURATION).timer();
+            assertThat(timer).isNotNull();
+            assertThat(timer.getId().getTag("error")).isNull();
           });
     }
 

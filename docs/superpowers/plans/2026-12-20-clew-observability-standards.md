@@ -7,8 +7,8 @@ and a new `examples/observability` app shows them in Grafana.
 
 **Architecture:**
 - The conventions in `clew-engine` emit a key only when it applies, so spans and OTLP metrics are
-  exact. Prometheus, which needs one tag-key set per meter name, gets the missing keys padded by a
-  `MeterFilter` on the Prometheus registry only.
+  exact. Tag keys therefore vary by operation, as the conventions have it; Micrometer's Prometheus
+  registry keeps those series, which Task 1's `ClewMeterTagsTest` pins.
 - A failed operation calls `Observation.error()` with a stackless signal whose message is the
   JSON-RPC error message. Micrometer's tracing handler then sets span status ERROR with that
   description, on any tracer bridge.
@@ -50,9 +50,11 @@ main at `2c35770`, fetched 2026-12-20. Rules are cited by document and section, 
 
 ## Review Focus
 
-1. **Prometheus tag keys.** Once keys appear only when they apply, a success, an error and a
-   step outside any tool all produce one series each under a Prometheus registry, with none
-   dropped. Task 1 pins this with a real `PrometheusMeterRegistry` scrape.
+1. **Prometheus tag keys.** Tag keys vary by operation, per the conventions: a tool call, a list
+   and a step outside any tool carry different keys. That is safe on Prometheus with the Micrometer
+   version clew uses (1.18.1): a real `PrometheusMeterRegistry` scrape keeps one series for each,
+   none dropped, and no padding is needed. Task 1's `ClewMeterTagsTest` pins it, so a Micrometer
+   upgrade that starts losing series fails the build.
 2. **Boot's receiver handler backing off.** Boot declares `propagatingReceiverTracingObservationHandler`
    with `@ConditionalOnMissingBean`. A clew subclass registered first would remove it, and HTTP
    server spans would lose their incoming `traceparent`. Task 2 pins both beans present, and the
@@ -135,9 +137,9 @@ James's decisions (binding):
 - **D8.** Timeouts and disconnects get an `error.type` and status ERROR.
 - **D9.** Step spans are named `clew.step {name}`.
 - **D10.** The MDC keys leave the unregistered `mcp.*` names before 0.1.0.
-- **D11.** Emit only the keys that apply. Pad missing keys for Prometheus only, in a `MeterFilter`
-  on the Prometheus registry. Pad with `""` if Micrometer's Prometheus registry accepts it (Task 1
-  verifies this), else with `none`. Micrometer's own `error` tag is dropped from clew's timers.
+- **D11.** Emit only the keys that apply; no padding. Task 1 proved that Micrometer 1.18.1's
+  Prometheus registry keeps series whose tag keys differ (James's ruling: drop the padding).
+  Micrometer's own `error` tag is dropped from clew's timers.
 - Every other Deviation or Missing row of the audit is fixed:
   - caller-error codes are not counted as errors;
   - status ERROR carries the message;
@@ -158,7 +160,7 @@ Planner decisions, where the audit offered options:
   - That keeps tool output off the span (Recording errors: no sensitive description).
   - `error.type` is always computed from the context's fields, never from the signal's class.
 - **P2. Dropping `error`.** The `error`-tag drop is a global `MeterFilter` bean on clew's meter
-  names, because OTLP metrics must be exact too. The padding alone is Prometheus-only.
+  names, because OTLP metrics must be exact too.
 - **P3. Timeout and disconnect values.** A timeout is `error.type=timeout`; a disconnect is
   `_OTHER`.
   - The HTTP-status option does not fit: clew never writes a status for a cancelled request.
@@ -189,7 +191,7 @@ Planner decisions, where the audit offered options:
 
 ---
 
-### Task 1: Attribute model (only keys that apply) and Prometheus padding
+### Task 1: Attribute model (only keys that apply)
 
 **Files:**
 - Modify: `clew-engine/src/main/java/org/jwcarman/clew/engine/observe/DefaultClewRequestObservationConvention.java`
@@ -231,6 +233,13 @@ Planner decisions, where the audit offered options:
   - A nested `@Configuration(proxyBeanMethods = false)
     @ConditionalOnClass({PrometheusMeterRegistry.class, MeterRegistryCustomizer.class})`
     declaring `MeterRegistryCustomizer<PrometheusMeterRegistry> clewPrometheusTagPadding()`.
+
+> **Ruling (James, after Step 1):** under Micrometer 1.18.1 the Prometheus registry keeps series
+> with differing tag keys, so there is no padding: no `PAD`, no `padMissingKeys()`, no Prometheus
+> customizer, no `micrometer-registry-prometheus` at compile scope (test scope only), and
+> `spring-boot-micrometer-metrics` stays test-scoped. `ClewMeterTagsTest` is a regression pin.
+> Read Steps 1, 2, 8 and 9 and the Interfaces below with that ruling: ignore everything about
+> padding.
 
 - [ ] **Step 1: Write the padding-value test first (D11 verification)**
 
@@ -878,7 +887,7 @@ git commit -m "feat(observe): network.protocol over HTTP; opt-in client.address 
   - `steps_are_children_of_their_round`: each `clew.step …` span's parent is the round's span ID.
   - `the_round_logs_with_the_new_mdc_keys`: capture with a Logback `ListAppender`. The round's
     log events carry `clew.task.id` and `gen_ai.tool.name`, and no key starts `mcp.task`.
-- `ClewMeterTagsTest`: `task_meters_are_padded_under_their_new_names`.
+- `ClewMeterTagsTest`: `task_meters_carry_only_their_applicable_keys_under_their_new_names`.
 
 - [ ] **Step 2: Run them to verify they fail**
 
@@ -933,7 +942,7 @@ same tables, and the reviewer judges the manual as a whole against the finished 
   - Trace context: when `_meta` carries the parent, the HTTP span is linked, not dropped.
 
 **Interfaces:**
-- Consumes: every name and constant of Tasks 1–6, `ClewMeterTags.PAD` (Task 1) and the property
+- Consumes: every name and constant of Tasks 1–6, `ClewMeterTags` (Task 1) and the property
   `clew.observability.record-client-address` (Task 5).
 
 - [ ] **Step 1: Rewrite `docs/guides/observability.md`**
@@ -964,8 +973,10 @@ Keep its section order, and change what each says:
 - **New "Client address".** The property, off by default, personal data, spans only, the port
   as an int, `server.forward-headers-strategy`.
 - **New "Prometheus and OTLP".**
-  - Missing keys are padded with `PAD` on the Prometheus registry only. Use `error_type!=""`.
-  - Keys of your own convention are not padded: keep them always present.
+  - Tag keys vary by operation: a key is present only when it applies, so a success has no
+    `error_type`. Query with `error_type!=""` or `absent`-style selectors, not a placeholder value.
+  - Prometheus keeps those series with the Micrometer version clew uses; `ClewMeterTagsTest` pins
+    it.
   - Micrometer's `error` tag is dropped from clew's meters.
   - For OTLP, set `management.otlp.metrics.export.base-time-unit=seconds` (D7) so the histogram
     is in seconds as the conventions require. Say that it is registry-wide.
@@ -995,14 +1006,13 @@ the same attention as the guide.
   - the link;
   - span status;
   - the opt-in client address;
-  - the Prometheus padding and `error`-tag filter;
+  - the `error`-tag filter and the keys-vary-by-operation rule;
   - the new MDC keys.
 
 - [ ] **Step 3: Verify the docs against the code**
 
 Run: ``grep -n 'rpc.response.status_code\|tool_error\|`none`\|mcp\.tool`\|mcp\.task\.id' docs/guides/observability.md docs/notes/observability-semconv.md llms.txt``
-Expected: only the audit's `outcome=tool_error` lines match. If `PAD` is `none`, the guide's
-"Prometheus and OTLP" section legitimately mentions `` `none` ``: exclude that section.
+Expected: only the audit's `outcome=tool_error` lines match.
 
 The names `` `clew.task.round` `` and `` `clew.step` `` are legitimate span prefixes (P7), so they are
 not in that pattern. Check the meter names separately:
@@ -1248,6 +1258,6 @@ git commit -m "feat(examples): observability example with a Grafana dashboard on
   `ClewRuntimeHints`.
 - [ ] SonarCloud: zero new issues on the branch.
 - [ ] `grep -rn '"none"\|rpc.response\|TOOL_ERROR\|"mcp\.tool"\|"mcp\.method"' clew-engine/src/main/java/org/jwcarman/clew/engine/observe clew-spring-boot-autoconfigure/src/main/java/org/jwcarman/clew/autoconfigure/observation`
-  returns nothing. If `PAD` is `none`, exclude `ClewMeterTags.java` from the grep.
+  returns nothing.
 - [ ] Re-read `docs/guides/observability.md` against the final code: every key, name, property and
   value matches.

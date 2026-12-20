@@ -15,10 +15,10 @@
  */
 package org.jwcarman.clew.engine.observe;
 
-import io.micrometer.common.KeyValue;
 import io.micrometer.common.KeyValues;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationConvention;
+import java.util.List;
 import java.util.Objects;
 import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
 
@@ -26,10 +26,10 @@ import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
  * The names and keys of task observations: {@link #ROUND} names a round {@code clew.task.round},
  * and {@link #STEP} names an executed step {@code clew.step}.
  *
- * <p>The low-cardinality keys are {@code gen_ai.tool.name} and {@code clew.task.outcome}, on both
- * kinds; each is always present, with {@code none} where it does not apply (a step's outcome is
- * always {@code none}). The task's short ID and the step's name are high-cardinality keys, for
- * spans only.
+ * <p>The low-cardinality keys are {@code gen_ai.tool.name} and {@code clew.task.outcome}, each
+ * present only when it applies: a round names its tool when it has one, and carries its outcome
+ * once it ends; a step never carries an outcome. The task's short ID and the step's name are
+ * high-cardinality keys, for spans only.
  *
  * <p>To rename or rekey them, declare a {@code GlobalObservationConvention} of {@link
  * ClewTaskObservationContext}, usually extending this class.
@@ -45,10 +45,10 @@ public class DefaultClewTaskObservationConvention
   public static final DefaultClewTaskObservationConvention STEP =
       new DefaultClewTaskObservationConvention("clew.step");
 
-  /** {@code gen_ai.tool.name}: the task's tool, or none. */
+  /** {@code gen_ai.tool.name}: the task's tool, when it has one. */
   public static final String TOOL_NAME = DefaultClewRequestObservationConvention.TOOL_NAME;
 
-  /** {@code clew.task.outcome}: how a round ended, or none while it runs. */
+  /** {@code clew.task.outcome}: how a round ended; absent while it runs, and on a step. */
   public static final String OUTCOME = "clew.task.outcome";
 
   /** {@code clew.task.id}: the task's short ID, high cardinality. */
@@ -57,9 +57,11 @@ public class DefaultClewTaskObservationConvention
   /** {@code clew.step.name}: the step's name, high cardinality. */
   public static final String STEP_NAME = "clew.step.name";
 
-  private static final String NONE = DefaultClewRequestObservationConvention.NONE;
-  private static final KeyValue NO_TOOL = KeyValue.of(TOOL_NAME, NONE);
-  private static final KeyValue NO_OUTCOME = KeyValue.of(OUTCOME, NONE);
+  /** The keys of a round, when all apply. */
+  public static final List<String> ROUND_KEYS = List.of(TOOL_NAME, OUTCOME);
+
+  /** The keys of a step, when they apply. */
+  public static final List<String> STEP_KEYS = List.of(TOOL_NAME);
 
   private final String name;
 
@@ -84,13 +86,12 @@ public class DefaultClewTaskObservationConvention
 
   @Override
   public KeyValues getLowCardinalityKeyValues(ClewTaskObservationContext context) {
-    String tool = context.getToolName();
-    KeyValue toolName = tool == null ? NO_TOOL : KeyValue.of(TOOL_NAME, tool);
-    // A step has no outcome, but keeps the key: a convention that names both kinds alike must give
-    // one name one set of keys, as Prometheus requires.
+    KeyValues values = KeyValues.empty();
+    if (context.getToolName() != null) {
+      values = values.and(TOOL_NAME, context.getToolName());
+    }
     Outcome outcome = context.getOutcome();
-    return KeyValues.of(
-        toolName, outcome == null ? NO_OUTCOME : KeyValue.of(OUTCOME, outcome.value()));
+    return outcome == null ? values : values.and(OUTCOME, outcome.value());
   }
 
   @Override

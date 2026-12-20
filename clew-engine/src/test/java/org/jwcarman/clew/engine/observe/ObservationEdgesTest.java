@@ -220,7 +220,7 @@ class ObservationEdgesTest {
     }
 
     @Test
-    void the_protocol_version_is_a_tag_only_when_there_is_one() {
+    void the_protocol_version_is_a_bounded_low_cardinality_tag_only_when_there_is_one() {
       ClewRequestObservationContext without =
           new ClewRequestObservationContext(
               null,
@@ -229,14 +229,29 @@ class ObservationEdgesTest {
               null,
               ADA,
               ClewRequestObservationContext.TCP);
+      ClewRequestObservationContext unsupported =
+          new ClewRequestObservationContext(
+              null,
+              new ClewRequestObservationContext.Subject("tools/list", null),
+              "7",
+              "1999-01-01",
+              ADA,
+              ClewRequestObservationContext.TCP);
 
-      assertThat(value(convention.getHighCardinalityKeyValues(without), "mcp.protocol.version"))
+      assertThat(value(convention.getLowCardinalityKeyValues(without), "mcp.protocol.version"))
           .isNull();
+      assertThat(
+              value(
+                  convention.getLowCardinalityKeyValues(request("tools/list", null)),
+                  "mcp.protocol.version"))
+          .isEqualTo("2026-07-28");
+      assertThat(value(convention.getLowCardinalityKeyValues(unsupported), "mcp.protocol.version"))
+          .isEqualTo("_OTHER");
       assertThat(
               value(
                   convention.getHighCardinalityKeyValues(request("tools/list", null)),
                   "mcp.protocol.version"))
-          .isEqualTo("2026-07-28");
+          .isNull();
       assertThat(request("tools/list", null).getProtocolVersion()).isEqualTo("2026-07-28");
     }
 
@@ -266,17 +281,34 @@ class ObservationEdgesTest {
     }
 
     @Test
-    void the_tool_is_a_tag_and_its_absence_is_none() {
-      ClewTaskObservationContext named =
-          new ClewTaskObservationContext(Kind.ROUND, "slow", null, null, null);
-      named.setOutcome(Outcome.COMPLETED);
-      ClewTaskObservationContext unnamed =
-          new ClewTaskObservationContext(Kind.STEP, null, null, null, "s");
+    void a_step_has_no_outcome_key() {
+      ClewTaskObservationContext step =
+          new ClewTaskObservationContext(Kind.STEP, "slow", null, null, "s");
 
-      assertThat(value(convention.getLowCardinalityKeyValues(named), "gen_ai.tool.name"))
+      assertThat(convention.getLowCardinalityKeyValues(step).stream().map(KeyValue::getKey))
+          .containsExactly("gen_ai.tool.name");
+    }
+
+    @Test
+    void a_round_without_a_tool_has_no_tool_key() {
+      ClewTaskObservationContext round =
+          new ClewTaskObservationContext(Kind.ROUND, null, null, null, null);
+      round.setOutcome(Outcome.COMPLETED);
+
+      assertThat(convention.getLowCardinalityKeyValues(round).stream().map(KeyValue::getKey))
+          .containsExactly("clew.task.outcome");
+    }
+
+    @Test
+    void a_finished_round_carries_its_outcome() {
+      ClewTaskObservationContext round =
+          new ClewTaskObservationContext(Kind.ROUND, "slow", null, null, null);
+      round.setOutcome(Outcome.COMPLETED);
+
+      assertThat(value(convention.getLowCardinalityKeyValues(round), "gen_ai.tool.name"))
           .isEqualTo("slow");
-      assertThat(value(convention.getLowCardinalityKeyValues(unnamed), "gen_ai.tool.name"))
-          .isEqualTo("none");
+      assertThat(value(convention.getLowCardinalityKeyValues(round), "clew.task.outcome"))
+          .isEqualTo("completed");
     }
   }
 

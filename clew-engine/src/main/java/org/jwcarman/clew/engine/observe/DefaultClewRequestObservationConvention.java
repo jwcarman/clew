@@ -19,6 +19,9 @@ import io.micrometer.common.KeyValue;
 import io.micrometer.common.KeyValues;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationConvention;
+import java.util.List;
+import org.jwcarman.clew.engine.ProtocolVersions;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 
 /**
  * The OpenTelemetry MCP semantic-convention names and keys of a request observation.
@@ -27,10 +30,12 @@ import io.micrometer.observation.ObservationConvention;
  * that name. Its contextual name, the span name, is {@code {method} {target}} for a tool or prompt,
  * and the method alone otherwise; a method that is not registered is {@code _OTHER}.
  *
- * <p>Every low-cardinality key is always present, with {@code none} where it does not apply, so
- * every meter of the name has the same tag keys; and every value comes from what is registered,
- * never from what the client sent, so a client cannot add a series. The request ID, protocol
- * version, resource URI and task ID are high-cardinality keys, for spans only.
+ * <p>A low-cardinality key appears only when it applies, so the keys vary by operation, as the
+ * conventions have it: a resource read carries no tool, prompt or operation key, and a success no
+ * error key. Every value comes from what is registered, never from what the client sent, so a
+ * client cannot add a series; even the protocol version is {@link ProtocolVersion#CURRENT} or
+ * {@value #OTHER}. The request ID, resource URI and task ID are high-cardinality keys, for spans
+ * only.
  *
  * <p>To rename or rekey it, declare a {@code GlobalObservationConvention} of {@link
  * ClewRequestObservationContext}, usually extending this class.
@@ -44,23 +49,25 @@ public class DefaultClewRequestObservationConvention
   /** {@code mcp.method.name}: a registered method, else {@value #OTHER}. */
   public static final String METHOD_NAME = "mcp.method.name";
 
-  /** {@code gen_ai.tool.name}: the registered tool of a {@code tools/call}, else none. */
+  /** {@code gen_ai.tool.name}: the registered tool of a {@code tools/call}, else absent. */
   public static final String TOOL_NAME = "gen_ai.tool.name";
 
-  /** {@code gen_ai.prompt.name}: the registered prompt of a {@code prompts/get}, else none. */
+  /** {@code gen_ai.prompt.name}: the registered prompt of a {@code prompts/get}, else absent. */
   public static final String PROMPT_NAME = "gen_ai.prompt.name";
 
-  /** {@code gen_ai.operation.name}: {@value #EXECUTE_TOOL} for a {@code tools/call}, else none. */
+  /**
+   * {@code gen_ai.operation.name}: {@value #EXECUTE_TOOL} for a {@code tools/call}, else absent.
+   */
   public static final String OPERATION_NAME = "gen_ai.operation.name";
 
   /**
    * {@code error.type}: the JSON-RPC error code, {@value #TOOL_ERROR}, the class of an {@link
-   * Error} thrown by a request its transport cancelled, which got no response, else none.
+   * Error} thrown by a request its transport cancelled, which got no response; else absent.
    */
   public static final String ERROR_TYPE = "error.type";
 
-  /** {@code rpc.response.status_code}: the JSON-RPC error code, else none. */
-  public static final String STATUS_CODE = "rpc.response.status_code";
+  /** {@code rpc.status_code}: the JSON-RPC error code, when the response has one. */
+  public static final String STATUS_CODE = "rpc.status_code";
 
   /** {@code network.transport}: {@code tcp} over HTTP, {@code pipe} over stdio. */
   public static final String NETWORK_TRANSPORT = "network.transport";
@@ -68,13 +75,19 @@ public class DefaultClewRequestObservationConvention
   /** {@code rpc.system.name}: always {@code jsonrpc}. */
   public static final String RPC_SYSTEM = "rpc.system.name";
 
-  /** {@code jsonrpc.protocol.version}: always {@code 2.0}. */
-  public static final String JSONRPC_VERSION = "jsonrpc.protocol.version";
+  /** {@code network.protocol.name}: {@code http} over HTTP; absent over stdio. */
+  public static final String NETWORK_PROTOCOL_NAME = "network.protocol.name";
+
+  /** {@code network.protocol.version}: the HTTP version over HTTP; absent over stdio. */
+  public static final String NETWORK_PROTOCOL_VERSION = "network.protocol.version";
 
   /** {@code jsonrpc.request.id}, high cardinality. */
   public static final String REQUEST_ID = "jsonrpc.request.id";
 
-  /** {@code mcp.protocol.version}, high cardinality: the client sends it. */
+  /**
+   * {@code mcp.protocol.version}: {@link ProtocolVersion#CURRENT} when the client sent a supported
+   * version, {@value #OTHER} for any other, absent when it sent none.
+   */
   public static final String PROTOCOL_VERSION = "mcp.protocol.version";
 
   /** {@code mcp.resource.uri}, high cardinality: on spans only. */
@@ -82,9 +95,6 @@ public class DefaultClewRequestObservationConvention
 
   /** {@code clew.task.id}: the short ID of a task the request changed, high cardinality. */
   public static final String TASK_ID = "clew.task.id";
-
-  /** The value of a key that does not apply. */
-  public static final String NONE = "none";
 
   /** The method of a request whose method is not registered. */
   public static final String OTHER = "_OTHER";
@@ -97,21 +107,36 @@ public class DefaultClewRequestObservationConvention
 
   static final String TOOLS_CALL = "tools/call";
   static final String PROMPTS_GET = "prompts/get";
+  static final String COMPLETION_COMPLETE = "completion/complete";
 
-  private static final KeyValue OTHER_METHOD = KeyValue.of(METHOD_NAME, OTHER);
-  private static final KeyValue NO_TOOL = KeyValue.of(TOOL_NAME, NONE);
-  private static final KeyValue NO_PROMPT = KeyValue.of(PROMPT_NAME, NONE);
+  /**
+   * Every low-cardinality key a request observation can carry, in the order the conventions list
+   * them. A meter of {@value #NAME} carries a subset.
+   */
+  public static final List<String> LOW_CARDINALITY_KEYS =
+      List.of(
+          METHOD_NAME,
+          TOOL_NAME,
+          PROMPT_NAME,
+          OPERATION_NAME,
+          ERROR_TYPE,
+          STATUS_CODE,
+          PROTOCOL_VERSION,
+          NETWORK_TRANSPORT,
+          NETWORK_PROTOCOL_NAME,
+          NETWORK_PROTOCOL_VERSION,
+          RPC_SYSTEM);
+
+  private static final KeyValue OTHER_VERSION = KeyValue.of(PROTOCOL_VERSION, OTHER);
   private static final KeyValue EXECUTE = KeyValue.of(OPERATION_NAME, EXECUTE_TOOL);
-  private static final KeyValue NO_OPERATION = KeyValue.of(OPERATION_NAME, NONE);
-  private static final KeyValue NO_ERROR = KeyValue.of(ERROR_TYPE, NONE);
   private static final KeyValue TOOL_ERROR_TYPE = KeyValue.of(ERROR_TYPE, TOOL_ERROR);
-  private static final KeyValue NO_STATUS = KeyValue.of(STATUS_CODE, NONE);
   private static final KeyValue TCP =
       KeyValue.of(NETWORK_TRANSPORT, ClewRequestObservationContext.TCP);
   private static final KeyValue PIPE =
       KeyValue.of(NETWORK_TRANSPORT, ClewRequestObservationContext.PIPE);
   private static final KeyValue JSONRPC = KeyValue.of(RPC_SYSTEM, "jsonrpc");
-  private static final KeyValue VERSION_2 = KeyValue.of(JSONRPC_VERSION, "2.0");
+  private static final KeyValue CURRENT_VERSION =
+      KeyValue.of(PROTOCOL_VERSION, ProtocolVersion.CURRENT);
 
   @Override
   public String getName() {
@@ -136,28 +161,33 @@ public class DefaultClewRequestObservationConvention
   @Override
   public KeyValues getLowCardinalityKeyValues(ClewRequestObservationContext context) {
     String method = context.getMethod();
-    String tool = TOOLS_CALL.equals(method) ? context.getTarget() : null;
-    String prompt = PROMPTS_GET.equals(method) ? context.getTarget() : null;
-    Integer code = context.getErrorCode();
-    return KeyValues.of(
-        method == null ? OTHER_METHOD : KeyValue.of(METHOD_NAME, method),
-        tool == null ? NO_TOOL : KeyValue.of(TOOL_NAME, tool),
-        prompt == null ? NO_PROMPT : KeyValue.of(PROMPT_NAME, prompt),
-        TOOLS_CALL.equals(method) ? EXECUTE : NO_OPERATION,
-        errorType(context, code),
-        code == null ? NO_STATUS : KeyValue.of(STATUS_CODE, code.toString()),
+    String target = context.getTarget();
+    KeyValues values = KeyValues.of(KeyValue.of(METHOD_NAME, method == null ? OTHER : method));
+    if (TOOLS_CALL.equals(method) && target != null) {
+      values = values.and(KeyValue.of(TOOL_NAME, target), EXECUTE);
+    } else if (isPromptMethod(method) && target != null) {
+      values = values.and(PROMPT_NAME, target);
+    }
+    KeyValue error = errorType(context);
+    if (error != null) {
+      values = values.and(error);
+    }
+    if (context.getErrorCode() != null) {
+      values = values.and(STATUS_CODE, context.getErrorCode().toString());
+    }
+    String version = context.getProtocolVersion();
+    if (version != null) {
+      values = values.and(ProtocolVersions.isSupported(version) ? CURRENT_VERSION : OTHER_VERSION);
+    }
+    return values.and(
         ClewRequestObservationContext.PIPE.equals(context.getNetworkTransport()) ? PIPE : TCP,
-        JSONRPC,
-        VERSION_2);
+        JSONRPC);
   }
 
   @Override
   public KeyValues getHighCardinalityKeyValues(ClewRequestObservationContext context) {
     KeyValues values =
         KeyValues.of(KeyValue.of(REQUEST_ID, String.valueOf(context.getRequestId())));
-    if (context.getProtocolVersion() != null) {
-      values = values.and(PROTOCOL_VERSION, context.getProtocolVersion());
-    }
     if (context.getResourceUri() != null) {
       values = values.and(RESOURCE_URI, context.getResourceUri());
     }
@@ -173,10 +203,16 @@ public class DefaultClewRequestObservationConvention
    */
   private static String namedTarget(ClewRequestObservationContext context) {
     String method = context.getMethod();
-    return TOOLS_CALL.equals(method) || PROMPTS_GET.equals(method) ? context.getTarget() : null;
+    return TOOLS_CALL.equals(method) || isPromptMethod(method) ? context.getTarget() : null;
   }
 
-  private static KeyValue errorType(ClewRequestObservationContext context, Integer code) {
+  /** Whether the method names a prompt: getting one, or completing an argument of one. */
+  private static boolean isPromptMethod(String method) {
+    return PROMPTS_GET.equals(method) || COMPLETION_COMPLETE.equals(method);
+  }
+
+  private static KeyValue errorType(ClewRequestObservationContext context) {
+    Integer code = context.getErrorCode();
     if (code != null) {
       return KeyValue.of(ERROR_TYPE, code.toString());
     }
@@ -185,6 +221,6 @@ public class DefaultClewRequestObservationConvention
     }
     // Only an Error in a cancelled request is recorded without a response; its class is bounded.
     Throwable error = context.getError();
-    return error == null ? NO_ERROR : KeyValue.of(ERROR_TYPE, error.getClass().getName());
+    return error == null ? null : KeyValue.of(ERROR_TYPE, error.getClass().getName());
   }
 }

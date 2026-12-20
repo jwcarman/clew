@@ -29,6 +29,8 @@ import org.springframework.context.annotation.Bean;
  * conventions advise, whatever the meter registry. Without them every registry would pick its own
  * (or none), and dashboards built on the semantic conventions would not line up.
  *
+ * <p>It also drops Micrometer's {@code error} tag from clew's meters (see {@link ClewMeterTags}).
+ *
  * <p>Boot applies {@link MeterFilter} beans to its meter registries. An application that wants
  * other buckets declares its own bean named {@value #BEAN_NAME}, which replaces this one, as do the
  * {@code management.metrics.distribution.*} properties for a meter they name.
@@ -46,6 +48,15 @@ public class ClewMetricsAutoConfiguration {
   };
 
   private static final double NANOS_PER_SECOND = 1_000_000_000d;
+
+  /**
+   * Drops Micrometer's own {@code error} tag from clew's meters, on every registry, so the metric
+   * and the span carry the same {@code error.type} and a success carries none.
+   */
+  @Bean
+  MeterFilter clewMeterErrorTag() {
+    return ClewMeterTags.dropMicrometerErrorTag();
+  }
 
   @Bean(BEAN_NAME)
   @ConditionalOnMissingBean(name = BEAN_NAME)

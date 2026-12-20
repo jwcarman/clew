@@ -22,7 +22,6 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.common.KeyValue;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Tag;
-import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.observation.DefaultMeterObservationHandler;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.GlobalObservationConvention;
@@ -38,7 +37,6 @@ import io.micrometer.tracing.test.simple.SimpleSpan;
 import io.micrometer.tracing.test.simple.SimpleTracer;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -54,6 +52,7 @@ import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
@@ -101,6 +100,10 @@ class ObservationTest {
     return value == null ? null : value.getValue();
   }
 
+  private static List<String> lowKeys(Observation.Context context) {
+    return context.getLowCardinalityKeyValues().stream().map(KeyValue::getKey).toList();
+  }
+
   private static List<String> allValues(Observation.Context context) {
     return Stream.concat(
             context.getLowCardinalityKeyValues().stream(),
@@ -135,14 +138,13 @@ class ObservationTest {
       assertThat(low(context, "mcp.method.name")).isEqualTo("tools/call");
       assertThat(low(context, "gen_ai.tool.name")).isEqualTo("echo");
       assertThat(low(context, "gen_ai.operation.name")).isEqualTo("execute_tool");
-      assertThat(low(context, "gen_ai.prompt.name")).isEqualTo("none");
-      assertThat(low(context, "error.type")).isEqualTo("none");
-      assertThat(low(context, "rpc.response.status_code")).isEqualTo("none");
+      assertThat(low(context, "gen_ai.prompt.name")).isNull();
+      assertThat(low(context, "error.type")).isNull();
+      assertThat(low(context, "rpc.status_code")).isNull();
       assertThat(low(context, "network.transport")).isEqualTo("tcp");
       assertThat(low(context, "rpc.system.name")).isEqualTo("jsonrpc");
-      assertThat(low(context, "jsonrpc.protocol.version")).isEqualTo("2.0");
+      assertThat(low(context, "mcp.protocol.version")).isEqualTo(context.getProtocolVersion());
       assertThat(high(context, "jsonrpc.request.id")).isEqualTo("7");
-      assertThat(high(context, "mcp.protocol.version")).isEqualTo(context.getProtocolVersion());
       assertThat(high(context, "mcp.resource.uri")).isNull();
       assertThat(context.getError()).isNull();
     }
@@ -159,8 +161,8 @@ class ObservationTest {
       ClewRequestObservationContext context = last(server);
       assertThat(context.getContextualName()).isEqualTo("prompts/get greeting");
       assertThat(low(context, "gen_ai.prompt.name")).isEqualTo("greeting");
-      assertThat(low(context, "gen_ai.tool.name")).isEqualTo("none");
-      assertThat(low(context, "gen_ai.operation.name")).isEqualTo("none");
+      assertThat(low(context, "gen_ai.tool.name")).isNull();
+      assertThat(low(context, "gen_ai.operation.name")).isNull();
     }
 
     @Test
@@ -179,7 +181,7 @@ class ObservationTest {
       assertThat(unknownMethod.getMethod()).isNull();
       assertThat(low(unknownMethod, "error.type")).isEqualTo("-32601");
       assertThat(low(unknownTool, "mcp.method.name")).isEqualTo("tools/call");
-      assertThat(low(unknownTool, "gen_ai.tool.name")).isEqualTo("none");
+      assertThat(low(unknownTool, "gen_ai.tool.name")).isNull();
       assertThat(unknownTool.getContextualName()).isEqualTo("tools/call");
       assertThat(unknownTool.getTarget()).isNull();
       for (ClewRequestObservationContext context : List.of(unknownMethod, unknownTool)) {
@@ -202,7 +204,7 @@ class ObservationTest {
       assertThat(context.getErrorCode()).isEqualTo(-32602);
       assertThat(context.isResponded()).isTrue();
       assertThat(low(context, "error.type")).isEqualTo("-32602");
-      assertThat(low(context, "rpc.response.status_code")).isEqualTo("-32602");
+      assertThat(low(context, "rpc.status_code")).isEqualTo("-32602");
       assertThat(low(context, "gen_ai.tool.name")).isEqualTo("refusing");
     }
 
@@ -219,7 +221,7 @@ class ObservationTest {
       assertThat(context.isError()).isTrue();
       assertThat(context.isResponded()).isTrue();
       assertThat(low(context, "error.type")).isEqualTo("tool_error");
-      assertThat(low(context, "rpc.response.status_code")).isEqualTo("none");
+      assertThat(low(context, "rpc.status_code")).isNull();
       // No exception reached the engine, so the span's status is left unset.
       assertThat(context.getError()).isNull();
     }
@@ -291,38 +293,78 @@ class ObservationTest {
     }
 
     @Test
-    void every_outcome_has_the_same_tag_keys() {
-      SimpleMeterRegistry meters = new SimpleMeterRegistry();
-      ObservationRegistry registry = ObservationRegistry.create();
-      registry
-          .observationConfig()
-          .observationHandler(DefaultMeterObservationHandler.builder(meters).build());
-      ObservedServer server = server(registry);
-      RequestContext client = server.client(ObservedServer.PLAIN);
+    void a_successful_tool_call_has_only_the_keys_that_apply() {
+      ObservedServer server = server(TestObservationRegistry.create());
 
-      server.send("tools/call", "{\"name\":\"echo\",\"arguments\":{\"text\":\"hi\"}}", client);
-      server.send("tools/call", "{\"name\":\"refusing\"}", client);
-      server.send("tools/call", "{\"name\":\"failing\"}", client);
+      server.result(
+          "tools/call",
+          "{\"name\":\"echo\",\"arguments\":{\"text\":\"hi\"}}",
+          server.client(ObservedServer.PLAIN));
 
-      Collection<Timer> timers = meters.find(NAME).timers();
-      assertThat(timers).hasSize(3);
-      Set<Set<String>> keySets =
-          timers.stream().map(ObservationTest::tagKeys).collect(Collectors.toSet());
-      assertThat(keySets).hasSize(1);
-      assertThat(keySets.iterator().next())
-          .contains(
+      assertThat(lowKeys(last(server)))
+          .containsExactlyInAnyOrder(
               "mcp.method.name",
+              "gen_ai.tool.name",
+              "gen_ai.operation.name",
+              "mcp.protocol.version",
+              "network.transport",
+              "rpc.system.name");
+    }
+
+    @Test
+    void a_resource_read_has_no_tool_prompt_operation_or_error_keys() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.result(
+          "resources/read", "{\"uri\":\"docs://items/42\"}", server.client(ObservedServer.PLAIN));
+
+      assertThat(lowKeys(last(server)))
+          .doesNotContain(
               "gen_ai.tool.name",
               "gen_ai.prompt.name",
               "gen_ai.operation.name",
               "error.type",
-              "rpc.response.status_code",
-              "network.transport",
-              "rpc.system.name",
-              "jsonrpc.protocol.version")
-          .doesNotContain("jsonrpc.request.id", "mcp.protocol.version");
-      assertThat(timers.stream().map(timer -> timer.getId().getTag("error.type")))
-          .containsExactlyInAnyOrder("none", "-32602", "tool_error");
+              "rpc.status_code");
+    }
+
+    @Test
+    void the_protocol_version_is_bounded() {
+      ObservedServer server = server(TestObservationRegistry.create());
+      ObjectNode caps = (ObjectNode) server.json.readTree(ObservedServer.PLAIN);
+
+      server.send("tools/list", "{}", server.client(ObservedServer.PLAIN));
+      ClewRequestObservationContext supported = last(server);
+      server.send("tools/list", "{}", RequestContext.of(new RequestMeta("1999-01-01", caps, null)));
+      ClewRequestObservationContext unsupported = last(server);
+      server.send("tools/list", "{}", RequestContext.of(null));
+      ClewRequestObservationContext none = last(server);
+
+      assertThat(low(supported, "mcp.protocol.version")).isEqualTo("2026-07-28");
+      assertThat(low(unsupported, "mcp.protocol.version")).isEqualTo("_OTHER");
+      assertThat(lowKeys(none)).doesNotContain("mcp.protocol.version");
+      assertThat(allValues(unsupported)).doesNotContain("1999-01-01");
+    }
+
+    @Test
+    void a_json_rpc_error_carries_rpc_status_code() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.send("tools/call", "{\"name\":\"refusing\"}", server.client(ObservedServer.PLAIN));
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(low(context, "rpc.status_code")).isEqualTo("-32602");
+      assertThat(lowKeys(context)).doesNotContain("rpc.response.status_code");
+    }
+
+    @Test
+    void jsonrpc_protocol_version_is_never_emitted() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.result("tools/list", "{}", server.client(ObservedServer.PLAIN));
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(lowKeys(context)).doesNotContain("jsonrpc.protocol.version");
+      assertThat(context.getHighCardinalityKeyValue("jsonrpc.protocol.version")).isNull();
     }
 
     @Test
@@ -525,7 +567,7 @@ class ObservationTest {
 
       ClewRequestObservationContext context = last(server);
       assertThat(context.getTarget()).isNull();
-      assertThat(low(context, "gen_ai.tool.name")).isEqualTo("none");
+      assertThat(low(context, "gen_ai.tool.name")).isNull();
       assertThat(allValues(context)).doesNotContain("nope");
     }
 
@@ -541,6 +583,37 @@ class ObservationTest {
       ClewRequestObservationContext context = last(server);
       assertThat(context.getTarget()).isEqualTo("vault://{id}");
       assertThat(context.getResourceUri()).isEqualTo("vault://7");
+    }
+
+    @Test
+    void a_completion_of_a_prompt_names_the_prompt() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.result(
+          "completion/complete",
+          "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"greeting\"},"
+              + "\"argument\":{\"name\":\"name\",\"value\":\"A\"}}",
+          server.client(ObservedServer.PLAIN));
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(context.getContextualName()).isEqualTo("completion/complete greeting");
+      assertThat(low(context, "gen_ai.prompt.name")).isEqualTo("greeting");
+      assertThat(lowKeys(context)).doesNotContain("gen_ai.tool.name", "gen_ai.operation.name");
+    }
+
+    @Test
+    void a_completion_of_a_resource_template_names_no_prompt() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.result(
+          "completion/complete",
+          "{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"docs://items/{id}\"},"
+              + "\"argument\":{\"name\":\"id\",\"value\":\"4\"}}",
+          server.client(ObservedServer.PLAIN));
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(context.getContextualName()).isEqualTo("completion/complete");
+      assertThat(lowKeys(context)).doesNotContain("gen_ai.prompt.name");
     }
 
     @Test

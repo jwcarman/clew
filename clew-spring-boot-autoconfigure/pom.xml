@@ -221,15 +221,21 @@
             <optional>true</optional>
         </dependency>
         <dependency>
+            <!-- Boot applies MeterFilter beans to the meter registry; the bucket test relies on it. -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-micrometer-metrics</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <!-- Boot's own ObservationRegistry auto-configuration, which the observation tests use. -->
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-micrometer-observation</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
-            <!-- Boot applies MeterFilter beans to the meter registry; the bucket test relies on it. -->
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-micrometer-metrics</artifactId>
+            <!-- Pins that a scrape keeps clew's meters whose tag keys differ (ClewMeterTagsTest). -->
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
