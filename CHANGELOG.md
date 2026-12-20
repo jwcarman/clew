@@ -393,9 +393,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ten or fewer, their names in registration order, and a replay row (`ephemeral key`, or `N keys
   configured`; a key and its ID are never printed). The clew version is the jar's
   `Implementation-Version`, or `dev` when the jar carries none. A completion is named
-  `<prompt name or URI template>:<argument>`. A child context's started event does not log it
-  again. Set `clew.banner.enabled=false` to silence it. The ephemeral-key warning stays a
-  separate WARN.
+  `<prompt name or URI template>:<argument>`. Rows for the pluggable pieces follow: `task store`
+  with task tools (the store's class, `(not durable)` for the in-memory default), `identity`
+  over HTTP (`OAuth2 resource server (JWT)`, `Spring Security principal`, `anonymous (no Spring
+  Security)` or the application's resolver), `observation` (`on` only when an
+  `ObservationRegistry` with a handler is in play), and `prompt engine`, `tool registry`,
+  `translators` and `converter` only when the application replaced clew's bean. No row shows a
+  secret, key, issuer or URL. A child context's started event does not log it again. Set
+  `clew.banner.enabled=false` to silence it. The ephemeral-key warning stays a separate WARN.
 - Each handler registration logs one DEBUG line from the handler scanner, `Registered tool
   'get_weather' → com.example.Weather.weather` (likewise for a prompt, resource, resource template
   and completion), so a large server stays quiet by default.

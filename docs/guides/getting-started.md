@@ -194,8 +194,25 @@ serializer or deserializer is invisible to the schema generator: annotate the ty
 
 Once the application has started, clew logs one INFO banner with the clew version, the MCP
 version and the transport, then a row each for tools, prompts, resources, templates, completions
-and task tools, with the count and, when there are ten or fewer, their names. Set
-`clew.banner.enabled=false` to silence it. Each handler registration also logs one DEBUG line.
+and task tools, with the count and, when there are ten or fewer, their names. Rows for the
+pluggable pieces follow: the task store (with task tools), how callers are identified (over HTTP),
+whether observations are on, and any of the beans above that you replaced:
+
+```text
+clew 0.1.0 · MCP 2026-07-28 · Streamable HTTP at /mcp
+  tools       3  export, import_, ping
+  prompts     0
+  resources   0
+  templates   0
+  completions 0
+  tasks       2  export, import_
+  task store  JdbcTaskStore
+  replay      1 key configured
+  identity    OAuth2 resource server (JWT)
+  observation on
+```
+
+Set `clew.banner.enabled=false` to silence it. Each handler registration also logs one DEBUG line.
 
 ## What's in a name?
 
