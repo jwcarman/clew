@@ -116,20 +116,6 @@ public final class JdbcTaskStore implements TaskStore {
   }
 
   /**
-   * The statement that reads no row of the table: it fails if the table cannot be queried. It is
-   * for a startup check that the table exists, built from the same validated identifier as the
-   * store's own statements.
-   *
-   * @param tableName the table, as {@code name} or {@code schema.name}
-   * @return the SQL, to be run with no parameters
-   * @throws IllegalArgumentException if the table name is not a plain or schema-qualified
-   *     identifier
-   */
-  public static String probe(String tableName) {
-    return new JdbcTaskStatements(tableName).probe;
-  }
-
-  /**
    * {@inheritDoc}
    *
    * <p>The task is one {@code INSERT}; a duplicate key is the existing task, and nothing is read

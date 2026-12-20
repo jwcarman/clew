@@ -21,7 +21,6 @@ import javax.sql.DataSource;
 import org.jwcarman.clew.task.jdbc.JdbcTaskStore;
 import org.springframework.boot.jdbc.DatabaseDriver;
 import org.springframework.jdbc.BadSqlGrammarException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.JdbcUtils;
 import org.springframework.jdbc.support.MetaDataAccessException;
 
@@ -38,6 +37,9 @@ final class JdbcTaskTable {
   /** The platforms clew-task-jdbc ships a script for. */
   private static final Set<String> SCRIPTED = Set.of("postgresql", "mysql", "mariadb", "h2");
 
+  /** The ID the startup check reads: no task has it, so the read finds no row. */
+  private static final String PROBE_ID = "clew-table-probe";
+
   private JdbcTaskTable() {}
 
   /**
@@ -47,7 +49,7 @@ final class JdbcTaskTable {
    */
   static void require(DataSource dataSource, String tableName) {
     try {
-      new JdbcTemplate(dataSource).queryForList(JdbcTaskStore.probe(tableName));
+      new JdbcTaskStore(dataSource, tableName).get(PROBE_ID);
     } catch (BadSqlGrammarException e) {
       throw new IllegalStateException(missing(platform(dataSource), tableName), e);
     }
