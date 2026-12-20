@@ -436,7 +436,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   most once per `clew.tasks.status-interval`; a report within the interval is dropped, and so is
   one made while a resumed or taken-over handler replays its journal, so the status never goes
   back. A failed task's status message is its error's message.
-- Takeover. The node running a task holds a lease that a heartbeat renews. A `tasks/get` or
+- Takeover. The node running a task holds a lease that a heartbeat renews. The heartbeat never
+  waits on one task's store call: a renewal that finds a write of the task in flight is made by
+  that write before it lets go, so a task that writes all the time keeps its lease. A `tasks/get` or
   `tasks/update` that reads a `working` task whose lease has expired claims it atomically (there is
   no background sweeper). `onTakeover = RESUME` replays the handler from the journal, so recorded
   steps and answers return at once and work continues at the first unfinished step; `onTakeover =
@@ -578,7 +580,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it is given. `create` is visible to the next `get` before the client receives its
   `CreateTaskResult`. `InMemoryTaskStore` is the default and is single-node: tasks are lost on
   restart and not shared between nodes. Declare a `TaskStore` bean to replace it
-    (`@ConditionalOnMissingBean`). `get` returns a task past its ttl as stored, and the caller
+  (`@ConditionalOnMissingBean`). `get` returns a task past its ttl as stored, and the caller
   judges expiry; `resume` and `cancel` refuse an expired task by the `now` they are given.
   `countActive(owner, now)` returns `ActiveCounts`, the owner's and the total count of tasks that
   are neither terminal nor expired, read together, for the active-task caps. Task IDs are 128-bit
@@ -780,9 +782,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   below) reject. A `@Schema(pattern)` stays unanchored, as OpenAPI means it. The annotations
   are metadata only: no Bean Validation provider runs, `@NotNull` leaves `required` to clew, and
   an application without the annotation jars gets the schemas it got before.
-  `@Schema(requiredMode)`, `nullable` and `required`, `@JsonProperty(isRequired)` and
-  `@ClewParam(required)` are refused at startup, naming the member: the Java type alone decides
-  what is optional.
+  `@Schema(requiredMode)`, `nullable` and `required`, and `@JsonProperty(isRequired)` are refused
+  at startup, naming the member: the Java type alone decides what is optional.
 - `Map<String, V>` schemas describe `V` under `additionalProperties`.
 - A known `@Nullable` on a primitive parameter, record component or field fails startup, naming
   the tool and the member. A result field follows what the mapper writes: omitted when the mapper

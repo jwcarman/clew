@@ -28,6 +28,7 @@ A request must carry:
 - `_meta` in the params with `io.modelcontextprotocol/protocolVersion` and
   `io.modelcontextprotocol/clientCapabilities` (an object), and a `progressToken`, when present,
   that is a string or an integer. Otherwise the client gets -32602 with HTTP 400.
+
 The checks run before dispatch, in this order: `Accept`, `Origin`, `Content-Type`, then the body
 limit (406, 403, 415 and 413, with no body). Every other rejection before dispatch is HTTP 400,
 whatever its JSON-RPC code. A plain JSON error is HTTP 400 for client errors (-32700, -32600,

@@ -260,7 +260,9 @@ The node running a task holds a lease that a heartbeat (`clew.tasks.heartbeat-in
 reads a `working` task whose lease has expired claims it atomically (there is no background
 sweeper). With `onTakeover = RESUME` the handler replays from the journal, so recorded steps and
 answers return at once and work continues at the first unfinished step; with `FAIL` the task is
-failed. A takeover is logged at INFO and a failure by `FAIL` at WARN.
+failed. A takeover is logged at INFO and a failure by `FAIL` at WARN. The heartbeat never waits on
+one task's store call: a renewal that finds a write of the task in flight is made by that write
+before it lets go, so a task that writes all the time keeps its lease.
 
 A node that does not have a task's tool, as during a rolling deploy that adds one, runs nothing of
 the task: it keeps an answer from `tasks/update`, and a node that has the tool claims and runs the

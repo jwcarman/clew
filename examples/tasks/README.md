@@ -133,8 +133,9 @@ On memory, every task is lost when the app stops. On Redis and PostgreSQL a fini
 kept until its ttl, and any app on the same store can read it: `RedisTasksIT` and `JdbcTasksIT`
 start a second app on the same container and fetch a finished task with `tasks/get`. Compose stops
 a service when the app exits but keeps its data, so the same holds across your own restarts. What
-happens to a task that is still running when a node is lost is in the
-[Durable tasks](../../README.md#durable-tasks) section of the clew README.
+happens to a task that is still running when a node is lost is in
+[Running several nodes](https://jwcarman.org/clew/guides/tasks/#running-several-nodes) in the clew
+manual.
 
 Try it: start a survey (`requests.http`), stop the app, start it again on the same store and run
 `tasks/get` with the saved `taskId`. On memory it is gone; on Redis and PostgreSQL it is still

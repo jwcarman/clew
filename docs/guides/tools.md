@@ -257,8 +257,8 @@ Each `tools/call` is checked against the tool's advertised input schema, generat
 after the `Mcp-Param-*` header check and before binding. Validation is strict: JSON that a lax
 client relies on Jackson to coerce (`"42"` for an `int`, `null` for a non-nullable) is not
 accepted. A call that breaks the schema gets an `isError` result with one text item, a
-`<JSON pointer>: <message>` line per violation (at most 20, then `…and N more`), and the tool never
-runs.
+`<JSON pointer>: <message>` line per violation (at most 20, then `…and N more`), and the tool
+never runs.
 
 ```properties
 clew.tools.validate-input=true
