@@ -908,17 +908,28 @@ after the cut, except where a step says "fails first".
   - Native, all legs.
 - [ ] **Step 9: Commit** as `refactor(replay): one validation for elicited answers; two elicit methods`.
 
-### Task 11: Public API and wire model (C1, C2, C3, C4, C13, C15, C16, C24)
+### Task 11: Public API and wire model (spec-area packages, C3, C4, C13, C15, C16, C24)
 
 **Files:**
-- Move to the new package `clew-model/src/main/java/org/jwcarman/clew/model/internal/`:
-  `CreateTaskResult`, `DiscoverResult`, `ElicitRequest`, `ElicitRequestFormParams`,
-  `GetTaskResult`, `InputRequiredResult`, `ListPromptsResult`, `ListResourcesResult`,
-  `ListResourceTemplatesResult`, `ListToolsResult`, `ProgressNotificationParams`, `Prompt`,
-  `PromptArgument`, `Resource`, `ResourceTemplate`, `ServerCapabilities`, `TaskStatus`, `Tool`,
-  `ToolAnnotations`, `Implementation` and `ResultType`. Also add a `package-info.java` that says
-  "not API".
-- Delete: `clew-model/.../CallToolRequestParams.java`
+- Move within `clew-model` into spec-area subpackages (James, 2026-12-19; replaces C1 and C2,
+  which are dropped: the model mirrors the spec, and every spec type stays public and present):
+  - `org.jwcarman.clew.model` (root) keeps `Annotations`, `Icon`, `Role`, `ResultType`,
+    `CacheScope`, `InputRequiredResult` and `ProgressNotificationParams`;
+  - `.server`: `DiscoverResult`, `ServerCapabilities`, `Implementation`, `ProtocolVersion`;
+  - `.content`: `ContentBlock`, `TextContent`, `ImageContent`, `AudioContent`,
+    `EmbeddedResource`, `ResourceLink`;
+  - `.tool`: `Tool`, `ToolAnnotations`, `CallToolRequestParams`, `CallToolResult`,
+    `ListToolsResult`;
+  - `.prompt`: `Prompt`, `PromptArgument`, `PromptMessage`, `GetPromptResult`,
+    `ListPromptsResult`;
+  - `.resource`: `Resource`, `ResourceTemplate`, `ResourceContents`, `TextResourceContents`,
+    `BlobResourceContents`, `ReadResourceResult`, `ListResourcesResult`,
+    `ListResourceTemplatesResult`;
+  - `.completion`: `CompleteResult`;
+  - `.elicitation`: `ElicitRequest`, `ElicitRequestFormParams`;
+  - `.task`: `CreateTaskResult`, `GetTaskResult`, `TaskStatus`.
+  - Each new package gets a `package-info.java` naming its spec section (and `@NullMarked`
+    if the root's has it).
 - Modify:
   - `clew-model/.../package-info.java`
   - `clew-api/.../ClewParam.java:59`
@@ -940,10 +951,8 @@ after the cut, except where a step says "fails first".
 
 **Interfaces:**
 - Produces:
-  - The public `org.jwcarman.clew.model` holds only what a handler returns: `ContentBlock` and
-    its kinds, `Annotations`, `Role`, `PromptMessage`, `CallToolResult`, `GetPromptResult`,
-    `ReadResourceResult`, `CacheScope`, `ResourceContents` and its kinds, `CompleteResult`, and
-    `Icon`.
+  - `clew-model`'s spec-area packages as listed under Files. Every type stays public; no type
+    is deleted.
   - `<T> T stepWithKey(String name, Class<T> type, Function<StepKey, T> work)` and
     `stepWithKey(String name, TypeRef<T> type, Function<StepKey, T> work)`. `step` keeps the two
     `Supplier` forms.
@@ -957,12 +966,15 @@ after the cut, except where a step says "fails first".
     - `a_nullable_argument_is_not_required` (C4).
   - `HandlerMethodTest.a_required_primitive_error_names_optional_or_nullable`. The new message
     is "declare it Optional or @Nullable". It fails first.
-- [ ] **Step 2: C1 and C2.**
-  - **Move:** the 21 types. Update imports across engine, autoconfigure and benchmarks, and the
-    package names in `ClewRuntimeHints`.
-  - **Delete:** `CallToolRequestParams` and its conformance case.
-  - **Proof:** `SchemaConformanceTest`, and the native conformance leg (a missed hint shows
-    there).
+- [ ] **Step 2: spec-area packages.**
+  - **Move:** the types as listed under Files, with `git mv`, so history follows. Update
+    imports across every module, the examples and the tests.
+  - **Native hints:** `ClewRuntimeHints` (and any other registrar or `@RegisterReflectionForBinding`
+    that names the model package) must cover every subpackage. Add
+    `ClewRuntimeHintsTest.every_model_type_has_a_reflection_hint`: scan `clew-model`'s classes
+    with Spring's `ClassPathScanningCandidateComponentProvider` (or the existing scanner) and
+    assert `RuntimeHintsPredicates.reflection().onType(type)` for each.
+  - **Proof:** `SchemaConformanceTest`, the hint test, and the native conformance leg.
 - [ ] **Step 3: C3.**
   - **Delete:** the compact-constructor checks and `requirePayload` in `GetTaskResult`, the
     checks in `CreateTaskResult`, `withMeta` on the four types, `TaskStatus.isKnown`, and the
