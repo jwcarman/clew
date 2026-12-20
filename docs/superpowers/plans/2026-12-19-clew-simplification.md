@@ -41,6 +41,20 @@ MkDocs Material 9.7.7 (pinned in `docs/requirements.in`).
   and models its nav on `~/IdeaProjects/methodical/mkdocs.yml` and
   `~/IdeaProjects/bulla/mkdocs.yml`.
 
+## James's additions (2026-12-19, binding)
+
+After reading mocapi's elicitation API, James ruled two more changes into 9b. They supersede C14's "keep" and C5's `ElicitOptions` overload:
+
+1. **`@Schema` is the one way to describe a value; `@ClewParam` only wires a parameter to MCP.**
+   `@ClewParam` keeps `name` and `header` and loses `title` and `description` (`required` goes
+   with C4). Titles, descriptions and static defaults come from Swagger's `@Schema` on tool,
+   prompt, resource-template and completer parameters and on record components, including
+   elicited records. Enum constants take `@Schema(title = …)` as their choice titles.
+   `${…}` placeholders resolve in `@Schema` text, as they did in `@ClewParam`'s. Task 11 owns
+   this change.
+2. **A form customizer replaces `ElicitOptions`**, with choices built from the caller's own
+   objects, mocapi-style. `ElicitOptions` and `Choice` go. Task 10 owns this change.
+
 ## Global Constraints
 
 - No suppressions.
@@ -802,8 +816,20 @@ after the cut, except where a step says "fails first".
 **Interfaces:**
 - Produces:
   - `ClewContext` keeps `<T> ElicitResult<T> elicit(String name, String message, Class<T> type)`
-    and `elicit(String name, String message, Class<T> type, ElicitOptions options)`. The
-    unnamed `elicit` and all three `elicitOrThrow` methods go.
+    and `<T> ElicitResult<T> elicit(String name, String message, Class<T> type,
+    Consumer<ElicitForm> form)` (James's addition 2). The unnamed `elicit`, all three
+    `elicitOrThrow` methods, `ElicitOptions` and `Choice` go.
+  - `public interface ElicitForm` in `org.jwcarman.clew.api`:
+    - `<T> ElicitForm choose(String component, Collection<T> items, Function<T, ?> value,
+      Function<T, String> title)`: the choices for a `String` or enum component (a single
+      choice), or a `List`/`Set` component (a multi-select);
+    - `<T> ElicitForm choose(String component, Collection<T> items, Function<T, ?> value)`: the
+      title is the value's text;
+    - `ElicitForm defaultValue(String component, Object value)`: overrides a static
+      `@Schema(defaultValue)`.
+    - Errors are unchanged from today's `ElicitOptions`: an unknown component, choices on
+      another type, or a default that does not fit fail with `IllegalArgumentException` naming
+      the record and the component.
   - `default T ElicitResult.orElseThrow()` throws `ClewElicitationDeclinedException.declined()`
     or `cancelled()`.
   - `TaskSink` is package-private.
@@ -825,8 +851,8 @@ after the cut, except where a step says "fails first".
     the `INTEGERS`/`NUMBERS` tables, `MAX_INTEGER_DIGITS`, `SIGNIFICAND_BITS`, the second (form)
     validator, `withUniqueSets`, and the `ElicitationShapeTest`/`ElicitationFormTest` cases that
     pin only those helpers.
-  - **Instead:** one compiled schema, the full schema with `ElicitOptions`' choices and defaults
-    merged in (as `requestedSchema(options)` builds them). Validate once, then bind with the
+  - **Instead:** one compiled schema, the full schema with the form customizer's choices and
+    defaults merged in (as `requestedSchema(options)` builds them today). Validate once, then bind with the
     application `JsonMapper` (two mappers). The mapper refuses integral overflow, and `read`
     maps that to -32602.
   - **If `1e39` binds to `Infinity`:** add `minimum`/`maximum` of `±Float.MAX_VALUE` (and
@@ -860,6 +886,19 @@ after the cut, except where a step says "fails first".
     - `or_else_throw_throws_declined`;
     - `or_else_throw_throws_cancelled`.
   - Update every caller so the reactor compiles. Task 11 aligns idioms.
+- [ ] **Step 7b: the form customizer (James's addition 2).**
+  - **Delete:** `ElicitOptions`, `Choice` and their tests; every caller moves to the customizer.
+  - **Instead:** `ElicitForm`, as in Interfaces, implemented by a package-private engine class.
+    It builds the same per-call choices and defaults that `ElicitOptions` built.
+  - **Enum titles:** a component of enum type offers its constants as choices, titled by
+    `@Schema(title)` on each constant (the constant's name otherwise). This needs no customizer.
+  - **Tests,** moving `ElicitOptionsTest`'s cases, plus:
+    - `choose_builds_titled_choices_from_domain_objects`;
+    - `choose_without_a_title_function_titles_by_value`;
+    - `choose_on_a_list_component_is_a_multi_select`;
+    - `an_enum_component_takes_its_titles_from_schema_on_the_constants`;
+    - `default_value_overrides_the_static_schema_default`;
+    - `choose_on_an_unknown_component_fails_naming_record_and_component`.
 - [ ] **Step 8: Verify.**
   - Module gate: `./mvnw -pl clew-api,clew-engine,clew-conformance,clew-native-smoke -am -Pci verify`.
   - Dependents compile.
@@ -929,6 +968,21 @@ after the cut, except where a step says "fails first".
     checks in `CreateTaskResult`, `withMeta` on the four types, `TaskStatus.isKnown`, and the
     `TaskModelTest`/`Input_required` cases that pin them.
   - **Proof:** the conformance `tasks-*` scenarios and the engine's `TaskResults` tests.
+- [ ] **Step 3b: `@Schema` is the one description annotation (James's addition 1).**
+  - **Delete:** `@ClewParam.title()` and `@ClewParam.description()`, the code that reads them,
+    and the precedence rule between them and `@Schema`.
+  - **Instead:** descriptions, titles and static defaults come only from `@Schema`, on
+    parameters and record components alike. `${…}` placeholders resolve in `@Schema`
+    `title`/`description` through the same resolver `@ClewParam` used. `@ClewParam` keeps
+    `name` and `header`.
+  - **Move every use** in main, tests, `clew-conformance`, `clew-native-smoke`, `clew-stdio-it`,
+    `clew-benchmarks` and `examples/`. `git grep -n 'ClewParam(.*\(description\|title\)'` must
+    come back empty.
+  - **Tests:**
+    - `a_schema_description_on_a_tool_parameter_reaches_the_input_schema`;
+    - `a_schema_title_on_a_record_component_reaches_the_elicited_form`;
+    - `a_placeholder_in_a_schema_description_is_resolved`;
+    - `clew_param_name_and_header_still_apply`.
 - [ ] **Step 4: C4.**
   - **Delete:** `required()` and its four readers.
   - **Instead:** `Optional` or `@Nullable`. Switch the 12 test files and `ConformanceTasks` to
@@ -1390,8 +1444,9 @@ nav:
       `ObservationRegistry` or `Clock` beans, `@PreFilter`/`@PostFilter`);
     - `native-acceptance.sh`'s `--leg`, `--host` and `--no-mise`.
   - Add the kept-finding notes:
-    - C14 in `tools.md` and `elicitation.md`: when `@ClewParam` and `@Schema` both set a title
-      or description, `@ClewParam` wins.
+    - In `tools.md` and `elicitation.md`, James's addition 1: `@Schema` describes a value and
+      `@ClewParam` only names it or mirrors it into a header. Show enum constant titles and
+      `form.choose(…)`.
     - C22 in `transports.md`: `clew.http.request-timeout` overrides
       `spring.mvc.async.request-timeout`, and carries the time left across the streaming
       hand-over.
