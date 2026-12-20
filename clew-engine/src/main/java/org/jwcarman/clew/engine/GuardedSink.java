@@ -61,7 +61,6 @@ final class GuardedSink implements ResponseSink {
 
   @Override
   public void respond(JsonRpcResponse r) {
-    requireOwner();
     if (!tryRespond(r)) {
       throw ended();
     }

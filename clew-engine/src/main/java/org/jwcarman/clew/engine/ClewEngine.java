@@ -227,14 +227,11 @@ public final class ClewEngine {
   }
 
   /**
-   * Records the final response's error code, or a tool result's {@code isError}, on {@code context}
-   * unless it is null, and returns it.
+   * Records the final response's error code, or a tool result's {@code isError}, on the request's
+   * observation context, and returns it.
    */
   private static JsonRpcResponse recordResponse(
       ClewRequestObservationContext context, JsonRpcResponse response) {
-    if (context == null) {
-      return response;
-    }
     context.setResponded(true);
     switch (response) {
       case JsonRpcError error -> context.setErrorCode(error.code());

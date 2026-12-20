@@ -309,7 +309,7 @@ public final class StdioTransport {
   }
 
   private static boolean isResponse(JsonNode body) {
-    return body.isObject() && !body.has("method") && (body.has("result") || body.has("error"));
+    return !body.has("method") && (body.has("result") || body.has("error"));
   }
 
   private static boolean isBlank(byte[] bytes) {

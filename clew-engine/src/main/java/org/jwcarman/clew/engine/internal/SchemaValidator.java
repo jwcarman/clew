@@ -264,8 +264,7 @@ public final class SchemaValidator {
 
   /** A type mismatch reported for a non-finite number, which {@value #OUT_OF_RANGE} replaces. */
   private static boolean nonFiniteType(Error error) {
-    JsonNode instance = error.getInstanceNode();
-    return TYPE.equals(error.getKeyword()) && instance != null && isNonFinite(instance);
+    return TYPE.equals(error.getKeyword()) && isNonFinite(error.getInstanceNode());
   }
 
   /**
