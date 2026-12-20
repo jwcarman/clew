@@ -807,16 +807,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   characters and made log-safe), and the tool never runs. `clew.tools.validate-input=false`
   turns it off. Each schema is compiled once at startup, and one the validator rejects (a bad
   `pattern`, a `$ref` it cannot resolve) fails startup naming the tool. References are never
-  fetched: a remote or file `$ref` fails startup. All patterns of a call share one step budget;
-  running out (or a regex stack overflow) fails the call with one "pattern too costly to
-  evaluate" line, wherever the pattern sits. `format` is asserted (an invalid `format: regex`
-  value, or one over 1,000 characters, is a violation), and a number too large for a double
-  (`1e400`) is "number is out of range"; non-finite numbers are rejected. A call stops once one
-  list of errors (its own, or one `anyOf`, `oneOf`, `not` or `if` branch's) holds 10,000, or
-  once 1,000,000 errors were built in all (discarded branches included), with
-  "too many violations; checking stopped" followed by those found, and a `format` check that
-  overflows the stack is "value too large to check", so a huge failing argument costs bounded
-  memory and time while a large valid one passes.
+  fetched: a remote or file `$ref` fails startup. Patterns run as written with the JDK's regex
+  engine. `format` is asserted (an invalid `format: regex` value is a violation), and a number
+  too large for a double (`1e400`) is "number is out of range"; non-finite numbers are rejected.
+  A call stops once one list of errors (its own, or one `anyOf`, `oneOf`, `not` or `if` branch's)
+  holds 10,000, or once 1,000,000 errors were built in all (discarded branches included), with
+  "too many violations; checking stopped" followed by those found, so a huge failing argument
+  costs bounded memory and time while a large valid one passes.
 - `clew.tools.validate-output=true` (off by default; meant for tests and CI) checks each
   structured result against the tool's output schema: a mismatch becomes an `isError` result,
   "Tool result does not match its output schema", and a warning names the tool.

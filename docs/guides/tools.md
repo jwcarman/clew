@@ -272,10 +272,9 @@ clew.tools.validate-output=false
 - Each schema is compiled once at startup. One the validator rejects (a bad `pattern`, a `$ref` it
   cannot resolve) fails startup naming the tool. References are never fetched, so a remote or
   file `$ref` fails startup.
-- All patterns of one call share a step budget. A pattern that exhausts it (`(a+)+$` against a
-  long input) fails the call with "pattern too costly to evaluate". A `format: regex` value over
-  1,000 characters is a violation without being compiled. A number a double cannot hold (`1e400`)
-  is "number is out of range", and non-finite numbers are rejected.
+- Patterns run as written with the JDK's `java.util.regex`, so keep them free of catastrophic
+  backtracking (linters such as Sonar flag the dangerous ones). A number a double cannot hold
+  (`1e400`) is "number is out of range", and non-finite numbers are rejected.
 - The work of one call is bounded: it stops once one list of errors holds 10,000, or 1,000,000
   errors were built in all, so a huge failing argument costs bounded memory and time while a large
   valid one passes.
