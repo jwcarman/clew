@@ -17,7 +17,8 @@ user touches. The last task then moves the README manual onto the docs site.
 - Tasks marked **Opus implementer; multinode ITs and native acceptance required** carry a
   group-2 finding (A4, B3, B4, B5, B6, C6, C10, C11, D7). They touch task fencing, untrusted-input
   validation or the transports.
-- Every task leaves `./mvnw -Pci verify` green on its own and is reviewed on its own.
+- Every task leaves its module gate green on its own and is reviewed on its own; the full
+  reactor runs at the gate (pre-flight L-2).
 - Work on the branch `simplify-9b`.
 
 **Tech Stack:** Java 25, Spring Boot 4.2.1, Spring Security 7.2.1, Jackson 3, Micrometer
@@ -66,7 +67,7 @@ After reading mocapi's elicitation API, James ruled two more changes into 9b. Th
 - Two mappers: the clew mapper is for MCP wire only.
 - Nothing deprecated: no sampling, roots or logging.
 - Cancel is tasks-only.
-- Pre-release, so no upgrade migrations: edit the clew-task-1 changesets and SQL in place.
+- Pre-release, so no upgrade migrations: edit the reference `schema-*.sql` scripts in place (pre-flight L-1).
 - Targeted tests while iterating, a module `-Pci verify` per task, and the full reactor only at the gate.
 - Agent ports 8093 to 8095.
 
@@ -78,7 +79,8 @@ After reading mocapi's elicitation API, James ruled two more changes into 9b. Th
 - **Store contract:** `./mvnw -pl clew-task-jdbc,clew-task-redis -am verify`. It runs the
   `*ContractIT` legs on H2, Postgres, MySQL, MariaDB, MariaDB 10.6 and Redis, and needs Docker.
 - **Multinode:** `./mvnw -pl clew-task-multinode -am verify` (needs Docker).
-- **Conformance:** `clew-conformance/run-conformance.sh`.
+- **Conformance:** `CLEW_CONFORMANCE_PORT=8093 clew-conformance/run-conformance.sh`. Never use
+  the script's default port 8081 (pre-flight H-1).
 - **Examples:** `./mvnw -Pci verify -f examples/pom.xml -Dexamples.skipITs=false`.
 - **Native:** `./native-acceptance.sh --host hodor`, all four legs. For a local run, set
   `CLEW_CONFORMANCE_PORT=8093 CLEW_SMOKE_PORT=8094`.
@@ -178,8 +180,12 @@ after the cut, except where a step says "fails first".
   - `static JsonNode HandlerFailures.write(String label, Supplier<JsonNode> render)`.
   - `static Throwable HandlerFailures.unwrap(Throwable thrown)`. It rethrows an `Error`, maps a
     cancellation, and unwraps `MethodInvocationException`.
-  - `static Optional<TranslatedError> HandlerFailures.translate(String label, Throwable cause)`.
-    Empty means the error is unknown or the translator failed; the failure is logged once.
+  - `static Translation HandlerFailures.translate(String label, Throwable cause)`, a sealed
+    result with three states: `Translated(TranslatedError)`, `None` (the error is unknown) and
+    `TranslatorFailed` (the translator threw or returned null; the failure is logged once).
+    `ToolHandlers` maps `TranslatorFailed` to `ToolError.of(GENERIC_FAILURE)` at once, skipping
+    its `ClewToolException` and `ClewProtocolException` branches, as it does today. The other
+    handlers map it to -32603 (pre-flight H-2).
   - `Optional<List<String>> CompletionRegistry.argumentsVisibleTo(<ref>, <caller>)`, with the
     same parameter types `knows(ref, caller)` takes today. It replaces both `knows` overloads.
   - `LogSafe.clientString` returns its argument itself when it drops nothing and fits.
@@ -190,6 +196,9 @@ after the cut, except where a step says "fails first".
   - `HandlerFailuresTest.an_unexpected_exception_never_reaches_the_client`: the error's message
     is `Internal error` and its data holds no exception text. Write a twin in `ToolHandlersTest`
     for the `ToolError` path (A6).
+  - `ToolHandlersTest.a_tool_exception_whose_translator_throws_still_gets_the_generic_message`:
+    a `ClewToolException` whose translator throws yields the generic message, not its own, and
+    logs the generic-failure WARN once (pre-flight H-2).
   - `CompletionHandlersTest.a_hidden_prompt_is_completed_as_unknown`, plus a test that pins the
     error order: static resource, then unknown ref, then unknown argument (A11).
   - `ToolValidationTest.arguments_that_fail_the_schema_are_invalid_params` (A12).
@@ -198,6 +207,7 @@ after the cut, except where a step says "fails first".
   - `LogSafeTest.a_clean_value_is_returned_as_is` (`assertSame`) and
     `ObservationTest.a_request_id_with_control_characters_is_sanitised`, next to the existing
     `a_request_id_is_its_text` (A15). The `assertSame` test fails first.
+  - `ObservationTest.a_64_character_request_id_is_kept_whole` (pre-flight M-7).
 - [ ] **Step 2: A5.**
   - **Delete:** the four list-handler copies and `Pagination`.
   - **Instead:** each list registers `VisibleList.handler(...)`.
@@ -237,12 +247,14 @@ after the cut, except where a step says "fails first".
   - **Delete:** `ClewObservations.requestId`'s fast path and its private `safe()`, and the
     second computation at `ClewEngine.java:243`.
   - **Instead:** the fast path lives inside `LogSafe.clientString`. `ClewEngine.handleRequest`
-    computes the ID once and passes it down.
+    computes the ID once and passes it down. `requestId` keeps its own
+    `length <= MAX_REQUEST_ID_LENGTH` check (or the fast path takes the cap the caller states),
+    so a clean ID of 62 to 64 characters is not cut to 61 + "..." (pre-flight M-7).
   - **Guard kept:** `LogSafeTest` and the two `ObservationTest` request-ID tests.
 - [ ] **Step 9: Verify.**
   - Module gate: `./mvnw -pl clew-engine -am -Pci verify`.
   - Dependents compile: `-pl clew-engine -amd`.
-  - Conformance.
+  - Conformance, with `CLEW_CONFORMANCE_PORT=8093` (pre-flight H-1).
 - [ ] **Step 10: Commit** as `refactor(engine): one list helper, one failure path, one lookup`.
 
 ### Task 3: Engine surface (A7, A8, A9, A10, A16, A17)
@@ -266,10 +278,11 @@ after the cut, except where a step says "fails first".
   - `observe/ClewObservations.java`;
   - `dispatch/RequestMeta.java` (Javadoc);
   - `clew-spring-boot-autoconfigure/.../prompt/PlaceholderPromptTemplates.java:121-127`;
-  - `ClewHandlerScanner.java:304`;
+  - `ClewHandlerScanner.java:304` and `:418` (`signature.template().skeleton()`; pre-flight H-3);
   - `clew-benchmarks/.../Fixtures.java`.
 - Test: about 70 call sites in engine tests, `HandlerContextTest`, `GuardedSinkTest`,
-  `UriTemplateTest`, `RegisteredToolTest` and `PlaceholderPromptTemplatesTest`
+  `UriTemplateTest`, `RegisteredToolTest`, `PlaceholderPromptTemplatesTest` and
+  `ObservationTest:756` (it calls `currentRequest()`; pre-flight L-4)
 
 **Interfaces:**
 - Produces:
@@ -277,8 +290,10 @@ after the cut, except where a step says "fails first".
   - `ToolHandlers` has only the `Options` constructor; `Options.of` goes.
   - `RegisteredTool` loses its 4-argument `of` and its 4-argument constructor.
   - `DiscoverHandler` and `GuardedSink` keep one constructor each.
-  - `ResourceTemplateSignature` becomes a final class with `List<String> variables()` in place
-    of the `template()` component.
+  - `ResourceTemplateSignature` becomes a final class with `List<String> variables()` and
+    `String skeleton()` in place of the `template()` component. `ClewHandlerScanner:418` is a
+    second outside caller of `template()`, besides `CompletionRegistry:156`; Task 14 D8 deletes
+    that scanner use, and `skeleton()` with it if nothing else needs it (pre-flight H-3).
   - `ClewObservations.currentRequest()` becomes private.
   - `CompletionRegistry.size()` goes.
   - Test-only: `TestEngines.engine(...)` builds the defaults the removed overloads supplied.
@@ -323,12 +338,13 @@ after the cut, except where a step says "fails first".
 - [ ] **Step 7: A17.**
   - **Narrow:** `UriTemplate` moves into `resource`, package-private; the `resource/internal`
     package is gone.
-  - **Instead:** `CompletionRegistry` reads `signature.variables()`.
+  - **Instead:** `CompletionRegistry` reads `signature.variables()`, and `ClewHandlerScanner:418`
+    reads `signature.skeleton()` (pre-flight H-3).
   - **Guard kept:** `UriTemplateTest`'s bounds cases.
 - [ ] **Step 8: Verify.**
   - Module gate: `./mvnw -pl clew-engine,clew-spring-boot-autoconfigure,clew-benchmarks -am -Pci verify`.
   - Dependents compile.
-  - Conformance.
+  - Conformance, with `CLEW_CONFORMANCE_PORT=8093` (pre-flight H-1).
 - [ ] **Step 9: Commit** as `refactor(engine): narrow internals, drop test-only overloads`.
 
 ### Task 4: Method security gates (A2, A3, D12, D17, C20)
@@ -345,6 +361,7 @@ after the cut, except where a step says "fails first".
   - `security/ClewMethodSecurityAutoConfiguration.java`
 - Test:
   - `MethodSecurityHandlerAccessTest`
+  - `MethodSecurityGateTest` (new file; pre-flight L-5)
   - `ToolHandlersTaskTest` (`~1080-1095`)
   - `HandlerGateTest`
   - `HandlerGatesTest`
@@ -361,7 +378,9 @@ after the cut, except where a step says "fails first".
     It moves from `ToolHandlersTaskTest` with the same message text (A2).
   - `MethodSecurityHandlerAccessTest`:
     - `a_pre_filter_on_a_handler_fails_startup`;
-    - `a_post_filter_on_a_handler_fails_startup`.
+    - `a_post_filter_on_a_handler_fails_startup`;
+    - `a_class_level_pre_filter_fails_startup`, plus one case for an interface-declared or
+      meta-annotated filter (pre-flight H-4).
 
     Each message names the fix: "filter the collection in the handler body" (D12). Both fail
     first.
@@ -386,10 +405,15 @@ after the cut, except where a step says "fails first".
   - **Instead:** `HandlerInvoker` tests `gate != HandlerGate.OPEN`.
   - **Proof:** `HandlerGateTest` and `HandlerInvokerTest`.
 - [ ] **Step 4: D12.**
-  - **Delete:** `preFilterScanner` and `postFilterScanner` with their setup, the `preFilter`
-    branch of `requireTaskCompatible`, `MethodSecurityGate.preFilterTarget`, the filter branches
-    of `check`, the three filter components of `CallChecks`, and about 10 filter tests.
-  - **Instead:** a startup refusal shaped like `requireNoReturnObjectAuthorization`.
+  - **Delete:** the filtering logic: the `preFilter` branch of `requireTaskCompatible`,
+    `MethodSecurityGate.preFilterTarget`, the filter branches of `check`, the three filter
+    components of `CallChecks`, and about 10 filter tests.
+  - **Keep, for detection only:** `preFilterScanner` and `postFilterScanner`, so a class-level,
+    interface or meta-annotated `@PreFilter`/`@PostFilter` is still found (pre-flight H-4).
+  - **Instead:** a startup refusal shaped like `requireNoReturnObjectAuthorization`, detecting
+    through the kept scanners. Change `requireNoReturnObjectAuthorization`'s message
+    (`MethodSecurityHandlerAccess:334-339`) to recommend `@PostAuthorize` or filtering in the
+    handler body, since `@PostFilter` is now refused (pre-flight H-4).
   - **Guard kept:** Step 1's refusal tests. No annotation is ever silently ignored.
 - [ ] **Step 5: D17.** In `MethodSecurityGate.decide`, when `reported == false` (list
   filtering), catch `RuntimeException`, log a WARN naming the handler, and return `false`.
@@ -494,7 +518,9 @@ after the cut, except where a step says "fails first".
     `getIfUnique(Clock::systemUTC)`.
   - **Instead:** `getIfAvailable(() -> ObservationRegistry.NOOP)` and
     `getIfAvailable(Clock::systemUTC)`. Delete `ClewObservations.NOOP` if no main caller is left
-    after Task 3. The method-security `getIfUnique` calls stay.
+    after Task 3. The method-security `getIfUnique` calls stay. Also fix the Javadoc at
+    `ClewEngineAutoConfiguration:110-112` ("none without one (or with several)"), which is outside
+    the listed ranges (pre-flight L-8).
 - [ ] **Step 5: D11.**
   - **Delete:** `auditTaskChange`, `auditRound` and `publishTaskState` with its switch; the four
     task audit constants; the context's `taskState`, `taskChangedAt`, `taskToolName` and
@@ -529,6 +555,9 @@ after the cut, except where a step says "fails first".
   - `clew-task-tck/.../TaskStoreContract.java` (`Release_lease` `:900-1022`, `Fail_abandoned`
     `:739-836`, `Concurrency.claim_versus_fail_abandoned`)
   - `HookedStore`, `SerializingTaskStore`, `CountingTaskStore` and `StallingTaskStore`
+  - the three test stores that also implement the two cut methods:
+    `ToolHandlersTaskTest.CountingStore`, `TaskConfigurationTest.CountingStore` and
+    `TaskConfigurationTest.CompletionSignalStore` (pre-flight L-7)
 - Test: `TaskRunnerTest`, `MultiNodeIT`
 
 **Interfaces:**
@@ -545,11 +574,14 @@ after the cut, except where a step says "fails first".
     `./mvnw -pl clew-engine -Dtest='TaskRunnerTest,TaskHandlersTest' test`.
 - [ ] **Step 2: Review Focus 4. Write
   `TaskRunnerTest.a_fail_policy_task_claimed_but_never_settled_is_failed_by_the_next_reader`.**
+  Both tests below fail first: today's FAIL path never claims, so they cannot be set up on
+  current code (pre-flight L-6).
   - A `HookedStore` lets the takeover `claim` land, then throws on the following `settle`.
   - Advance `ManualClock` past the claimed lease.
   - A second read takes it over and settles it FAILED with -32603.
   - Also write `fail_policy_takeover_claims_then_settles_failed`. It asserts the claim, then
-    the settle, under the claimed lease.
+    the settle, under the claimed lease, and that the runner's running count is unchanged after
+    the takeover (pre-flight H-5).
 - [ ] **Step 3: B1.**
   - **Delete:** `TaskStore.releaseLease`, its implementations, statement and script, the
     wrappers' forwards, and TCK `Release_lease`.
@@ -563,8 +595,11 @@ after the cut, except where a step says "fails first".
   - **Delete:** `TaskStore.failAbandoned`; the FAIL branch of `takeOverIfAbandoned`; the
     `failAbandoned` implementations, the JDBC `LOST` fragment and the Redis `lost` prelude; TCK
     `Fail_abandoned` and `Concurrency.claim_versus_fail_abandoned`.
-  - **Instead:** a FAIL-policy takeover claims without `reserve()` (it needs no slot and no
-    tool), sees `attempts > read.attempts`, and settles through `lostOnClaim`.
+  - **Instead:** a FAIL-policy takeover reserves like any claim (one path), sees
+    `attempts > read.attempts`, and settles through `lostOnClaim`. `lostOnClaim` runs inside
+    `launch`, whose `finally` calls `release()` (`running.decrementAndGet()`), so the reserve
+    keeps the count balanced; a claim without `reserve()` would leave `running` one too low per
+    takeover and let the node exceed `maxRunning` (pre-flight H-5).
   - **Proof:** Step 2's tests, `TaskRunnerTest` `Attempts` and `Stale_reads`, and
     `MultiNodeIT` `Fencing.fail_policy_fails_the_task_on_takeover_across_nodes`.
 - [ ] **Step 5: B18.**
@@ -576,6 +611,8 @@ after the cut, except where a step says "fails first".
   - Store contract.
   - Multinode.
 - [ ] **Step 7: Commit** as `refactor(tasks): store SPI to 11 methods; one way to fail a lost task`.
+  Note in the body that `ForwardingTaskStore` is copied package-private into
+  `clew-task-multinode/src/main` (about 40 duplicated lines; pre-flight L-9).
 
 ### Task 7: Lease tokens, clock-free stores, records and IDs (B4, B6, B11, B15, B20)
 
@@ -598,12 +635,15 @@ after the cut, except where a step says "fails first".
     held-lease fragment), `JdbcTaskColumns.java`
   - all four `schema-*.sql` files, edited in place
   - `clew-task-redis/.../RedisTaskStore.java` and its field codec
-  - `clew-task-tck/.../TaskStoreContract.java` (the `clock()` contract `:118-131`, and `Expiry`)
+  - `clew-task-tck/.../TaskStoreContract.java` (the `clock()` contract `:118-131`, `Expiry`,
+    and the five `toBuilder()` calls at `:511`, `:512`, `:534`, `:1701` and `:1934`, which swap a
+    record's request or clear its lease; pre-flight M-2)
   - `ClewJdbcTaskStoreAutoConfiguration.java:70`, `ClewRedisTaskStoreAutoConfiguration.java:68`
     and `ClewEngineAutoConfiguration.java:308`
 - Delete: `replay/ExecutionIds.java`, `ExecutionIdsTest`, `TaskBuildersTest`'s `Lease` and
   `ActiveCounts` cases, and `clew-task-tck/src/test/.../MovableClock.java` once it has no user
-  (if a user remains, replace it with a copy of the engine's `ManualClock`)
+  (if a user remains, replace it with a copy of the engine's `ManualClock`; the private clock at
+  `JdbcTaskStoreTest:239` uses the TCK-module copy; pre-flight L-3)
 - Test: `TaskRunnerTest` (`:1374`, `:1592`), `TaskHandlersTest`, `TaskJsonTest:76-94`, the TCK
   memory/H2 suites and `MultiNodeIT`
 
@@ -613,7 +653,8 @@ after the cut, except where a step says "fails first".
     comes from `TaskIds.newId()`. A renewal keeps the token; a claim mints a new one.
   - `record ActiveCounts(...)` has no builder.
   - `TaskRecord` loses `toBuilder()` and `withInput`. It keeps `withPhase`, `withJournal`,
-    `withLease` and `withAttempts`, and its `Builder`. `TaskRequest`, `TaskPhase` and
+    `withLease` and `withAttempts`, gains `withRequest(TaskRequest)` for the TCK (pre-flight
+    M-2), and keeps its `Builder`. `TaskRequest`, `TaskPhase` and
     `TaskInput` keep their builders.
   - Constructors: `InMemoryTaskStore()`, `JdbcTaskStore(DataSource dataSource, String tableName)`,
     and `RedisTaskStore` without its `Clock` parameter.
@@ -621,19 +662,29 @@ after the cut, except where a step says "fails first".
   - `public static final int TaskIds.LENGTH = 22`. `TaskIds.newId()` is the one ID generator.
   - Stored shape: a `lease_token VARCHAR(32)` column, and a `leaseToken` Redis hash field.
 
-- [ ] **Step 1: Write the tests (fail first).**
+- [ ] **Step 1: Write the tests (all fail first except the Guard-kept one; pre-flight L-10).**
   - `TaskRunnerTest.two_leases_minted_in_the_same_instant_differ`. It replaces
     `leases_are_unique_per_task_not_per_node` and
     `each_renewed_lease_ends_later_than_the_last_even_at_the_same_instant`.
   - TCK `Renew_lease.a_lease_with_another_token_is_refused`: same owner, same deadline, another
     token.
   - TCK `Expiry`:
-    - `get_may_return_an_expired_task`: the row, or empty where the backend expires keys
-      itself (Redis);
-    - `every_write_refuses_an_expired_task`.
+    - `get_returns_an_expired_task_unless_the_backend_expires_keys_itself`. Add a
+      `protected boolean expiresKeysItself()` hook to the TCK (default `false`; the Redis
+      contract returns `true`). Assert the row is returned when the hook is `false`, and only
+      "absent or the row" when it is `true`. Delete `Expiry.an_expired_task_is_absent`'s
+      `get(...)).isEmpty()` assertions explicitly (pre-flight H-7);
+    - `resume_and_cancel_refuse_a_task_whose_ttl_is_up`, judged by the `now` they are given.
+      Split it out of `an_expired_task_is_absent` rather than adding a rule for fenced writes:
+      the TCK pins "The task's ttl is not checked" for `Report_status`, `Settle` and
+      `Await_input`, which Task 8 keeps, so there is no `every_write_refuses_an_expired_task`
+      (pre-flight H-6).
   - **Guard kept** (B6): `TaskHandlersTest.an_expired_task_is_not_found`. The message is the
     same as for an absent task and for another caller's task.
 - [ ] **Step 2: B4.**
+  - **Also:** `TaskRunner.released` (from Task 6) becomes
+    `new Lease(held.owner(), clock.instant(), held.token())`; without the token the release
+    write is refused as another lease (pre-flight M-3).
   - **Delete:** `lastLeaseEnds`, the 1 ms nudging in `newLease`, `forgetIdleLeaseEnd`,
     `trackedLeaseEnds` and the lease-end bookkeeping tests.
   - **Instead:** the token. Every held-lease guard compares owner, deadline and token: the JDBC
@@ -701,8 +752,9 @@ after the cut, except where a step says "fails first".
     - `an_owner_must_match_exactly(String operation, String variant)`. The operations are
       `resume`, `cancel` and `countActive`; the variants are case, a trailing space and an
       accent.
-  - **Proof:** the invocation count is at least Step 1's count, minus the
-    `releaseLease`/`failAbandoned` rows Task 6 already removed. List the count in the commit
+  - **Proof:** the invocation count is at least Step 1's count minus 1 (the NUL test). Step 1
+    already counts the cases after Task 6 and Task 7, so do not subtract the
+    `releaseLease`/`failAbandoned` rows again (pre-flight M-4). List the count in the commit
     message.
 - [ ] **Step 3: B10.**
   - **Delete:** the fragment constants and concatenation in `JdbcTaskStatements`, the column
@@ -736,7 +788,10 @@ after the cut, except where a step says "fails first".
   `:2217-2250`, `Status_throttle`, `Closing`, `Fencing_and_failures`)
 
 **Interfaces:**
-- Consumes: `Lease.token` (Task 7). A read-back tells old, new and foreign leases apart by token.
+- Consumes: `Lease.token` (Task 7). A read-back compares the whole lease (owner, deadline and
+  token). A foreign lease differs in owner or token. The old and new leases of one renewal share
+  a token and differ only in deadline; when the deadlines are equal, either is correct
+  (pre-flight M-1).
 - Produces: `TaskExecution` holds exactly one lease and a `ReentrantLock` that serializes a
   renewal against the execution's fenced writes. `pendingLeases` (the test hook) is gone.
   `Settlement` becomes `(write, outcome)`.
@@ -801,6 +856,9 @@ after the cut, except where a step says "fails first".
   - `clew-api/.../ClewContext.java` (`:214-324`)
   - `ElicitResult.java`
   - callers in `clew-conformance`, `clew-native-smoke` and `examples/*/TrailTools.java`
+  - the other `elicitOrThrow` and unnamed `elicit` callers (pre-flight M-5): `clew-http`
+    `TestEngines`, `clew-stdio-it` `StdioTestApp`, `clew-task-multinode` `MultiNodeApp`,
+    autoconfigure `ReplayIT` and `TasksIT`, and about 10 engine tests
   - `tool/ToolSchemaGenerator.java`, only if Step 1's float test shows it is needed
 - Test:
   - `ElicitationShapeTest`
@@ -900,9 +958,10 @@ after the cut, except where a step says "fails first".
     - `default_value_overrides_the_static_schema_default`;
     - `choose_on_an_unknown_component_fails_naming_record_and_component`.
 - [ ] **Step 8: Verify.**
-  - Module gate: `./mvnw -pl clew-api,clew-engine,clew-conformance,clew-native-smoke -am -Pci verify`.
+  - Module gate: `./mvnw -pl clew-api,clew-engine,clew-conformance,clew-native-smoke,clew-http,clew-stdio-it,clew-task-multinode,clew-spring-boot-autoconfigure -am -Pci verify`
+    (the last four hold elicit callers; pre-flight M-5).
   - Dependents compile.
-  - Conformance (its elicitation scenarios).
+  - Conformance (its elicitation scenarios), with `CLEW_CONFORMANCE_PORT=8093` (pre-flight H-1).
   - Examples.
   - Multinode.
   - Native, all legs.
@@ -937,17 +996,22 @@ after the cut, except where a step says "fails first".
   - `ClewToolException.java`
   - `ProtocolError.java`
   - `ClewPrompt`/`ClewCompletion`/`ClewResource`/`ClewResourceTemplate` Javadoc
-  - engine `HandlerMethod.java:199`, `CompletionSignature.java:117-120` and
-    `ToolSchemaGenerator.java:390`
-  - `CustomInputSchema` (Task 3; it took `RegisteredTool:261-263`)
+  - engine `HandlerMethod.java:199` (the one reader of `ClewParam.required()`) and the
+    `@ClewParam(required = false)` error messages in `CompletionSignature.java:113,120`. Do not
+    touch `ToolSchemaGenerator.java:390`, which reads `HandlerParameter.required()` (pre-flight
+    H-8)
+  - `CustomInputSchema` (Task 3; it took `RegisteredTool:261-263`, which holds the same message)
+  - `ResourceHandlers.java:295` and the `HandlerFailures:75` Javadoc, which use
+    `ProtocolError.resourceNotFound` (pre-flight M-6)
   - `ClewRuntimeHints` (the package names)
   - `clew-benchmarks`
   - `ConformanceTasks.java:70`
   - `examples/http/.../TrailTools.java`, `TrailResources.java` and
     `examples/stdio/.../TrailTools.java`
 - Test: `SchemaConformanceTest` (moves with the types), `TaskModelTest`, `FactoriesTest`
-  (`Server_capabilities` and `Input_required`), `ClewToolExceptionTest`, the 12 files using
-  `required = false`, and `ResourceHandlersTest`
+  (`Server_capabilities` and `Input_required`), `ClewToolExceptionTest`, the 7 test files using
+  `required = false` (with 5 main files, not "12 test files"; pre-flight H-8),
+  `CustomInputSchemaTest`, `CompletionSignatureTest` and `ResourceHandlersTest`
 
 **Interfaces:**
 - Produces:
@@ -964,8 +1028,11 @@ after the cut, except where a step says "fails first".
   - `ToolSchemaGeneratorTest`:
     - `an_optional_argument_is_not_required`;
     - `a_nullable_argument_is_not_required` (C4).
-  - `HandlerMethodTest.a_required_primitive_error_names_optional_or_nullable`. The new message
-    is "declare it Optional or @Nullable". It fails first.
+  - `CustomInputSchemaTest.a_required_primitive_error_names_optional_or_nullable` and
+    `CompletionSignatureTest.a_required_primitive_error_names_optional_or_nullable`. The new
+    message is "declare it Optional or @Nullable". Both fail first. They do not belong in
+    `HandlerMethodTest`: `HandlerMethod`'s primitive message is about `@Nullable` on a primitive
+    (pre-flight H-8).
 - [ ] **Step 2: spec-area packages.**
   - **Move:** the types as listed under Files, with `git mv`, so history follows. Update
     imports across every module, the examples and the tests.
@@ -996,13 +1063,21 @@ after the cut, except where a step says "fails first".
     - `a_placeholder_in_a_schema_description_is_resolved`;
     - `clew_param_name_and_header_still_apply`.
 - [ ] **Step 4: C4.**
-  - **Delete:** `required()` and its four readers.
-  - **Instead:** `Optional` or `@Nullable`. Switch the 12 test files and `ConformanceTasks` to
-    `@Nullable`.
+  - **Delete:** `ClewParam.required()` and the `clewParam.required()` term at
+    `HandlerMethod:199`, its one reader. `HandlerParameter.required()` (read at
+    `RegisteredTool:261`, `CompletionSignature:117` and `ToolSchemaGenerator:390`) encodes
+    Optional and `@Nullable` and stays (pre-flight H-8).
+  - **Instead:** `Optional` or `@Nullable`. Rewrite the two `@ClewParam(required = false)` error
+    messages (`CustomInputSchema`, `CompletionSignature`) to say "declare it Optional or
+    @Nullable", and the `ClewPrompt`/`ClewCompletion` Javadoc. Switch the 7 test files, the
+    5 main files and `ConformanceTasks` to `@Nullable`.
   - **Proof:** Step 1's C4 tests.
 - [ ] **Step 5: C13.**
   - **Delete:** `ProtocolError.resourceNotFound` and its tests.
-  - **Instead:** return `null`. `TrailResources` returns null.
+  - **Instead:** return `null`. `TrailResources` returns null. The engine's own null-result path
+    (`ResourceHandlers.notFound`, `:295`) builds the error itself, as
+    `ProtocolError.invalidParams("Resource not found").withData(Map.of("uri", uri))` or a
+    private helper (pre-flight M-6).
 - [ ] **Step 6: C15.** Rename the keyed `step` forms, delete the cast paragraph, and update the
   callers (engine tests, conformance, smoke and examples).
 - [ ] **Step 7: C16.**
@@ -1017,7 +1092,7 @@ after the cut, except where a step says "fails first".
 - [ ] **Step 9: Verify.**
   - Module gate: `./mvnw -pl clew-model,clew-api,clew-engine,clew-spring-boot-autoconfigure,clew-conformance,clew-benchmarks -am -Pci verify`.
   - Dependents compile.
-  - Conformance.
+  - Conformance, with `CLEW_CONFORMANCE_PORT=8093` (pre-flight H-1).
   - Examples.
   - Native: the conformance leg.
 - [ ] **Step 10: Commit** as `refactor(api): handler-facing model only; one way per idiom`.
@@ -1044,6 +1119,7 @@ after the cut, except where a step says "fails first".
   - `JwtIdentityResolverTest:209`
   - `ClewOAuth2SettingsTest`
   - `ClewOAuth2AutoConfigurationTest`
+  - `ClewOAuth2ConfigurerTest` (the C17 guard tests; pre-flight L-12)
   - `SecuredExampleIT`
 
 **Interfaces:**
@@ -1066,7 +1142,7 @@ after the cut, except where a step says "fails first".
   - **Guard kept:** Step 1's tests; the TCK owner assertions use `caller.key()`.
 - [ ] **Step 3: C8.**
   - **Delete:** the `BigInteger` claim kind, the contradicting Javadoc, and the round-trip test
-    cases in the six test files above.
+    cases in the test files above (pre-flight L-12).
   - **Proof:** `ClewIdentityTest.a_big_integer_claim_that_fits_becomes_a_long` and
     `JwtIdentityResolverTest.an_integer_claim_beyond_long_is_left_out`.
 - [ ] **Step 4: C17.**
@@ -1140,7 +1216,11 @@ after the cut, except where a step says "fails first".
 - Produces:
   - `ClewEngine.handle` guarantees one response. When the dispatch returns or throws with no
     response sent and `!cancelRequested()`, it calls `guarded.tryRespond(<-32603>)` and logs
-    the "ended without a response" WARN once. A `VirtualMachineError` is rethrown after that.
+    the "ended without a response" WARN once. Before that fallback it clears the thread's
+    interrupt, as HTTP does today with `Thread.interrupted()` before answering a still-connected
+    client (pre-flight M-8). Only a `VirtualMachineError` is rethrown after the one response;
+    an `AssertionError` or any other `Error` gets the one -32603 and is not rethrown
+    (pre-flight L-14).
   - The transports lose `responded()`, `abort`, their copy of the WARN, and stdio's
     `requireOpen`.
   - Notifications: HTTP answers 202 and stdio drops the line, each with a DEBUG log on the
@@ -1157,16 +1237,22 @@ after the cut, except where a step says "fails first".
     - One `MAX_REQUEST_BYTES_LIMIT` check stays.
   - The settings beans `ClewHttpSettings`, `StdioSettings` and `ClewOAuth2Settings` lose
     `@ConditionalOnMissingBean`. `clew-http`'s `package-info` drops the "supported exception"
-    for `ClewHttpSettings`. Supported overrides drop from eight to five; update the Javadoc
-    count.
+    for `ClewHttpSettings`. Supported overrides drop from eight to seven (only `ClewHttpSettings`
+    of the three settings beans is among the ten today, so ten, minus A1's two conventions in
+    Task 5, minus one); update the Javadoc count (pre-flight H-10).
 
 - [ ] **Step 1: Review Focus 1. Write `ClewEngineTest`:**
   - `a_handler_that_never_responds_gets_one_internal_error`;
   - `a_cancelled_request_gets_no_response`;
   - `a_handler_that_responds_then_throws_sends_nothing_more`;
-  - `an_error_is_rethrown_after_the_one_response`.
+  - `a_virtual_machine_error_is_rethrown_after_the_one_response` (use a `StackOverflowError`);
+  - `an_assertion_error_gets_the_one_internal_error_and_is_not_rethrown` (pre-flight L-14);
+  - `a_handler_that_leaves_the_thread_interrupted_and_returns_nothing_still_gets_its_one_error`
+    (it pins the interrupt clear; pre-flight M-8).
 
-  Each fails first.
+  Each fails first, except `a_cancelled_request_gets_no_response` and probably
+  `a_handler_that_responds_then_throws_sends_nothing_more`, which pass on today's engine and pin
+  the behaviour (pre-flight L-13).
 - [ ] **Step 2: C6.**
   - **Delete:** the transport copies listed above, and the transport tests for "ended without a
     response". Those tests move to Step 1's engine tests.
@@ -1210,7 +1296,7 @@ after the cut, except where a step says "fails first".
 - [ ] **Step 8: Verify.**
   - Module gate: `./mvnw -pl clew-engine,clew-http,clew-stdio,clew-oauth2,clew-spring-boot-autoconfigure,clew-stdio-it -am -Pci verify`.
   - Dependents compile.
-  - Conformance.
+  - Conformance, with `CLEW_CONFORMANCE_PORT=8093` (pre-flight H-1).
   - Examples.
   - Multinode.
   - Native, all legs.
@@ -1268,7 +1354,10 @@ after the cut, except where a step says "fails first".
   - JDBC store auto-configuration: the same, with `havingValue = "jdbc"`.
   - The memory bean is `@ConditionalOnMissingBean(TaskStore.class)`. It keeps one check: the
     property names a durable store whose module is absent.
-  - `ClewRuntimeHints.probedNames()` includes every autoconfigure probe. It is the one registrar.
+  - `ClewRuntimeHints.probedNames()` includes every autoconfigure probe, listed as string
+    literals. It is the one registrar. The probing classes keep their constants (package-private
+    after D4), and one test per probing package asserts that its constant is among
+    `ClewRuntimeHints.probedNames()` (pre-flight H-11).
   - After D4, these stay public:
     - the auto-configurations;
     - the five `*Properties`, with `TaskStoreType`;
@@ -1287,12 +1376,15 @@ after the cut, except where a step says "fails first".
   - `property_redis_without_the_module_fails_naming_the_dependency`;
   - `a_durable_module_without_its_connection_fails_with_springs_missing_bean_message`;
   - `an_unknown_store_name_fails_listing_the_accepted_values`.
+  (`TaskStoreSelectionTest` owns `an_unknown_store_name_fails_listing_the_accepted_values`;
+  pre-flight L-15.)
 - [ ] **Step 2: D19.**
   - **Delete:** the `VALID` list check, `ClewTaskStores.VALID`, and the two `maxJournalBytes`
     clamp helpers.
   - **Instead:** the enum, and `intBytes`.
-  - **Proof:** `ClewPropertiesTest.a_journal_cap_over_two_gib_names_its_property` and
-    `an_unknown_store_name_fails_listing_the_accepted_values`.
+  - **Proof:** `ClewPropertiesTest.a_journal_cap_over_two_gib_names_its_property`, and Step 1's
+    `TaskStoreSelectionTest.an_unknown_store_name_fails_listing_the_accepted_values` (not
+    repeated in `ClewPropertiesTest`; pre-flight L-15).
 - [ ] **Step 3: D7.**
   - **Delete:** the custom condition and its annotation; `@ConditionalOnBean(DataSource / RedisConnectionFactory)`;
     `requireMemoryAllowed`'s "both present" and "no bean" branches; most of
@@ -1301,12 +1393,21 @@ after the cut, except where a step says "fails first".
   - **Proof:** Step 1.
 - [ ] **Step 4: D3.**
   - **Delete:** the four registrars, their `aot.factories` lines and their tests.
-  - **Instead:** each probing class's name constant joins `ClewRuntimeHints.probedNames()`.
+  - **Instead:** `ClewRuntimeHints.probedNames()` lists each probed name as a string literal.
+    The probing classes keep their own constants, which D4 makes package-private, so `aot`
+    cannot read them (pre-flight H-11).
+  - **Tests:** one per probing package, asserting that the prober's constant is among
+    `ClewRuntimeHints.probedNames()`: `StdioOutputGuard.TRANSPORT`/`HTTP`,
+    `MethodSecurityHandlerAccess.ROLES_ALLOWED`/`GRANTED_AUTHORITY_DEFAULTS`,
+    `ClewOAuth2AutoConfiguration.DISPATCHER_SERVLET_PATH` and `ClewTaskStores.*_STORE_CLASS`.
+    String drift fails them.
   - **Guard kept:** `ClewRuntimeHintsTest`'s parameterized probe case lists every probe, and
     the native legs check them.
 - [ ] **Step 5: D8.**
   - **Delete:** the scanner's `Origin` and `Seen` records, `requireUnique`, and the two inline
-    template and completer checks.
+    template and completer checks. Also delete the scanner's `signature.template().skeleton()`
+    use (`:418`) and Task 3's `ResourceTemplateSignature.skeleton()` accessor if nothing else
+    needs it (pre-flight H-3).
   - **Instead:** each registry's duplicate message names both declarations with
     `HandlerMethod.describe()`.
   - **Proof:** `ClewHandlerScannerEdgeTest`'s duplicate cases, with updated text, and the
@@ -1315,8 +1416,9 @@ after the cut, except where a step says "fails first".
   - **Proof:**
     - `ClewEngineAutoConfigurationTest`;
     - every auto-configuration test;
-    - `git grep -n 'public class\|public final class\|public record\|public interface\|public @interface' clew-spring-boot-autoconfigure/src/main`
-      lists only the types kept public.
+    - `git grep -nE 'public +((static|final|abstract|sealed) +)*(class|record|interface|enum|@interface)' clew-spring-boot-autoconfigure/src/main`
+      lists only the types kept public, nested ones included (the old pattern missed
+      `public static class`, `public enum` and nested `public record`; pre-flight L-15).
 - [ ] **Step 7: D2.**
   1. Add `spring-boot-configuration-processor` as an optional dependency, with
      `annotationProcessorPaths` if the parent pins processors.
@@ -1391,7 +1493,9 @@ not against the old README.
   - `clew-spring-boot-autoconfigure/src/main/resources/META-INF/additional-spring-configuration-metadata.json`,
     only if Task 14's commit lists anything missing.
 - Modify:
-  - `mkdocs.yml` (nav only; the theme block, `extra_css` and `exclude_docs` stay as they are)
+  - `mkdocs.yml` (the nav, and `exclude_docs`, which gains `notes/` so the tracked rationale
+    ledgers under `docs/notes/` are not published or checked under `--strict`; the theme block
+    and `extra_css` stay as they are; pre-flight L-16)
   - `README.md`
   - `llms.txt`
   - `CHANGELOG.md` (`[Unreleased]`)
