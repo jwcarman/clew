@@ -27,6 +27,7 @@ import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -800,6 +801,275 @@ class StdioTransportTest {
       awaitEnd(reader);
       awaitQuietly(cancelled);
       assertThat(out.lines()).isEmpty();
+    }
+  }
+
+  /**
+   * A standard input whose read ignores {@link #close()}, as a blocked read of the real one does:
+   * it serves its bytes, then blocks until {@code unblock} opens and answers the end.
+   */
+  private final class StuckInput extends InputStream {
+    private final byte[] data;
+    private final CountDownLatch unblock = new CountDownLatch(1);
+    private int position;
+
+    StuckInput(String line) {
+      this.data = (line + "\n").getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public int read() throws IOException {
+      byte[] one = new byte[1];
+      return read(one, 0, 1) < 0 ? -1 : one[0] & 0xFF;
+    }
+
+    @Override
+    public int read(byte[] buffer, int offset, int length) {
+      if (position < data.length) {
+        int count = Math.min(length, data.length - position);
+        System.arraycopy(data, position, buffer, offset, count);
+        position += count;
+        return count;
+      }
+      try {
+        unblock.await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+      return -1;
+    }
+
+    @Override
+    public void close() {
+      // A blocked read of standard input is not woken by closing it.
+    }
+  }
+
+  private void settle() throws InterruptedException {
+    Thread.sleep(300);
+  }
+
+  @Nested
+  class Closing {
+
+    @Test
+    void close_does_not_wait_for_a_request_that_ignores_interrupts() throws InterruptedException {
+      StdioTransport transport = transport(new StdioSettings(MAX_BYTES, Duration.ofHours(1)));
+      Thread reader = runInBackground(transport);
+      in.line(request(1, "test/stubborn"));
+      awaitQuietly(entered);
+
+      transport.close();
+
+      awaitEnd(reader);
+    }
+
+    @Test
+    void close_cancels_in_flight_requests_itself_when_the_reader_stays_blocked()
+        throws InterruptedException {
+      StuckInput stuck = new StuckInput(request(1, "test/block"));
+      StdioTransport transport =
+          new StdioTransport(
+              new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, stuck, out, DEFAULTS);
+      Thread reader = runInBackground(transport);
+      awaitQuietly(entered);
+
+      transport.close();
+
+      awaitQuietly(cancelled);
+      assertThat(sawCancelRequested).isTrue();
+      stuck.unblock.countDown();
+      awaitEnd(reader);
+    }
+
+    @Test
+    void close_seals_the_output_itself_when_the_reader_stays_blocked() throws InterruptedException {
+      StuckInput stuck = new StuckInput(request(1, "test/stubborn"));
+      StdioTransport transport =
+          new StdioTransport(
+              new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, stuck, out, DEFAULTS);
+      Thread reader = runInBackground(transport);
+      awaitQuietly(entered);
+
+      transport.close();
+      release.countDown();
+      settle();
+
+      assertThat(out.lines()).isEmpty();
+      stuck.unblock.countDown();
+      awaitEnd(reader);
+    }
+
+    @Test
+    void a_second_close_cancels_nothing_again() throws InterruptedException {
+      StuckInput stuck = new StuckInput(request(1, "test/stubborn"));
+      StdioTransport transport =
+          new StdioTransport(
+              new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, stuck, out, DEFAULTS);
+      Thread reader = runInBackground(transport);
+      awaitQuietly(entered);
+
+      transport.close();
+      transport.close();
+
+      assertThat(
+              logs.list.stream()
+                  .filter(e -> e.getFormattedMessage().startsWith("Cancelled request on"))
+                  .count())
+          .isEqualTo(1);
+      stuck.unblock.countDown();
+      awaitEnd(reader);
+    }
+
+    @Test
+    void a_closed_transport_reads_nothing() throws InterruptedException {
+      in.line(request(1, "test/block")).end();
+      StdioTransport transport = transport();
+
+      transport.close();
+      transport.run();
+      settle();
+
+      assertThat(entered.getCount()).isEqualTo(1);
+    }
+
+    @Test
+    void a_read_that_fails_after_close_is_not_a_warning() throws InterruptedException {
+      InputStream failing =
+          new InputStream() {
+            @Override
+            public int read() throws IOException {
+              throw new IOException("stream closed");
+            }
+          };
+      StdioTransport transport =
+          new StdioTransport(
+              new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, failing, out, DEFAULTS);
+      transport.close();
+
+      transport.run();
+
+      assertThat(logged(Level.WARN, "Reading the input failed")).isFalse();
+    }
+
+    @Test
+    void a_cancelled_request_that_fails_is_not_an_error() throws InterruptedException {
+      StdioTransport transport = transport();
+      Thread reader = runInBackground(transport);
+      in.line(request(1, "test/block"));
+      awaitQuietly(entered);
+
+      transport.close();
+
+      awaitEnd(reader);
+      awaitQuietly(cancelled);
+      settle();
+      assertThat(logged(Level.ERROR, "Request thread for test/block failed")).isFalse();
+      assertThat(logged(Level.DEBUG, "cancelled; no response sent")).isTrue();
+    }
+
+    @Test
+    void an_interrupted_reader_stays_interrupted() throws InterruptedException {
+      AtomicBoolean interrupted = new AtomicBoolean();
+      StdioTransport transport = transport(new StdioSettings(MAX_BYTES, Duration.ofHours(1)));
+      Thread reader =
+          Thread.ofPlatform()
+              .name("stdio-reader")
+              .start(() -> {
+                transport.run();
+                interrupted.set(Thread.currentThread().isInterrupted());
+              });
+      in.line(request(1, "test/block")).end();
+      awaitQuietly(entered);
+      awaitQuietly(in.ended);
+
+      reader.interrupt();
+
+      awaitEnd(reader);
+      assertThat(interrupted).isTrue();
+    }
+  }
+
+  @Nested
+  class Lines_that_are_not_requests {
+
+    @Test
+    void a_line_of_carriage_returns_spaces_and_tabs_is_blank() {
+      in.send("\r \t\n").line(request(1, "test/echo")).end();
+
+      transport().run();
+
+      assertThat(outputLines()).singleElement().extracting(r -> r.path("id").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void a_message_with_a_method_is_not_a_response_whatever_else_it_has() {
+      in.line("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"test/echo\",\"result\":{}}").end();
+
+      transport().run();
+
+      assertThat(outputLines()).singleElement().extracting(r -> r.path("id").asInt()).isEqualTo(5);
+    }
+
+    @Test
+    void a_message_without_a_method_result_or_error_is_an_invalid_request() {
+      in.line("{\"jsonrpc\":\"2.0\",\"id\":5}").end();
+
+      transport().run();
+
+      assertThat(outputLines())
+          .singleElement()
+          .satisfies(r ->
+              assertThat(r.path("error").path("code").asInt())
+                  .isEqualTo(ErrorCodes.INVALID_REQUEST));
+    }
+
+    @Test
+    void an_array_is_not_a_response() {
+      in.line("[{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":{}}]").end();
+
+      transport().run();
+
+      assertThat(outputLines())
+          .singleElement()
+          .satisfies(r ->
+              assertThat(r.path("error").path("code").asInt())
+                  .isEqualTo(ErrorCodes.INVALID_REQUEST));
+    }
+  }
+
+  @Nested
+  class A_failure_after_the_response {
+
+    @Test
+    void is_logged_without_a_second_response() {
+      ObservationRegistry observations = ObservationRegistry.create();
+      observations
+          .observationConfig()
+          .observationHandler(
+              new ObservationHandler<>() {
+                @Override
+                public void onStop(Observation.Context context) {
+                  throw new IllegalStateException("the tracer is down");
+                }
+
+                @Override
+                public boolean supportsContext(Observation.Context context) {
+                  return true;
+                }
+              });
+      in.line(request(1, "test/echo")).end();
+
+      new StdioTransport(
+              new ClewEngine(registry, null, new ClewObservations(observations)),
+              WIRE,
+              in,
+              out,
+              DEFAULTS)
+          .run();
+
+      assertThat(outputLines()).hasSize(1);
+      assertThat(logged(Level.ERROR, "Request thread for test/echo failed")).isTrue();
     }
   }
 }

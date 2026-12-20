@@ -59,4 +59,13 @@ class StdioResponseSinkTest {
     assertThat(sink.cancelRequested()).isTrue();
     assertThat(out.lines()).isEmpty();
   }
+
+  @Test
+  void a_request_is_responded_once_it_has_its_response() {
+    assertThat(sink.responded()).isFalse();
+
+    sink.respond(RESULT);
+
+    assertThat(sink.responded()).isTrue();
+  }
 }
