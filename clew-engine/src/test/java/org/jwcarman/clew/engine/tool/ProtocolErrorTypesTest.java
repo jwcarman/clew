@@ -80,24 +80,6 @@ class ProtocolErrorTypesTest {
     }
 
     @Test
-    void resource_not_found_carries_the_uri_as_data() {
-      ProtocolError error = ProtocolError.resourceNotFound("test://missing");
-
-      assertThat(error.code()).isEqualTo(-32602);
-      assertThat(error.message()).isEqualTo("Resource not found");
-      assertThat(error.data()).isEqualTo(Map.of("uri", "test://missing"));
-    }
-
-    @Test
-    void resource_not_found_rejects_a_null_uri() {
-      String none = null;
-
-      assertThatThrownBy(() -> ProtocolError.resourceNotFound(none))
-          .isInstanceOf(NullPointerException.class)
-          .hasMessage("uri");
-    }
-
-    @Test
     void with_data_returns_a_copy() {
       Map<String, Object> data = Map.of("city", "Atlantis");
       ProtocolError plain = ProtocolError.of(-32000, "bad");

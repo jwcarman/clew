@@ -187,16 +187,6 @@ class HandlerFailuresTest {
     }
 
     @Test
-    void resource_not_found_carries_the_uri() {
-      JsonRpcException error =
-          failures.fromProtocolError(LABEL, ProtocolError.resourceNotFound("test://missing"));
-
-      assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-      assertThat(error).hasMessage("Resource not found");
-      assertThat(error.data().get("uri").asString()).isEqualTo("test://missing");
-    }
-
-    @Test
     void data_that_will_not_serialize_is_an_internal_error_and_a_warning() {
       JsonRpcException error =
           failures.fromProtocolError(

@@ -35,8 +35,7 @@ public class ClewToolException extends RuntimeException {
 
   @Serial private static final long serialVersionUID = 1L;
 
-  private final String code;
-  private final transient Object details;
+  private final transient ToolError error;
 
   /** Creates an exception with a message and no code or details. */
   public ClewToolException(String message) {
@@ -58,22 +57,11 @@ public class ClewToolException extends RuntimeException {
    */
   public ClewToolException(ToolError error, Throwable cause) {
     super(Objects.requireNonNull(error, "error").message(), cause);
-    this.code = error.code();
-    this.details = error.details();
+    this.error = error;
   }
 
-  /** Returns the machine-readable code, or null. */
-  public String code() {
-    return code;
-  }
-
-  /** Returns the details, or null. */
-  public Object details() {
-    return details;
-  }
-
-  /** Returns the equivalent {@link ToolError}. */
+  /** Returns the error this exception sends: its message, code and details. */
   public ToolError toolError() {
-    return new ToolError(getMessage(), code, details);
+    return error;
   }
 }

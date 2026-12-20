@@ -124,8 +124,6 @@ class ToolErrorTypesTest {
       var e = new ClewToolException("visible");
 
       assertThat(e).hasMessage("visible");
-      assertThat(e.code()).isNull();
-      assertThat(e.details()).isNull();
       assertThat(e.toolError()).isEqualTo(ToolError.of("visible"));
     }
 
@@ -153,8 +151,6 @@ class ToolErrorTypesTest {
       var e = new ClewToolException(error);
 
       assertThat(e).hasMessage("visible").hasNoCause();
-      assertThat(e.code()).isEqualTo("E1");
-      assertThat(e.details()).isNull();
       assertThat(e.toolError()).isEqualTo(error);
     }
 
@@ -166,8 +162,6 @@ class ToolErrorTypesTest {
       var e = new ClewToolException(error, cause);
 
       assertThat(e).hasMessage("visible").hasCause(cause);
-      assertThat(e.code()).isEqualTo("E1");
-      assertThat(e.details()).isEqualTo(Map.of("id", 7));
       assertThat(e.toolError()).isEqualTo(error);
     }
 

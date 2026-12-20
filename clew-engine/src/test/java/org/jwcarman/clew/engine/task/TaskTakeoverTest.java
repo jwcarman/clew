@@ -134,7 +134,7 @@ class TaskTakeoverTest {
             ctx.step("one", Integer.class, one::incrementAndGet);
             ctx.step("two", Integer.class, two::incrementAndGet);
             String three =
-                ctx.step(
+                ctx.stepWithKey(
                     "three",
                     String.class,
                     key -> {

@@ -47,7 +47,7 @@ import org.jwcarman.specular.TypeRef;
  * public String book(String city, ClewContext ctx) {
  *   Quote quote = ctx.step("quote", Quote.class, () -> pricing.quote(city));
  *   ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();
- *   return ctx.step("book", String.class, key -> bookings.book(quote, key.value()));
+ *   return ctx.stepWithKey("book", String.class, key -> bookings.book(quote, key.value()));
  * }
  * }</pre>
  *
@@ -95,9 +95,7 @@ import org.jwcarman.specular.TypeRef;
  *
  * <p>A name, of a step or an elicit, must match {@code [A-Za-z0-9_.-]{1,64}}, or the call throws
  * {@link IllegalArgumentException}; that also catches a name and a message passed the wrong way
- * round. Every argument is required. The {@code step} overloads are told apart by the lambda's
- * arity ({@code () -> ...} or {@code key -> ...}); cast a method reference that is ambiguous, as in
- * {@code (Supplier<Quote>) this::quote}.
+ * round. Every argument is required.
  *
  * <p>Clew implements this interface; do not implement it yourself, since later versions add methods
  * to it. Use it only on the thread that called the handler: every method but {@link #isCancelled}
@@ -159,7 +157,7 @@ public interface ClewContext {
    * @throws IllegalStateException if called from another thread or inside a step's work, or if the
    *     result does not round-trip through the application's {@code JsonMapper}
    */
-  <T> T step(String name, Class<T> type, Function<StepKey, T> work);
+  <T> T stepWithKey(String name, Class<T> type, Function<StepKey, T> work);
 
   /**
    * Runs or replays a step with a generic result, given as a Specular {@link TypeRef}: {@code new
@@ -190,7 +188,7 @@ public interface ClewContext {
    * @throws IllegalStateException if called from another thread or inside a step's work, or if the
    *     result does not round-trip through the application's {@code JsonMapper}
    */
-  <T> T step(String name, TypeRef<T> type, Function<StepKey, T> work);
+  <T> T stepWithKey(String name, TypeRef<T> type, Function<StepKey, T> work);
 
   /**
    * Asks the user to fill in a {@code type}, keyed by {@code name}, which the client answers under.

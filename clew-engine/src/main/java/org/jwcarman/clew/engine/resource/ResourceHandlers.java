@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.resource;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.jwcarman.clew.api.ClewContext;
@@ -261,7 +262,8 @@ public final class ResourceHandlers {
    * clew's own, so clew's mapper writes it.
    */
   private JsonRpcException notFound(String label, String uri) {
-    return failures.fromClewProtocolError(label, ProtocolError.resourceNotFound(uri));
+    return failures.fromClewProtocolError(
+        label, ProtocolError.invalidParams("Resource not found").withData(Map.of("uri", uri)));
   }
 
   private JsonNode render(String uri, Object value, String mimeType, String label) {

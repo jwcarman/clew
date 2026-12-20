@@ -15,7 +15,6 @@
  */
 package org.jwcarman.clew.api;
 
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -23,8 +22,8 @@ import java.util.Set;
  * A JSON-RPC error a handler sends to the client: a code, a required message and optional data (any
  * Jackson-serializable value).
  *
- * <p>Create one with {@link #of(int, String)}, or with {@link #invalidParams(String)} or {@link
- * #resourceNotFound(String)}, and add data with {@link #withData(Object)}, which returns a copy:
+ * <p>Create one with {@link #of(int, String)} or {@link #invalidParams(String)}, and add data with
+ * {@link #withData(Object)}, which returns a copy:
  *
  * <pre>{@code
  * throw new ClewProtocolException(
@@ -66,12 +65,6 @@ public record ProtocolError(int code, String message, Object data) implements Tr
   /** Returns an invalid-params error (-32602) with the given message. */
   public static ProtocolError invalidParams(String message) {
     return of(INVALID_PARAMS, message);
-  }
-
-  /** Returns the error for a resource that does not exist: -32602 with {@code {"uri": uri}}. */
-  public static ProtocolError resourceNotFound(String uri) {
-    Objects.requireNonNull(uri, "uri");
-    return new ProtocolError(INVALID_PARAMS, "Resource not found", Map.of("uri", uri));
   }
 
   /** Returns a copy with the given data, which must be serializable by Jackson. */

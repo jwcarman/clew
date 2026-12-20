@@ -190,7 +190,7 @@ class ToolHandlersTaskTest {
     @ClewTask
     public String askThenKeyed(ClewContext ctx) {
       ctx.elicit("user_name", "What is your name?", Name.class);
-      return ctx.step(
+      return ctx.stepWithKey(
           "keyed",
           String.class,
           key -> {

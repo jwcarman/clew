@@ -17,10 +17,8 @@
 package org.jwcarman.clew.examples.http;
 
 import java.util.stream.Collectors;
-import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
-import org.jwcarman.clew.api.ProtocolError;
 import org.springframework.stereotype.Component;
 
 /** The resources: one fixed URI, and a template that fills in a trail id. */
@@ -44,18 +42,20 @@ public class TrailResources {
         .collect(Collectors.joining("\n", "# Trails\n\n", "\n"));
   }
 
-  /** The template's {@code {id}} is passed to the parameter of the same name. */
+  /**
+   * The template's {@code {id}} is passed to the parameter of the same name. An unknown id returns
+   * null, which clew sends as "Resource not found" with the requested URI.
+   */
   @ClewResourceTemplate(
       uriTemplate = "trails://{id}",
       name = "trail",
       description = "One trail: its region, length and difficulty",
       mimeType = "text/markdown")
   public String trail(String id) {
-    Trail trail =
-        catalog
-            .find(id)
-            .orElseThrow(
-                () -> new ClewProtocolException(ProtocolError.resourceNotFound("trails://" + id)));
+    Trail trail = catalog.find(id).orElse(null);
+    if (trail == null) {
+      return null;
+    }
     return """
     # %s
 

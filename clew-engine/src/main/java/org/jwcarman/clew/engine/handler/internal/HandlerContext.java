@@ -58,6 +58,7 @@ public final class HandlerContext implements ClewContext {
   private static final Logger LOG = LoggerFactory.getLogger(HandlerContext.class);
   private static final String PROGRESS = "notifications/progress";
   private static final String STEP = "step";
+  private static final String STEP_WITH_KEY = "stepWithKey";
   private static final String ELICIT = "elicit";
 
   private final ClewIdentity identity;
@@ -181,8 +182,8 @@ public final class HandlerContext implements ClewContext {
   }
 
   @Override
-  public <T> T step(String name, Class<T> type, Function<StepKey, T> work) {
-    requireOwner(STEP);
+  public <T> T stepWithKey(String name, Class<T> type, Function<StepKey, T> work) {
+    requireOwner(STEP_WITH_KEY);
     return round.step(name, type, work);
   }
 
@@ -195,8 +196,8 @@ public final class HandlerContext implements ClewContext {
   }
 
   @Override
-  public <T> T step(String name, TypeRef<T> type, Function<StepKey, T> work) {
-    requireOwner(STEP);
+  public <T> T stepWithKey(String name, TypeRef<T> type, Function<StepKey, T> work) {
+    requireOwner(STEP_WITH_KEY);
     Objects.requireNonNull(type, "type");
     return round.step(name, type.type(), work);
   }

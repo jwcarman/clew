@@ -212,7 +212,7 @@ class ReplayIT {
     @ClewTool(description = "Records the key of a step that runs after the first answer")
     public String keyed(ClewContext ctx) {
       ctx.elicit("who", "Who are you?", Who.class).orElseThrow();
-      ctx.step(
+      ctx.stepWithKey(
           "charge",
           String.class,
           key -> {

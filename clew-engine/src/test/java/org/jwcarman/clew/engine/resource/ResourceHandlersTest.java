@@ -459,7 +459,7 @@ class ResourceHandlersTest {
     }
 
     @Test
-    void a_null_result_is_resource_not_found_with_the_uri() {
+    void a_null_return_is_resource_not_found_with_the_requested_uri() {
       read("test://missing");
 
       assertResourceNotFound("test://missing");

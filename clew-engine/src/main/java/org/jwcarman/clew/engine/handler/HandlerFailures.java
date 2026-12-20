@@ -71,8 +71,8 @@ public final class HandlerFailures {
   }
 
   /**
-   * Returns the JSON-RPC error for {@code error}, one clew built (such as {@link
-   * ProtocolError#resourceNotFound}): its data is clew's, so clew's own mapper writes it and no
+   * Returns the JSON-RPC error for {@code error}, one clew built (such as the "Resource not found"
+   * of {@code resources/read}): its data is clew's, so clew's own mapper writes it and no
    * application Jackson setting can change its shape.
    *
    * @param handlerLabel names the handler or method in the log, for example {@code resources/read}
