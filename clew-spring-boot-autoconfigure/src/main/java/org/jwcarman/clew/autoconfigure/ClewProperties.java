@@ -41,6 +41,7 @@ import org.springframework.util.unit.DataSize;
  * @param tools tool calls: whether arguments and results are checked against their schemas
  * @param observability what clew's observations record beyond the semantic conventions' defaults
  * @param apps MCP Apps: how views are listed, cached, versioned and reloaded, and their metadata
+ * @param skills Skills: where the skill folders are found and how long a client may cache them
  */
 @ConfigurationProperties("clew")
 public record ClewProperties(
@@ -51,7 +52,39 @@ public record ClewProperties(
     @DefaultValue Banner banner,
     @DefaultValue Tools tools,
     @DefaultValue Observability observability,
-    @DefaultValue Apps apps) {
+    @DefaultValue Apps apps,
+    @DefaultValue Skills skills) {
+
+  /**
+   * Skills: folders holding a {@code SKILL.md}, served as {@code skill://} resources and listed by
+   * {@code skills/list}. A skill is any folder under a location that holds {@code SKILL.md}; its
+   * path is the folder's path below the location.
+   *
+   * @param locations the Spring resource locations whose folders hold the skills, {@code
+   *     classpath*:skills/} by default. A {@code classpath:} or {@code classpath*:} location whose
+   *     path is {@code skills/} serves only the application's own skills: those in a filesystem
+   *     directory or in the boot jar's {@code BOOT-INF/classes}, never those inside another jar.
+   *     Every other location is taken whole, jars included. In a native image, classpath locations
+   *     are fixed at build time; {@code file:} locations are read at startup
+   * @param ttl how long a client may cache a skill result or a skill file, five minutes by default;
+   *     0 or more, and 0 in development keeps hosts from caching between restarts
+   */
+  public record Skills(
+      @DefaultValue("classpath*:skills/") List<String> locations,
+      @DefaultValue("5m") Duration ttl) {
+
+    /**
+     * Rejects a negative ttl.
+     *
+     * @throws IllegalArgumentException if {@code ttl} is negative
+     */
+    public Skills {
+      if (ttl.isNegative()) {
+        throw new IllegalArgumentException(
+            "clew.skills.ttl is %s; set it to 0 or more".formatted(ttl));
+      }
+    }
+  }
 
   /**
    * MCP Apps: the views tools link to with {@code @ClewApp}. A view no method declares is loaded

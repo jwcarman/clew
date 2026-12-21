@@ -96,6 +96,30 @@ class ClewPropertiesTest {
     }
 
     @Test
+    void the_skills_defaults_apply() {
+      runner.run(context -> {
+        ClewProperties.Skills skills = context.getBean(ClewProperties.class).skills();
+        assertThat(skills.locations()).containsExactly("classpath*:skills/");
+        assertThat(skills.ttl()).isEqualTo(Duration.ofMinutes(5));
+      });
+    }
+
+    @Test
+    void the_skills_properties_bind() {
+      runner
+          .withPropertyValues(
+              "clew.skills.locations=classpath*:skill-fixtures/empty/,classpath*:skill-fixtures/nested/",
+              "clew.skills.ttl=0")
+          .run(context -> {
+            ClewProperties.Skills skills = context.getBean(ClewProperties.class).skills();
+            assertThat(skills.locations())
+                .containsExactly(
+                    "classpath*:skill-fixtures/empty/", "classpath*:skill-fixtures/nested/");
+            assertThat(skills.ttl()).isZero();
+          });
+    }
+
+    @Test
     void the_banner_is_enabled_by_default() {
       runner.run(
           context -> assertThat(context.getBean(ClewProperties.class).banner().enabled()).isTrue());
@@ -288,7 +312,8 @@ class ClewPropertiesTest {
           .contains("tokenTtl=PT10M")
           .doesNotContain(active)
           .doesNotContain(previous);
-      assertThat(new ClewProperties(null, null, replay, null, null, null, null, null).toString())
+      assertThat(
+              new ClewProperties(null, null, replay, null, null, null, null, null, null).toString())
           .doesNotContain(active)
           .doesNotContain(previous);
     }
@@ -355,6 +380,24 @@ class ClewPropertiesTest {
       assertThatThrownBy(() -> new ClewProperties.Http(null, origins, limit, timeout))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining(HTTP_PATH);
+    }
+
+    @Test
+    void a_negative_skills_ttl_is_refused() {
+      List<String> locations = List.of("classpath*:skills/");
+      Duration negative = Duration.ofSeconds(-1);
+
+      assertThatThrownBy(() -> new ClewProperties.Skills(locations, negative))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage("clew.skills.ttl is PT-1S; set it to 0 or more");
+    }
+
+    @Test
+    void a_zero_skills_ttl_is_allowed() {
+      ClewProperties.Skills skills =
+          new ClewProperties.Skills(List.of("classpath*:skills/"), Duration.ZERO);
+
+      assertThat(skills.ttl()).isZero();
     }
 
     @Test

@@ -35,6 +35,7 @@ import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.resource.StaticResource;
+import org.jwcarman.clew.engine.skill.SkillCatalog;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
@@ -52,9 +53,9 @@ import org.springframework.util.ClassUtils;
 /**
  * Logs a one-shot summary of the server at INFO once the application has started: the clew version,
  * the MCP version and the transport on a header line, then the primitives that were registered,
- * with their names when there are few, the views by path ({@code apps}) and the task tools if there
- * are any, and how the replay key is set. It is one log call, so lines from other threads cannot
- * interleave with it.
+ * with their names when there are few, the views by path ({@code apps}), the skills by path ({@code
+ * skills}) and the task tools if there are any, and how the replay key is set. It is one log call,
+ * so lines from other threads cannot interleave with it.
  *
  * <p>Rows for the pluggable pieces follow: the {@code task store} (only with task tools: the
  * store's class, marked not durable for the in-memory default), the {@code identity} resolver (only
@@ -161,6 +162,11 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
     List<String> views = views();
     if (!views.isEmpty()) {
       rows.add(row("apps", views, path -> path));
+    }
+    List<String> skills =
+        context.getBeanProvider(SkillCatalog.class).getIfAvailable(SkillCatalog::none).paths();
+    if (!skills.isEmpty()) {
+      rows.add(row("skills", skills, path -> path));
     }
     rows.add(row("completions", completions.all(), c -> completionName(c.signature())));
     List<RegisteredTool> taskTools =

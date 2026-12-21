@@ -426,6 +426,54 @@ class ClewStartupBannerTest {
     }
 
     @Test
+    void skills_row_names_the_skill_paths() {
+      String banner =
+          only(
+              bannerLogs(
+                  engine.withPropertyValues(
+                      "clew.skills.locations=classpath*:skill-fixtures/nested/")));
+
+      assertThat(banner)
+          .contains(
+              "\n  templates   0\n  skills      2  labyrinth-guide,"
+                  + " labyrinth-guide/expedition-planning\n  completions 0\n");
+    }
+
+    @Test
+    void the_skills_row_follows_the_apps_row() {
+      String banner =
+          only(
+              bannerLogs(
+                  engine
+                      .withBean(Views.class)
+                      .withPropertyValues(
+                          "clew.skills.locations=classpath*:skill-fixtures/nested/")));
+
+      assertThat(banner)
+          .contains(
+              "\n  apps        2  labyrinth/map, weather\n  skills      2  labyrinth-guide,"
+                  + " labyrinth-guide/expedition-planning\n  completions 0\n");
+    }
+
+    @Test
+    void no_apps_row_for_skills_alone() {
+      String banner =
+          only(
+              bannerLogs(
+                  engine.withPropertyValues(
+                      "clew.skills.locations=classpath*:skill-fixtures/nested/")));
+
+      assertThat(banner).doesNotContain("apps");
+    }
+
+    @Test
+    void has_no_skills_row_without_skills() {
+      String banner = only(bannerLogs(engine.withBean(Weather.class)));
+
+      assertThat(banner).doesNotContain("skills");
+    }
+
+    @Test
     void has_no_apps_row_without_views() {
       String banner = only(bannerLogs(engine.withBean(Weather.class)));
 

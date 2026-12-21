@@ -200,6 +200,20 @@ class ClewConfigurationMetadataTest {
     }
 
     @Test
+    void every_skills_property_is_listed_with_a_description() throws Exception {
+      Map<String, JsonNode> properties = properties();
+
+      assertThat(properties).containsKeys("clew.skills.locations", "clew.skills.ttl");
+      assertThat(properties.get("clew.skills.locations").get("description").asString())
+          .contains("never those inside another jar")
+          .contains("native image");
+      assertThat(properties.get("clew.skills.ttl").get("description").asString()).isNotBlank();
+      assertThat(properties.get("clew.skills.locations").get("defaultValue"))
+          .hasToString("[\"classpath*:skills/\"]");
+      assertThat(properties.get("clew.skills.ttl").get("defaultValue").asString()).isEqualTo("5m");
+    }
+
+    @Test
     void the_redis_key_prefix_default_is_listed() throws Exception {
       assertThat(properties().get("clew.tasks.redis.key-prefix").get("defaultValue").asString())
           .isEqualTo("{clew:tasks}:");
@@ -259,6 +273,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.apps.", ClewProperties.Apps.class);
       addComponents(expected, "clew.apps.defaults.", ClewProperties.Defaults.class);
       addComponents(expected, "clew.apps.defaults.csp.", ClewProperties.Csp.class);
+      addComponents(expected, "clew.skills.", ClewProperties.Skills.class);
       // Nested records are groups, not properties.
       expected.remove("clew.apps.defaults");
       expected.remove("clew.apps.defaults.csp");
@@ -345,6 +360,13 @@ class ClewConfigurationMetadataTest {
                 .isEqualTo(bound.apps().sizeWarning());
             assertThat(properties.get("clew.apps.listing").get("defaultValue").asString())
                 .isEqualToIgnoringCase(bound.apps().listing().name());
+            assertThat(
+                    DurationStyle.detectAndParse(
+                        properties.get("clew.skills.ttl").get("defaultValue").asString()))
+                .isEqualTo(bound.skills().ttl());
+            assertThat(
+                    properties.get("clew.skills.locations").get("defaultValue").get(0).asString())
+                .isEqualTo(bound.skills().locations().getFirst());
           });
     }
 
@@ -366,6 +388,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.apps.", ClewProperties.Apps.class);
       addTypes(expected, "clew.apps.defaults.", ClewProperties.Defaults.class);
       addTypes(expected, "clew.apps.defaults.csp.", ClewProperties.Csp.class);
+      addTypes(expected, "clew.skills.", ClewProperties.Skills.class);
       // Nested records are groups, not properties.
       expected.remove("clew.apps.defaults");
       expected.remove("clew.apps.defaults.csp");
