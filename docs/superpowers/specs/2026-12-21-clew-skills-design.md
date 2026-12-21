@@ -55,8 +55,8 @@ annotation, no configuration. Startup fails, naming the fix, for anything a host
 ## 3. Constraints and spec facts
 
 - `clew-engine` stays Spring-free and YAML-free: autoconfigure finds files and parses frontmatter;
-  the engine receives skills as data (path, frontmatter as a JSON tree, files with bytes and MIME
-  types).
+  the engine receives skills as data (path, frontmatter as a JSON tree, files with bytes) and
+  assigns each file's MIME type itself (`SkillMimeTypes`).
 - clew facts: `MethodRegistry` registers methods; `TaskHandlers` registers its methods only when a
   task tool exists, the precedent here. `ResourceHandlers.registerWith` freezes the registry and
   registers nothing when it is empty. `ResourceSignature` requires a `HandlerMethod`; `ttlMs` and
@@ -158,8 +158,9 @@ Default `classpath*:skills/`.
 ### 5.2 Skill files as resources
 
 At startup autoconfigure reads every file of every skill and hands the engine, per skill: the skill
-path, the frontmatter tree, and each file's relative path, bytes and MIME type. The engine computes
-each file's `sha256` digest and size once and builds the `Skill` entries.
+path, the frontmatter tree, and each file's relative path and bytes. The engine assigns each file's
+MIME type (`SkillMimeTypes`, below), computes each file's `sha256` digest and size once and builds
+the `Skill` entries.
 
 - **The static-content resource kind.** Each file is registered in `ResourceRegistry` as
   `skill://<skill-path>/<file-path>` through the method-less, prebuilt resource kind the Apps
@@ -173,7 +174,8 @@ each file's `sha256` digest and size once and builds the `Skill` entries.
   `PlaceholderPromptTemplates.load` does) decides. Valid UTF-8 is `TextResourceContents` with the
   decoded text, byte for byte (BOM and line endings kept); anything else is `BlobResourceContents`.
   The digest is over the raw bytes either way.
-- **MIME label:** `SKILL.md` is `text/markdown`. Others come from a small extension table that clew
+- **MIME label:** assigned in the engine by `SkillMimeTypes`, not handed over by autoconfigure.
+  `SKILL.md` is `text/markdown`. Others come from a small extension table that clew
   owns (`md`, `txt`, `json`, `yaml`/`yml`, `xml`, `html`, `css`, `js`, `ts`, `py`, `sh`, `java`,
   `csv`, `png`, `jpg`, `gif`, `svg`, `pdf`; the builder rounds it out), with `text/plain` for
   unknown text and `application/octet-stream` for unknown binary. No JDK guessing (platform- and
