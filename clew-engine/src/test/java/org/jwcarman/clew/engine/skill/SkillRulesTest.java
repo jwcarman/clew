@@ -193,13 +193,15 @@ class SkillRulesTest {
       passes(skill("weather", weather("allowed-tools", "Read Write")));
     }
 
+    @ParameterizedTest
+    @CsvSource({"compatibility", "allowed-tools"})
+    void a_key_written_with_no_value_says_to_quote_it(String key) {
+      fails(WEATHER + key + " must be a string; quote it", skill("weather", weather(key, null)));
+    }
+
     @Test
-    void null_optional_keys_are_accepted() {
-      Map<String, Object> frontmatter = weather("compatibility", null);
-      frontmatter.put("allowed-tools", null);
-      frontmatter.put("metadata", null);
-      frontmatter.put("license", null);
-      passes(skill("weather", frontmatter));
+    void absent_optional_keys_and_a_null_license_are_accepted() {
+      passes(skill("weather", weather("license", null)));
     }
   }
 
@@ -303,6 +305,13 @@ class SkillRulesTest {
       fails(
           WEATHER + "metadata must be a mapping of strings to strings",
           skill("weather", weather("metadata", List.of("a"))));
+    }
+
+    @Test
+    void metadata_written_with_no_value_fails() {
+      fails(
+          WEATHER + "metadata must be a mapping of strings to strings",
+          skill("weather", weather("metadata", null)));
     }
 
     @Test

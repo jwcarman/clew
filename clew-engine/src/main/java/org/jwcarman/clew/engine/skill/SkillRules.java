@@ -120,15 +120,20 @@ final class SkillRules {
       throw new IllegalStateException(
           "%s: compatibility must be at most 500 characters".formatted(subject));
     }
-    checkMetadata(subject, frontmatter.get(METADATA));
+    if (frontmatter.containsKey(METADATA)) {
+      checkMetadata(subject, frontmatter.get(METADATA));
+    }
   }
 
-  /** Returns the string at {@code key}, or null when it is absent or null. */
+  /**
+   * Returns the string at {@code key}, or null when the key is absent. A key written with no value
+   * is present and null, which is not a string.
+   */
   private static String string(String subject, Map<String, Object> frontmatter, String key) {
-    Object value = frontmatter.get(key);
-    if (value == null) {
+    if (!frontmatter.containsKey(key)) {
       return null;
     }
+    Object value = frontmatter.get(key);
     if (value instanceof String string) {
       return string;
     }
@@ -162,9 +167,6 @@ final class SkillRules {
   }
 
   private static void checkMetadata(String subject, Object metadata) {
-    if (metadata == null) {
-      return;
-    }
     if (!(metadata instanceof Map<?, ?> map)) {
       throw notStringToString(subject);
     }
