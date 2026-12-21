@@ -58,21 +58,31 @@ public final class McpTestClient {
   private final URI endpoint;
   private final String bearer;
   private final boolean apps;
+  private final String origin;
 
   /** Creates a client for the MCP endpoint, such as {@code http://localhost:8093/mcp}. */
   public McpTestClient(URI endpoint) {
-    this(endpoint, null, false);
+    this(endpoint, null, false, null);
   }
 
-  private McpTestClient(URI endpoint, String bearer, boolean apps) {
+  private McpTestClient(URI endpoint, String bearer, boolean apps, String origin) {
     this.endpoint = endpoint;
     this.bearer = bearer;
     this.apps = apps;
+    this.origin = origin;
   }
 
   /** Returns a client for the same endpoint that sends {@code Authorization: Bearer token}. */
   public McpTestClient withBearer(String token) {
-    return new McpTestClient(endpoint, token, apps);
+    return new McpTestClient(endpoint, token, apps, origin);
+  }
+
+  /**
+   * Returns a client for the same endpoint that sends {@code Origin: origin} on every request, as a
+   * browser does for a page served from {@code origin}.
+   */
+  public McpTestClient withOrigin(String origin) {
+    return new McpTestClient(endpoint, bearer, apps, origin);
   }
 
   /**
@@ -81,7 +91,7 @@ public final class McpTestClient {
    * request: a client that renders views.
    */
   public McpTestClient withApps() {
-    return new McpTestClient(endpoint, bearer, true);
+    return new McpTestClient(endpoint, bearer, true, origin);
   }
 
   /**
@@ -122,6 +132,9 @@ public final class McpTestClient {
     }
     if (bearer != null) {
       request.header("Authorization", "Bearer " + bearer);
+    }
+    if (origin != null) {
+      request.header("Origin", origin);
     }
     return read(execute(request.build()));
   }

@@ -30,6 +30,19 @@ the protocol:
 java -Xlog:disable -Xlog:all=warning:stderr -jar examples/everything/everything-stdio/target/example-everything-stdio-*.jar
 ```
 
+### From a browser host
+
+An MCP host that runs in a browser calls the server from a page on another origin, so the
+browser asks the server for CORS first. List the host's page in `everything.cors.allowed-origins`:
+
+```shell
+java -jar examples/everything/everything-http/target/example-everything-http-*.jar \
+  --everything.cors.allowed-origins=http://localhost:8093
+```
+
+With none listed, as by default, the app adds no CORS. clew still checks each request's `Origin`
+itself: an origin that is not loopback must be in `clew.http.allowed-origins` too.
+
 ## Build the images
 
 ```shell
