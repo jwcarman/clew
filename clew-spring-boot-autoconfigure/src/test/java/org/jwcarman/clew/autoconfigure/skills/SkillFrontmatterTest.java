@@ -56,8 +56,9 @@ class SkillFrontmatterTest {
             """
             10         | 10         | Long
             -7         | -7         | Long
-            0x1F       | 31         | Long
+            0          | 0          | Long
             1.5        | 1.5        | Double
+            -0.25      | -0.25      | Double
             1.5e+3     | 1500.0     | Double
             true       | true       | Boolean
             "010"      | 010        | String
@@ -65,8 +66,7 @@ class SkillFrontmatterTest {
             plain text | plain text | String
             null       |            | null
             """)
-    void plain_scalars_resolve_by_the_yaml_1_2_core_schema(
-        String raw, String expected, String type) {
+    void plain_scalars_every_host_reads_alike_resolve(String raw, String expected, String type) {
       Object expectedValue =
           switch (type) {
             case "Long" -> Long.valueOf(expected);
@@ -82,8 +82,30 @@ class SkillFrontmatterTest {
     @ParameterizedTest
     @ValueSource(
         strings = {
-          "yes", "Yes", "no", "on", "OFF", "y", "N", "010", "-010", "0o17", "0b101", "-0x1F",
-          "0x1_F", "1_000", "1:30", "1e3", "1.5e3"
+          "yes",
+          "Yes",
+          "no",
+          "on",
+          "OFF",
+          "y",
+          "N",
+          "010",
+          "-010",
+          "0o17",
+          "0b101",
+          "-0x1F",
+          "0x1_F",
+          "1_000",
+          "1:30",
+          "1e3",
+          "1.5e3",
+          "-.5",
+          "+.5",
+          "1.5_0",
+          "1._",
+          "1.0_0e+3",
+          "1_0.5e+3",
+          "="
         })
     void a_scalar_yaml_1_1_and_1_2_read_differently_fails_saying_to_quote_it(String raw) {
       String skillMd = withKey(raw);
@@ -219,15 +241,25 @@ class SkillFrontmatterTest {
           .isEqualTo(new BigInteger("123456789012345678901234567890"));
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "Null", "NULL", "True", "TRUE", "False", "FALSE", "+3", "0x1F", ".5", "1.", "+1.5"
+        })
+    void a_scalar_the_core_and_json_schemas_read_differently_fails_saying_to_quote_it(String raw) {
+      String skillMd = withKey(raw);
+      assertThatThrownBy(() -> SkillFrontmatter.parse(skillMd, F))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              F + ": line 4: 'key: " + raw + "' is read differently by YAML hosts; quote it");
+    }
+
     @Test
-    void false_and_null_spellings_resolve() {
-      Map<String, Object> frontmatter =
-          SkillFrontmatter.parse("---\na: FALSE\nb: Null\nc: +3\nd: .5\n---\n", F);
-      assertThat(frontmatter)
-          .containsEntry("a", false)
-          .containsEntry("b", null)
-          .containsEntry("c", 3L)
-          .containsEntry("d", 0.5);
+    void a_key_the_core_and_json_schemas_read_differently_fails_naming_the_key() {
+      String skillMd = "---\nname: a\nTrue: x\n---\n";
+      assertThatThrownBy(() -> SkillFrontmatter.parse(skillMd, F))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(F + ": line 3: key 'True' is read differently by YAML hosts; quote it");
     }
   }
 
@@ -418,6 +450,13 @@ class SkillFrontmatterTest {
         disabled: false
         nothing: null
         empty:
+        zero: 0
+        minusZero: -0
+        big: 123456789012345678901234567890
+        minusHalf: -0.5
+        zeroPoint: 0.0
+        small: 1.5E-2
+        negativeScaled: -0.5e+3
         folded: >
           one
           two

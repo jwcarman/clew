@@ -39,10 +39,13 @@ import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
  *
  * <p>The YAML is read from SnakeYAML Engine's parse events, and plain scalars are resolved by the
  * YAML 1.2 core schema. Hosts differ: some read YAML 1.1, which turns {@code yes} into a boolean,
- * {@code 010} into 8 and {@code 2026-01-01} into a timestamp. A plain scalar that a YAML 1.1 host
- * would read differently, a value that is not a finite number, and the YAML features a host may not
- * share (anchors, aliases, merge keys, tags, more than one document) are refused with a message
- * that says how to fix the file.
+ * {@code 010} into 8 and {@code 2026-01-01} into a timestamp; some (Jackson's YAML module) read the
+ * YAML 1.2 JSON schema, which turns {@code True}, {@code +3} and {@code .5} into strings. A plain
+ * scalar must read the same under all three, so the only non-strings accepted are lowercase {@code
+ * null}, {@code true} and {@code false}, JSON integers and JSON floats with a fraction. A plain
+ * scalar that some host would read differently, a value that is not a finite number, and the YAML
+ * features a host may not share (anchors, aliases, merge keys, tags, more than one document) are
+ * refused with a message that says how to fix the file.
  */
 public final class SkillFrontmatter {
 
@@ -66,8 +69,23 @@ public final class SkillFrontmatter {
               + "|[-+]?0b[01_]+"
               + "|[-+]0x[0-9a-fA-F_]+"
               + "|0x[0-9a-fA-F_]*_[0-9a-fA-F_]*"
-              + "|[-+]?[0-9][0-9_]*_[0-9_]*(\\.[0-9_]*)?"
-              + "|[-+]?[0-9][0-9_]*(:[0-5]?[0-9])+(\\.[0-9_]*)?");
+              + "|[-+]?[0-9][0-9_]*_[0-9_]*(\\.[0-9_]*([eE][-+][0-9]+)?)?"
+              + "|[-+]?[0-9][0-9_]*\\.[0-9_]*_[0-9_]*([eE][-+][0-9]+)?"
+              + "|\\.[0-9][0-9_]*_[0-9_]*([eE][-+][0-9]+)?"
+              + "|[-+]\\.[0-9]+([eE][-+]?[0-9]+)?"
+              + "|[-+]?[0-9][0-9_]*(:[0-5]?[0-9])+(\\.[0-9_]*)?"
+              + "|=");
+
+  /**
+   * The non-string plain scalars that the YAML 1.2 core schema, the YAML 1.2 JSON schema and YAML
+   * 1.1 all read alike: empty, lowercase null and booleans, JSON integers, and JSON floats with a
+   * fraction and, if any, a signed exponent.
+   */
+  private static final Pattern AGREED =
+      Pattern.compile(
+          "|null|true|false"
+              + "|-?(0|[1-9][0-9]*)"
+              + "|-?(0|[1-9][0-9]*)\\.[0-9]+([eE][-+][0-9]+)?");
 
   /** A float with a '.' and a signed exponent, which every host reads as a float. */
   private static final Pattern UNAMBIGUOUS_EXPONENT = Pattern.compile(".*\\..*[eE][-+][0-9]+");
@@ -217,7 +235,13 @@ public final class SkillFrontmatter {
             event,
             "key '" + key + "' is read differently by YAML 1.1 and YAML 1.2 hosts; quote it");
       }
-      if (isNotFinite(key) || !(resolve(key) instanceof String)) {
+      if (isNotFinite(key)) {
+        throw refused(event, "key " + key + " is not a string; quote it");
+      }
+      if (isDisputed(key)) {
+        throw refused(event, "key '" + key + "' is read differently by YAML hosts; quote it");
+      }
+      if (!(resolve(key) instanceof String)) {
         throw refused(event, "key " + key + " is not a string; quote it");
       }
       return key;
@@ -253,6 +277,9 @@ public final class SkillFrontmatter {
       }
       if (isNotFinite(value)) {
         throw refused(scalar, written + " is not a finite number; quote it");
+      }
+      if (isDisputed(value)) {
+        throw refused(scalar, written + " is read differently by YAML hosts; quote it");
       }
       return resolve(value);
     }
@@ -330,6 +357,13 @@ public final class SkillFrontmatter {
     return FLOAT.matcher(plain).matches()
         && (plain.indexOf('e') >= 0 || plain.indexOf('E') >= 0)
         && !UNAMBIGUOUS_EXPONENT.matcher(plain).matches();
+  }
+
+  /**
+   * Whether the core schema reads a plain scalar as a non-string that some host reads otherwise.
+   */
+  private static boolean isDisputed(String plain) {
+    return !AGREED.matcher(plain).matches() && !(resolve(plain) instanceof String);
   }
 
   private static boolean isNotFinite(String plain) {

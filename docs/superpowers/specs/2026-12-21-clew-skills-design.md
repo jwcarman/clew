@@ -248,7 +248,16 @@ a compile-scope, non-optional dependency.
   saying to quote it: the 1.1 booleans (`y`, `yes`, `no`, `on`, `off` in any case), numbers with a
   leading zero (`010`), `0o17`, `0b101`, signed or underscored hexadecimals, numbers with underscores
   (`1_000`), sexagesimals (`1:30`), and floats with an exponent unless they have a `.` and a signed
-  exponent (`1e3`). Refused, never warned (James, 2026-12-21).
+  exponent (`1e3`), a sign before a leading dot (`-.5`), underscores after the `.` (`1.5_0`), and `=`.
+  Refused, never warned (James, 2026-12-21).
+- **Hosts are not all core-schema either:** Jackson's YAML module reads the YAML 1.2 JSON schema, where
+  only lowercase `null`, `true`, `false`, JSON integers and JSON floats are not strings. So a plain
+  scalar, key or value, must read the same under the YAML 1.2 core schema, the YAML 1.2 JSON schema and
+  YAML 1.1. The only non-strings accepted unquoted are: empty, `null`, `true`, `false` (lowercase),
+  JSON integers (`-?(0|[1-9][0-9]*)`) and JSON floats with a fraction and, if any, a signed exponent
+  (`1.5`, `-0.25`, `1.5e+3`). Any other spelling the core schema reads as a non-string (`Null`, `TRUE`,
+  `False`, `+3`, `0x1F`, `.5`, `1.`, `+1.5`) fails startup: `'<key>: <value>' is read differently by
+  YAML hosts; quote it`. A plain `~` fails with `write null or quote it`.
 - The tree is passed through untouched, every key, in author order.
 - Checked against Agent Skills (fail startup, naming the file and rule, with "quote it" where that
   is the fix): `name` and `description` present and YAML strings; `name` 1–64, `[a-z0-9-]`, no
