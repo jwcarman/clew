@@ -64,8 +64,8 @@ concurrency:
   cancel-in-progress: false
 
 # Maven Central throttles GitHub's shared runners with HTTP 429; these give Maven room to retry.
-# Copied from jwcarman/.github's maven-ci.yml (1.2.0). No Maven cache: the image jobs hold
-# packages: write, and 1.2.0 keeps caches out of workflows that hold credentials.
+# Copied from jwcarman/.github's maven-ci.yml (1.2.0). The image job restores the Maven cache and
+# never saves one (see its restore step).
 env:
   MAVEN_ARGS: >-
     -Daether.connector.http.retryHandler.count=10
@@ -189,6 +189,21 @@ jobs:
         with:
           java-version: '25'
           distribution: 'liberica'
+
+      # Restore only, never save. This workflow runs on the default branch (workflow_run and
+      # workflow_dispatch), so it can only read caches created there, and those are saved only by
+      # pushes to main (see maven-ci.yml's and the other workflows' save steps). Nothing it does can
+      # write a cache another run would read.
+      - name: Restore the Maven cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-v1-${{ runner.os }}-everything-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-v1-${{ runner.os }}-everything-
+            maven-v1-${{ runner.os }}-
 
       - name: Show Docker
         run: docker info
