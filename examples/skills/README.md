@@ -61,12 +61,18 @@ Skill files are not in `resources/list`: a client finds skills through `skills/l
 
 The files are read when the app starts and cached for `clew.skills.ttl` (five minutes by default,
 and a client may keep a result that long). While you write a skill, set `clew.skills.ttl=0` so a
-client does not keep an old copy, and run the app with Spring Boot DevTools so a change to a file
-under `src/main/resources/skills/` restarts it:
+client does not keep an old copy, and run the app with Spring Boot DevTools, which this pom
+includes as an optional dependency (the packaged jar leaves it out):
 
 ```shell
 ../../mvnw spring-boot:run -Dspring-boot.run.arguments=--clew.skills.ttl=0
 ```
+
+DevTools restarts the app when a file under `target/classes` changes, so an edit to
+`src/main/resources/skills/` restarts it once it reaches `target/classes/skills/`: your IDE's build
+does that, or run `../../mvnw process-resources` in another terminal. A skill in a `file:`
+location is not on the classpath, so add its folder to `spring.devtools.restart.additional-paths`
+to have a change restart the app.
 
 ## Try it
 

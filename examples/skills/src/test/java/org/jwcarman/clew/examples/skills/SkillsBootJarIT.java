@@ -38,7 +38,6 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.jwcarman.clew.examples.support.McpTestClient;
-import org.jwcarman.clew.examples.support.TestKeys;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -81,15 +80,14 @@ class SkillsBootJarIT {
     assertThat(lineWith(log, "Skill 'trip-planning' from")).contains("BOOT-INF/classes");
   }
 
-  /** Starts the boot jar on a random port with a replay key, and returns the port once up. */
+  /** Starts the boot jar on a random port and returns the port once up. */
   private int start(Path log) {
     List<String> command =
         List.of(
             Path.of(System.getProperty("java.home"), "bin", "java").toString(),
             "-jar",
             bootJar().toString(),
-            "--server.port=0",
-            "--" + TestKeys.REPLAY_KEY_PROPERTY + "=" + TestKeys.REPLAY_KEY);
+            "--server.port=0");
     try {
       process =
           new ProcessBuilder(command)
