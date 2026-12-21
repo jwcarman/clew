@@ -10,6 +10,7 @@ run the published images from an MCP client and what to try.
 | `everything-core` | The handlers, the same for both transports |
 | `everything-http` | The Streamable HTTP app; port 8098 on the JVM, 8080 in its image |
 | `everything-stdio` | The stdio app, launched by a client |
+| `everything-e2e` | Playwright tests of the map view in basic-host (Node, not Maven) |
 
 The transport is fixed when a native image is built, so the two apps share one handler module.
 
@@ -42,6 +43,7 @@ java -jar examples/everything/everything-http/target/example-everything-http-*.j
 
 With none listed, as by default, the app adds no CORS. clew still checks each request's `Origin`
 itself: an origin that is not loopback must be in `clew.http.allowed-origins` too.
+[everything-e2e](everything-e2e) tests the map view in such a host, basic-host.
 
 ## Build the images
 

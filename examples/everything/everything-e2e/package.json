@@ -1,0 +1,16 @@
+{
+  "name": "clew-everything-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The labyrinth map view of clew everything, tested in basic-host, the MCP Apps reference host",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build-host": "bash scripts/build-basic-host.sh",
+    "pretest": "npm run build-host",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
