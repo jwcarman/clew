@@ -23,8 +23,8 @@ Look before you walk: read the map once, then describe only the rooms you mean t
 ## Walk
 
 Walk with `walk_the_labyrinth` when the user wants the corridors walked, not just described. It
-takes `corridors`, 1 to 20, and runs as a durable task: each corridor is a journaled step, about a
-quarter of a second long.
+takes `corridors`, 1 to 20, and runs as a task, kept in memory here, so a restart loses it: each
+corridor is one step with one progress report, about a quarter of a second long.
 
 1. The call returns at once with `resultType` `task` and a `taskId`.
 2. Follow it with `tasks/get` and that `taskId` until its `status` is `completed`, `failed` or
