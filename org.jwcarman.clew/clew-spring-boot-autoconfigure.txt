@@ -6830,7 +6830,8 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest]
     - line: 75
       method: map
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;)Lio/micrometer/core/instrument/Meter$Id;
@@ -6846,7 +6847,8 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest]
     - line: 76
       method: map
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;)Lio/micrometer/core/instrument/Meter$Id;
@@ -6861,7 +6863,8 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest]
     - line: 78
       method: lambda$map$0
       methodDesc: (Lio/micrometer/core/instrument/Tag;)Z
@@ -7112,7 +7115,8 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest]
     - line: 75
       method: configure
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;Lio/micrometer/core/instrument/distribution/DistributionStatisticConfig;)Lio/micrometer/core/instrument/distribution/DistributionStatisticConfig;
@@ -7126,7 +7130,8 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest]
     - line: 77
       method: configure
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;Lio/micrometer/core/instrument/distribution/DistributionStatisticConfig;)Lio/micrometer/core/instrument/distribution/DistributionStatisticConfig;
@@ -7152,7 +7157,8 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest]
 - name: ClewOAuth2AutoConfiguration.java
   classes:
   - name: org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfiguration
