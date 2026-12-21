@@ -19,7 +19,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -55,6 +58,25 @@ class ToolResultTest {
       meta.put("k", null);
 
       assertThatNullPointerException().isThrownBy(() -> ToolResult.of("x").withMeta(meta));
+    }
+
+    @Test
+    void a_null_meta_key_is_refused() {
+      Map<String, Object> meta = new HashMap<>();
+      meta.put(null, "v");
+
+      assertThatNullPointerException().isThrownBy(() -> ToolResult.of("x").withMeta(meta));
+    }
+
+    @Test
+    void the_meta_keeps_its_insertion_order() {
+      Map<String, Object> meta = new LinkedHashMap<>();
+      List<String> keys = IntStream.range(0, 12).mapToObj(i -> "key" + (11 - i)).toList();
+      keys.forEach(key -> meta.put(key, key));
+
+      ToolResult<String> result = ToolResult.of("x").withMeta(meta);
+
+      assertThat(result.meta().keySet()).containsExactlyElementsOf(keys);
     }
 
     @Test

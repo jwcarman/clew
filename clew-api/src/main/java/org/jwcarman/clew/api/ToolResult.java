@@ -16,6 +16,8 @@
 
 package org.jwcarman.clew.api;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -49,7 +51,7 @@ import java.util.Objects;
  * @param <T> the type of the structured value
  * @param value the structured value; never null
  * @param text the text shown to the model, or null to send the value's JSON
- * @param meta the result's {@code _meta}, an unmodifiable copy, or null for none
+ * @param meta the result's {@code _meta}, an unmodifiable copy in the order given, or null for none
  */
 public record ToolResult<T>(T value, String text, Map<String, Object> meta) {
 
@@ -61,7 +63,17 @@ public record ToolResult<T>(T value, String text, Map<String, Object> meta) {
    */
   public ToolResult {
     Objects.requireNonNull(value, "value");
-    meta = meta == null ? null : Map.copyOf(meta);
+    meta = meta == null ? null : orderedCopy(meta);
+  }
+
+  /** An unmodifiable copy of {@code meta} that keeps its iteration order, so the wire does too. */
+  private static Map<String, Object> orderedCopy(Map<String, Object> meta) {
+    Map<String, Object> copy = new LinkedHashMap<>();
+    meta.forEach((key, entry) ->
+        copy.put(
+            Objects.requireNonNull(key, "meta key"),
+            Objects.requireNonNull(entry, () -> "meta value of '" + key + "'")));
+    return Collections.unmodifiableMap(copy);
   }
 
   /**
@@ -87,9 +99,9 @@ public record ToolResult<T>(T value, String text, Map<String, Object> meta) {
   }
 
   /**
-   * Returns a copy carrying an unmodifiable copy of {@code meta} as the result's {@code _meta}; its
-   * values are written with the application's JSON mapper. A key whose value would be null is
-   * better left out, so a null key or value is refused.
+   * Returns a copy carrying an unmodifiable copy of {@code meta}, in its iteration order, as the
+   * result's {@code _meta}; its values are written with the application's JSON mapper. A key whose
+   * value would be null is better left out, so a null key or value is refused.
    *
    * @param meta the {@code _meta} entries, or null for none
    * @return the copy

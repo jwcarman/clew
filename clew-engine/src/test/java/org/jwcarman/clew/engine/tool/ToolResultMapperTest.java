@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -464,6 +465,17 @@ class ToolResultMapperTest {
 
     private final JsonMapper snakeCase =
         JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+
+    @Test
+    void a_tool_results_meta_reaches_the_wire_in_insertion_order() {
+      Map<String, Object> meta = new LinkedHashMap<>();
+      List<String> keys = IntStream.range(0, 12).mapToObj(i -> "key" + (11 - i)).toList();
+      keys.forEach(key -> meta.put(key, key));
+
+      JsonNode wire = tree(mapper.map(ToolResult.of("x").withMeta(meta)));
+
+      assertThat(wire.get("_meta").propertyNames()).containsExactlyElementsOf(keys);
+    }
 
     @Test
     void a_passthrough_result_has_its_user_values_written_by_the_binding_mapper() {
