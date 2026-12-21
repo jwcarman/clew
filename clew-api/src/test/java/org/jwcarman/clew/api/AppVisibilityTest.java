@@ -19,14 +19,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class AppVisibilityTest {
 
-  @Test
-  void wire_names_are_lowercase_spec_names() {
-    assertThat(AppVisibility.MODEL.wireName()).isEqualTo("model");
-    assertThat(AppVisibility.APP.wireName()).isEqualTo("app");
+  @Nested
+  class Wire_names {
+
+    @Test
+    void wire_names_are_lowercase_spec_names() {
+      assertThat(AppVisibility.MODEL.wireName()).isEqualTo("model");
+      assertThat(AppVisibility.APP.wireName()).isEqualTo("app");
+    }
   }
 }

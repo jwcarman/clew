@@ -87,6 +87,7 @@ import org.jwcarman.clew.engine.resource.ResourceHandlers;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.resource.ResourceResultMapper;
 import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
+import org.jwcarman.clew.engine.resource.StaticResource;
 import org.jwcarman.clew.engine.task.Heartbeat;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskRunner;
@@ -98,6 +99,9 @@ import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolResultMapper;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.Resource;
+import org.jwcarman.clew.model.resource.TextResourceContents;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -116,6 +120,7 @@ final class ObservedServer {
   static final String TASKS =
       "{\"extensions\":{\"io.modelcontextprotocol/tasks\":{}},\"elicitation\":{\"form\":{}}}";
   static final String PLAIN = "{\"elicitation\":{\"form\":{}}}";
+  static final String VIEW = "ui://weather";
   static final String ANSWER = "{\"who\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}";
 
   private static final StringConverter STRINGS = new DefaultStringConverter();
@@ -453,6 +458,12 @@ final class ObservedServer {
                   ResourceTemplateSignature.of(m, Templates.class, STRINGS), templates, STRINGS)
               .withGate(m.getName().equals("vault") ? NOBODY : itemGate));
     }
+    // A file view: a static resource, open to every caller.
+    resources.register(
+        new StaticResource(
+            new Resource(VIEW, "weather", null, null, null, null, null, null, null),
+            () -> ReadResourceResult.of(TextResourceContents.of(VIEW, "<p>weather</p>")),
+            false));
     new ResourceHandlers(
             resources, new ResourceResultMapper(json), failures, json, replay, AppViews.none())
         .registerWith(methods);

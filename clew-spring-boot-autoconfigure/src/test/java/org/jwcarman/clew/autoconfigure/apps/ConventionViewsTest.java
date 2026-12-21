@@ -423,7 +423,7 @@ class ConventionViewsTest {
     @Test
     void a_bom_and_crlf_file_is_served_unchanged() {
       byte[] content =
-          ("﻿<!doctype html>\r\n<html>\r\n<p>café</p>\r\n</html>\r\n")
+          ("\uFEFF<!doctype html>\r\n<html>\r\n<p>café</p>\r\n</html>\r\n")
               .getBytes(StandardCharsets.UTF_8);
       write(WEATHER_FILE, content);
       ResourceRegistry resources = resources();

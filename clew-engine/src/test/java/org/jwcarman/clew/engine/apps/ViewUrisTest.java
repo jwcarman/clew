@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -29,57 +30,69 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ViewUrisTest {
 
-  @ParameterizedTest
-  @ValueSource(strings = {"ui://weather", "ui://labyrinth/map", "ui://a.b-c_d/e1"})
-  void accepts(String uri) {
-    assertThatCode(() -> ViewUris.require("Tool 'x'", uri)).doesNotThrowAnyException();
+  @Nested
+  class Require {
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ui://weather", "ui://labyrinth/map", "ui://a.b-c_d/e1"})
+    void accepts(String uri) {
+      assertThatCode(() -> ViewUris.require("Tool 'x'", uri)).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "UI://weather",
+          "ui://Weather",
+          "ui://",
+          "ui:///a",
+          "ui://a//b",
+          "ui://a/",
+          "ui://../a",
+          "ui://a/./b",
+          "ui://a/%2e%2e/b",
+          "ui://a b",
+          "ui://a?v=1",
+          "https://a"
+        })
+    void rejects(String uri) {
+      assertThatThrownBy(() -> ViewUris.require("Tool 'x'", uri))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool 'x': ")
+          .hasMessageContaining("lowercase letters, digits, '.', '_' and '-'");
+    }
+
+    @Test
+    void control_characters_in_the_message_are_replaced() {
+      assertThatThrownBy(() -> ViewUris.require("Tool 'x'", "ui://a\nb"))
+          .hasMessageContaining("ui://a?b")
+          .hasMessageNotContaining("\n");
+    }
   }
 
-  @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "UI://weather",
-        "ui://Weather",
-        "ui://",
-        "ui:///a",
-        "ui://a//b",
-        "ui://a/",
-        "ui://../a",
-        "ui://a/./b",
-        "ui://a/%2e%2e/b",
-        "ui://a b",
-        "ui://a?v=1",
-        "https://a"
-      })
-  void rejects(String uri) {
-    assertThatThrownBy(() -> ViewUris.require("Tool 'x'", uri))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageStartingWith("Tool 'x': ")
-        .hasMessageContaining("lowercase letters, digits, '.', '_' and '-'");
+  @Nested
+  class Is_view {
+
+    @Test
+    void any_ui_scheme_casing_is_a_view() {
+      assertThat(ViewUris.isView("Ui://x")).isTrue();
+      assertThat(ViewUris.isView("ui://x")).isTrue();
+    }
+
+    @Test
+    void other_schemes_and_plain_text_are_not_views() {
+      assertThat(ViewUris.isView("https://x")).isFalse();
+      assertThat(ViewUris.isView("weather")).isFalse();
+      assertThat(ViewUris.isView("uix://a")).isFalse();
+    }
   }
 
-  @Test
-  void any_ui_scheme_casing_is_a_view() {
-    assertThat(ViewUris.isView("Ui://x")).isTrue();
-    assertThat(ViewUris.isView("ui://x")).isTrue();
-  }
+  @Nested
+  class Path {
 
-  @Test
-  void other_schemes_and_plain_text_are_not_views() {
-    assertThat(ViewUris.isView("https://x")).isFalse();
-    assertThat(ViewUris.isView("weather")).isFalse();
-    assertThat(ViewUris.isView("uix://a")).isFalse();
-  }
-
-  @Test
-  void path_is_the_part_after_the_scheme() {
-    assertThat(ViewUris.path("ui://labyrinth/map")).isEqualTo("labyrinth/map");
-  }
-
-  @Test
-  void control_characters_in_the_message_are_replaced() {
-    assertThatThrownBy(() -> ViewUris.require("Tool 'x'", "ui://a\nb"))
-        .hasMessageContaining("ui://a?b")
-        .hasMessageNotContaining("\n");
+    @Test
+    void path_is_the_part_after_the_scheme() {
+      assertThat(ViewUris.path("ui://labyrinth/map")).isEqualTo("labyrinth/map");
+    }
   }
 }

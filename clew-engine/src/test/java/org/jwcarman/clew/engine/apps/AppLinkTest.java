@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.AppVisibility;
 import org.jwcarman.clew.api.ClewApp;
@@ -109,70 +110,82 @@ class AppLinkTest {
     }
   }
 
-  @Test
-  void bare_annotation_links_ui_and_the_tool_name() {
-    AppLink link = link(Plain.class, "bare", "weather").orElseThrow();
-    assertThat(link.uri()).isEqualTo("ui://weather");
-    assertThat(link.visibility()).isEqualTo(Set.of(AppVisibility.MODEL, AppVisibility.APP));
-    assertThat(link.defaultVisibility()).isTrue();
-    assertThat(link.appOnly()).isFalse();
+  @Nested
+  class Method_level {
+
+    @Test
+    void bare_annotation_links_ui_and_the_tool_name() {
+      AppLink link = link(Plain.class, "bare", "weather").orElseThrow();
+      assertThat(link.uri()).isEqualTo("ui://weather");
+      assertThat(link.visibility()).isEqualTo(Set.of(AppVisibility.MODEL, AppVisibility.APP));
+      assertThat(link.defaultVisibility()).isTrue();
+      assertThat(link.appOnly()).isFalse();
+    }
+
+    @Test
+    void a_value_is_kept() {
+      assertThat(link(Plain.class, "named", "named").orElseThrow().uri())
+          .isEqualTo("ui://forecast/week");
+    }
+
+    @Test
+    void app_visibility_is_app_only_and_not_default() {
+      AppLink link = link(Plain.class, "appOnly", "weather").orElseThrow();
+      assertThat(link.appOnly()).isTrue();
+      assertThat(link.defaultVisibility()).isFalse();
+    }
+
+    @Test
+    void no_annotation_is_no_link() {
+      assertThat(link(Plain.class, "weather", "weather")).isEmpty();
+    }
   }
 
-  @Test
-  void a_value_is_kept() {
-    assertThat(link(Plain.class, "named", "named").orElseThrow().uri())
-        .isEqualTo("ui://forecast/week");
+  @Nested
+  class Class_level {
+
+    @Test
+    void class_level_value_applies_to_every_method() {
+      assertThat(link(Shared.class, "one", "one").orElseThrow().uri()).isEqualTo("ui://shared");
+    }
+
+    @Test
+    void method_level_wins_over_class_level() {
+      assertThat(link(Shared.class, "two", "two").orElseThrow().uri()).isEqualTo("ui://own");
+    }
   }
 
-  @Test
-  void app_visibility_is_app_only_and_not_default() {
-    AppLink link = link(Plain.class, "appOnly", "weather").orElseThrow();
-    assertThat(link.appOnly()).isTrue();
-    assertThat(link.defaultVisibility()).isFalse();
-  }
+  @Nested
+  class Invalid {
 
-  @Test
-  void class_level_value_applies_to_every_method() {
-    assertThat(link(Shared.class, "one", "one").orElseThrow().uri()).isEqualTo("ui://shared");
-  }
+    @Test
+    void empty_visibility_fails() {
+      assertThatThrownBy(() -> link(Plain.class, "emptyVisibility", "weather"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool method ")
+          .hasMessageContaining("visibility is empty");
+    }
 
-  @Test
-  void method_level_wins_over_class_level() {
-    assertThat(link(Shared.class, "two", "two").orElseThrow().uri()).isEqualTo("ui://own");
-  }
+    @Test
+    void class_level_without_a_value_fails() {
+      assertThatThrownBy(() -> link(BareOnClass.class, "one", "one"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("a class-level @ClewApp needs a value");
+    }
 
-  @Test
-  void no_annotation_is_no_link() {
-    assertThat(link(Plain.class, "weather", "weather")).isEmpty();
-  }
+    @Test
+    void bare_annotation_on_an_invalid_tool_name_asks_for_a_value() {
+      assertThatThrownBy(() -> link(Plain.class, "badName", "Get Weather"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("give @ClewApp a value")
+          .hasMessageContaining("'Get Weather'");
+    }
 
-  @Test
-  void empty_visibility_fails() {
-    assertThatThrownBy(() -> link(Plain.class, "emptyVisibility", "weather"))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageStartingWith("Tool method ")
-        .hasMessageContaining("visibility is empty");
-  }
-
-  @Test
-  void class_level_without_a_value_fails() {
-    assertThatThrownBy(() -> link(BareOnClass.class, "one", "one"))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("a class-level @ClewApp needs a value");
-  }
-
-  @Test
-  void bare_annotation_on_an_invalid_tool_name_asks_for_a_value() {
-    assertThatThrownBy(() -> link(Plain.class, "badName", "Get Weather"))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("give @ClewApp a value")
-        .hasMessageContaining("'Get Weather'");
-  }
-
-  @Test
-  void a_value_with_dot_dot_segments_fails() {
-    assertThatThrownBy(() -> link(Plain.class, "traversal", "traversal"))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("is not valid");
+    @Test
+    void a_value_with_dot_dot_segments_fails() {
+      assertThatThrownBy(() -> link(Plain.class, "traversal", "traversal"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("is not valid");
+    }
   }
 }
