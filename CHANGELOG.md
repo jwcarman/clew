@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The startup banner shows clew's version in a native image too, where it showed `dev`: the version
-  is a constant written in at build time, not read from the jar's manifest.
+- The startup banner shows clew's version in a native image too, where it showed `dev`: clew reads
+  it from its own build-info, kept beside the banner in its jar, with a native-image hint.
 - The example apps run Spring Boot's `build-info` goal, so each reports its own version in
   `serverInfo`, where the everything images reported `0.0.0`.
 

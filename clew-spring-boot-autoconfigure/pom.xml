@@ -394,17 +394,21 @@
 
     <build>
         <plugins>
-            <!-- Writes the project version into ClewVersion (src/main/java-templates), as a
-                 constant that holds in a native image, where the jar manifest is gone. -->
+            <!-- clew's own build-info, beside ClewStartupBanner rather than in META-INF, so it
+                 never collides with the application's; the banner reads clew's version from it. -->
             <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>templating-maven-plugin</artifactId>
-                <version>${templating-maven-plugin.version}</version>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
                 <executions>
                     <execution>
+                        <id>build-info</id>
                         <goals>
-                            <goal>filter-sources</goal>
+                            <goal>build-info</goal>
                         </goals>
+                        <configuration>
+                            <outputFile>${project.build.outputDirectory}/org/jwcarman/clew/autoconfigure/build-info.properties</outputFile>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

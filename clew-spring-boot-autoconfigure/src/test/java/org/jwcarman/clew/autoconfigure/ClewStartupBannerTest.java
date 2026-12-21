@@ -364,7 +364,7 @@ class ClewStartupBannerTest {
                 replay      ephemeral key
                 observation off\
               """
-                  .formatted(ClewVersion.VERSION));
+                  .formatted(ClewStartupBanner.CLEW_VERSION));
     }
 
     @Test
@@ -724,7 +724,7 @@ class ClewStartupBannerTest {
                 translators   ExceptionTranslators (replaced)
                 converter     StringConverter (replaced)\
               """
-                  .formatted(ClewVersion.VERSION));
+                  .formatted(ClewStartupBanner.CLEW_VERSION));
     }
   }
 
@@ -751,7 +751,7 @@ class ClewStartupBannerTest {
                 identity    anonymous (no Spring Security)
                 observation off\
               """
-                  .formatted(ClewVersion.VERSION));
+                  .formatted(ClewStartupBanner.CLEW_VERSION));
     }
 
     @Test
@@ -791,7 +791,7 @@ class ClewStartupBannerTest {
                 identity    OAuth2 resource server (JWT)
                 observation on\
               """
-                  .formatted(ClewVersion.VERSION));
+                  .formatted(ClewStartupBanner.CLEW_VERSION));
     }
 
     @Test
@@ -812,7 +812,7 @@ class ClewStartupBannerTest {
                 replay      ephemeral key
                 observation off\
               """
-                  .formatted(ClewVersion.VERSION));
+                  .formatted(ClewStartupBanner.CLEW_VERSION));
     }
   }
 
@@ -820,8 +820,9 @@ class ClewStartupBannerTest {
   class Version {
 
     @Test
-    void is_the_built_project_version() {
-      assertThat(ClewVersion.VERSION).matches("\\d+\\.\\d+\\.\\d+(-SNAPSHOT)?");
+    void is_the_build_version_from_clews_own_build_info() {
+      assertThat(ClewStartupBanner.class.getResource(ClewStartupBanner.BUILD_INFO)).isNotNull();
+      assertThat(ClewStartupBanner.clewVersion()).matches("\\d+\\.\\d+\\.\\d+(-SNAPSHOT)?");
     }
   }
 }

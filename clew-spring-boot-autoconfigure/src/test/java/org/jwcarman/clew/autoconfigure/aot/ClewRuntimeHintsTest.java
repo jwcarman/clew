@@ -246,6 +246,17 @@ class ClewRuntimeHintsTest {
   }
 
   @Nested
+  class Build_info {
+
+    @Test
+    void clews_build_info_is_kept_and_is_on_the_classpath() {
+      assertThat(hints())
+          .matches(RuntimeHintsPredicates.resource().forResource(ClewRuntimeHints.BUILD_INFO));
+      assertThat(LOADER.getResource(ClewRuntimeHints.BUILD_INFO)).isNotNull();
+    }
+  }
+
+  @Nested
   class Prompt_templates {
 
     @Test

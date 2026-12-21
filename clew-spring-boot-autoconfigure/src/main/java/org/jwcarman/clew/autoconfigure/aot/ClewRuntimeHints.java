@@ -46,13 +46,17 @@ import org.springframework.util.ClassUtils;
  *       the other branch (Decision 8);
  *   <li>the public methods of Swagger's {@code @Schema}, whose deprecated {@code required} the
  *       engine reads by name to refuse it;
- *   <li>the conventional prompt-template location {@code prompts/**} (Decision 7).
+ *   <li>the conventional prompt-template location {@code prompts/**} (Decision 7);
+ *   <li>clew's own build-info, which the startup banner reads its version from.
  * </ul>
  */
 final class ClewRuntimeHints implements RuntimeHintsRegistrar {
 
   /** Where prompt templates conventionally live, as Thymeleaf's live under {@code templates/}. */
   static final String PROMPTS = "prompts/**";
+
+  /** clew's build-info, beside {@code ClewStartupBanner} in its jar. */
+  static final String BUILD_INFO = "org/jwcarman/clew/autoconfigure/build-info.properties";
 
   /** The class names the auto-configuration probes, by the package that probes them. */
   private static final List<String> AUTOCONFIGURE_PROBES =
@@ -86,6 +90,7 @@ final class ClewRuntimeHints implements RuntimeHintsRegistrar {
     // The engine reads Schema's deprecated required attribute by name, to refuse it.
     hints.reflection().registerType(Schema.class, MemberCategory.INVOKE_PUBLIC_METHODS);
     hints.resources().registerPattern(PROMPTS);
+    hints.resources().registerPattern(BUILD_INFO);
   }
 
   /**

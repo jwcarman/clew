@@ -17,8 +17,12 @@
 package org.jwcarman.clew.autoconfigure;
 
 import io.micrometer.observation.ObservationRegistry;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 import java.util.function.Function;
 import org.jwcarman.clew.api.ClewPromptTemplates;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
@@ -64,6 +68,19 @@ import org.springframework.util.ClassUtils;
  * no ready event ever follows. It never prints a key, a key ID or any other secret.
  */
 final class ClewStartupBanner implements ApplicationListener<ApplicationStartedEvent> {
+
+  /**
+   * clew's own build-info, beside this class in its jar: the {@code build-info} goal of {@code
+   * spring-boot-maven-plugin} writes it there, apart from the application's {@code
+   * META-INF/build-info.properties}. {@code ClewRuntimeHints} keeps it in a native image.
+   */
+  static final String BUILD_INFO = "build-info.properties";
+
+  /** Shown when the build-info is missing: clew compiled by an IDE that skipped the goal. */
+  private static final String DEV_VERSION = "dev";
+
+  /** clew's version, from its build-info. */
+  static final String CLEW_VERSION = clewVersion();
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewStartupBanner.class);
 
@@ -162,8 +179,7 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
             .orElse(1);
 
     List<String> lines = new ArrayList<>();
-    lines.add(
-        "clew %s · MCP %s · %s".formatted(ClewVersion.VERSION, ProtocolVersion.CURRENT, transport));
+    lines.add("clew %s · MCP %s · %s".formatted(CLEW_VERSION, ProtocolVersion.CURRENT, transport));
     for (Row row : rows) {
       if (row.counted()) {
         String line = "  %-" + labelWidth + "s %" + countWidth + "d";
@@ -257,6 +273,20 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
     }
     int count = replayKeys.count();
     return count + (count == 1 ? " key" : " keys") + " configured";
+  }
+
+  /** The {@code build.version} of clew's build-info, or {@code dev} when there is none. */
+  static String clewVersion() {
+    try (InputStream in = ClewStartupBanner.class.getResourceAsStream(BUILD_INFO)) {
+      if (in == null) {
+        return DEV_VERSION;
+      }
+      Properties info = new Properties();
+      info.load(in);
+      return info.getProperty("build.version", DEV_VERSION);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   /** What a completer completes, as {@code <prompt name or URI template>:<argument>}. */
