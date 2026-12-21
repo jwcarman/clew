@@ -2464,7 +2464,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.http.RequestLifecycleTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.RequestLifecycleTest]/[nested-class:Closing]/[method:a_close_before_the_handler_binds_interrupts_it_on_bind()]
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
-      coveringTestClasses: [org.jwcarman.clew.http.RequestLifecycleTest]
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.RequestLifecycleTest]
     - line: 47
       method: finish
       methodDesc: ()V
