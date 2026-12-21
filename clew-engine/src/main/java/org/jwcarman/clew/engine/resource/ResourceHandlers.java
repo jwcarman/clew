@@ -123,7 +123,7 @@ public final class ResourceHandlers {
           new VisibleList.Entry(
               resource.invoker(), appsOnly && ViewUris.isView(resource.signature().uri())));
     }
-    for (StaticResource content : resources.statics()) {
+    for (StaticResource content : listedStatics()) {
       resourceEntries.add(VisibleList.Entry.open(appsOnly && ViewUris.isView(content.uri())));
     }
     List<VisibleList.Entry> templateEntries =
@@ -150,10 +150,15 @@ public final class ResourceHandlers {
     }
   }
 
+  /** The statics {@code resources/list} shows; the listing and its entries both draw on this. */
+  private List<StaticResource> listedStatics() {
+    return resources.statics().stream().filter(StaticResource::listed).toList();
+  }
+
   private ListResourcesResult listResourcesResult() {
     List<Resource> descriptors = new ArrayList<>();
     resources.resources().forEach(resource -> descriptors.add(descriptor(resource)));
-    resources.statics().forEach(content -> descriptors.add(content.descriptor()));
+    listedStatics().forEach(content -> descriptors.add(content.descriptor()));
     // "private" is the least sharing CacheScope, as for tools/list.
     return new ListResourcesResult(
         null, ResultType.COMPLETE, 0L, CacheScope.PRIVATE, descriptors, null);

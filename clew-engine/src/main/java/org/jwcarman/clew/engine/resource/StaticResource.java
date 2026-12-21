@@ -30,15 +30,22 @@ import org.jwcarman.clew.model.resource.Resource;
  * @param read produces the {@code resources/read} result
  * @param reloads whether {@code read} runs on every request; when false it runs once, when the
  *     resource handlers are registered, and every read shares that result
+ * @param listed whether {@code resources/list} shows the resource; an unlisted one is still read at
+ *     its URI like any other
  */
 public record StaticResource(
-    Resource descriptor, Supplier<ReadResourceResult> read, boolean reloads) {
+    Resource descriptor, Supplier<ReadResourceResult> read, boolean reloads, boolean listed) {
 
   /** Requires the descriptor, its URI and the supplier. */
   public StaticResource {
     Objects.requireNonNull(descriptor, "descriptor");
     Objects.requireNonNull(descriptor.uri(), "descriptor.uri");
     Objects.requireNonNull(read, "read");
+  }
+
+  /** Creates a listed static resource. */
+  public StaticResource(Resource descriptor, Supplier<ReadResourceResult> read, boolean reloads) {
+    this(descriptor, read, reloads, true);
   }
 
   /** Returns the URI the resource is read at. */
