@@ -334,14 +334,14 @@
     {
       "name": "clew.apps.listing",
       "type": "org.jwcarman.clew.engine.apps.AppListing",
-      "description": "Which clients tools/list shows the tools only a view calls: all lists every tool to every client, because a host that renders views need not declare the io.modelcontextprotocol/ui extension; filtered lists them, and the views in resources/list, only to a client that declares it, and suits deployments whose hosts all do.",
+      "description": "Which clients tools/list shows the tools only a view calls: all lists every tool to every client, because a host that renders views need not declare the io.modelcontextprotocol/ui extension; filtered lists them, and the views in resources/list, only to a client that declares it, which suits deployments whose hosts all declare it.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Apps",
       "defaultValue": "all"
     },
     {
       "name": "clew.apps.versioned-uris",
       "type": "boolean",
-      "description": "Whether each file view is served under its URI plus ?v= and the first 12 hex digits of the SHA-256 of its content, so a host never shows a stale copy. Off by default, because hosts re-read a view on reload; off while reloading; method views are never versioned.",
+      "description": "Whether each file view is served under its URI plus ?v= and the first 12 hex digits of the SHA-256 of its content, so a host never shows a stale copy. Off by default, because the host tested, basic-host, re-read the view on reload; off while reloading; method views are never versioned.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Apps",
       "defaultValue": false
     },

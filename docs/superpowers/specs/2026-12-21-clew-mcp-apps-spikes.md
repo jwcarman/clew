@@ -1,7 +1,7 @@
 # MCP Apps spikes S0 and S1
 
 Date: 2026-12-21. Design: `2026-12-20-clew-mcp-apps-design.md` (section 7.1). These record spikes
-that were run with the project owner against the finished build.
+that were run with the project owner against the `mcp-apps` build at `e5e88a46`.
 
 ## Harness
 
@@ -36,18 +36,19 @@ the harness proxy added them. The Origin check passes loopback, but the prefligh
 **Claude.** Claude's connector backend (python-httpx) opens with the legacy `initialize` handshake
 and no `MCP-Protocol-Version` header. clew speaks MCP 2026-07-28 only and answers 400 with
 -32020 "MCP-Protocol-Version header is required". Claude cannot connect to a clew server today.
-The project owner will not add legacy protocol support, so Claude was not tested further.
+The project owner will not add legacy protocol support. Claude could not connect, so there are no Claude results.
 
 ### Defaults decision
 
-Rule: a default may be `filtered` or versioned only if it can break no host.
+Rule: a default must not hide anything from a host that renders views (basic-host renders without
+declaring the extension), and versioned URIs are needed only if a host served a stale view (none did).
 
 - `clew.apps.listing` = `all`. A rendering host does not declare the extension, so `filtered`
-  would hide app-only tools from it and the view's calls would fail. `filtered` stays available
+  would hide app-only tools from it. `filtered` stays available
   for deployments whose hosts all declare it.
 - `clew.apps.versioned-uris` = `false`. No host served a stale view; basic-host re-reads on reload.
 
-Both equal the provisional defaults the build shipped with.
+These equal the defaults the branch already had.
 
 ## S1: tasks
 
@@ -56,4 +57,5 @@ basic-host has no tasks support, and its view calls carry `{}` capabilities. A v
 until the end, and never a task ID.
 
 Decision: the project owner skips the walk view for 0.2.0. The guide keeps advising against
-`required` task tools called by a view.
+`required` task tools called by a view; design spec section 7.1 states that guidance ("Until S1
+says otherwise, the guide advises against `required` task tools called by a view").
