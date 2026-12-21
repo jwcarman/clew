@@ -53,7 +53,7 @@ abstract class EverythingHttpScenarios {
   private static final String APPS_EXTENSION = "io.modelcontextprotocol/ui";
   private static final String DESCRIBE_ROOM = "describe_room";
   private static final String SHOW_MAP = "show_map";
-  private static final String ENTER_ROOM = "enter_room";
+  private static final String UNWIND_THREAD = "unwind_thread";
 
   private McpTestClient client;
 
@@ -80,7 +80,7 @@ abstract class EverythingHttpScenarios {
               "measure_thread",
               DESCRIBE_ROOM,
               SHOW_MAP,
-              ENTER_ROOM,
+              UNWIND_THREAD,
               "pull_the_thread",
               "walk_the_labyrinth",
               "plan_expedition");
@@ -192,12 +192,12 @@ abstract class EverythingHttpScenarios {
   class LabyrinthMapView {
 
     @Test
-    void a_ui_client_sees_the_map_view_and_enter_room() {
+    void a_ui_client_sees_the_map_view_and_unwind_thread() {
       McpTestClient ui = client.withApps();
 
-      JsonNode enterRoom = tool(ui, ENTER_ROOM);
-      assertThat(enterRoom.at("/_meta/ui/resourceUri").asString()).isEqualTo(MAP_VIEW);
-      assertThat(strings(enterRoom.at("/_meta/ui/visibility"))).containsExactly("app");
+      JsonNode unwind = tool(ui, UNWIND_THREAD);
+      assertThat(unwind.at("/_meta/ui/resourceUri").asString()).isEqualTo(MAP_VIEW);
+      assertThat(strings(unwind.at("/_meta/ui/visibility"))).containsExactly("app");
       for (String linked : List.of(DESCRIBE_ROOM, SHOW_MAP)) {
         JsonNode link = tool(ui, linked).at("/_meta/ui");
         assertThat(link.path("resourceUri").asString()).as(linked).isEqualTo(MAP_VIEW);
@@ -227,8 +227,9 @@ abstract class EverythingHttpScenarios {
     }
 
     @Test
-    void a_plain_client_lists_enter_room() {
-      assertThat(tool(client, ENTER_ROOM).at("/_meta/ui/visibility/0").asString()).isEqualTo("app");
+    void a_plain_client_lists_unwind_thread() {
+      assertThat(strings(tool(client, UNWIND_THREAD).at("/_meta/ui/visibility")))
+          .containsExactly("app");
     }
 
     @Test
@@ -242,22 +243,41 @@ abstract class EverythingHttpScenarios {
     }
 
     @Test
-    void enter_room_moves_the_view_to_the_room() {
+    void unwind_thread_gives_the_shortest_path_from_the_entrance() {
       JsonNode result =
-          client.withApps().callTool(ENTER_ROOM, Map.of("room", "well-of-stars")).result();
+          client.withApps().callTool(UNWIND_THREAD, Map.of("room", "minotaurs-den")).result();
 
       assertThat(result.path(IS_ERROR).asBoolean()).as(result.toString()).isFalse();
-      assertThat(result.at("/structuredContent/current").asString()).isEqualTo("well-of-stars");
-      assertThat(result.at("/structuredContent/rooms")).hasSize(8);
+      assertThat(strings(result.at("/structuredContent/rooms")))
+          .containsExactly(
+              "entrance",
+              "hall-of-echoes",
+              "gallery-of-masks",
+              "bronze-door",
+              "bull-court",
+              "minotaurs-den");
       assertThat(text(result))
-          .isEqualTo("The Well of Stars has exits to sunken-stair and bronze-door.");
+          .isEqualTo(
+              "The thread runs Entrance → Hall of Echoes → Gallery of Masks → Bronze Door → Bull"
+                  + " Court → Minotaur's Den.");
     }
 
     @Test
-    void enter_room_with_an_unknown_room_is_a_tool_error() {
-      JsonNode result = client.withApps().callTool(ENTER_ROOM, Map.of("room", "nowhere")).result();
+    void unwind_thread_to_the_entrance_is_the_entrance_alone() {
+      JsonNode result =
+          client.withApps().callTool(UNWIND_THREAD, Map.of("room", "entrance")).result();
+
+      assertThat(strings(result.at("/structuredContent/rooms"))).containsExactly("entrance");
+      assertThat(text(result)).isEqualTo("The thread is tied at the Entrance.");
+    }
+
+    @Test
+    void unwind_thread_with_an_unknown_room_is_a_tool_error() {
+      JsonNode result =
+          client.withApps().callTool(UNWIND_THREAD, Map.of("room", "nowhere")).result();
 
       assertThat(result.path(IS_ERROR).asBoolean()).as(result.toString()).isTrue();
+      assertThat(text(result)).contains("labyrinth://map");
     }
   }
 

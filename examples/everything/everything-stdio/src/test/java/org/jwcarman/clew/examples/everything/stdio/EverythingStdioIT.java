@@ -78,7 +78,7 @@ class EverythingStdioIT {
               "measure_thread",
               "describe_room",
               "show_map",
-              "enter_room",
+              "unwind_thread",
               "pull_the_thread",
               "walk_the_labyrinth",
               "plan_expedition");

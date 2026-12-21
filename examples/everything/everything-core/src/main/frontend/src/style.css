@@ -19,6 +19,8 @@
   --paper: #faf6ec;
   --wall: #b9ad94;
   --thread: #c62828;
+  /* White text on it: 5.6:1 here, 6.6:1 in the dark theme. */
+  --current: #c62828;
   --room: #fffdf7;
   font-family: system-ui, sans-serif;
 }
@@ -28,6 +30,7 @@
   --paper: #1f1f24;
   --wall: #6d6555;
   --thread: #ef5350;
+  --current: #b71c1c;
   --room: #2b2b33;
 }
 
@@ -65,8 +68,23 @@ h1 {
   stroke-linecap: round;
 }
 
-.corridor.lit {
+.thread {
   stroke: var(--thread);
+  stroke-width: 3;
+  stroke-linecap: round;
+  animation: unwind 180ms ease-out;
+}
+
+@keyframes unwind {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread {
+    animation: none;
+  }
 }
 
 .room {
@@ -94,8 +112,8 @@ h1 {
 }
 
 .room[aria-current="location"] {
-  border-color: var(--thread);
-  background: var(--thread);
+  border-color: var(--current);
+  background: var(--current);
   color: #fff;
   font-weight: 600;
 }

@@ -17,7 +17,11 @@
 package org.jwcarman.clew.examples.everything;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -71,6 +75,35 @@ public class Labyrinth {
   /** The whole labyrinth for the map view, with {@code room} highlighted. */
   public MapView view(Room room) {
     return new MapView(ROOMS, room.id());
+  }
+
+  /**
+   * The shortest way from the entrance to {@code room}, both included: a breadth-first search over
+   * the corridors, trying each room's exits in their declared order, so the same path every time.
+   */
+  public List<Room> path(Room room) {
+    Map<String, String> cameFrom = new HashMap<>();
+    Deque<String> queue = new ArrayDeque<>(List.of(entrance().id()));
+    cameFrom.put(entrance().id(), null);
+    while (!queue.isEmpty() && !cameFrom.containsKey(room.id())) {
+      String id = queue.removeFirst();
+      for (String exit : find(id).map(Room::exits).orElse(List.of())) {
+        if (!cameFrom.containsKey(exit)) {
+          cameFrom.put(exit, id);
+          queue.addLast(exit);
+        }
+      }
+    }
+    if (!cameFrom.containsKey(room.id())) {
+      throw new IllegalStateException(
+          "Room '%s' is not reachable from the entrance; add a corridor to it in ROOMS."
+              .formatted(room.id()));
+    }
+    Deque<Room> path = new ArrayDeque<>();
+    for (String id = room.id(); id != null; id = cameFrom.get(id)) {
+      path.addFirst(find(id).orElseThrow());
+    }
+    return List.copyOf(path);
   }
 
   /** The room a walk starts in, the first of {@link #rooms()}. */

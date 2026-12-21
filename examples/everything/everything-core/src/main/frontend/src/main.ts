@@ -20,16 +20,31 @@ import "./style.css";
 /** One room, as clew everything's Labyrinth.Room. */
 type Room = { id: string; name: string; exits: string[] };
 
-/** The structured content of show_map, describe_room and enter_room: Labyrinth.MapView. */
+/** The structured content of show_map and describe_room: Labyrinth.MapView. */
 type MapView = { rooms: Room[]; current?: string | null };
 
 /** The parts of a tool result the view reads, before they are checked. */
-type ToolResult = { isError?: boolean; structuredContent?: unknown };
+type ToolResult = {
+  isError?: boolean;
+  content?: { type: string; text?: string }[];
+  structuredContent?: unknown;
+};
+
+/** A point on the map, in percent of its width and height. */
+type Point = { x: number; y: number };
 
 const SVG = "http://www.w3.org/2000/svg";
 const map = document.getElementById("map") as HTMLElement;
 const status = document.getElementById("status") as HTMLElement;
 const app = new App({ name: "clew-labyrinth-map", version: "1.0.0" });
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+/** The delay between two corridors of the thread, when motion is welcome. */
+const STEP_MS = 180;
+
+/** What is drawn now, so a thread can be laid over it. */
+let drawn: { svg: SVGSVGElement; where: Map<string, Point> } | undefined;
+/** Counts clicks and results, so an answer that arrives after a newer one is dropped. */
+let generation = 0;
 
 /** The view from a tool result, or undefined when it carries none. */
 function mapView(result: ToolResult): MapView | undefined {
@@ -46,10 +61,10 @@ function mapView(result: ToolResult): MapView | undefined {
  * Where each room sits, from the data alone: its column is its distance in corridors from the
  * first room, and its row its place among the rooms at that distance. Positions are percentages.
  */
-function layout(rooms: Room[]): Map<string, { x: number; y: number }> {
+function layout(rooms: Room[]): Map<string, Point> {
   const known = new Set(rooms.map((room) => room.id));
   const exits = new Map(rooms.map((room) => [room.id, room.exits.filter((id) => known.has(id))]));
-  const placed = new Map<string, { x: number; y: number }>();
+  const placed = new Map<string, Point>();
   if (rooms.length === 0) {
     return placed;
   }
@@ -97,15 +112,7 @@ function render(view: MapView): void {
       const to = where.get(exit);
       // Each corridor once: drawn from the room whose id sorts first.
       if (from && to && room.id < exit) {
-        const line = document.createElementNS(SVG, "line");
-        line.setAttribute("x1", String(from.x));
-        line.setAttribute("y1", String(from.y));
-        line.setAttribute("x2", String(to.x));
-        line.setAttribute("y2", String(to.y));
-        line.setAttribute("vector-effect", "non-scaling-stroke");
-        const lit = current !== undefined && (room.id === current.id || exit === current.id);
-        line.setAttribute("class", lit ? "corridor lit" : "corridor");
-        svg.append(line);
+        svg.append(corridor(from, to, "corridor"));
       }
     }
     const button = document.createElement("button");
@@ -122,6 +129,7 @@ function render(view: MapView): void {
     buttons.push(button);
   }
   map.replaceChildren(svg, ...buttons);
+  drawn = { svg, where };
   status.textContent = current
     ? `You are in the ${current.name}. Exits: ${current.exits
         .map((id) => view.rooms.find((room) => room.id === id)?.name ?? id)
@@ -129,28 +137,99 @@ function render(view: MapView): void {
     : `The labyrinth has ${view.rooms.length} rooms. Choose one to enter it.`;
 }
 
-/** Shows a result's view, or says why there is none. */
-function show(result: ToolResult): void {
+function corridor(from: Point, to: Point, className: string): SVGLineElement {
+  const line = document.createElementNS(SVG, "line");
+  line.setAttribute("x1", String(from.x));
+  line.setAttribute("y1", String(from.y));
+  line.setAttribute("x2", String(to.x));
+  line.setAttribute("y2", String(to.y));
+  line.setAttribute("vector-effect", "non-scaling-stroke");
+  line.setAttribute("class", className);
+  return line;
+}
+
+/**
+ * Lays Ariadne's thread along {@code rooms}, room ids from the entrance on: one corridor at a time,
+ * or all at once when the user prefers reduced motion. A newer click or result stops it.
+ */
+function unwind(rooms: string[], turn: number): void {
+  if (!drawn) {
+    return;
+  }
+  const { svg, where } = drawn;
+  const points = rooms.map((id) => where.get(id)).filter((p): p is Point => p !== undefined);
+  points.slice(1).forEach((to, i) => {
+    const lay = () => {
+      if (turn === generation && drawn?.svg === svg) {
+        svg.append(corridor(points[i], to, "thread"));
+      }
+    };
+    if (reducedMotion.matches) {
+      lay();
+    } else {
+      setTimeout(lay, (i + 1) * STEP_MS);
+    }
+  });
+}
+
+/** The text blocks of a result, joined: what a tool error says. */
+function text(result: ToolResult): string {
+  return (result.content ?? [])
+    .filter((block) => block.type === "text" && typeof block.text === "string")
+    .map((block) => block.text)
+    .join(" ");
+}
+
+/**
+ * Shows a result's view, or its error, and when a room is current asks the server, through the
+ * host, for the thread to it: the app-only tool unwind_thread.
+ */
+async function show(result: ToolResult): Promise<void> {
+  const turn = ++generation;
   const view = mapView(result);
-  if (view) {
-    render(view);
-  } else {
-    status.textContent = "The map could not be drawn from that result.";
+  if (!view) {
+    status.textContent = result.isError
+      ? text(result) || "The tool failed and said nothing."
+      : "The map could not be drawn from that result.";
+    return;
+  }
+  render(view);
+  if (!view.current) {
+    return;
+  }
+  try {
+    const thread: ToolResult = await app.callServerTool({
+      name: "unwind_thread",
+      arguments: { room: view.current },
+    });
+    const rooms = (thread.structuredContent as { rooms?: unknown } | undefined)?.rooms;
+    if (turn !== generation) {
+      return;
+    }
+    if (thread.isError || !Array.isArray(rooms)) {
+      status.textContent = text(thread) || "The thread could not be unwound.";
+      return;
+    }
+    unwind(rooms.filter((id): id is string => typeof id === "string"), turn);
+  } catch {
+    if (turn === generation) {
+      status.append(" The host would not unwind the thread.");
+    }
   }
 }
 
-/** Asks the server, through the host, to enter a room: the app-only tool enter_room. */
+/** Enters a room: the model's own tool describe_room, which the view reuses, then the thread. */
 async function enter(room: Room): Promise<void> {
   status.textContent = `Entering the ${room.name}…`;
   try {
-    show(await app.callServerTool({ name: "enter_room", arguments: { room: room.id } }));
+    await show(await app.callServerTool({ name: "describe_room", arguments: { room: room.id } }));
   } catch {
     status.textContent = `The way to the ${room.name} is blocked: the host refused the call.`;
   }
 }
 
 // Handlers first, so no notification sent during the handshake is missed.
-app.addEventListener("toolresult", show);
+app.addEventListener("toolresult", (result) => void show(result));
 app.addEventListener("hostcontextchanged", (context) => {
   if (context.theme) {
     applyDocumentTheme(context.theme);
