@@ -139,6 +139,12 @@ class ToolValidationTest {
       return CallToolResult.of(TextContent.of("no data"));
     }
 
+    @ClewTool(description = "Raw refusal")
+    public CallToolResult rawRefusal() {
+      runs.incrementAndGet();
+      return CallToolResult.error(TextContent.of("Out of stock"));
+    }
+
     @ClewTool(description = "Scale")
     public String scale(@Schema(description = "The factor") float factor) {
       runs.incrementAndGet();
@@ -645,6 +651,21 @@ class ToolValidationTest {
               assertThat(event.getFormattedMessage())
                   .contains("Tool 'raw_text'")
                   .contains("no structuredContent"));
+    }
+
+    @Test
+    void an_error_result_is_sent_as_the_tool_built_it_and_not_checked_against_the_schema() {
+      MethodRegistry methods =
+          register(
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              tool("rawRefusal").withOutputSchema(schema(CAPPED)));
+
+      JsonNode result = call(methods, "raw_refusal", "{}");
+
+      assertThat(result.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(result.at(TEXT).asString()).isEqualTo("Out of stock");
+      assertThat(logs.list).noneMatch(event -> event.getLevel() == Level.WARN);
     }
 
     @Test

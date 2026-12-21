@@ -141,6 +141,14 @@ class ClewAppsScannerTest {
     }
   }
 
+  /** A resource that is not a view. */
+  public static class PlainResource {
+    @ClewResource(uri = "test://readme", name = "readme", description = "Readme")
+    public String readme() {
+      return "read me";
+    }
+  }
+
   /** Discards notifications and responses: the handlers under test only return their result. */
   private static final class NoSink implements ResponseSink {
     @Override
@@ -388,6 +396,16 @@ class ClewAppsScannerTest {
     void server_discover_has_no_apps_entry() {
       runner
           .withBean(PlainTool.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(extensions(context).has(AppsExtension.ID)).isFalse();
+          });
+    }
+
+    @Test
+    void a_resource_that_is_not_a_view_adds_no_apps_entry() {
+      runner
+          .withBean(PlainResource.class)
           .run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(extensions(context).has(AppsExtension.ID)).isFalse();

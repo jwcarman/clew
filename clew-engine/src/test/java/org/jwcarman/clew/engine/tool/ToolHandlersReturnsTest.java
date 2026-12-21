@@ -166,6 +166,11 @@ class ToolHandlersReturnsTest {
       return Arrays.asList(TextContent.of("a"), null);
     }
 
+    @ClewTool(description = "Gaps")
+    public List<String> gaps() {
+      return Arrays.asList("a", null);
+    }
+
     @ClewTool(description = "Untyped blocks")
     public Object untypedBlocks() {
       return List.of(TextContent.of("a"), TextContent.of("b"));
@@ -194,6 +199,11 @@ class ToolHandlersReturnsTest {
     @ClewTool(description = "Custom text")
     public Object customText() {
       return "hi";
+    }
+
+    @ClewTool(description = "Custom block")
+    public Object customBlock() {
+      return TextContent.of("a");
     }
 
     @ClewTool(description = "Custom blocks")
@@ -261,7 +271,10 @@ class ToolHandlersReturnsTest {
 
   /** Tools whose output schema is supplied by hand, as {@code @ClewTool(outputSchema)} does. */
   private static final Map<String, String> CUSTOM_OUTPUT_SCHEMAS =
-      Map.of("custom_text", "{\"type\":\"string\"}", "custom_blocks", "{\"type\":\"array\"}");
+      Map.of(
+          "custom_text", "{\"type\":\"string\"}",
+          "custom_block", "{\"type\":\"object\"}",
+          "custom_blocks", "{\"type\":\"array\"}");
 
   private RegisteredTool withCustomOutputSchema(RegisteredTool tool) {
     String schema = CUSTOM_OUTPUT_SCHEMAS.get(tool.signature().name());
@@ -349,6 +362,14 @@ class ToolHandlersReturnsTest {
               assertThat(event.getFormattedMessage())
                   .contains("'holes'")
                   .contains("null content block"));
+    }
+
+    @Test
+    void a_list_of_values_holding_a_null_is_structured_content_with_the_null() {
+      JsonNode result = call("gaps");
+
+      assertThat(result.has("isError")).isFalse();
+      assertThat(result.get("structuredContent")).isEqualTo(json.readTree("[\"a\",null]"));
     }
 
     @Test
@@ -500,6 +521,14 @@ class ToolHandlersReturnsTest {
 
       assertThat(result.get("structuredContent")).isEqualTo(json.readTree("\"hi\""));
       assertThat(texts(result)).containsExactly("\"hi\"");
+    }
+
+    @Test
+    void an_object_tool_with_a_custom_schema_sends_a_block_as_structured_content() {
+      JsonNode result = call("custom_block");
+
+      assertThat(result.get("structuredContent"))
+          .isEqualTo(json.readTree("{\"type\":\"text\",\"text\":\"a\"}"));
     }
 
     @Test

@@ -96,6 +96,11 @@ class AppViewMetaTest {
     }
 
     @Test
+    void an_empty_permission_set_alone_is_empty() {
+      assertThat(new AppViewMeta(null, Set.of(), null, null).isEmpty()).isTrue();
+    }
+
+    @Test
     void any_field_makes_it_non_empty() {
       assertThat(new AppViewMeta(null, null, null, false).isEmpty()).isFalse();
       assertThat(new AppViewMeta(null, null, "d", null).isEmpty()).isFalse();

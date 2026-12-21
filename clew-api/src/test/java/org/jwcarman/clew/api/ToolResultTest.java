@@ -53,11 +53,13 @@ class ToolResultTest {
     }
 
     @Test
-    void a_null_meta_value_is_refused() {
+    void a_null_meta_value_is_refused_naming_its_key() {
       Map<String, Object> meta = new HashMap<>();
       meta.put("k", null);
 
-      assertThatNullPointerException().isThrownBy(() -> ToolResult.of("x").withMeta(meta));
+      assertThatNullPointerException()
+          .isThrownBy(() -> ToolResult.of("x").withMeta(meta))
+          .withMessage("meta value of 'k'");
     }
 
     @Test
@@ -65,7 +67,9 @@ class ToolResultTest {
       Map<String, Object> meta = new HashMap<>();
       meta.put(null, "v");
 
-      assertThatNullPointerException().isThrownBy(() -> ToolResult.of("x").withMeta(meta));
+      assertThatNullPointerException()
+          .isThrownBy(() -> ToolResult.of("x").withMeta(meta))
+          .withMessage("meta key");
     }
 
     @Test

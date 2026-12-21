@@ -629,6 +629,19 @@ class ConventionViewsTest {
     }
 
     @Test
+    void without_reload_a_view_keeps_the_content_read_at_startup() {
+      write(WEATHER_FILE, DOCTYPE + "before");
+      ResourceRegistry resources = resources();
+
+      new ConventionViews(apps(), loader()).register(tools(new WeatherTool()), resources);
+      StaticResource view = only(resources);
+      write(WEATHER_FILE, DOCTYPE + "after");
+
+      assertThat(view.reloads()).isFalse();
+      assertThat(text(view.read().get()).text()).isEqualTo(DOCTYPE + "before");
+    }
+
+    @Test
     void reloading_uses_a_zero_ttl_and_plain_uris() {
       write(WEATHER_FILE, DOCTYPE);
       ResourceRegistry resources = resources();
@@ -758,6 +771,16 @@ class ConventionViewsTest {
 
       assertThat(views.meta(WEATHER))
           .contains(new AppViewMeta(null, null, "weather.example", null));
+    }
+
+    @Test
+    void a_method_view_without_metadata_is_described_with_none() {
+      ResourceRegistry resources = resources(new WeatherView());
+
+      AppViews views =
+          new ConventionViews(apps(), loader()).register(tools(new WeatherTool()), resources);
+
+      assertThat(views.meta(WEATHER)).isEmpty();
     }
 
     @Test

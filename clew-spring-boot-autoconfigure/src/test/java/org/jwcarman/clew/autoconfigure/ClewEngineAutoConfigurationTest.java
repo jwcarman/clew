@@ -1556,7 +1556,7 @@ class ClewEngineAutoConfigurationTest {
             assertThat(messages(context.getStartupFailure()))
                 .contains("'root_array'")
                 .contains("schemas/root-array.json")
-                .contains("must hold a JSON object");
+                .contains("must hold a JSON object, a JSON Schema");
           });
     }
 

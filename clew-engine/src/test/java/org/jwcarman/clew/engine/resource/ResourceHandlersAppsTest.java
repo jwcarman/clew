@@ -89,6 +89,11 @@ class ResourceHandlersAppsTest {
       return List.of(BlobResourceContents.of("elsewhere://y", "AAEC"));
     }
 
+    @ClewResource(uri = "ui://tagged", description = "Other meta")
+    public TextResourceContents tagged() {
+      return TextResourceContents.of("ui://tagged", "<p>tagged</p>").withMeta(Map.of("k", "v"));
+    }
+
     @ClewResource(uri = "ui://many", description = "Several items")
     public List<TextResourceContents> many() {
       return List.of(
@@ -400,6 +405,27 @@ class ResourceHandlersAppsTest {
       assertThat(
               read(methods, "ui://map", PLAIN_CLIENT).at("/contents/0/_meta/ui/domain").asString())
           .isEqualTo("configured.example");
+    }
+
+    @Test
+    void configured_meta_is_added_to_a_blob_item_too() {
+      MethodRegistry methods =
+          started(views(AppListing.ALL, "ui://blob"), List.of(), List.of(view("blob", false)));
+
+      assertThat(
+              read(methods, "ui://blob", PLAIN_CLIENT).at("/contents/0/_meta/ui/domain").asString())
+          .isEqualTo("configured.example");
+    }
+
+    @Test
+    void configured_meta_is_added_beside_an_items_other_meta_keys() {
+      MethodRegistry methods =
+          started(views(AppListing.ALL, "ui://tagged"), List.of(), List.of(view("tagged", false)));
+
+      JsonNode meta = read(methods, "ui://tagged", PLAIN_CLIENT).at("/contents/0/_meta");
+
+      assertThat(meta.get("k").asString()).isEqualTo("v");
+      assertThat(meta.at("/ui/domain").asString()).isEqualTo("configured.example");
     }
 
     @Test

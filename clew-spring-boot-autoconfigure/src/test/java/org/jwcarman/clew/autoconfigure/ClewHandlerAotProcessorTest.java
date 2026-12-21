@@ -458,6 +458,11 @@ class ClewHandlerAotProcessorTest {
           .matches(RuntimeHintsPredicates.resource().forResource("schemas/output-total.json"))
           .matches(RuntimeHintsPredicates.resource().forResource("schemas/partial.json").negate());
     }
+
+    @Test
+    void handlers_without_schema_files_get_no_resource_hints() {
+      assertThat(hintsFor(Handlers.class).resources().resourcePatternHints()).isEmpty();
+    }
   }
 
   @Nested
