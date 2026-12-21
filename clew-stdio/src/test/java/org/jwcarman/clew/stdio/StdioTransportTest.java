@@ -243,8 +243,16 @@ class StdioTransportTest {
     assertThat(thread.join(Duration.ofSeconds(10))).isTrue();
   }
 
+  /**
+   * Whether an event with this level and text was logged. Reads a copy taken under the appender's
+   * lock, which {@code doAppend} holds while it adds: a thread can still be logging.
+   */
   private boolean logged(Level level, String text) {
-    return logs.list.stream()
+    List<ILoggingEvent> events;
+    synchronized (logs) {
+      events = List.copyOf(logs.list);
+    }
+    return events.stream()
         .anyMatch(e -> e.getLevel() == level && e.getFormattedMessage().contains(text));
   }
 
