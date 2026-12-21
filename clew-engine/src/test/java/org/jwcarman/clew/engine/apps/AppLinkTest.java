@@ -74,6 +74,32 @@ class AppLinkTest {
     public String traversal() {
       return "";
     }
+
+    @ClewApp
+    @ClewTool(description = "d")
+    public void silent() {
+      // returns nothing
+    }
+
+    @ClewApp(visibility = AppVisibility.MODEL)
+    @ClewTool(description = "d")
+    public Void silentBoxed() {
+      return null;
+    }
+
+    @ClewApp(visibility = AppVisibility.APP)
+    @ClewTool(description = "d")
+    public void appOnlySilent() {
+      // returns nothing
+    }
+  }
+
+  @ClewApp("ui://shared")
+  static class SharedSilent {
+    @ClewTool(description = "d")
+    public void one() {
+      // returns nothing
+    }
   }
 
   @ClewApp("ui://shared")
@@ -136,6 +162,11 @@ class AppLinkTest {
     }
 
     @Test
+    void an_app_only_tool_may_return_void() {
+      assertThat(link(Plain.class, "appOnlySilent", "silent").orElseThrow().appOnly()).isTrue();
+    }
+
+    @Test
     void no_annotation_is_no_link() {
       assertThat(link(Plain.class, "weather", "weather")).isEmpty();
     }
@@ -179,6 +210,30 @@ class AppLinkTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("give @ClewApp a value")
           .hasMessageContaining("'Get Weather'");
+    }
+
+    @Test
+    void a_model_visible_tool_returning_void_fails() {
+      assertThatThrownBy(() -> link(Plain.class, "silent", "silent"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Tool method ")
+          .hasMessageContaining("returns void")
+          .hasMessageContaining("content")
+          .hasMessageContaining("visibility = AppVisibility.APP");
+    }
+
+    @Test
+    void a_model_visible_tool_returning_boxed_void_fails() {
+      assertThatThrownBy(() -> link(Plain.class, "silentBoxed", "silent_boxed"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("returns void");
+    }
+
+    @Test
+    void a_class_level_link_on_a_void_tool_fails() {
+      assertThatThrownBy(() -> link(SharedSilent.class, "one", "one"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("returns void");
     }
 
     @Test

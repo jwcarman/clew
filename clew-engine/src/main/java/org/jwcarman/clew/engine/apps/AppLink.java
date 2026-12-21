@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.jwcarman.clew.api.AppVisibility;
 import org.jwcarman.clew.api.ClewApp;
+import org.jwcarman.specular.TypeRef;
 
 /**
  * The view a tool links to, and who may call the tool: what {@link ClewApp} says, resolved.
@@ -61,7 +62,8 @@ public record AppLink(String uri, Set<AppVisibility> visibility) {
    * @param subject what a startup error is about, as {@code Tool method com.acme.Tools.weather}
    * @return the link, or empty when neither carries {@code @ClewApp}
    * @throws IllegalStateException if the class-level value is empty, a bare tool name is not a
-   *     valid view path, the URI is not valid, or visibility is empty
+   *     valid view path, the URI is not valid, visibility is empty, or the model may call the tool
+   *     and it returns {@code void} (the Apps spec requires linked tools to return content)
    */
   public static Optional<AppLink> of(
       Method method, Class<?> beanClass, String toolName, String subject) {
@@ -83,10 +85,22 @@ public record AppLink(String uri, Set<AppVisibility> visibility) {
           "%s: @ClewApp visibility is empty; list MODEL, APP or both, or leave it out for both"
               .formatted(subject));
     }
-    return Optional.of(
+    AppLink link =
         new AppLink(
-            uri(annotation, toolName, subject),
-            Set.copyOf(Arrays.asList(annotation.visibility()))));
+            uri(annotation, toolName, subject), Set.copyOf(Arrays.asList(annotation.visibility())));
+    if (!link.appOnly() && returnsVoid(method, beanClass)) {
+      throw new IllegalStateException(
+          ("%s returns void, but the model can call it, and a tool linked to a view must still"
+                  + " return content for the model; return a value, or set @ClewApp(visibility ="
+                  + " AppVisibility.APP) if only the view calls it")
+              .formatted(subject));
+    }
+    return Optional.of(link);
+  }
+
+  private static boolean returnsVoid(Method method, Class<?> beanClass) {
+    Class<?> erasure = TypeRef.returnType(method, beanClass).erasure();
+    return erasure == void.class || erasure == Void.class;
   }
 
   private static String uri(ClewApp annotation, String toolName, String subject) {
