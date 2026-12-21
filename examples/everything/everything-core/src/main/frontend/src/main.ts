@@ -182,10 +182,13 @@ function text(result: ToolResult): string {
 
 /**
  * Shows a result's view, or its error, and when a room is current asks the server, through the
- * host, for the thread to it: the app-only tool unwind_thread.
+ * host, for the thread to it: the app-only tool unwind_thread. {@code turn} is the generation the
+ * result belongs to; a result from an older click than the latest is dropped.
  */
-async function show(result: ToolResult): Promise<void> {
-  const turn = ++generation;
+async function show(result: ToolResult, turn: number): Promise<void> {
+  if (turn !== generation) {
+    return;
+  }
   const view = mapView(result);
   if (!view) {
     status.textContent = result.isError
@@ -207,7 +210,8 @@ async function show(result: ToolResult): Promise<void> {
       return;
     }
     if (thread.isError || !Array.isArray(rooms)) {
-      status.textContent = text(thread) || "The thread could not be unwound.";
+      // Added to the room's announcement, not over it.
+      status.append(` ${text(thread) || "The thread could not be unwound."}`);
       return;
     }
     unwind(rooms.filter((id): id is string => typeof id === "string"), turn);
@@ -220,16 +224,24 @@ async function show(result: ToolResult): Promise<void> {
 
 /** Enters a room: the model's own tool describe_room, which the view reuses, then the thread. */
 async function enter(room: Room): Promise<void> {
+  // Taken before the call, so a slower answer to an earlier click cannot draw over this one.
+  const turn = ++generation;
   status.textContent = `Entering the ${room.name}…`;
   try {
-    await show(await app.callServerTool({ name: "describe_room", arguments: { room: room.id } }));
+    const described = await app.callServerTool({
+      name: "describe_room",
+      arguments: { room: room.id },
+    });
+    await show(described, turn);
   } catch {
-    status.textContent = `The way to the ${room.name} is blocked: the host refused the call.`;
+    if (turn === generation) {
+      status.textContent = `The way to the ${room.name} is blocked: the host refused the call.`;
+    }
   }
 }
 
 // Handlers first, so no notification sent during the handshake is missed.
-app.addEventListener("toolresult", (result) => void show(result));
+app.addEventListener("toolresult", (result) => void show(result, ++generation));
 app.addEventListener("hostcontextchanged", (context) => {
   if (context.theme) {
     applyDocumentTheme(context.theme);
