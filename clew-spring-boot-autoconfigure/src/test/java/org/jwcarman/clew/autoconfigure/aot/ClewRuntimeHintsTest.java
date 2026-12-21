@@ -120,6 +120,7 @@ class ClewRuntimeHintsTest {
       assertThat(hints())
           .matches(REFLECTION.onType(AppViewMeta.class))
           .matches(REFLECTION.onMethodInvocation(AppViewMeta.class, "csp"))
+          .matches(REFLECTION.onMethodInvocation(AppViewMeta.class, "permissionsWire"))
           .matches(REFLECTION.onType(AppViewMeta.Csp.class))
           .matches(REFLECTION.onType(AppPermission.class));
     }

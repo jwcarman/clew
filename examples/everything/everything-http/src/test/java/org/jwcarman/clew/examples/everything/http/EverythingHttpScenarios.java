@@ -210,6 +210,20 @@ abstract class EverythingHttpScenarios {
       assertThat(contents.path("text").asString()).startsWithIgnoringCase("<!doctype html>");
     }
 
+    /** The view's own {@code _meta.ui}, configured in application.properties, on both paths. */
+    @Test
+    void the_map_view_carries_its_configured_ui_meta() {
+      JsonNode listed = resource(client, MAP_VIEW);
+      JsonNode contents = client.readResource(MAP_VIEW).result().at("/contents/0");
+
+      assertThat(listed.at("/_meta/ui/prefersBorder").isBoolean()).as(listed.toString()).isTrue();
+      assertThat(listed.at("/_meta/ui/prefersBorder").asBoolean()).isTrue();
+      assertThat(contents.at("/_meta/ui/prefersBorder").isBoolean())
+          .as(contents.path("_meta").toString())
+          .isTrue();
+      assertThat(contents.at("/_meta/ui/prefersBorder").asBoolean()).isTrue();
+    }
+
     /** The bundle inlines third-party code, so it must carry each package's license notice. */
     @Test
     void the_map_view_carries_the_licenses_of_the_code_it_bundles() {

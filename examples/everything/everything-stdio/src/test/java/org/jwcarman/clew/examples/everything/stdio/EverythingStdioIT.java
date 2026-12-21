@@ -127,6 +127,10 @@ class EverythingStdioIT {
           .as(contents.toString())
           .isEqualTo("text/html;profile=mcp-app");
       assertThat(contents.path("text").asString()).startsWithIgnoringCase("<!doctype html>");
+      assertThat(contents.at("/_meta/ui/prefersBorder").isBoolean())
+          .as(contents.path("_meta").toString())
+          .isTrue();
+      assertThat(contents.at("/_meta/ui/prefersBorder").asBoolean()).isTrue();
     }
   }
 
