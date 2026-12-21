@@ -52,6 +52,7 @@ import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
@@ -109,6 +110,8 @@ class ToolHandlersTaskTest {
       "{\"user_name\":{\"action\":\"accept\",\"content\":{\"name\":\"Ada\"}}}";
 
   record Name(String name) {}
+
+  record Forecast(String city, int high) {}
 
   /** Task tools and one plain tool, each counting what it ran. */
   public static class TaskTools {
@@ -208,6 +211,21 @@ class ToolHandlersTaskTest {
             stepKeys.add(key);
             return key.value();
           });
+    }
+
+    @ClewTool(description = "Forecast")
+    @ClewTask
+    public Forecast forecast(ClewContext ctx) {
+      return new Forecast("Oslo", ctx.step("work", Integer.class, () -> 21));
+    }
+
+    @ClewTool(description = "Typed forecast")
+    @ClewTask
+    public ToolResult<Forecast> typedForecast(ClewContext ctx) {
+      Forecast forecast = new Forecast("Oslo", ctx.step("work", Integer.class, () -> 21));
+      return ToolResult.of(forecast)
+          .withText("Mild in Oslo")
+          .withMeta(Map.of("view", Map.of("zoom", 3)));
     }
 
     @ClewTool(description = "Plain")
@@ -690,6 +708,52 @@ class ToolHandlersTaskTest {
   private void storeActive(String owner, int count) {
     for (int i = 0; i < count; i++) {
       memory.create(active(owner + "-" + i, owner, Duration.ZERO));
+    }
+  }
+
+  @Nested
+  class Structured_results {
+
+    private JsonNode taskResultOf(String tool) throws InterruptedException {
+      new TaskHandlers(store, runner, settings, handlers::workFor, json, clock)
+          .registerWith(methods);
+      String taskId = call(DECLARING, "{\"name\":\"" + tool + "\"}").get("taskId").asString();
+      assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.COMPLETED);
+      sink = new RecordingSink();
+      engine.handle(
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(8),
+              "tasks/get",
+              json.readTree("{\"taskId\":\"" + taskId + "\"}")),
+          client(DECLARING),
+          sink);
+      JsonNode got = ((JsonRpcResult) sink.responses().get(0)).result();
+      assertThat(got.get("status").asString()).isEqualTo("completed");
+      return got.get("result");
+    }
+
+    @Test
+    void a_record_result_completes_and_replays_through_tasks_get_unchanged() throws Exception {
+      JsonNode sync = call(NOT_DECLARING, "{\"name\":\"forecast\"}");
+
+      JsonNode replayed = taskResultOf("forecast");
+
+      assertThat(replayed).isEqualTo(sync);
+      assertThat(replayed.get("structuredContent"))
+          .isEqualTo(json.readTree("{\"city\":\"Oslo\",\"high\":21}"));
+      assertThat(text(replayed)).isEqualTo("{\"city\":\"Oslo\",\"high\":21}");
+    }
+
+    @Test
+    void a_tool_result_keeps_its_text_and_meta_through_tasks_get() throws Exception {
+      JsonNode sync = call(NOT_DECLARING, "{\"name\":\"typed_forecast\"}");
+
+      JsonNode replayed = taskResultOf("typed_forecast");
+
+      assertThat(replayed).isEqualTo(sync);
+      assertThat(text(replayed)).isEqualTo("Mild in Oslo");
+      assertThat(replayed.at("/_meta/view/zoom").asInt()).isEqualTo(3);
+      assertThat(replayed.at("/structuredContent/high").asInt()).isEqualTo(21);
     }
   }
 

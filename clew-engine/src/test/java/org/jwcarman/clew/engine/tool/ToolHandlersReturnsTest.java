@@ -22,6 +22,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.networknt.schema.InputFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -50,6 +51,7 @@ import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.model.SpecSchema;
 import org.jwcarman.clew.model.content.ContentBlock;
 import org.jwcarman.clew.model.content.ImageContent;
 import org.jwcarman.clew.model.content.TextContent;
@@ -75,6 +77,21 @@ class ToolHandlersReturnsTest {
   record Reading(double t) {}
 
   public static class Tools {
+
+    @ClewTool(description = "Scalar")
+    public int scalar() {
+      return 42;
+    }
+
+    @ClewTool(description = "Typed scalar")
+    public ToolResult<String> typedScalar() {
+      return ToolResult.of("hello").withMeta(Map.of("k", 1));
+    }
+
+    @ClewTool(description = "Nothing at all")
+    public void nothingAtAll() {
+      // returns nothing
+    }
 
     @ClewTool(description = "Nan")
     public double nan() {
@@ -401,6 +418,28 @@ class ToolHandlersReturnsTest {
                   .contains("'" + tool + "'")
                   .contains("non-finite number")
                   .contains("at '" + at + "'"));
+    }
+  }
+
+  @Nested
+  class Conformance {
+
+    @ParameterizedTest
+    @CsvSource({"scalar", "sum_list", "typed_scalar", "blocks", "sums", "nothing_at_all"})
+    void the_result_is_valid_against_the_spec_schema(String tool) {
+      JsonNode result = call(tool);
+
+      assertThat(
+              SpecSchema.definition("CallToolResult").validate(result.toString(), InputFormat.JSON))
+          .isEmpty();
+    }
+
+    @Test
+    void the_tool_list_is_valid_against_the_spec_schema() {
+      assertThat(
+              SpecSchema.definition("ListToolsResult")
+                  .validate(send("tools/list", "{}").toString(), InputFormat.JSON))
+          .isEmpty();
     }
   }
 
