@@ -79,7 +79,7 @@ jobs:
 
       # -am installs every clew module the listed examples use; name each example module here.
       - name: Install the clew modules the examples use
-        run: ./mvnw -B -ntp install -DskipTests -pl examples/http,examples/tasks,examples/stdio,examples/secured,examples/observability,examples/skills,examples/everything/everything-http,examples/everything/everything-stdio -am
+        run: ./mvnw -B -ntp install -DskipTests -pl examples/http,examples/tasks,examples/stdio,examples/secured,examples/observability,examples/skills,examples/apps,examples/everything/everything-http,examples/everything/everything-stdio -am
 
       - name: Build the examples and run their container ITs
         run: ./mvnw -B -ntp -Pci verify -f examples/pom.xml -Dexamples.skipITs=false
@@ -116,13 +116,13 @@ jobs:
               --expected-failures clew-conformance/expected-failures-skills.yaml
           done
 
-      # The map view of clew everything is committed, built, so no other build needs Node. This
-      # rebuilds it with the frontend profile's pinned Node and locked dependencies, and fails when
-      # the rebuilt file differs from the committed one.
-      - name: Check the committed map view is up to date
+      # The views of clew everything (the map) and examples/apps (the trail card) are committed,
+      # built, so no other build needs Node. This rebuilds them with each frontend profile's pinned
+      # Node and locked dependencies, and fails when a rebuilt file differs from the committed one.
+      - name: Check the committed views are up to date
         run: |
-          ./mvnw -B -ntp -pl examples/everything/everything-core -am -Pfrontend generate-resources
-          git diff --exit-code -- examples/everything/everything-core/src/main/resources/ui
+          ./mvnw -B -ntp -pl examples/everything/everything-core,examples/apps -am -Pfrontend generate-resources
+          git diff --exit-code -- examples/everything/everything-core/src/main/resources/ui examples/apps/src/main/resources/ui
 
       # The release images job (everything.yml) restores this cache and never saves one, so it
       # fetches here what only that job uses: versions:set, clean, and the native profile's AOT

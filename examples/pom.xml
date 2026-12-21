@@ -43,6 +43,7 @@
         <module>observability</module>
         <module>everything</module>
         <module>skills</module>
+        <module>apps</module>
     </modules>
 
     <properties>

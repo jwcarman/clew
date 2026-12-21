@@ -1,0 +1,112 @@
+# The trail cards over MCP. Run these in IntelliJ IDEA (or any JetBrains IDE) with the app running:
+# pick the "dev" environment, then run each request. Every request carries the protocol version and
+# the client's capabilities in _meta, and the Mcp-Method header (and Mcp-Name, when the method has a
+# name or uri). The requests marked as a client that shows views declare the MCP Apps extension,
+# io.modelcontextprotocol/ui, as a host that draws views does.
+
+### server/discover: the instructions and the MCP Apps extension
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: server/discover
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "server/discover",
+  "params": {
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+  }
+}
+
+### tools/list, as a client that shows views: show_trail and compare_trails link ui://trail
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/list",
+  "params": {
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}}}
+  }
+}
+
+### resources/read: the trail view, one HTML file
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: resources/read
+Mcp-Name: ui://trail
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "resources/read",
+  "params": {
+    "uri": "ui://trail",
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}}}
+  }
+}
+
+### show_trail: Cinder Ridge's card
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: show_trail
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "tools/call",
+  "params": {
+    "name": "show_trail",
+    "arguments": {"name": "cinder-ridge"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+  }
+}
+
+### show_trail: an unknown trail is a tool error naming the ids
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: show_trail
+
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "tools/call",
+  "params": {
+    "name": "show_trail",
+    "arguments": {"name": "nowhere"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+  }
+}
+
+### compare_trails: the app-only tool the view calls to overlay a second profile
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: compare_trails
+
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "tools/call",
+  "params": {
+    "name": "compare_trails",
+    "arguments": {"a": "lantern-gap", "b": "cinder-ridge"},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}}}
+  }
+}
