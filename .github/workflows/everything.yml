@@ -21,8 +21,8 @@
 # (<version>-amd64, <version>-arm64) are joined into one multi-arch image, tagged <version> and,
 # on a release, latest, with a build provenance attestation pushed beside it.
 #
-# It runs after a successful "Publish to Maven Central" (a release) and never gates it: a failure
-# here fails nothing else. A dispatch re-runs it:
+# maven-publish.yml calls it as its last job, once the artifacts are on Maven Central, so a failure
+# here can turn that release's run red but cannot stop the publish. A dispatch re-runs it:
 #   - with a tag and push: re-publishes that release's images; latest moves only if asked;
 #   - with no tag (push must be false): a dry run of main's head at its pom version, which builds
 #     and tests both images on both architectures and pushes nothing.
@@ -30,11 +30,20 @@
 name: Everything images
 
 on:
-  # workflow_run always runs the default branch's copy of this file, whatever the release's commit
-  # holds; the images themselves are built from the release's commit.
-  workflow_run:
-    workflows: ["Publish to Maven Central"]
-    types: [completed]
+  workflow_call:
+    inputs:
+      tag:
+        description: 'The release tag (MAJOR.MINOR.PATCH) to build'
+        type: string
+        required: true
+      push:
+        description: 'Push the images'
+        type: boolean
+        default: false
+      latest:
+        description: 'Also move latest to this tag (needs push)'
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       tag:
@@ -54,7 +63,7 @@ on:
 permissions:
   contents: read
 
-# One run at a time per event, so a dispatch and a release never share a group. Within a group a
+# One run at a time per event (a release's call or a dispatch), so the two never share a group. Within a group a
 # running run is never cancelled, but GitHub keeps only one pending run: a newer queued run cancels
 # an older pending one (two releases close together, say). To recover a release whose images were
 # cancelled or failed, dispatch this workflow with its tag, push and, if it is the newest release,
@@ -78,12 +87,6 @@ env:
 jobs:
   # Which commit, which version, and whether to push and move latest.
   resolve:
-    # A workflow_run counts only when it is this repository's own successful release publish.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'release' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -103,27 +106,13 @@ jobs:
       - name: Resolve the commit and version
         id: resolve
         env:
-          EVENT: ${{ github.event_name }}
-          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
           INPUT_TAG: ${{ inputs.tag }}
           INPUT_PUSH: ${{ inputs.push }}
           INPUT_LATEST: ${{ inputs.latest }}
         run: |
           release='^[0-9]+\.[0-9]+\.[0-9]+$'
           git fetch --no-tags origin main
-          if [ "$EVENT" = workflow_run ]; then
-            # The release's commit carries exactly one bare MAJOR.MINOR.PATCH tag: the release's.
-            sha="$RUN_SHA"
-            tags=$(git tag --points-at "$sha" | grep -E "$release" || true)
-            count=$(grep -c . <<< "$tags" || true)
-            if [ "$count" -ne 1 ]; then
-              echo "::error::expected one release tag on $sha, found $count: $(tr '\n' ' ' <<< "$tags")"
-              exit 1
-            fi
-            version="$tags"
-            push=true
-            latest=true
-          elif [ -n "$INPUT_TAG" ]; then
+          if [ -n "$INPUT_TAG" ]; then
             [[ $INPUT_TAG =~ $release ]] || { echo "::error::not a release version: '$INPUT_TAG'"; exit 1; }
             sha=$(git rev-parse --verify "refs/tags/$INPUT_TAG^{commit}") || { echo "::error::no tag '$INPUT_TAG'"; exit 1; }
             version="$INPUT_TAG"
@@ -190,10 +179,10 @@ jobs:
           java-version: '25'
           distribution: 'liberica'
 
-      # Restore only, never save. This workflow runs on the default branch (workflow_run and
-      # workflow_dispatch), so it can only read caches created there, and those are saved only by
-      # pushes to main (see maven-ci.yml's and the other workflows' save steps). Nothing it does can
-      # write a cache another run would read.
+      # Restore only, never save. A run reads caches of its own ref (a release tag, or main for a
+      # dispatch) and of main; only pushes to main save one (see maven-ci.yml's and the other
+      # workflows' save steps), so every cache it can read was written by main's own builds.
+      # Nothing it does can write a cache another run would read.
       - name: Restore the Maven cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

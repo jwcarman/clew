@@ -36,3 +36,19 @@ jobs:
     with:
       tag: ${{ github.event.release.tag_name }}
     secrets: inherit
+
+  # The everything images, built from this release's commit, tested, pushed to ghcr.io and
+  # attested. It runs only after the publish succeeds, so it can never stop one; to re-run it
+  # alone, dispatch everything.yml with the tag.
+  images:
+    needs: publish
+    uses: ./.github/workflows/everything.yml
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    with:
+      tag: ${{ github.event.release.tag_name }}
+      push: true
+      latest: true
