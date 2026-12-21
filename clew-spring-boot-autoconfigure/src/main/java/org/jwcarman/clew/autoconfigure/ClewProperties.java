@@ -61,7 +61,8 @@ public record ClewProperties(
    *     the default, lists every tool to every client, because a host that renders views need not
    *     declare the {@code io.modelcontextprotocol/ui} extension; {@code filtered} lists them, and
    *     lists views, only to a client that declares it, which suits deployments whose hosts all
-   *     declare it
+   *     declare it. {@code all} departs on purpose from the Apps spec's SHOULD to check client
+   *     capabilities before registering UI-enabled tools
    * @param versionedUris whether each file view is served under its URI plus {@code ?v=} and the
    *     first 12 hex digits of the SHA-256 of its content, so a host never shows a stale copy;
    *     {@code false} by default, because the host tested, basic-host, re-read the view on reload,

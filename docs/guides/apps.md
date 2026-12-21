@@ -147,6 +147,11 @@ model reads, and what a host that shows no views displays, so it must make sense
 `ToolResult.of(forecast)` is the view's data, and `withText(...)` the model's sentence. A tool that
 returns the bare record still works, but its whole JSON reaches the model's context too.
 
+The spec requires a meaningful `content` array even when a view shows the result, so a `@ClewApp`
+tool the model can call fails startup if it returns `void`; an app-only tool, whose result reaches
+only the view, may. A returned `CallToolResult` is sent as it is, empty `content` included: that is
+yours to fill.
+
 The everything example's map view works this way: `show_map` sends the model a text map of every
 room and the view the rooms to draw, and the same result goes to every client.
 
@@ -212,6 +217,12 @@ declares the extension; it keeps app-only tools away from clients that know noth
 client that does not know the extension ignores `_meta.ui`, so under `all` it may list an app-only
 tool to its model.
 
+`all` departs from the spec's SHOULD ("Servers SHOULD check client capabilities before
+registering UI-enabled tools") on purpose: under MCP 2026-07-28 capabilities arrive per request,
+with no connection to register tools against, and hosts that render views, like basic-host, need
+not declare the extension. `filtered` is the closer reading: it hides app-only tools and views from
+clients that do not declare the extension. Model-visible linked tools are listed in both modes.
+
 In either mode a `tools/call` of an app-only tool and a `resources/read` of a view work for any
 caller that method security lets through.
 
@@ -271,6 +282,9 @@ public String adminView() {
 
 - Its `mimeType` defaults to `text/html;profile=mcp-app`; any other fails startup. Every content
   item it returns is sent at the view's URI with that MIME type.
+- It must return a complete HTML5 document, starting `<!doctype html>`, as the spec requires. clew
+  does not check it (a file view's doctype is only warned about), so the host is the first to
+  complain.
 - Method security, observability and audit apply as to any [resource](resources.md). A hidden view
   reads as "Resource not found", so a view secured more tightly than a tool that links it fails
   only inside the host. Secure the view no tighter than its tools.

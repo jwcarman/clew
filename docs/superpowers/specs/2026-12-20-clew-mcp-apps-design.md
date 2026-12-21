@@ -99,6 +99,9 @@ shows it off with a labyrinth view whose thread unwinds as a durable task runs.
     resource content".
   - `domain`: "Servers MUST consult host-specific documentation for the expected domain format".
   - Draft: with `_meta.ui` on both the listing and the content item, the content item wins.
+    (2026-12-21: clew implements the stable spec only; the stable basis is that hosts build the
+    CSP from the `resources/read` contents, stable `apps.mdx` ~L1729, so the read item is what a
+    host enforces. See §5.3.)
   - The deprecated flat key `_meta["ui/resourceUri"]` "will be removed before GA": never written.
   - Several tools may share one view (the spec's example: `get_weather` and the app-only
     `refresh_dashboard` both use `ui://weather-server/dashboard-template`).
@@ -185,6 +188,8 @@ case-insensitive, and the path is a file path for convention views).
 - **View listing** and **view content items**: the same `_meta.ui` from the view's metadata (§5.4),
   unset fields omitted. A method's content item that already carries `_meta.ui` keeps it whole: it
   replaces the configured metadata for that item, no merging (the draft's content-item-wins rule).
+  (2026-12-21: re-cited to the stable spec, which builds the host's CSP from `_meta.ui` on the
+  `resources/read` contents, stable `apps.mdx` ~L1729; the draft rule is no longer the basis.)
 - **`server/discover`:** `extensions["io.modelcontextprotocol/ui"] = {"mimeTypes":
   ["text/html;profile=mcp-app"]}` under `capabilities.extensions` when a view is registered, as the
   core framework asks. The Apps spec defines no settings for the server's entry; mirroring the

@@ -334,7 +334,7 @@
     {
       "name": "clew.apps.listing",
       "type": "org.jwcarman.clew.engine.apps.AppListing",
-      "description": "Which clients tools/list shows the tools only a view calls: all lists every tool to every client, because a host that renders views need not declare the io.modelcontextprotocol/ui extension; filtered lists them, and the views in resources/list, only to a client that declares it, which suits deployments whose hosts all declare it.",
+      "description": "Which clients tools/list shows the tools only a view calls: all lists every tool to every client, because a host that renders views need not declare the io.modelcontextprotocol/ui extension; filtered lists them, and the views in resources/list, only to a client that declares it, which suits deployments whose hosts all declare it. all departs on purpose from the Apps spec's SHOULD to check client capabilities before registering UI-enabled tools.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Apps",
       "defaultValue": "all"
     },
