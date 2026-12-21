@@ -217,14 +217,14 @@ public final class SkillLocations {
 
   /**
    * Every file below a jar or native-image root by its entry name, decoded once from the URL;
-   * directory entries and dot-entries are dropped.
+   * folder entries and dot-entries are dropped.
    */
   private Map<String, Resource> walkJar(String rootUrl) {
     Map<String, Resource> files = new TreeMap<>();
     try {
       for (Resource resource : resolver.getResources(rootUrl + "**")) {
         String url = urlOf(resource);
-        if (!url.endsWith("/")) {
+        if (!isFolder(url, resource)) {
           String path =
               StringUtils.uriDecode(url.substring(rootUrl.length()), StandardCharsets.UTF_8);
           if (Arrays.stream(path.split("/")).noneMatch(name -> name.startsWith("."))) {
@@ -236,6 +236,15 @@ public final class SkillLocations {
       throw new UncheckedIOException(e);
     }
     return files;
+  }
+
+  /**
+   * Whether a listed entry is a folder: a jar's folder URL ends in {@code /}, but a native image
+   * lists its resources as file-system paths, whose folders have no trailing {@code /}.
+   */
+  private static boolean isFolder(String url, Resource resource) {
+    return url.endsWith("/")
+        || (resource instanceof FileSystemResource path && Files.isDirectory(path.getFilePath()));
   }
 
   /** Groups a root's files into skills, warning about files no skill holds. */

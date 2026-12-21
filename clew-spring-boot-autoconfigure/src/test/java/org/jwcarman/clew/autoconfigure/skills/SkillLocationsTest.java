@@ -28,11 +28,15 @@ import java.io.OutputStream;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -45,6 +49,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.autoconfigure.skills.FoundSkill.Entry;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -411,6 +417,57 @@ class SkillLocationsTest {
                   .getContentAsString(StandardCharsets.UTF_8));
 
       assertThat(content).isEqualTo(SKILL);
+    }
+  }
+
+  /**
+   * A native image lists its resources as paths of its own file system, whose folders have no
+   * trailing {@code /}; a zip file system lists them the same way.
+   */
+  @Nested
+  class Resource_file_systems {
+
+    @Test
+    void a_folder_listed_without_a_trailing_slash_is_not_a_file() throws IOException {
+      Path zip = dir.resolve("resources.zip");
+      try (FileSystem written = FileSystems.newFileSystem(zip, Map.of("create", "true"))) {
+        write(written.getPath("/skills/weather/SKILL.md"), SKILL);
+        write(written.getPath("/skills/weather/reference/forecast.md"), "# Forecast\n");
+      }
+      try (FileSystem resources = FileSystems.newFileSystem(zip)) {
+        String rootUrl = resources.getPath("/skills").toUri() + "/";
+        var found = new SkillLocations(new PathListingResolver(resources, rootUrl));
+
+        var skills = found.find(List.of(rootUrl));
+
+        assertThat(paths(skills)).containsExactly("weather");
+        assertThat(entryPaths(skills.getFirst()))
+            .containsExactly("SKILL.md", "reference/forecast.md");
+        assertThat(warnings()).isEmpty();
+      }
+    }
+  }
+
+  /** Lists a pattern under a root the way a native image does: every path, folders included. */
+  private static final class PathListingResolver extends PathMatchingResourcePatternResolver {
+
+    private final FileSystem fileSystem;
+
+    private final String rootUrl;
+
+    private PathListingResolver(FileSystem fileSystem, String rootUrl) {
+      this.fileSystem = fileSystem;
+      this.rootUrl = rootUrl;
+    }
+
+    @Override
+    public Resource[] getResources(String locationPattern) throws IOException {
+      if (!locationPattern.equals(rootUrl + "**")) {
+        return super.getResources(locationPattern);
+      }
+      try (Stream<Path> paths = Files.walk(fileSystem.getPath("/skills"))) {
+        return paths.skip(1).map(FileSystemResource::new).toArray(Resource[]::new);
+      }
     }
   }
 
