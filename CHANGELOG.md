@@ -14,7 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   schema. A stream is always closed, also when an element fails.
 - `@ClewTool(outputSchema = "schemas/x.json")` advertises a classpath resource as the tool's output
   schema instead of the generated one, for any return type with structured content
-  (`CallToolResult` and `ToolResult` too); output validation checks results against it.
+  (`CallToolResult` and `ToolResult` too); output validation checks results against it. A tool
+  that advertises an output schema sends every value but a `CallToolResult` as
+  `structuredContent`, text and content blocks included.
 
 ### Changed
 

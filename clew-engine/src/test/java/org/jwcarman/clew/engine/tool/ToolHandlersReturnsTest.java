@@ -23,6 +23,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.InputFormat;
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -61,6 +62,7 @@ import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /** What each kind of return value becomes on the wire, end to end through tools/call. */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -188,6 +190,21 @@ class ToolHandlersReturnsTest {
     public Object untypedBuffer() {
       return new StringBuffer("buf");
     }
+
+    @ClewTool(description = "Custom text")
+    public Object customText() {
+      return "hi";
+    }
+
+    @ClewTool(description = "Custom blocks")
+    public Object customBlocks() {
+      return List.of(TextContent.of("a"), TextContent.of("b"));
+    }
+
+    @ClewTool(description = "Serializable text")
+    public Serializable serializableText() {
+      return "hi";
+    }
   }
 
   private final JsonMapper json = JsonMapper.builder().build();
@@ -209,6 +226,7 @@ class ToolHandlersReturnsTest {
     Arrays.stream(Tools.class.getDeclaredMethods())
         .filter(m -> m.isAnnotationPresent(ClewTool.class))
         .map(m -> RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json, false))
+        .map(this::withCustomOutputSchema)
         .forEach(tools::register);
     ExceptionTranslators none = new ExceptionTranslators(List.of());
     new ToolHandlers(
@@ -239,6 +257,15 @@ class ToolHandlersReturnsTest {
     handlerLogger.setLevel(originalLevel);
     handlerLogger.setAdditive(originalAdditive);
     logs.stop();
+  }
+
+  /** Tools whose output schema is supplied by hand, as {@code @ClewTool(outputSchema)} does. */
+  private static final Map<String, String> CUSTOM_OUTPUT_SCHEMAS =
+      Map.of("custom_text", "{\"type\":\"string\"}", "custom_blocks", "{\"type\":\"array\"}");
+
+  private RegisteredTool withCustomOutputSchema(RegisteredTool tool) {
+    String schema = CUSTOM_OUTPUT_SCHEMAS.get(tool.signature().name());
+    return schema == null ? tool : tool.withOutputSchema((ObjectNode) json.readTree(schema));
   }
 
   private JsonNode send(String method, String params) {
@@ -461,6 +488,34 @@ class ToolHandlersReturnsTest {
 
       assertThat(texts(result)).containsExactly("buf");
       assertThat(result.has("structuredContent")).isFalse();
+    }
+  }
+
+  @Nested
+  class Tools_with_an_output_schema {
+
+    @Test
+    void an_object_tool_with_a_custom_schema_sends_a_string_as_structured_content() {
+      JsonNode result = call("custom_text");
+
+      assertThat(result.get("structuredContent")).isEqualTo(json.readTree("\"hi\""));
+      assertThat(texts(result)).containsExactly("\"hi\"");
+    }
+
+    @Test
+    void an_object_tool_with_a_custom_schema_sends_blocks_as_structured_content() {
+      JsonNode result = call("custom_blocks");
+
+      assertThat(result.get("structuredContent").isArray()).isTrue();
+      assertThat(result.get("structuredContent")).hasSize(2);
+    }
+
+    @Test
+    void a_serializable_tool_returning_a_string_sends_structured_content() {
+      JsonNode result = call("serializable_text");
+
+      assertThat(listed("serializable_text").has("outputSchema")).isTrue();
+      assertThat(result.get("structuredContent")).isEqualTo(json.readTree("\"hi\""));
     }
   }
 }

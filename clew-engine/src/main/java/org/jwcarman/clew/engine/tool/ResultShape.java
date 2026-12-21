@@ -52,7 +52,9 @@ record ResultShape(Kind kind, TypeRef<?> described) {
     UNTYPED,
     /**
      * Structured content described by {@link #described}: the declared type, or a list of the
-     * elements for a type whose values are drained into one (see {@link #isDrained}).
+     * elements for a type whose values are drained into one (see {@link #isDrained}). The
+     * tools/call handler maps any tool that advertises an output schema as this kind, whatever it
+     * declares.
      */
     STRUCTURED
   }

@@ -50,8 +50,10 @@ import tools.jackson.databind.ObjectMapper;
  * included) becomes empty content; anything else becomes {@code structuredContent} plus one text
  * block holding the same JSON; a {@link ToolResult} likewise, except that its text, when it has
  * one, replaces the JSON text, and its {@code meta} becomes the result's {@code _meta}. Every
- * result clew builds has {@code resultType} {@code "complete"}. A {@code null} from a tool that has
- * an output schema never reaches this class: the tools/call handler reports it as a tool failure.
+ * result clew builds has {@code resultType} {@code "complete"}. For a tool that has an output
+ * schema, every value but a {@code CallToolResult} becomes {@code structuredContent}, text and
+ * content blocks included; a {@code null} from one never reaches this class: the tools/call handler
+ * reports it as a tool failure.
  *
  * <p>The user's values (a structured result, a {@link ToolError}'s details, and every {@code _meta}
  * value and the structured content of a returned {@code CallToolResult} or content block) are
@@ -167,18 +169,22 @@ public final class ToolResultMapper {
   }
 
   /**
-   * Maps the value a tool whose method declares a result of shape {@code declared} returned. A
-   * collection or array is the result's content always when the method declares one of content
-   * blocks, never when it declares a structured type (whose schema the value must match), and
-   * otherwise when it holds at least one element and every element is a content block.
+   * Maps the value a tool whose result is of shape {@code declared} returned. A tool that
+   * advertises an output schema is {@link ResultShape.Kind#STRUCTURED}: every value but a {@code
+   * CallToolResult} becomes {@code structuredContent}, text and content blocks included, since the
+   * spec requires structured content conforming to the schema. Otherwise a collection or array is
+   * the result's content always when the method declares one of content blocks, and else when it
+   * holds at least one element and every element is a content block.
    */
   CallToolResult map(Object returnValue, ResultShape.Kind declared) {
     Object value = drained(returnValue);
     return switch (value) {
       case null -> CallToolResult.of();
       case CallToolResult passthrough -> complete(passthrough);
-      case CharSequence text -> CallToolResult.of(TextContent.of(text.toString()));
-      case ContentBlock block -> CallToolResult.of(values.content(block));
+      case CharSequence text when declared != ResultShape.Kind.STRUCTURED ->
+          CallToolResult.of(TextContent.of(text.toString()));
+      case ContentBlock block when declared != ResultShape.Kind.STRUCTURED ->
+          CallToolResult.of(values.content(block));
       case ToolResult<?> typed -> typed(typed);
       default -> {
         List<?> elements = elements(value);

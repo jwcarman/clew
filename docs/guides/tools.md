@@ -110,7 +110,10 @@ A tool returns:
 A `Stream` (an `IntStream`, `LongStream` or `DoubleStream` too) or an `Iterator` is drained into a
 list first, and sent as that list would be, with the same schema; a stream is always closed, even when reading an element fails (which is the tool's
 failure). A tool declared to return `Object` sends a non-empty collection whose elements are all
-content blocks as `content`, too; a tool with an output schema never does.
+content blocks as `content`, too. A tool that advertises an output schema (a generated one, or your
+own on any return type) owes the client structured content matching it, so every value it returns,
+text and content blocks included, is sent as `structuredContent`; only a `CallToolResult` is sent
+as it is.
 
 A structured result advertises an `outputSchema`, so it must not return `null`: a `null` is logged
 and reported as "Tool execution failed", as is a result holding NaN or an infinity, which JSON

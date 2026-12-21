@@ -211,7 +211,13 @@ public final class ToolHandlers {
     for (RegisteredTool tool : tools.all()) {
       String name = tool.signature().name();
       headerArguments.put(name, headerArguments(tool));
-      resultKinds.put(name, ResultShape.of(tool.signature()).kind());
+      // A tool that advertises an output schema (generated, or by hand on an Object or a
+      // CallToolResult) owes structured content matching it, whatever its method declares.
+      resultKinds.put(
+          name,
+          tool.outputSchema() != null
+              ? ResultShape.Kind.STRUCTURED
+              : ResultShape.of(tool.signature()).kind());
       if (validateInput) {
         inputValidators.put(name, compile(tool, "input", tool.inputSchema()));
       }
