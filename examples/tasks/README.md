@@ -58,7 +58,7 @@ this standalone `pom.xml` builds the same app:
       <dependency>
         <groupId>org.jwcarman.clew</groupId>
         <artifactId>clew-bom</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>0.1.0</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -119,7 +119,7 @@ this standalone `pom.xml` builds the same app:
 </project>
 ```
 
-Use the clew version you built, or the release once 0.1.0 is out. The pom leaves out the test
+The pom leaves out the test
 dependencies: the tests use `example-test-support`, a small MCP client in this repo's `examples/`
 folder, so they stay in the repo.
 

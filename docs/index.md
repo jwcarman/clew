@@ -24,7 +24,7 @@ Java 25 · Spring Boot 4 · MCP 2026-07-28
 </div>
 
 Clew is a from-scratch Spring Boot framework for building Model Context Protocol
-servers. It is pre-release.
+servers. It is at 0.x: the API may still change before 1.0.
 
 **Status:** tools, prompts, resources, resource templates and completions work over Streamable
 HTTP or stdio, with progress notifications. Elicitation and journaled steps work: a handler can

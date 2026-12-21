@@ -11,8 +11,8 @@ no JDK or Maven:
 | `ghcr.io/jwcarman/clew-everything-stdio` | stdio, launched by the client |
 
 Both are published from the 0.1.0 release onward, tagged with the version and `latest`, for
-linux/amd64 and linux/arm64. Each starts with no environment, no file and no secret. Before
-then, `examples/everything/test-images.sh` builds both, tagged `local`
+linux/amd64 and linux/arm64. Each starts with no environment, no file and no secret. To build
+them yourself, `examples/everything/test-images.sh` builds both, tagged `local`
 ([Native Image](guides/native-image.md) has the details).
 
 ## Your client must speak MCP 2026-07-28

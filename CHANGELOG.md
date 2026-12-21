@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-20
+
 ### Added
 
 - MCP 2026-07-28 model types for discovery and tools (`clew-model`). The content and result
@@ -941,3 +943,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A native CI workflow: the MCP conformance suite, a secured smoke app on JDBC and on Redis, the
   stdio subprocess tests, and clew everything over HTTP and stdio, each against a native image,
   run weekly.
+
+[Unreleased]: https://github.com/jwcarman/clew/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/jwcarman/clew/releases/tag/0.1.0

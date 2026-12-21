@@ -52,7 +52,7 @@ this standalone `pom.xml` builds the same app:
       <dependency>
         <groupId>org.jwcarman.clew</groupId>
         <artifactId>clew-bom</artifactId>
-        <version>0.1.0-SNAPSHOT</version>
+        <version>0.1.0</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -82,7 +82,7 @@ With `spring-boot-starter-parent`, `package` makes the executable jar, so there 
 execution to add. It is `target/trailhead-stdio-0.0.1-SNAPSHOT.jar` (`<artifactId>-<version>.jar`),
 not `target/example-stdio.jar`: use that path in the client config below.
 
-Use the clew version you built, or the release once 0.1.0 is out. The pom leaves out the test
+The pom leaves out the test
 dependencies: they start the app as a subprocess, and they stay in the repo.
 
 ## Use it from a client
