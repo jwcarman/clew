@@ -25,6 +25,7 @@ import ch.qos.logback.core.read.ListAppender;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -33,7 +34,10 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
@@ -50,6 +54,7 @@ import org.jwcarman.clew.model.content.ContentBlock;
 import org.jwcarman.clew.model.content.ImageContent;
 import org.jwcarman.clew.model.content.TextContent;
 import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.jwcarman.clew.model.tool.CallToolResult;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -67,7 +72,29 @@ class ToolHandlersReturnsTest {
 
   record Sum(int total) {}
 
+  record Reading(double t) {}
+
   public static class Tools {
+
+    @ClewTool(description = "Nan")
+    public double nan() {
+      return Double.NaN;
+    }
+
+    @ClewTool(description = "Hot")
+    public Reading hot() {
+      return new Reading(Double.POSITIVE_INFINITY);
+    }
+
+    @ClewTool(description = "Cold floats")
+    public ToolResult<List<Float>> coldFloats() {
+      return ToolResult.of(List.of(1.5f, Float.NEGATIVE_INFINITY)).withText("Cold.");
+    }
+
+    @ClewTool(description = "Raw nan")
+    public CallToolResult rawNan() {
+      return CallToolResult.of(TextContent.of("x")).withStructuredContent(Map.of("t", Double.NaN));
+    }
 
     final AtomicBoolean closed = new AtomicBoolean();
 
@@ -151,9 +178,11 @@ class ToolHandlersReturnsTest {
   private final MethodRegistry methods = new MethodRegistry();
   private final ClewEngine engine = TestEngines.engine(methods);
   private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(ToolHandlers.class);
+  private final Logger mapperLogger = (Logger) LoggerFactory.getLogger(ToolResultMapper.class);
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private Level originalLevel;
   private boolean originalAdditive;
+  private boolean originalMapperAdditive;
   private RecordingSink sink = new RecordingSink();
 
   @BeforeEach
@@ -180,11 +209,16 @@ class ToolHandlersReturnsTest {
     handlerLogger.setAdditive(false);
     logs.start();
     handlerLogger.addAppender(logs);
+    originalMapperAdditive = mapperLogger.isAdditive();
+    mapperLogger.setAdditive(false);
+    mapperLogger.addAppender(logs);
   }
 
   @AfterEach
   void detach_log_appender() {
     handlerLogger.detachAppender(logs);
+    mapperLogger.detachAppender(logs);
+    mapperLogger.setAdditive(originalMapperAdditive);
     handlerLogger.setLevel(originalLevel);
     handlerLogger.setAdditive(originalAdditive);
     logs.stop();
@@ -346,6 +380,27 @@ class ToolHandlersReturnsTest {
           .singleElement()
           .satisfies(
               event -> assertThat(event.getFormattedMessage()).contains("null content block"));
+    }
+  }
+
+  @Nested
+  class Non_finite_numbers {
+
+    @ParameterizedTest
+    @CsvSource({"nan,''", "hot,/t", "cold_floats,/1", "raw_nan,/t"})
+    void a_non_finite_number_is_a_generic_tool_error_and_a_warning(String tool, String at) {
+      JsonNode result = call(tool);
+
+      assertThat(result.get("isError").asBoolean()).isTrue();
+      assertThat(texts(result)).containsExactly(GENERIC_FAILURE);
+      assertThat(result.has("structuredContent")).isFalse();
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("'" + tool + "'")
+                  .contains("non-finite number")
+                  .contains("at '" + at + "'"));
     }
   }
 

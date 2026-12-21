@@ -89,7 +89,7 @@ import tools.jackson.databind.node.ObjectNode;
 /** The {@code tools/list} and {@code tools/call} method handlers. */
 public final class ToolHandlers {
 
-  private static final String GENERIC_FAILURE = "Tool execution failed";
+  private static final String GENERIC_FAILURE = ToolResultMapper.GENERIC_FAILURE;
   private static final Logger LOG = LoggerFactory.getLogger(ToolHandlers.class);
   private static final TypeReference<Map<String, Object>> SCHEMA_TYPE = new TypeReference<>() {};
 

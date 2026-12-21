@@ -366,6 +366,35 @@ class ToolResultMapperTest {
     }
   }
 
+  record Reading(double t, List<Float> more) {}
+
+  @Nested
+  class Non_finite_numbers {
+
+    @Test
+    void a_nan_is_refused_naming_where_it_is() {
+      assertThatThrownBy(() -> mapper.map(Double.NaN))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("non-finite number")
+          .hasMessageContaining("''");
+    }
+
+    @Test
+    void an_infinity_inside_a_record_or_a_list_is_refused_naming_where_it_is() {
+      assertThatThrownBy(() -> mapper.map(new Reading(1.0, List.of(2f, Float.POSITIVE_INFINITY))))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("'/more/1'");
+    }
+
+    @Test
+    void finite_numbers_at_the_limits_pass() {
+      var result = mapper.map(new Reading(Double.MAX_VALUE, List.of(-Float.MAX_VALUE)));
+
+      assertThat(tree(result.structuredContent()).get("t").doubleValue())
+          .isEqualTo(Double.MAX_VALUE);
+    }
+  }
+
   @Nested
   class Errors {
 

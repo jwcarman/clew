@@ -68,6 +68,9 @@ public final class ToolResultMapper {
   /** The {@code _meta} key under which an error's code and details are sent. */
   static final String ERROR_META_KEY = "org.jwcarman.clew/error";
 
+  /** What the client is told when a tool fails in a way the model is not shown. */
+  static final String GENERIC_FAILURE = "Tool execution failed";
+
   /** What the client is told when a structured result breaks its tool's output schema. */
   static final String OUTPUT_MISMATCH = "Tool result does not match its output schema";
 
@@ -111,7 +114,18 @@ public final class ToolResultMapper {
       ResultShape.Kind declared,
       String toolName,
       SchemaValidator outputSchema) {
-    CallToolResult result = map(returnValue, declared);
+    CallToolResult result;
+    try {
+      result = map(returnValue, declared);
+    } catch (NonFiniteNumber e) {
+      LOG.warn(
+          "Tool '{}' returned {}; the client was told only \"{}\". Return finite numbers, or throw"
+              + " ClewToolException.",
+          toolName,
+          e.getMessage(),
+          GENERIC_FAILURE);
+      return error(GENERIC_FAILURE);
+    }
     if (outputSchema == null
         || Boolean.TRUE.equals(result.isError())
         || !(result.structuredContent() instanceof JsonNode structured)) {
@@ -136,6 +150,9 @@ public final class ToolResultMapper {
    * Maps the value a tool returned (null for none), judged by the value alone: a collection or
    * array is the result's content only when it holds at least one element and every element is a
    * content block.
+   *
+   * @throws IllegalArgumentException if the structured content holds a non-finite number (NaN or an
+   *     infinity), which JSON cannot carry; the message says where
    */
   public CallToolResult map(Object returnValue) {
     return map(returnValue, ResultShape.Kind.UNTYPED);
@@ -258,8 +275,53 @@ public final class ToolResultMapper {
         values.meta(result.meta()),
         result.resultType() == null ? ResultType.COMPLETE : result.resultType(),
         result.content() == null ? null : result.content().stream().map(values::content).toList(),
-        values.value(result.structuredContent()),
+        finite(values.value(result.structuredContent())),
         result.isError());
+  }
+
+  /**
+   * {@code value}, a JSON tree or null, once it is known to hold no non-finite number: the binding
+   * mapper keeps a NaN or an infinity in the tree as a number, and the wire mapper would write it
+   * as a string ({@code "NaN"}), which a number schema refuses.
+   *
+   * @throws NonFiniteNumber naming where the first one is
+   */
+  private static Object finite(Object value) {
+    if (value instanceof JsonNode tree) {
+      requireFinite(tree, "");
+    }
+    return value;
+  }
+
+  private static void requireFinite(JsonNode node, String at) {
+    if (node.isFloatingPointNumber() && !Double.isFinite(node.doubleValue())) {
+      throw new NonFiniteNumber(at, node);
+    }
+    if (node.isArray()) {
+      for (int i = 0; i < node.size(); i++) {
+        requireFinite(node.get(i), at + "/" + i);
+      }
+    } else if (node.isObject()) {
+      node.properties()
+          .forEach(member -> requireFinite(member.getValue(), at + "/" + escaped(member.getKey())));
+    }
+  }
+
+  /** A member name as a JSON Pointer reference token (RFC 6901). */
+  private static String escaped(String name) {
+    return name.replace("~", "~0").replace("/", "~1");
+  }
+
+  /** Structured content holding a NaN or an infinity, which JSON cannot carry. */
+  static final class NonFiniteNumber extends IllegalArgumentException {
+
+    private static final long serialVersionUID = 1L;
+
+    NonFiniteNumber(String at, JsonNode number) {
+      super(
+          "a non-finite number (%s) at '%s' of its structured content, which JSON cannot carry"
+              .formatted(number.doubleValue(), at));
+    }
   }
 
   private CallToolResult structured(Object value) {
@@ -272,6 +334,7 @@ public final class ToolResultMapper {
 
   private CallToolResult structured(Object value, String text, Map<String, Object> meta) {
     JsonNode tree = binding.valueToTree(value);
+    requireFinite(tree, "");
     return new CallToolResult(
         meta,
         ResultType.COMPLETE,

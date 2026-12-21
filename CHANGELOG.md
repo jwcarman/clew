@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `structuredContent` or `outputSchema`, as `CallToolResult.of(list)` does. It sent the blocks as
   `structuredContent` without their `type`, breaking its own advertised schema. A tool declared to
   return `Object` gets the same when every element of a non-empty collection is a block.
+- A structured result holding NaN or an infinity is a generic tool error with a warning naming the
+  tool and where the number is. It was sent as the string `"NaN"`, breaking a number schema.
 
 ## [0.1.1] - 2026-12-20
 
