@@ -17,8 +17,8 @@
 
 # Builds the conformance app, starts it on port 8081 (or $CLEW_CONFORMANCE_PORT),
 # runs the official MCP conformance suite
-# against it (the active pass, the draft pass, then the tasks extension pass), stops it, and exits
-# non-zero if any pass fails. Run it from anywhere.
+# against it (the active pass, the draft pass, the tasks extension pass, then the Skills extension
+# pass), stops it, and exits non-zero if any pass fails. Run it from anywhere.
 #
 # With CLEW_CONFORMANCE_BINARY set to a native image of the app (./mvnw -Pnative -pl
 # clew-conformance -am package), it skips the jar build and starts that binary instead, with the
@@ -44,6 +44,13 @@ TASKS_SCENARIOS=(
   tasks-status-notifications
   tasks-required-task-error
   tasks-mrtr-composition
+)
+# The Skills extension's scenarios (io.modelcontextprotocol/skills, SEP-2640), run by name like the
+# tasks scenarios.
+SKILLS_SCENARIOS=(
+  sep-2640-skills-enumeration
+  sep-2640-skills-manifest
+  sep-2640-skills-directory
 )
 PORT="${CLEW_CONFORMANCE_PORT:-8081}"
 URL="http://127.0.0.1:${PORT}/mcp"
@@ -153,11 +160,27 @@ for scenario in "${TASKS_SCENARIOS[@]}"; do
   fi
 done
 
+skills_status=0
+failed_skills=()
+for scenario in "${SKILLS_SCENARIOS[@]}"; do
+  if ! npx --yes "@modelcontextprotocol/conformance@${SUITE_VERSION}" server \
+    --url "${URL}" \
+    --scenario "${scenario}" \
+    --expected-failures clew-conformance/expected-failures-skills.yaml; then
+    skills_status=1
+    failed_skills+=("${scenario}")
+  fi
+done
+
 echo "Active suite exit status: ${active_status}; draft suite exit status: ${draft_status};" \
-  "tasks suite exit status: ${tasks_status}"
+  "tasks suite exit status: ${tasks_status}; skills suite exit status: ${skills_status}"
 if [[ "${#failed_tasks[@]}" -gt 0 ]]; then
   echo "Tasks scenarios that failed: ${failed_tasks[*]}" >&2
 fi
-if [[ "${active_status}" -ne 0 || "${draft_status}" -ne 0 || "${tasks_status}" -ne 0 ]]; then
+if [[ "${#failed_skills[@]}" -gt 0 ]]; then
+  echo "Skills scenarios that failed: ${failed_skills[*]}" >&2
+fi
+if [[ "${active_status}" -ne 0 || "${draft_status}" -ne 0 || "${tasks_status}" -ne 0 \
+  || "${skills_status}" -ne 0 ]]; then
   exit 1
 fi

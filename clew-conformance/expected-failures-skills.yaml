@@ -1,0 +1,28 @@
+#
+# Copyright © 2026 James Carman
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+# Checks (scenario:check-id) of the Skills extension scenarios that fail, each with its reason. The
+# script runs each of the three sep-2640-* scenarios with --scenario against this file. Every other
+# scenario and check must pass. The suite fails on a listed check that passes, so delete an entry
+# when its check starts passing.
+server:
+  # Skill files are not in resources/list (Skills design §5.2; James, 2026-12-21): ext-skills v0.1.0 gives
+  # resources/list no role for skills, and the host's verified skill-loading path should be the only way
+  # skills are found. The suite can only see a SKILL.md's Resource name and description there, so these
+  # two SHOULD checks warn. clew sets both (Task 3b); a directory read shows them.
+  # Listed until modelcontextprotocol/conformance#645 (https://github.com/modelcontextprotocol/conformance/issues/645).
+  - sep-2640-skills-manifest:sep-2640-skillmd-metadata-name
+  - sep-2640-skills-manifest:sep-2640-skillmd-metadata-description
