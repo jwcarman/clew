@@ -21,17 +21,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.AppVisibility;
+import org.jwcarman.clew.api.ClewApp;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
+import org.jwcarman.clew.engine.apps.AppLink;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.model.Icon;
@@ -44,6 +48,12 @@ class ToolSignatureTest {
     @ClewTool(description = "Get weather")
     public String getWeather(@Schema(description = "The city") String city) {
       return city;
+    }
+
+    @ClewApp
+    @ClewTool(description = "Linked")
+    public String weather() {
+      return "";
     }
 
     @ClewTool
@@ -174,6 +184,20 @@ class ToolSignatureTest {
 
   private static ToolSignature signature(String name) {
     return ToolSignature.of(declared(name), Tools.class);
+  }
+
+  @Nested
+  class Apps {
+    @Test
+    void a_bare_clew_app_links_the_tool_name() {
+      assertThat(signature("weather").app())
+          .isEqualTo(new AppLink("ui://weather", Set.of(AppVisibility.MODEL, AppVisibility.APP)));
+    }
+
+    @Test
+    void an_unlinked_tool_has_no_app() {
+      assertThat(signature("getWeather").app()).isNull();
+    }
   }
 
   @Nested

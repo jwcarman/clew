@@ -110,7 +110,8 @@ final class Fixtures {
             original.description(),
             original.annotations(),
             original.icons(),
-            original.handler()));
+            original.handler(),
+            original.app()));
   }
 
   /**

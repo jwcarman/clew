@@ -26,6 +26,7 @@ import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.engine.ParamHeaders;
+import org.jwcarman.clew.engine.apps.AppLink;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Descriptions;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
@@ -41,7 +42,8 @@ import org.jwcarman.clew.model.tool.ToolAnnotations;
  * description, and the {@link HandlerMethod} that is the single source for its input schema, output
  * schema and argument binding.
  *
- * <p>{@code title} is null when the annotation leaves it empty; {@code description} is required.
+ * <p>{@code title} is null when the annotation leaves it empty; {@code description} is required;
+ * {@code app} is null when the tool links to no view.
  */
 public record ToolSignature(
     String name,
@@ -49,7 +51,8 @@ public record ToolSignature(
     String description,
     ToolAnnotations annotations,
     List<Icon> icons,
-    HandlerMethod handler) {
+    HandlerMethod handler,
+    AppLink app) {
 
   /** Starts every startup error about a tool method. */
   static final String LABEL = "Tool method";
@@ -134,7 +137,8 @@ public record ToolSignature(
         description,
         tool == null ? null : annotations(tool),
         IconSources.of(subject, method.getAnnotationsByType(ClewIcon.class)),
-        handler);
+        handler,
+        AppLink.of(method, beanClass, name, subject).orElse(null));
   }
 
   /** The stated hints, or {@code null} when none is stated; the title travels as the tool's. */
