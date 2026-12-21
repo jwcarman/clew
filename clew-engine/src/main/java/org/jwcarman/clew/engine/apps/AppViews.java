@@ -27,7 +27,7 @@ import org.jwcarman.clew.model.apps.AppViewMeta;
  */
 public final class AppViews {
 
-  private static final AppViews NONE = new AppViews(AppListing.FILTERED, Map.of(), Map.of());
+  private static final AppViews NONE = new AppViews(AppListing.ALL, Map.of(), Map.of());
 
   private final AppListing listing;
   private final Map<String, String> servedUris;
@@ -48,7 +48,7 @@ public final class AppViews {
     this.meta = Map.copyOf(meta);
   }
 
-  /** Returns the description of a server with no views. */
+  /** Returns the description of a server with no views; its listing is the default, all. */
   public static AppViews none() {
     return NONE;
   }
@@ -75,10 +75,5 @@ public final class AppViews {
    */
   public Optional<AppViewMeta> meta(String plainUri) {
     return Optional.ofNullable(meta.get(plainUri));
-  }
-
-  /** Returns whether no view is described. */
-  public boolean isEmpty() {
-    return servedUris.isEmpty() && meta.isEmpty();
   }
 }

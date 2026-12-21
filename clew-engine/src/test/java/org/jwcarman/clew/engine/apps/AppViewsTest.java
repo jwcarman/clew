@@ -32,11 +32,10 @@ class AppViewsTest {
   class None {
 
     @Test
-    void has_nothing_and_lists_filtered() {
+    void has_nothing_and_lists_all() {
       AppViews none = AppViews.none();
 
-      assertThat(none.isEmpty()).isTrue();
-      assertThat(none.listing()).isEqualTo(AppListing.FILTERED);
+      assertThat(none.listing()).isEqualTo(AppListing.ALL);
       assertThat(none.meta("ui://weather")).isEmpty();
     }
 
@@ -59,11 +58,6 @@ class AppViewsTest {
     @Test
     void reports_its_listing() {
       assertThat(views.listing()).isEqualTo(AppListing.ALL);
-    }
-
-    @Test
-    void is_not_empty() {
-      assertThat(views.isEmpty()).isFalse();
     }
 
     @Test

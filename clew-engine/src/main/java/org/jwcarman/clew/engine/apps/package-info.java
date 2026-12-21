@@ -15,9 +15,8 @@
  */
 
 /**
- * MCP Apps: the {@code io.modelcontextprotocol/ui} extension. {@link
- * org.jwcarman.clew.engine.apps.AppLink} links a tool to a view, {@link
- * org.jwcarman.clew.engine.apps.ViewUris} is the rule a view's URI follows, and {@link
- * org.jwcarman.clew.engine.apps.AppsExtension} detects a client that renders views.
+ * MCP Apps: the {@code io.modelcontextprotocol/ui} extension. {@link AppLink} links a tool to a
+ * view, {@link ViewUris} is the rule a view's URI follows, and {@link AppsExtension} detects a
+ * client that renders views.
  */
 package org.jwcarman.clew.engine.apps;
