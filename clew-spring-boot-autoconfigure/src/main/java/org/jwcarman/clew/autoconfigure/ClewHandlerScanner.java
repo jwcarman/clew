@@ -597,11 +597,18 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       String beanName, Class<?> userClass, List<Method> handlerMethods) {
     if (userClass.isAnnotationPresent(ClewApp.class)
         && handlerMethods.stream().noneMatch(m -> m.isAnnotationPresent(ClewTool.class))) {
-      throw new IllegalStateException(
-          ("Bean '%s': class %s is annotated with @ClewApp but has no @ClewTool method. Add"
-                  + " @ClewTool to the methods the view's tools are, or remove @ClewApp.")
-              .formatted(beanName, userClass.getName()));
+      throw new IllegalStateException(classAppWithoutToolMessage(beanName, userClass));
     }
+  }
+
+  /**
+   * The startup failure for a class-level {@code @ClewApp} on a bean with no {@code @ClewTool}
+   * method; {@link ClewHandlerAotProcessor} fails the build with the same text.
+   */
+  static String classAppWithoutToolMessage(String beanName, Class<?> userClass) {
+    return ("Bean '%s': class %s is annotated with @ClewApp but has no @ClewTool method. Add"
+            + " @ClewTool to the methods the view's tools are, or remove @ClewApp.")
+        .formatted(beanName, userClass.getName());
   }
 
   /** A method is one handler: two or more handler annotations on it fail startup. */

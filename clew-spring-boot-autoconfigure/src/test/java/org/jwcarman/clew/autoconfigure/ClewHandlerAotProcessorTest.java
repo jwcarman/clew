@@ -17,19 +17,23 @@
 package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewApp;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
@@ -37,12 +41,14 @@ import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ToolResult;
 import org.springframework.aot.generate.DefaultGenerationContext;
 import org.springframework.aot.generate.GeneratedFiles.Kind;
 import org.springframework.aot.generate.InMemoryGeneratedFiles;
 import org.springframework.aot.generate.NameGenerator;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.predicate.ReflectionHintsPredicates;
+import org.springframework.aot.hint.predicate.ResourceHintsPredicates;
 import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
 import org.springframework.beans.factory.aot.BeanRegistrationAotContribution;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -232,6 +238,102 @@ class ClewHandlerAotProcessorTest {
     }
   }
 
+  record MapView(String room) {}
+
+  record Exit(String direction) {}
+
+  record Mark(String label) {}
+
+  record Step(String id) {}
+
+  record Cell(String id) {}
+
+  public static class MethodLinked {
+
+    @ClewTool(description = "Map")
+    @ClewApp("ui://labyrinth/map")
+    public ToolResult<MapView> showMap() {
+      return ToolResult.of(new MapView("hall"));
+    }
+
+    @ClewTool(description = "Bare")
+    @ClewApp
+    public String weatherNow() {
+      return "sunny";
+    }
+
+    @ClewTool(name = "named_tool", description = "Named")
+    @ClewApp
+    public String ignoredMethodName() {
+      return "named";
+    }
+
+    @ClewTool(description = "Unlinked")
+    public String unlinked() {
+      return "unlinked";
+    }
+  }
+
+  @ClewApp("ui://shared/panel")
+  public static class ClassLinked {
+
+    @ClewTool(description = "One")
+    public String one() {
+      return "one";
+    }
+
+    @ClewTool(description = "Two")
+    @ClewApp("ui://shared/other")
+    public String two() {
+      return "two";
+    }
+  }
+
+  public static class WrappedResults {
+
+    @ClewTool(description = "Wrapped")
+    public ToolResult<MapView> wrapped() {
+      return ToolResult.of(new MapView("hall"));
+    }
+
+    @ClewTool(description = "Listed")
+    public ToolResult<List<Exit>> listed() {
+      return ToolResult.of(List.of(new Exit("north")));
+    }
+
+    @ClewTool(description = "Streamed")
+    public ToolResult<Stream<Mark>> streamed() {
+      return ToolResult.of(Stream.of(new Mark("x")));
+    }
+
+    @ClewTool(description = "Stream")
+    public Stream<Step> steps() {
+      return Stream.of(new Step("1"));
+    }
+
+    @ClewTool(description = "Iterator")
+    public Iterator<Cell> cells() {
+      return List.of(new Cell("1")).iterator();
+    }
+  }
+
+  @ClewApp("ui://orphan/view")
+  public static class OrphanApp {
+
+    public String notATool() {
+      return "none";
+    }
+  }
+
+  @ClewApp("ui://orphan/view")
+  public static class OrphanAppWithPrompt {
+
+    @ClewPrompt(description = "Greeting")
+    public String greeting() {
+      return "hi";
+    }
+  }
+
   private static BeanRegistrationAotContribution contribution(Class<?> beanClass) {
     DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
     beanFactory.registerBeanDefinition("bean", new RootBeanDefinition(beanClass));
@@ -354,6 +456,122 @@ class ClewHandlerAotProcessorTest {
           .matches(RuntimeHintsPredicates.resource().forResource("schemas/array.json"))
           .matches(RuntimeHintsPredicates.resource().forResource("schemas/output-total.json"))
           .matches(RuntimeHintsPredicates.resource().forResource("schemas/partial.json").negate());
+    }
+  }
+
+  @Nested
+  class Views {
+
+    private final ResourceHintsPredicates resources = RuntimeHintsPredicates.resource();
+
+    @Test
+    void registers_the_exact_view_path_of_a_linked_tool() {
+      RuntimeHints hints = hintsFor(MethodLinked.class);
+
+      assertThat(hints)
+          .matches(resources.forResource("ui/labyrinth/map.html"))
+          .matches(resources.forResource("ui/other.html").negate());
+    }
+
+    @Test
+    void bare_app_uses_the_tool_name() {
+      RuntimeHints hints = hintsFor(MethodLinked.class);
+
+      assertThat(hints)
+          .matches(resources.forResource("ui/weather_now.html"))
+          .matches(resources.forResource("ui/named_tool.html"))
+          .matches(resources.forResource("ui/ignored_method_name.html").negate());
+    }
+
+    @Test
+    void an_unlinked_tool_registers_nothing_under_ui() {
+      assertThat(hintsFor(MethodLinked.class))
+          .matches(resources.forResource("ui/unlinked.html").negate());
+    }
+
+    @Test
+    void no_pattern_over_the_ui_directory_is_registered() {
+      assertThat(hintsFor(MethodLinked.class).resources().resourcePatternHints())
+          .flatExtracting(hint -> hint.getIncludes())
+          .extracting(pattern -> pattern.getPattern())
+          .allMatch(pattern -> !pattern.contains("*"));
+    }
+
+    @Test
+    void class_level_app_registers_for_each_tool() {
+      RuntimeHints hints = hintsFor(ClassLinked.class);
+
+      assertThat(hints)
+          .matches(resources.forResource("ui/shared/panel.html"))
+          .matches(resources.forResource("ui/shared/other.html"));
+    }
+  }
+
+  @Nested
+  class Tool_result_and_streams {
+
+    @Test
+    void tool_result_type_argument_gets_binding_hints() {
+      RuntimeHints hints = hintsFor(WrappedResults.class);
+
+      assertThat(hints)
+          .matches(REFLECTION.onType(MapView.class))
+          .matches(REFLECTION.onMethodInvocation(MapView.class, "room"));
+    }
+
+    @Test
+    void a_collection_inside_tool_result_gets_its_element_hints() {
+      assertThat(hintsFor(WrappedResults.class))
+          .matches(REFLECTION.onMethodInvocation(Exit.class, "direction"));
+    }
+
+    @Test
+    void a_stream_inside_tool_result_gets_its_element_hints() {
+      assertThat(hintsFor(WrappedResults.class))
+          .matches(REFLECTION.onMethodInvocation(Mark.class, "label"));
+    }
+
+    @Test
+    void a_stream_return_gets_its_element_hints() {
+      assertThat(hintsFor(WrappedResults.class))
+          .matches(REFLECTION.onMethodInvocation(Step.class, "id"));
+    }
+
+    @Test
+    void an_iterator_return_gets_its_element_hints() {
+      assertThat(hintsFor(WrappedResults.class))
+          .matches(REFLECTION.onMethodInvocation(Cell.class, "id"));
+    }
+
+    @Test
+    void tool_result_itself_gets_binding_hints() {
+      assertThat(hintsFor(WrappedResults.class))
+          .matches(REFLECTION.onMethodInvocation(ToolResult.class, "value"));
+    }
+  }
+
+  @Nested
+  class Class_level_app {
+
+    @Test
+    void a_class_level_app_without_a_tool_fails_the_build_with_the_scanners_message() {
+      assertThatThrownBy(() -> contribution(OrphanApp.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(ClewHandlerScanner.classAppWithoutToolMessage("bean", OrphanApp.class))
+          .hasMessageContaining("@ClewApp but has no @ClewTool method");
+    }
+
+    @Test
+    void a_class_level_app_with_only_a_prompt_fails_the_build() {
+      assertThatThrownBy(() -> contribution(OrphanAppWithPrompt.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              ClewHandlerScanner.classAppWithoutToolMessage("bean", OrphanAppWithPrompt.class));
+    }
+
+    @Test
+    void a_class_level_app_with_a_tool_does_not_fail() {
+      assertThat(contribution(ClassLinked.class)).isNotNull();
     }
   }
 

@@ -146,6 +146,17 @@ public final class ConventionViews {
     return new AppViews(apps.listing(), servedUris, meta);
   }
 
+  /**
+   * The classpath file a convention view is read from, {@code ui/<path>.html}; the native-image
+   * hints register exactly this path.
+   *
+   * @param uri a valid view URI
+   * @return the file's path from the classpath root
+   */
+  public static String file(String uri) {
+    return "ui/" + ViewUris.path(uri) + ".html";
+  }
+
   /** The view's path, once its URI is checked: the static registry checks no URI. */
   private static String path(String uri, String toolName) {
     ViewUris.require("View linked by tool '%s'".formatted(toolName), uri);
@@ -212,7 +223,7 @@ public final class ConventionViews {
 
   /** Loads the view's file, checks it, and builds its static resource. */
   private StaticResource load(String uri, String toolName, AppViewMeta meta) {
-    String path = "ui/" + ViewUris.path(uri) + ".html";
+    String path = file(uri);
     String location = "classpath:" + path;
     String subject = "View '%s'".formatted(uri);
     byte[] bytes =

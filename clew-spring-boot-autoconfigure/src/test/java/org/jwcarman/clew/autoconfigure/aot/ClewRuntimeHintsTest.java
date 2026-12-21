@@ -31,6 +31,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
 import org.jwcarman.clew.model.Role;
+import org.jwcarman.clew.model.apps.AppPermission;
+import org.jwcarman.clew.model.apps.AppViewMeta;
 import org.jwcarman.clew.model.completion.CompleteResult;
 import org.jwcarman.clew.model.content.ContentBlock;
 import org.jwcarman.clew.model.elicitation.ElicitRequest;
@@ -111,6 +113,15 @@ class ClewRuntimeHintsTest {
                           .withMemberCategories(
                               MemberCategory.ACCESS_DECLARED_FIELDS,
                               MemberCategory.INVOKE_DECLARED_CONSTRUCTORS)));
+    }
+
+    @Test
+    void app_view_meta_is_bindable() {
+      assertThat(hints())
+          .matches(REFLECTION.onType(AppViewMeta.class))
+          .matches(REFLECTION.onMethodInvocation(AppViewMeta.class, "csp"))
+          .matches(REFLECTION.onType(AppViewMeta.Csp.class))
+          .matches(REFLECTION.onType(AppPermission.class));
     }
 
     @Test
