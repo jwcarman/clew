@@ -77,6 +77,9 @@ import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.ForwardingTaskStore;
 import org.jwcarman.clew.engine.task.Heartbeat;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
+import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskIdentity;
+import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskRunner;
@@ -113,6 +116,14 @@ class ToolHandlersTaskTest {
     final AtomicInteger mandatoryRuns = new AtomicInteger();
     final List<Thread> bareThreads = new CopyOnWriteArrayList<>();
     final List<StepKey> stepKeys = new CopyOnWriteArrayList<>();
+    final List<Boolean> appsSupport = new CopyOnWriteArrayList<>();
+
+    @ClewTool(description = "Reports whether the client renders apps")
+    @ClewTask
+    public String reportsApps(ClewContext ctx) {
+      appsSupport.add(ctx.supportsApps());
+      return "reported";
+    }
 
     @ClewTool(description = "Slow")
     @ClewTask
@@ -987,6 +998,71 @@ class ToolHandlersTaskTest {
 
       assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(gate.asked()).containsExactly(ALICE_ID);
+    }
+  }
+
+  @Nested
+  class Apps_support {
+
+    private static final String UI_CLIENT =
+        "{\"extensions\":{\"io.modelcontextprotocol/tasks\":{},"
+            + "\"io.modelcontextprotocol/ui\":{\"mimeTypes\":[\"text/html;profile=mcp-app\"]}}}";
+
+    @Test
+    void supports_apps_inside_a_task_after_takeover_reads_the_creating_request()
+        throws InterruptedException {
+      MethodRegistry registered = new MethodRegistry();
+      ToolHandlers taskHandlers = handlersOn(registered);
+      new TaskHandlers(store, runner, settings, taskHandlers::workFor, json, clock)
+          .registerWith(registered);
+      String taskId = TaskIds.newId();
+      TaskRequest request =
+          new TaskRequest(
+              "reports_apps",
+              json.createObjectNode(),
+              (ObjectNode) json.readTree(UI_CLIENT),
+              ALICE,
+              TaskIdentity.attributes(ALICE_ID, json),
+              TakeoverPolicy.RESUME,
+              T0,
+              Duration.ofHours(1));
+      store.create(
+          TaskRecord.of(taskId, "exec-1", request, json.createArrayNode())
+              .withLease(new Lease("node-b", T0.minusSeconds(30), "token")));
+
+      // The second runner takes over on a read whose own client does not render apps.
+      registered
+          .find("tasks/get")
+          .orElseThrow()
+          .handle(
+              json.readTree("{\"taskId\":\"" + taskId + "\"}"),
+              client(DECLARING),
+              new RecordingSink());
+
+      assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(bean.appsSupport).containsExactly(true);
+    }
+
+    private ToolHandlers handlersOn(MethodRegistry registered) {
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+      ToolRegistry registry = new ToolRegistry();
+      ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
+      Arrays.stream(TaskTools.class.getDeclaredMethods())
+          .filter(m -> m.getName().equals("reportsApps"))
+          .map(m -> registered(m, schemas))
+          .forEach(registry::register);
+      ToolHandlers built =
+          new ToolHandlers(
+              registry,
+              new ToolResultMapper(json),
+              none,
+              new HandlerFailures(none, json, json),
+              json,
+              new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
+              new ToolHandlers.Options(
+                  new ToolHandlers.Tasks(store, runner, settings, clock), true, AppViews.none()));
+      built.registerWith(registered);
+      return built;
     }
   }
 }

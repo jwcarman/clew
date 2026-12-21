@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.handler.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -43,6 +44,7 @@ import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InvalidParams;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
@@ -50,11 +52,13 @@ import org.jwcarman.clew.engine.replay.Replay;
 import org.jwcarman.clew.engine.replay.ReplayRequest;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.model.SpecSchema;
+import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.jwcarman.specular.TypeRef;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class HandlerContextTest {
@@ -738,6 +742,48 @@ class HandlerContextTest {
 
       assertThat(cancelled).isTrue();
       assertThat(Thread.currentThread().isInterrupted()).isFalse();
+    }
+  }
+
+  @Nested
+  class AppsSupport {
+
+    private static final String UI =
+        "{\"extensions\":{\"io.modelcontextprotocol/ui\":"
+            + "{\"mimeTypes\":[\"text/html;profile=mcp-app\"]}}}";
+
+    private HandlerContext on(String capabilities) {
+      Round round =
+          replay.begin(
+              ReplayRequest.of(
+                  "tools/call", "import", wire.createObjectNode(), wire.createObjectNode()),
+              RequestContext.of(
+                  new RequestMeta(
+                      ProtocolVersion.CURRENT, (ObjectNode) wire.readTree(capabilities), null)),
+              false);
+      return journaled(round);
+    }
+
+    @Test
+    void supports_apps_follows_the_request() {
+      assertThat(on(UI).supportsApps()).isTrue();
+      assertThat(on("{}").supportsApps()).isFalse();
+    }
+
+    @Test
+    void a_context_without_client_capabilities_does_not_support_apps() {
+      assertThat(context(null).supportsApps()).isFalse();
+    }
+
+    @Test
+    void supports_apps_throws_on_another_thread() throws Exception {
+      HandlerContext context = on(UI);
+      AtomicReference<Throwable> thrown = new AtomicReference<>();
+      Thread other = new Thread(() -> thrown.set(catchThrowable(context::supportsApps)));
+      other.start();
+      other.join();
+
+      assertThat(thrown.get()).isInstanceOf(IllegalStateException.class);
     }
   }
 }

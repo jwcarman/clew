@@ -24,7 +24,9 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewContext;
@@ -61,6 +63,7 @@ import org.jwcarman.clew.engine.resource.ResourceResultMapper;
 import org.jwcarman.clew.engine.resource.ResourceSignature;
 import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
 import org.jwcarman.clew.engine.task.wire.TaskHandlers;
+import org.jwcarman.clew.engine.task.wire.TasksExtension;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolHandlers;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
@@ -282,9 +285,13 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
     // Capabilities are computed after registration: they depend on which primitives have entries.
+    Map<String, Map<String, Object>> extensions = new LinkedHashMap<>();
+    if (anyTasks) {
+      extensions.put(TasksExtension.ID, Map.of());
+    }
     new DiscoverHandler(
             identity.serverInfo(),
-            DiscoverHandler.capabilitiesFor(tools, prompts, resources, completions, anyTasks),
+            DiscoverHandler.capabilitiesFor(tools, prompts, resources, completions, extensions),
             wire,
             identity.instructions())
         .registerWith(methods);
