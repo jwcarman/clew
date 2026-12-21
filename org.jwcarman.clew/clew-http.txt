@@ -2256,7 +2256,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:the_emitters_error_closes_the_request()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
-      coveringTestClasses: [org.jwcarman.clew.http.HttpResponseSinkTest]
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest]
     - line: 196
       method: open
       methodDesc: ()Lorg/springframework/web/servlet/mvc/method/annotation/ResponseBodyEmitter;

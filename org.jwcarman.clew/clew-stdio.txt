@@ -109,27 +109,27 @@ classPath:
 - {name: org.jwcarman.clew.stdio.StdioSettings, hash: 2068568626, hierarchicalHash: 7b4bda32}
 - {name: org.jwcarman.clew.stdio.StdioSettingsTest, hash: 4100877287, hierarchicalHash: f46e6be7}
 - {name: org.jwcarman.clew.stdio.StdioTransport, hash: 1122374284, hierarchicalHash: 42e6128c}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest, hash: 4024358121, hierarchicalHash: efded4e9}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$A_failure_after_the_response, hash: 3496905304,
-  hierarchicalHash: 1c04d5f41}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest, hash: 1638671819, hierarchicalHash: 61ac25cb}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$A_failure_after_the_response, hash: 20286128,
+  hierarchicalHash: 62e1b07b}
 - {name: org.jwcarman.clew.stdio.StdioTransportTest$A_failure_after_the_response$1,
-  hash: 1407578040, hierarchicalHash: 124547a10}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Bad_lines, hash: 2249516837, hierarchicalHash: 175f3bc0e}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing, hash: 2574675593, hierarchicalHash: '189554372'}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing$1, hash: 4007531034, hierarchicalHash: 1885480a3}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures, hash: 623972651, hierarchicalHash: 1150fe614}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$1, hash: 753978172, hierarchicalHash: 5221dc67}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$2, hash: 3767604893, hierarchicalHash: 105c227c8}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$3, hash: 1986203623, hierarchicalHash: 9b942112}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$4, hash: 1373771267, hierarchicalHash: 7713272e}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Lines_that_are_not_requests, hash: 4201602929,
-  hierarchicalHash: 1ea4e345a}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Messages, hash: 1458162547, hierarchicalHash: 146c8a05c}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Shutdown, hash: 2118180132, hierarchicalHash: 16e1fb20d}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Shutdown$1, hash: 3658328377, hierarchicalHash: 1584e865d}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$StuckInput, hash: 3952539582, hierarchicalHash: 1db75cca7}
+  hash: 1705897936, hierarchicalHash: 66e37a80}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Bad_lines, hash: 1677845364, hierarchicalHash: c5ae093f}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing, hash: 234843414, hierarchicalHash: 6fab92e1}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing$1, hash: 4138078762, hierarchicalHash: 104a57f40}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures, hash: 343479043, hierarchicalHash: 762538ce}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$1, hash: 1052298068, hierarchicalHash: 5331de57}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$2, hash: 4005631669, hierarchicalHash: 1033a29b8}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$3, hash: 2116751351, hierarchicalHash: 92a422fa}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$4, hash: 1526339091, hierarchicalHash: 6f732916}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Lines_that_are_not_requests, hash: 46948441,
+  hierarchicalHash: '64788624'}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Messages, hash: 3246706004, hierarchicalHash: 12330f31f}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Shutdown, hash: 1946279708, hierarchicalHash: d5ae04e7}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Shutdown$1, hash: 2853676971, hierarchicalHash: 11e1986c7}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$StuckInput, hash: 188545150, hierarchicalHash: 6ce91e49}
 - {name: org.jwcarman.clew.stdio.StdioTransportTest$Unserializable, hash: 2112332987,
-  hierarchicalHash: 16dc679a4}
+  hierarchicalHash: df93ca86}
 - {name: org.jwcarman.clew.stdio.package-info, hash: 1268064837, hierarchicalHash: 4b952245}
 files:
 - name: LineReader.java
@@ -1021,7 +1021,7 @@ files:
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [14]
       status: KILLED
-      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_blank_line_is_ignored()]
+      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
     - line: 120
@@ -1331,7 +1331,7 @@ files:
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
       indexes: [8]
       status: KILLED
-      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
+      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_client_capabilities_gets_invalid_params_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
     - line: 271
