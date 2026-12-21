@@ -24,7 +24,8 @@ import org.jwcarman.clew.engine.handler.HandlerInvoker;
  * the decoded template variables (empty for a static resource), the label that names the handler in
  * logs and the target that names it in observations.
  *
- * @param invoker invokes the resource or template method
+ * @param invoker invokes the resource or template method; null for a static resource
+ * @param staticResource the static resource, or null when a method answers
  * @param mimeType the MIME type from the annotation, or null for none
  * @param variables each template variable's decoded value, empty for a static resource
  * @param label names the handler in logs, such as {@code resource 'docs://readme'}; it holds no
@@ -34,14 +35,20 @@ import org.jwcarman.clew.engine.handler.HandlerInvoker;
  */
 record ResourceMatch(
     HandlerInvoker invoker,
+    StaticResource staticResource,
     String mimeType,
     Map<String, String> variables,
     String label,
     String target) {
 
-  /** Requires the invoker, the variables, the label and the target; copies the variables. */
+  /**
+   * Requires exactly one of the invoker and the static resource, and the variables, the label and
+   * the target; copies the variables.
+   */
   public ResourceMatch {
-    Objects.requireNonNull(invoker, "invoker");
+    if ((invoker == null) == (staticResource == null)) {
+      throw new IllegalArgumentException("a match has an invoker or a static resource, not both");
+    }
     Objects.requireNonNull(label, "label");
     Objects.requireNonNull(target, "target");
     variables = Map.copyOf(variables);

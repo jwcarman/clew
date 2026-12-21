@@ -251,7 +251,8 @@ class HandlerGatesTest {
               new ResourceResultMapper(json),
               failures,
               json,
-              TestReplays.replay(json, observations))
+              TestReplays.replay(json, observations),
+              AppViews.none())
           .registerWith(methods);
       new CompletionHandlers(
               completions,

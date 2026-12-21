@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Objects;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.engine.apps.AppsExtension;
+import org.jwcarman.clew.engine.apps.ViewUris;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Descriptions;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
@@ -98,6 +100,11 @@ public record ResourceSignature(
     String uri = resource.uri();
     HeaderSafe.requireUri(subject, uri);
     requireAbsolute(subject, uri);
+    String mimeType = emptyToNull(resource.mimeType());
+    if (ViewUris.isView(uri)) {
+      ViewUris.require(subject, uri);
+      mimeType = viewMimeType(subject, mimeType);
+    }
     return new ResourceSignature(
         uri,
         HandlerNames.nameOrDefault(resource.name(), method),
@@ -108,9 +115,20 @@ public record ResourceSignature(
             beanClass,
             AnnotationText.resolve(
                 text, subject, "@ClewResource description", resource.description())),
-        emptyToNull(resource.mimeType()),
+        mimeType,
         IconSources.of(subject, method.getAnnotationsByType(ClewIcon.class)),
         handler);
+  }
+
+  /** A view is served as {@link AppsExtension#MIME_TYPE}: the default, and the only one allowed. */
+  private static String viewMimeType(String subject, String declared) {
+    if (declared != null && !declared.equals(AppsExtension.MIME_TYPE)) {
+      throw new IllegalStateException(
+          ("%s is a view but declares mimeType '%s'; remove it, or use '%s', the only type a view"
+                  + " has")
+              .formatted(subject, declared, AppsExtension.MIME_TYPE));
+    }
+    return AppsExtension.MIME_TYPE;
   }
 
   /** A resource is read by its URI alone, so a {@code ClewContext} is its only parameter. */

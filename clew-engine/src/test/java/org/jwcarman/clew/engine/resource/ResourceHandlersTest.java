@@ -61,6 +61,7 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
@@ -304,7 +305,8 @@ class ResourceHandlersTest {
         new ResourceResultMapper(json),
         new HandlerFailures(translators, json, json),
         json,
-        TestReplays.replay(json));
+        TestReplays.replay(json),
+        AppViews.none());
   }
 
   private void send(String method, String params) {
@@ -454,7 +456,8 @@ class ResourceHandlersTest {
               new ResourceResultMapper(hostile),
               new HandlerFailures(none, json, hostile),
               json,
-              TestReplays.replay(json))
+              TestReplays.replay(json),
+              AppViews.none())
           .registerWith(own);
       MethodHandler read = own.find("resources/read").orElseThrow();
       JsonNode params = json.readTree("{\"uri\":\"test://missing\"}");

@@ -31,12 +31,16 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.StringConverter;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.Resource;
+import org.jwcarman.clew.model.resource.TextResourceContents;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -131,6 +135,13 @@ class ResourceRegistryTest {
     return registry.resolve(uri, OPEN).map(ResourceMatch::label).orElse("nothing");
   }
 
+  private static StaticResource staticAt(String uri) {
+    return new StaticResource(
+        new Resource(uri, "static", null, null, null, null, null, null, null),
+        () -> ReadResourceResult.of(TextResourceContents.of(uri, "static")),
+        false);
+  }
+
   private void registerHandlers() {
     var translators = new ExceptionTranslators(List.of());
     new ResourceHandlers(
@@ -138,7 +149,8 @@ class ResourceRegistryTest {
             new ResourceResultMapper(json),
             new HandlerFailures(translators, json, json),
             json,
-            TestReplays.replay(json))
+            TestReplays.replay(json),
+            AppViews.none())
         .registerWith(new MethodRegistry());
   }
 
@@ -355,6 +367,79 @@ class ResourceRegistryTest {
 
       assertThat(registry.resolve("notes://1", OPEN)).isEmpty();
       assertThat(registry.resolve("files://docs/a%zz", OPEN)).isEmpty();
+    }
+  }
+
+  @Nested
+  class Statics {
+
+    @Test
+    void a_static_and_a_method_resource_cannot_share_a_uri() throws Exception {
+      registry.register(resource("first"));
+
+      assertThatThrownBy(() -> registry.register(staticAt("test://first")))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Duplicate resource URI 'test://first'")
+          .hasMessageContaining("Resource method " + Resources.class.getName() + ".first");
+    }
+
+    @Test
+    void a_method_resource_cannot_take_a_statics_uri() throws Exception {
+      registry.register(staticAt("test://first"));
+
+      var method = resource("first");
+
+      assertThatThrownBy(() -> registry.register(method))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Duplicate resource URI 'test://first'");
+    }
+
+    @Test
+    void two_statics_cannot_share_a_uri() {
+      registry.register(staticAt("ui://x"));
+
+      var again = staticAt("ui://x");
+
+      assertThatThrownBy(() -> registry.register(again))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Duplicate resource URI 'ui://x'");
+    }
+
+    @Test
+    void statics_count_toward_isEmpty_and_are_listed_in_registration_order() {
+      assertThat(registry.isEmpty()).isTrue();
+
+      var first = staticAt("ui://a");
+      var second = staticAt("ui://b");
+      registry.register(first);
+      registry.register(second);
+
+      assertThat(registry.isEmpty()).isFalse();
+      assertThat(registry.statics()).containsExactly(first, second);
+    }
+
+    @Test
+    void statics_resolve_before_templates() throws Exception {
+      registry.register(template("anyFile"));
+      registry.register(staticAt("files://docs/readme"));
+
+      assertThat(resolvedLabel("files://docs/readme")).isEqualTo("resource 'files://docs/readme'");
+      assertThat(registry.resolve("files://docs/readme", OPEN).orElseThrow().staticResource())
+          .isNotNull();
+      assertThat(registry.resolve("files://docs/other", OPEN).orElseThrow().staticResource())
+          .isNull();
+    }
+
+    @Test
+    void a_static_registered_after_the_handlers_are_registered_is_rejected() {
+      registry.register(staticAt("ui://a"));
+      registerHandlers();
+
+      var late = staticAt("ui://b");
+
+      assertThatThrownBy(() -> registry.register(late))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("already published");
     }
   }
 }

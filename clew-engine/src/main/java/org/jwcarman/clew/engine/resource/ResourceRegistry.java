@@ -47,6 +47,8 @@ public final class ResourceRegistry {
    */
   public static final int MAX_TEMPLATE_URI_LENGTH = 2048;
 
+  private static final String STATIC_SUBJECT = "a static resource";
+
   private static final Comparator<RegisteredResourceTemplate> PRECEDENCE =
       Comparator.<RegisteredResourceTemplate>comparingInt(
               t -> -t.signature().parsed().literalLength())
@@ -54,6 +56,8 @@ public final class ResourceRegistry {
 
   private final Map<String, RegisteredResource> byUri = new ConcurrentHashMap<>();
   private final List<RegisteredResource> ordered = new CopyOnWriteArrayList<>();
+  private final Map<String, StaticResource> staticByUri = new ConcurrentHashMap<>();
+  private final List<StaticResource> staticOrdered = new CopyOnWriteArrayList<>();
   private final Map<String, RegisteredResourceTemplate> bySkeleton = new ConcurrentHashMap<>();
   private final Map<String, RegisteredResourceTemplate> byTemplate = new ConcurrentHashMap<>();
 
@@ -73,13 +77,41 @@ public final class ResourceRegistry {
   public void register(RegisteredResource resource) {
     String uri = resource.signature().uri();
     requireNotFrozen("resource", uri);
+    StaticResource taken = staticByUri.get(uri);
+    if (taken != null) {
+      throw duplicate(uri, STATIC_SUBJECT, resource.signature().subject());
+    }
     RegisteredResource existing = byUri.putIfAbsent(uri, resource);
     if (existing != null) {
-      throw new IllegalStateException(
-          "Duplicate resource URI '%s': %s and %s both declare it; keep one"
-              .formatted(uri, existing.signature().subject(), resource.signature().subject()));
+      throw duplicate(uri, existing.signature().subject(), resource.signature().subject());
     }
     ordered.add(resource);
+  }
+
+  /**
+   * Registers a static resource.
+   *
+   * @throws IllegalStateException if a resource of either kind is already registered at the same
+   *     URI, or if the registry was frozen because the resource handlers were already registered
+   *     from it
+   */
+  public void register(StaticResource resource) {
+    String uri = resource.uri();
+    requireNotFrozen("resource", uri);
+    RegisteredResource method = byUri.get(uri);
+    if (method != null) {
+      throw duplicate(uri, method.signature().subject(), STATIC_SUBJECT);
+    }
+    if (staticByUri.putIfAbsent(uri, resource) != null) {
+      throw duplicate(uri, STATIC_SUBJECT, STATIC_SUBJECT);
+    }
+    staticOrdered.add(resource);
+  }
+
+  private static IllegalStateException duplicate(String uri, String first, String second) {
+    return new IllegalStateException(
+        "Duplicate resource URI '%s': %s and %s both declare it; keep one"
+            .formatted(uri, first, second));
   }
 
   /**
@@ -110,6 +142,11 @@ public final class ResourceRegistry {
   /** Returns every resource, in registration order. */
   public List<RegisteredResource> resources() {
     return List.copyOf(ordered);
+  }
+
+  /** Returns every static resource, in registration order. */
+  public List<StaticResource> statics() {
+    return List.copyOf(staticOrdered);
   }
 
   /**
@@ -143,11 +180,17 @@ public final class ResourceRegistry {
    * @param visible whether the caller may use a handler
    */
   Optional<ResourceMatch> resolve(String uri, Predicate<HandlerInvoker> visible) {
+    StaticResource content = staticByUri.get(uri);
+    if (content != null) {
+      return Optional.of(
+          new ResourceMatch(null, content, null, Map.of(), "resource '" + uri + "'", uri));
+    }
     RegisteredResource resource = byUri.get(uri);
     if (resource != null && visible.test(resource.invoker())) {
       return Optional.of(
           new ResourceMatch(
               resource.invoker(),
+              null,
               resource.signature().mimeType(),
               Map.of(),
               "resource '" + uri + "'",
@@ -164,6 +207,7 @@ public final class ResourceRegistry {
         return Optional.of(
             new ResourceMatch(
                 template.invoker(),
+                null,
                 signature.mimeType(),
                 variables.get(),
                 "resource template '" + signature.uriTemplate() + "'",
@@ -179,7 +223,7 @@ public final class ResourceRegistry {
    * cover every kind of entry the registry holds.
    */
   public boolean isEmpty() {
-    return ordered.isEmpty() && templates.get().isEmpty();
+    return ordered.isEmpty() && staticOrdered.isEmpty() && templates.get().isEmpty();
   }
 
   /** Rejects every later registration; called once the resource handlers are registered. */

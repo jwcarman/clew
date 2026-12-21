@@ -453,7 +453,8 @@ final class ObservedServer {
                   ResourceTemplateSignature.of(m, Templates.class, STRINGS), templates, STRINGS)
               .withGate(m.getName().equals("vault") ? NOBODY : itemGate));
     }
-    new ResourceHandlers(resources, new ResourceResultMapper(json), failures, json, replay)
+    new ResourceHandlers(
+            resources, new ResourceResultMapper(json), failures, json, replay, AppViews.none())
         .registerWith(methods);
     CompletionRegistry completions = new CompletionRegistry(prompts, resources);
     Completers completerBean = new Completers();

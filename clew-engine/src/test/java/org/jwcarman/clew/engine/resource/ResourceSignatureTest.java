@@ -140,6 +140,31 @@ class ResourceSignatureTest {
       return List.of();
     }
 
+    @ClewResource(uri = "ui://weather", description = "A view")
+    public String view() {
+      return "";
+    }
+
+    @ClewResource(uri = "ui://weather", mimeType = "text/html", description = "Wrong type")
+    public String wrongTypeView() {
+      return "";
+    }
+
+    @ClewResource(uri = "ui://weather", mimeType = "text/html;profile=mcp-app", description = "V")
+    public String appTypeView() {
+      return "";
+    }
+
+    @ClewResource(uri = "ui://Weather", description = "Uppercase")
+    public String uppercaseView() {
+      return "";
+    }
+
+    @ClewResource(uri = "UI://weather", description = "Shouting scheme")
+    public String shoutingView() {
+      return "";
+    }
+
     @ClewResource(uri = "test://content-block", description = "Content block")
     public TextContent contentBlock() {
       return TextContent.of("");
@@ -297,6 +322,50 @@ class ResourceSignatureTest {
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("toString")
           .hasMessageContaining("@ClewResource");
+    }
+  }
+
+  @Nested
+  class Views {
+
+    @Test
+    void a_view_defaults_to_the_app_mime_type() {
+      assertThat(signature("view").mimeType()).isEqualTo("text/html;profile=mcp-app");
+    }
+
+    @Test
+    void a_view_may_declare_the_app_mime_type() {
+      assertThat(signature("appTypeView").mimeType()).isEqualTo("text/html;profile=mcp-app");
+    }
+
+    @Test
+    void a_view_with_another_mime_type_fails() {
+      var m = declared("wrongTypeView");
+
+      assertThatThrownBy(() -> ResourceSignature.of(m, Resources.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(subject("wrongTypeView"))
+          .hasMessageContaining("text/html")
+          .hasMessageContaining("text/html;profile=mcp-app");
+    }
+
+    @Test
+    void an_uppercase_view_path_fails() {
+      var m = declared("uppercaseView");
+
+      assertThatThrownBy(() -> ResourceSignature.of(m, Resources.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(subject("uppercaseView"))
+          .hasMessageContaining("ui://Weather");
+    }
+
+    @Test
+    void a_scheme_in_another_case_fails() {
+      var m = declared("shoutingView");
+
+      assertThatThrownBy(() -> ResourceSignature.of(m, Resources.class))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("UI://weather");
     }
   }
 }

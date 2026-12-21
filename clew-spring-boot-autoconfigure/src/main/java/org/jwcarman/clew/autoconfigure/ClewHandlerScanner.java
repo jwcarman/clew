@@ -276,7 +276,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
     new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
-    new ResourceHandlers(resources, new ResourceResultMapper(binding), failures, wire, replay)
+    new ResourceHandlers(
+            resources, new ResourceResultMapper(binding), failures, wire, replay, AppViews.none())
         .registerWith(methods);
     new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
