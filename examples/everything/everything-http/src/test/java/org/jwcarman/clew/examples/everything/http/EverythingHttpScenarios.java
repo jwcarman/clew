@@ -210,6 +210,22 @@ abstract class EverythingHttpScenarios {
       assertThat(contents.path("text").asString()).startsWithIgnoringCase("<!doctype html>");
     }
 
+    /** The bundle inlines third-party code, so it must carry each package's license notice. */
+    @Test
+    void the_map_view_carries_the_licenses_of_the_code_it_bundles() {
+      String html = client.readResource(MAP_VIEW).result().at("/contents/0/text").asString();
+
+      assertThat(html)
+          .contains("@modelcontextprotocol/ext-apps 2.2.0 (MIT)")
+          .contains("@modelcontextprotocol/client 2.6.0 (Apache-2.0)")
+          .contains("@modelcontextprotocol/core 2.6.0 (Apache-2.0)")
+          .contains("zod 4.6.7 (MIT)")
+          .contains("Copyright (c) 2024-2025 Model Context Protocol a Series of LF Projects, LLC.")
+          .contains("Copyright (c) 2025 Colin McDonnell")
+          .contains("Permission is hereby granted, free of charge")
+          .contains("Apache License");
+    }
+
     @Test
     void a_plain_client_lists_enter_room() {
       assertThat(tool(client, ENTER_ROOM).at("/_meta/ui/visibility/0").asString()).isEqualTo("app");

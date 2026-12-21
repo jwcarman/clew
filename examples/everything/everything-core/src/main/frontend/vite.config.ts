@@ -16,13 +16,15 @@
 
 import { defineConfig } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
+import { thirdPartyNotices } from "./third-party-notices";
 
 // One self-contained file, every script and style inlined, written where clew looks for the view
 // ui://labyrinth/map: ui/labyrinth/map.html on the classpath. The built file is committed, so the
 // server's build needs no Node; the Maven profile "frontend" rebuilds it. Paths are relative to
 // this folder, where the build runs.
 export default defineConfig({
-  plugins: [viteSingleFile()],
+  // The notices are added before vite-plugin-singlefile inlines the script (its hook runs last).
+  plugins: [thirdPartyNotices(), viteSingleFile()],
   build: {
     outDir: "../resources/ui/labyrinth",
     emptyOutDir: false,
