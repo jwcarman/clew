@@ -41,8 +41,8 @@ close that gap.
   `frontend-maven-plugin`, `@modelcontextprotocol/ext-apps`, no UI framework. The built
   `ui/trail.html` is committed and the build check fails on a diff, as in `everything`.
 - Third-party license notices in the bundle, as in `everything`.
-- Tests: HTTP tests (the tool's `_meta.ui`, the view resource and MIME type, the app-only tool hidden
-  under `filtered`, the text fallback), and a Playwright test in basic-host reusing
+- Tests: HTTP tests (the tool's `_meta.ui`, the view resource and MIME type, the app-only tool
+  hidden under `filtered`, the text fallback), and a Playwright test in basic-host reusing
   `everything-e2e`'s pinned host build.
 - README: run it, see it in basic-host, and the standalone pom with the frontend plugin.
 
@@ -53,8 +53,8 @@ close that gap.
 - The server's `instructions` point at the skill.
 - No frontend and no Node: the skill is files on the classpath, so this is the minimal "add a skill"
   starting point.
-- Tests over HTTP: the skill is listed, its `SKILL.md` and supporting file read back, the frontmatter
-  passes the startup checks, and conformance's Skills scenarios where the pinned suite has them.
+- Tests over HTTP: the skill is listed, its `SKILL.md` and supporting file read back,
+  the frontmatter passes the startup checks, and conformance's Skills scenarios where the pinned suite has them.
 - README: run it, the skill's layout, and the standalone pom.
 
 ## Left to the builder
