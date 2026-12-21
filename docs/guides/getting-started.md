@@ -1,7 +1,7 @@
 # Getting Started
 
 Clew turns annotated Spring bean methods into an MCP server. It targets MCP 2026-07-28, Java 25
-and Spring Boot 4. It is pre-1.0 and nothing is released yet, so the API may still change.
+and Spring Boot 4. It is at 0.x, so the API may still change before 1.0.
 
 ## Install
 
