@@ -122,9 +122,10 @@ so do not assume a type or annotation exists until the docs describe it. The rul
 
 ## Setup
 
+- [Try clew in a minute](https://jwcarman.org/clew/try-clew/index.md): every feature in one server, as a container, with client setup
 - [Getting Started](https://jwcarman.org/clew/guides/getting-started/index.md): installation, a first tool, the two rules every handler follows, server identity and icons, the beans you may replace
 - [Configuration](https://jwcarman.org/clew/configuration/index.md): every `clew.*` property with its type and default
-- [Examples](https://jwcarman.org/clew/examples/index.md): five runnable apps under `examples/` (http, tasks, secured, stdio, observability)
+- [Examples](https://jwcarman.org/clew/examples/index.md): six runnable apps under `examples/` (http, tasks, secured, stdio, observability, everything)
 
 ## Handlers
 

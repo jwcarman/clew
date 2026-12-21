@@ -33,6 +33,8 @@ change.
 
 **Documentation: [jwcarman.org/clew](https://jwcarman.org/clew/)**
 
+**Try it:** [clew in a minute](https://jwcarman.org/clew/try-clew/), every feature in one container.
+
 ## Quick start
 
 Import the BOM and add the starter:

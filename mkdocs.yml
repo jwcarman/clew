@@ -89,6 +89,7 @@ plugins:
         version has: https://github.com/jwcarman/clew/blob/main/CHANGELOG.md.
       sections:
         Setup:
+          - try-clew.md: "every feature in one server, as a container, with client setup"
           - guides/getting-started.md: "installation, a first tool, the two rules every handler follows, server identity and icons, the beans you may replace"
           - configuration.md: "every `clew.*` property with its type and default"
           - examples.md: "the runnable apps under `examples/`"
@@ -111,6 +112,7 @@ extra_css:
 
 nav:
   - Home: index.md
+  - Try clew in a minute: try-clew.md
   - Guides:
       - Getting Started: guides/getting-started.md
       - Tools: guides/tools.md
