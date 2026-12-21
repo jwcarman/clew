@@ -137,8 +137,8 @@ empty, so the file is `server: []`.
 `expected-failures-tasks.yaml` does the same for the tasks pass, listing checks as
 `scenario:check-id`.
 
-`expected-failures-skills.yaml` does the same for the Skills pass, listing checks as
-`scenario:check-id`.
+`expected-failures-skills.yaml` does the same for the Skills pass, listing the checks that fail
+or warn as `scenario:check-id`.
 
 ### Known gaps (suite 0.2.0)
 
@@ -163,11 +163,11 @@ send it.
 The Skills pass runs all three `sep-2640-*` scenarios; 43 checks pass and 2 warn, listed:
 
 - `sep-2640-skills-manifest:sep-2640-skillmd-metadata-name` and
-  `sep-2640-skills-manifest:sep-2640-skillmd-metadata-description`: skill files are not in
-  `resources/list`. ext-skills v0.1.0 gives `resources/list` no role for skills, and the host's
+  `sep-2640-skills-manifest:sep-2640-skillmd-metadata-description`: Skill files are not in
+  `resources/list`: ext-skills v0.1.0 gives `resources/list` no role for skills, and the host's
   verified skill-loading path should be the only way skills are found. The suite can only see a
-  SKILL.md's Resource name and description there, so these two SHOULD checks warn. clew sets both;
-  a directory read shows them. Listed until
+  SKILL.md's Resource name and description there, so these two SHOULD checks warn. clew sets both
+  name and description; a directory read shows them. Listed until
   [modelcontextprotocol/conformance#645](https://github.com/modelcontextprotocol/conformance/issues/645).
 
 ## The other suites
