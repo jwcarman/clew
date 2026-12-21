@@ -6,7 +6,7 @@ Reviewed: builder check; Fable (2026-12-21)
 ## 1. Intent and why
 
 The Skills extension (`io.modelcontextprotocol/skills`, SEP-2640, `modelcontextprotocol/ext-skills`,
-Beta) lets a server ship Agent Skills: folders with a `SKILL.md` (YAML frontmatter, then
+Final; spec ext-skills v0.1.0) lets a server ship Agent Skills: folders with a `SKILL.md` (YAML frontmatter, then
 instructions) and supporting files, which a host loads into the agent when the task calls for them.
 Its own pitch includes "shipping the instructions for using a server together with the server
 itself".
@@ -23,7 +23,7 @@ annotation, no configuration. Startup fails, naming the fix, for anything a host
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
-- Everything the Beta spec asks of a server: `skills/list`, `skills/get`,
+- Everything the spec (ext-skills v0.1.0) asks of a server: `skills/list`, `skills/get`,
   `resources/directory/read` (declared with `directoryRead: true`), skill files as resources under
   `skill://`, complete manifests with `sha256` digests and sizes, verbatim frontmatter, the spec's
   error codes and messages, `resultType`, `ttlMs` and `cacheScope` on every result.
@@ -67,7 +67,8 @@ annotation, no configuration. Startup fails, naming the fix, for anything a host
   `ClewHandlerAotProcessor` registers per-path hints. No classpath resource scanning exists yet.
   `HeaderSafe.requireUri` needs printable-ASCII resource URIs (for `Mcp-Name` on
   `resources/read`). Autoconfigure has no YAML dependency.
-- Spec facts (Beta spec, `specification/beta/skills.mdx`):
+- Spec facts (ext-skills v0.1.0, the released spec; `specification/beta/skills.mdx`, where "beta" is only
+  the folder name; SEP-2640 is Final):
   - Server declares `extensions["io.modelcontextprotocol/skills"] = {"directoryRead": true}` in
     `server/discover`, and MUST also declare `resources`. Clients call only after seeing it. No
     client settings are defined (open PR #188 proposes some).
@@ -132,11 +133,17 @@ Default `classpath*:skills/`.
 - **WARN and ignore:** files under a root that belong to no skill (`skills/README.md`); a
   directory holding `skill.md` in another case; a configured location that exists but holds no
   skills.
-- **The application's own, by exclusion.** For a `classpath*:` location, clew accepts roots that
+- **Locations are normalised** before use: a missing trailing `/` is added and a leading `/` after the
+  prefix is dropped, so `classpath*:/skills` is `classpath*:skills/`.
+- **The application's own, by exclusion.** For the default location in any spelling (a `classpath:` or
+  `classpath*:` location whose normalised path is `skills/`), clew accepts roots that
   are filesystem directories (`target/classes`, `build/resources/main`, `src/test/resources` in
   tests, IntelliJ's output) or the boot jar's `BOOT-INF/classes`, and ignores roots inside any other
   jar (`BOOT-INF/lib/*.jar`, any `jar:` on a plain classpath), logging a WARN that names the jar and
-  how to opt in. No main-class detection, so every launch mode behaves the same.
+  how to opt in. There is no main-class detection. One difference between launch modes remains and the
+  guide states it: a sibling module is a directory in the IDE, under `spring-boot:run` and in tests, so
+  its `skills/` is served there, but it is a jar in the boot jar and is ignored. A library's skills
+  belong in a folder of their own that the application lists.
 - **Opting in to a library's skills:** list a location naming it, such as
   `classpath*:acme-billing-skills/` (a folder the library documents). Locations other than the
   default are taken whole, jars included.
@@ -173,7 +180,10 @@ each file's `sha256` digest and size once and builds the `Skill` entries.
   native-dependent).
 - **Resource metadata:** `SKILL.md`'s `name` and `description` come from its frontmatter; other
   files use their file name.
-- **Not in `resources/list`.** Hosts find skill files through `skills/list`; a server with a few
+- **Not in `resources/list`** (confirmed by James, 2026-12-21). The spec gives `resources/list` no role
+  for skills, and the host's verified skill-loading path should be the only way skills are found; the
+  conformance suite's two checks that look for `SKILL.md` there are recorded as expected failures.
+  Hosts find skill files through `skills/list`; a server with a few
   skills of twenty files each would otherwise flood a listing the model may see.
 - **Lookup is by exact URI:** the registry's string match on the URIs clew built. Nothing maps a
   request URI to a path, so traversal, percent-encoded or trailing-slash variants simply don't
@@ -195,7 +205,10 @@ Registered only when at least one skill exists:
   skill, and every namespace directory above skills (`skill://acme`, which holds skills but is
   none itself): the direct children as `Resource` descriptors (`uri`, `name`, `mimeType`, `size` for
   files; `mimeType: "inode/directory"` for subdirectories). One page; prebuilt. Anything else,
-  files included, is -32602 `"<uri> is not a directory resource"`.
+  files included, is -32602 `"<uri> is not a directory resource"`. All children come in the one page,
+  sorted by URI. Directories are derived from the files clew serves, so a folder with no served file
+  below it (an empty folder under a `file:` location) does not exist. A `SKILL.md` child carries its
+  frontmatter `name` and `description`, the only place a client sees that metadata.
 - **`server/discover`:** `extensions["io.modelcontextprotocol/skills"] = {"directoryRead": true}`,
   and `resources` (always present here, since skill files are resources). One change to
   `DiscoverHandler.capabilitiesFor`, shared with Apps: it takes the extensions map, which the
@@ -227,11 +240,18 @@ a compile-scope, non-optional dependency.
 - The result must be a mapping with string keys whose values are strings, finite numbers, booleans,
   null, lists or mappings of the same. Duplicate keys, merge keys, `.nan`/`.inf`, timestamps and
   any other non-JSON value fail startup naming the key and saying to quote it.
+- **Hosts are not all YAML 1.2** (PyYAML and classic SnakeYAML are 1.1), and a host that reads a value
+  differently rejects the skill with no server-side error. So an unquoted key or value that YAML 1.1 and
+  the YAML 1.2 core schema read differently fails startup, naming the file, line, key and value and
+  saying to quote it: the 1.1 booleans (`y`, `yes`, `no`, `on`, `off` in any case), numbers with a
+  leading zero (`010`), `0o17`, `0b101`, signed or underscored hexadecimals, numbers with underscores
+  (`1_000`), sexagesimals (`1:30`), and floats with an exponent unless they have a `.` and a signed
+  exponent (`1e3`). Refused, never warned (James, 2026-12-21).
 - The tree is passed through untouched, every key, in author order.
 - Checked against Agent Skills (fail startup, naming the file and rule, with "quote it" where that
   is the fix): `name` and `description` present and YAML strings; `name` 1–64, `[a-z0-9-]`, no
   leading, trailing or doubled hyphen, equal to the skill path's last segment; `description`
-  1–1024; `compatibility` ≤500 if present; `metadata` string→string if present (`version: 1.0`
+  1–1024; `compatibility` ≤500 if present (lengths count Unicode code points); `metadata` string→string if present (`version: 1.0`
   unquoted fails, saying to quote it); `allowed-tools` a string if present. A `metadata` key under
   `io.modelcontextprotocol/` logs a WARN (reserved; the extension defines none).
 - The instruction body after the frontmatter is not checked.
@@ -242,7 +262,7 @@ a compile-scope, non-optional dependency.
 - Frontmatter: everything in §5.5, YAML errors with their line.
 - A skill over 512 files or 16 MiB, nested skills' files counted; name the skill and its totals.
 - Skill path: the last segment follows the `name` rule; namespace segments above it follow Apps'
-  rule, lowercase `[a-z0-9._-]`.
+  rule, lowercase `[a-z0-9._-]`, and do not start with `.`.
 - File path segments: only RFC 3986 unreserved and sub-delim characters
   (`A–Z a–z 0–9 - . _ ~ ! $ & ' ( ) * + , ; =`), so the URI is the path with no encoding and a host
   resolving a relative reference gets the same string. Anything else fails with "rename it".
@@ -296,7 +316,7 @@ weather-reports`).
   moves to a follow-up and the ITs stand in.
 - **Docs:** Guides → Skills (folders, locations and the jar rule, frontmatter rules and quoting,
   limits, the devtools loop, pointing `instructions` at a skill, skills being open to every
-  caller, Beta status); Reference: `clew.skills.*` and the banner row; try-clew: the labyrinth
+  caller, the spec version: ext-skills v0.1.0, SEP-2640 Final); Reference: `clew.skills.*` and the banner row; try-clew: the labyrinth
   guide; CHANGELOG `### Added`.
 
 ## 8. Testing
@@ -308,11 +328,13 @@ weather-reports`).
   URIs; `resultType`, `ttlMs`, `cacheScope` on every result; skill files absent from
   `resources/list` yet readable; methods and discover entry absent with no skills; discover with
   tasks, Apps and Skills together; collisions with user resources.
+- The `SKILL.md` descriptor's `name` and `description` on a directory read (the suite cannot see them).
 - Wire fidelity: for every fixture, hash the content as sent (UTF-8 bytes of `text`, decoded
   `blob`) and compare with the manifest, with BOM, CRLF and non-UTF-8 fixtures; parse the served
   `SKILL.md` with an independent YAML 1.2 parser and compare with the entry's `frontmatter`.
 - Autoconfigure: discovery (nested namespaces, skill-in-skill, multiple locations, `file:`,
-  Windows separators), dot-entries skipped, a ConfigMap-style layout, the jar rule (a jar root
+  paths joined with `/` from name elements, never a platform separator or an encoded URL path, every
+  spelling of the default location), dot-entries skipped, a ConfigMap-style layout, the jar rule (a jar root
   ignored with a WARN, served when its location is listed), every §5.5 and §5.6 failure message,
   limits counted with nested files.
 - A boot-jar IT: the everything app as a real `java -jar`, its own skills served, a dependency
