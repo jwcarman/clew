@@ -648,7 +648,7 @@ public final class ToolSchemaGenerator {
    * raw {@code JsonNode}.
    */
   public Optional<ObjectNode> outputSchema(ToolSignature sig) {
-    TypeRef<?> type = outputType(sig.handler().resultType());
+    TypeRef<?> type = outputType(sig);
     if (!isStructured(type)) {
       return Optional.empty();
     }
@@ -665,11 +665,22 @@ public final class ToolSchemaGenerator {
    * The type a result's schema describes: a {@code ToolResult<T>} is described as its {@code T}; a
    * raw or wildcard {@code ToolResult} has none, which {@link #isStructured} turns into no schema.
    */
-  private static TypeRef<?> outputType(TypeRef<?> type) {
-    if (type.erasure() != ToolResult.class) {
-      return type;
+  private static TypeRef<?> outputType(ToolSignature sig) {
+    TypeRef<?> declared = sig.handler().resultType();
+    if (declared.erasure() != ToolResult.class) {
+      return declared;
     }
-    return type.typeArgument(ToolResult.class, 0).filter(t -> !t.isWildcard()).orElse(OBJECT);
+    TypeRef<?> value =
+        declared.typeArgument(ToolResult.class, 0).filter(t -> !t.isWildcard()).orElse(OBJECT);
+    if (value.erasure() == Void.class
+        || (!isStructured(value) && value.erasure() != Object.class)) {
+      String name = value.erasure().getSimpleName();
+      throw new IllegalStateException(
+          ("%s: returns ToolResult<%s>, but a ToolResult's value becomes structuredContent, which"
+                  + " must be a JSON object; return the %s directly, or wrap the value in a record")
+              .formatted(sig.subject(), name, name));
+    }
+    return value;
   }
 
   private ObjectNode buildOutputSchema(TypeRef<?> type) {

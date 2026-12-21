@@ -34,6 +34,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
@@ -170,6 +172,26 @@ class ToolSchemaGeneratorTest {
 
     @ClewTool(description = "Text typed")
     public ToolResult<String> textTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Block typed")
+    public ToolResult<TextContent> blockTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Call typed")
+    public ToolResult<CallToolResult> callTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Json typed")
+    public ToolResult<JsonNode> jsonTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Void typed")
+    public ToolResult<Void> voidTyped() {
       return null;
     }
 
@@ -684,7 +706,23 @@ class ToolSchemaGeneratorTest {
     void wildcard_tool_result_has_no_output_schema() {
       assertThat(generator.outputSchema(signature("wildcardTyped"))).isEmpty();
       assertThat(generator.outputSchema(signature("objectTyped"))).isEmpty();
-      assertThat(generator.outputSchema(signature("textTyped"))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "textTyped,String",
+      "blockTyped,TextContent",
+      "callTyped,CallToolResult",
+      "jsonTyped,JsonNode",
+      "voidTyped,Void"
+    })
+    void tool_result_of_a_non_structured_type_fails_startup(String method, String type) {
+      assertThatThrownBy(() -> generator.outputSchema(signature(method)))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName() + "." + method)
+          .hasMessageContaining("returns ToolResult<" + type + ">")
+          .hasMessageContaining("structuredContent")
+          .hasMessageContaining("return the " + type + " directly, or wrap the value in a record");
     }
 
     @Test
