@@ -1,6 +1,8 @@
 classPath:
+- {name: org.jwcarman.clew.api.AppVisibility, hash: 3412272652, hierarchicalHash: cb63260c}
+- {name: org.jwcarman.clew.api.ClewApp, hash: 4099781246, hierarchicalHash: f45db27e}
 - {name: org.jwcarman.clew.api.ClewCompletion, hash: 2780798663, hierarchicalHash: a5bf9ec7}
-- {name: org.jwcarman.clew.api.ClewContext, hash: 3709887050, hierarchicalHash: dd20624a}
+- {name: org.jwcarman.clew.api.ClewContext, hash: 3563612102, hierarchicalHash: d46867c6}
 - {name: org.jwcarman.clew.api.ClewElicitationDeclinedException, hash: 2482380973, hierarchicalHash: dd0253be}
 - {name: org.jwcarman.clew.api.ClewExceptionTranslator, hash: 631609460, hierarchicalHash: 25a59874}
 - {name: org.jwcarman.clew.api.ClewExceptionTranslator$1, hash: 4127814814, hierarchicalHash: 11baf0d12}
@@ -15,7 +17,7 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewResource, hash: 4239630053, hierarchicalHash: fcb39ee5}
 - {name: org.jwcarman.clew.api.ClewResourceTemplate, hash: 2471209137, hierarchicalHash: 934ba8b1}
 - {name: org.jwcarman.clew.api.ClewTask, hash: 1568714098, hierarchicalHash: 5d80ad72}
-- {name: org.jwcarman.clew.api.ClewTool, hash: 1842595284, hierarchicalHash: 6dd3c5d4}
+- {name: org.jwcarman.clew.api.ClewTool, hash: 750439325, hierarchicalHash: 2cbacb9d}
 - {name: org.jwcarman.clew.api.ClewToolException, hash: 1225536273, hierarchicalHash: 490c3311}
 - {name: org.jwcarman.clew.api.ElicitForm, hash: 1593125189, hierarchicalHash: 5ef52945}
 - {name: org.jwcarman.clew.api.ElicitResult, hash: 3101045014, hierarchicalHash: b8d63116}
@@ -29,6 +31,7 @@ classPath:
 - {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3415014731, hierarchicalHash: cb8cfd4b}
 - {name: org.jwcarman.clew.api.Theme, hash: 2985683711, hierarchicalHash: b1f5eaff}
 - {name: org.jwcarman.clew.api.ToolError, hash: 2148674803, hierarchicalHash: 80122cf3}
+- {name: org.jwcarman.clew.api.ToolResult, hash: 2340548923, hierarchicalHash: 8b81f13b}
 - {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
 - {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
 - {name: org.jwcarman.clew.http.ClewHttpCancelIT, hash: 1316303115, hierarchicalHash: 4e75310b}
@@ -159,9 +162,9 @@ classPath:
   hierarchicalHash: 18bcf6e13}
 - {name: org.jwcarman.clew.http.ResponseThreadingIT$Streaming, hash: 3983931877, hierarchicalHash: 1b306ecce}
 - {name: org.jwcarman.clew.http.ResponseThreadingIT$Write, hash: 214747813, hierarchicalHash: d25dbd8e}
-- {name: org.jwcarman.clew.http.TestEngines, hash: 2915752943, hierarchicalHash: adcadbef}
-- {name: org.jwcarman.clew.http.TestEngines$Name, hash: 1638359005, hierarchicalHash: 10f723bcc}
-- {name: org.jwcarman.clew.http.TestEngines$Tools, hash: 2298743019, hierarchicalHash: 136cee4da}
+- {name: org.jwcarman.clew.http.TestEngines, hash: 4107539333, hierarchicalHash: f4d41385}
+- {name: org.jwcarman.clew.http.TestEngines$Name, hash: 1716674530, hierarchicalHash: 15b267367}
+- {name: org.jwcarman.clew.http.TestEngines$Tools, hash: 2969372927, hierarchicalHash: 1a5d11c84}
 - {name: org.jwcarman.clew.http.package-info, hash: 444408289, hierarchicalHash: 1a7d21e1}
 - {name: org.jwcarman.clew.model.Annotations, hash: 1147815191, hierarchicalHash: 446a4517}
 - {name: org.jwcarman.clew.model.CacheScope, hash: 1175600900, hierarchicalHash: 46123f04}
@@ -170,6 +173,10 @@ classPath:
 - {name: org.jwcarman.clew.model.ProgressNotificationParams, hash: 3316957942, hierarchicalHash: c5b4c2f6}
 - {name: org.jwcarman.clew.model.ResultType, hash: 922576237, hierarchicalHash: 36fd656d}
 - {name: org.jwcarman.clew.model.Role, hash: 3269472116, hierarchicalHash: c2e02f74}
+- {name: org.jwcarman.clew.model.apps.AppPermission, hash: 85810719, hierarchicalHash: 51d5e1f}
+- {name: org.jwcarman.clew.model.apps.AppViewMeta, hash: 18885670, hierarchicalHash: 1202c26}
+- {name: org.jwcarman.clew.model.apps.AppViewMeta$Csp, hash: 2584774613, hierarchicalHash: 9b30b3fb}
+- {name: org.jwcarman.clew.model.apps.package-info, hash: 985015323, hierarchicalHash: 3ab6241b}
 - {name: org.jwcarman.clew.model.completion.CompleteResult, hash: 2393473406, hierarchicalHash: 8ea9817e}
 - {name: org.jwcarman.clew.model.completion.CompleteResult$Completion, hash: 2478213370,
   hierarchicalHash: 122600a78}
@@ -192,7 +199,7 @@ classPath:
 - {name: org.jwcarman.clew.model.prompt.PromptArgument, hash: 814222162, hierarchicalHash: 30880b52}
 - {name: org.jwcarman.clew.model.prompt.PromptMessage, hash: 1647896384, hierarchicalHash: '6238e740'}
 - {name: org.jwcarman.clew.model.prompt.package-info, hash: 2965513483, hierarchicalHash: b0c2250b}
-- {name: org.jwcarman.clew.model.resource.BlobResourceContents, hash: 3744682381, hierarchicalHash: df33518d}
+- {name: org.jwcarman.clew.model.resource.BlobResourceContents, hash: 969802943, hierarchicalHash: 39ce04bf}
 - {name: org.jwcarman.clew.model.resource.ListResourceTemplatesResult, hash: 4144327003,
   hierarchicalHash: f705695b}
 - {name: org.jwcarman.clew.model.resource.ListResourcesResult, hash: 4274931035, hierarchicalHash: fece455b}
@@ -200,7 +207,7 @@ classPath:
 - {name: org.jwcarman.clew.model.resource.Resource, hash: 3608247724, hierarchicalHash: d7117dac}
 - {name: org.jwcarman.clew.model.resource.ResourceContents, hash: 1233861298, hierarchicalHash: 498b3ab2}
 - {name: org.jwcarman.clew.model.resource.ResourceTemplate, hash: 251752922, hierarchicalHash: f0171da}
-- {name: org.jwcarman.clew.model.resource.TextResourceContents, hash: 3011662668, hierarchicalHash: b382534c}
+- {name: org.jwcarman.clew.model.resource.TextResourceContents, hash: 4233627288, hierarchicalHash: fc580698}
 - {name: org.jwcarman.clew.model.resource.package-info, hash: 430384595, hierarchicalHash: 19a725d3}
 - {name: org.jwcarman.clew.model.server.DiscoverResult, hash: 750027590, hierarchicalHash: 2cb48346}
 - {name: org.jwcarman.clew.model.server.Implementation, hash: 1983748174, hierarchicalHash: 763d984e}

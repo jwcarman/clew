@@ -1,6 +1,10 @@
 classPath:
+- {name: org.jwcarman.clew.api.AppVisibility, hash: 3412272652, hierarchicalHash: cb63260c}
+- {name: org.jwcarman.clew.api.AppVisibilityTest, hash: 3464942847, hierarchicalHash: ce86d4ff}
+- {name: org.jwcarman.clew.api.AppVisibilityTest$Wire_names, hash: 843210410, hierarchicalHash: 100c933a9}
+- {name: org.jwcarman.clew.api.ClewApp, hash: 4099781246, hierarchicalHash: f45db27e}
 - {name: org.jwcarman.clew.api.ClewCompletion, hash: 2780798663, hierarchicalHash: a5bf9ec7}
-- {name: org.jwcarman.clew.api.ClewContext, hash: 3709887050, hierarchicalHash: dd20624a}
+- {name: org.jwcarman.clew.api.ClewContext, hash: 3563612102, hierarchicalHash: d46867c6}
 - {name: org.jwcarman.clew.api.ClewElicitationDeclinedException, hash: 2482380973, hierarchicalHash: dd0253be}
 - {name: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest, hash: 1040428525,
   hierarchicalHash: 3e03aded}
@@ -37,7 +41,7 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewTaskTest$Defaults, hash: 2992455494, hierarchicalHash: 1158b3208}
 - {name: org.jwcarman.clew.api.ClewTaskTest$Explicit, hash: 4283516738, hierarchicalHash: 1627f3a04}
 - {name: org.jwcarman.clew.api.ClewTaskTest$Fixture, hash: 1638774288, hierarchicalHash: c4dba8d2}
-- {name: org.jwcarman.clew.api.ClewTool, hash: 1842595284, hierarchicalHash: 6dd3c5d4}
+- {name: org.jwcarman.clew.api.ClewTool, hash: 750439325, hierarchicalHash: 2cbacb9d}
 - {name: org.jwcarman.clew.api.ClewToolException, hash: 1225536273, hierarchicalHash: 490c3311}
 - {name: org.jwcarman.clew.api.ClewToolExceptionTest, hash: 2337610292, hierarchicalHash: 8b551a34}
 - {name: org.jwcarman.clew.api.ClewToolExceptionTest$ErrorConstructors, hash: 3900565478,
@@ -76,9 +80,27 @@ classPath:
 - {name: org.jwcarman.clew.api.ToolErrorTest, hash: 1097072044, hierarchicalHash: 4163fdac}
 - {name: org.jwcarman.clew.api.ToolErrorTest$Creation, hash: 2075948985, hierarchicalHash: bd207565}
 - {name: org.jwcarman.clew.api.ToolErrorTest$Validation, hash: 2203633876, hierarchicalHash: c4bcc680}
+- {name: org.jwcarman.clew.api.ToolResult, hash: 2340548923, hierarchicalHash: 8b81f13b}
+- {name: org.jwcarman.clew.api.ToolResultTest, hash: 1085272130, hierarchicalHash: 40aff042}
+- {name: org.jwcarman.clew.api.ToolResultTest$Meta, hash: 3018436050, hierarchicalHash: f4999e14}
+- {name: org.jwcarman.clew.api.ToolResultTest$Text, hash: 1812977677, hierarchicalHash: acbfc84f}
+- {name: org.jwcarman.clew.api.ToolResultTest$Value, hash: 4026878878, hierarchicalHash: 130b53be0}
 - {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
 - {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
 files:
+- name: AppVisibility.java
+  classes:
+  - name: org.jwcarman.clew.api.AppVisibility
+    mutants:
+    - line: 35
+      method: wireName
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.AppVisibilityTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.AppVisibilityTest]/[nested-class:Wire_names]/[method:wire_names_are_lowercase_spec_names()]
+      killingTestClass: org.jwcarman.clew.api.AppVisibilityTest
+      coveringTestClasses: [org.jwcarman.clew.api.AppVisibilityTest]
 - name: ClewElicitationDeclinedException.java
   classes:
   - name: org.jwcarman.clew.api.ClewElicitationDeclinedException
@@ -863,3 +885,79 @@ files:
       killingTest: org.jwcarman.clew.api.ToolErrorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ToolErrorTest]/[nested-class:Creation]/[method:with_methods_return_copies_keeping_other_fields()]
       killingTestClass: org.jwcarman.clew.api.ToolErrorTest
       coveringTestClasses: [org.jwcarman.clew.api.ClewToolExceptionTest, org.jwcarman.clew.api.ToolErrorTest]
+- name: ToolResult.java
+  classes:
+  - name: org.jwcarman.clew.api.ToolResult
+    mutants:
+    - line: 67
+      method: <init>
+      methodDesc: (Ljava/lang/Object;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [14]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ToolResultTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ToolResultTest]/[nested-class:Meta]/[method:a_null_meta_key_is_refused()]
+      killingTestClass: org.jwcarman.clew.api.ToolResultTest
+      coveringTestClasses: [org.jwcarman.clew.api.ToolResultTest]
+    - line: 67
+      method: <init>
+      methodDesc: (Ljava/lang/Object;Ljava/lang/String;Ljava/util/Map;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [14]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ToolResultTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ToolResultTest]/[nested-class:Meta]/[method:a_null_meta_key_is_refused()]
+      killingTestClass: org.jwcarman.clew.api.ToolResultTest
+      coveringTestClasses: [org.jwcarman.clew.api.ToolResultTest]
+    - line: 73
+      method: orderedCopy
+      methodDesc: (Ljava/util/Map;)Ljava/util/Map;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ToolResultTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ToolResultTest]/[nested-class:Meta]/[method:a_null_meta_key_is_refused()]
+      killingTestClass: org.jwcarman.clew.api.ToolResultTest
+      coveringTestClasses: [org.jwcarman.clew.api.ToolResultTest]
+    - line: 76
+      method: lambda$orderedCopy$1
+      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ToolResultTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ToolResultTest]/[nested-class:Meta]/[method:a_null_meta_value_is_refused_naming_its_key()]
+      killingTestClass: org.jwcarman.clew.api.ToolResultTest
+      coveringTestClasses: [org.jwcarman.clew.api.ToolResultTest]
+    - line: 77
+      method: orderedCopy
+      methodDesc: (Ljava/util/Map;)Ljava/util/Map;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [17]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ToolResultTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ToolResultTest]/[nested-class:Meta]/[method:with_meta_keeps_a_copy_the_caller_cannot_change()]
+      killingTestClass: org.jwcarman.clew.api.ToolResultTest
+      coveringTestClasses: [org.jwcarman.clew.api.ToolResultTest]
+    - line: 89
+      method: of
+      methodDesc: (Ljava/lang/Object;)Lorg/jwcarman/clew/api/ToolResult;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [9]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ToolResultTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ToolResultTest]/[nested-class:Meta]/[method:a_null_meta_key_is_refused()]
+      killingTestClass: org.jwcarman.clew.api.ToolResultTest
+      coveringTestClasses: [org.jwcarman.clew.api.ToolResultTest]
+    - line: 99
+      method: withText
+      methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/api/ToolResult;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ToolResultTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ToolResultTest]/[nested-class:Text]/[method:with_text_null_reverts_to_the_json_text()]
+      killingTestClass: org.jwcarman.clew.api.ToolResultTest
+      coveringTestClasses: [org.jwcarman.clew.api.ToolResultTest]
+    - line: 112
+      method: withMeta
+      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/api/ToolResult;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.api.ToolResultTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.ToolResultTest]/[nested-class:Meta]/[method:with_meta_keeps_a_copy_the_caller_cannot_change()]
+      killingTestClass: org.jwcarman.clew.api.ToolResultTest
+      coveringTestClasses: [org.jwcarman.clew.api.ToolResultTest]

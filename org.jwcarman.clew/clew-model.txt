@@ -31,6 +31,15 @@ classPath:
 - {name: org.jwcarman.clew.model.SchemaConformanceTest$Validator_wiring, hash: 1393277375,
   hierarchicalHash: c0700541}
 - {name: org.jwcarman.clew.model.SpecSchema, hash: 4190950301, hierarchicalHash: f9ccd39d}
+- {name: org.jwcarman.clew.model.apps.AppPermission, hash: 85810719, hierarchicalHash: 51d5e1f}
+- {name: org.jwcarman.clew.model.apps.AppViewMeta, hash: 18885670, hierarchicalHash: 1202c26}
+- {name: org.jwcarman.clew.model.apps.AppViewMeta$Csp, hash: 2584774613, hierarchicalHash: 9b30b3fb}
+- {name: org.jwcarman.clew.model.apps.AppViewMetaTest, hash: 871723610, hierarchicalHash: 33f5725a}
+- {name: org.jwcarman.clew.model.apps.AppViewMetaTest$Emptiness, hash: 3892275165, hierarchicalHash: 11bf4da37}
+- {name: org.jwcarman.clew.model.apps.AppViewMetaTest$Serialization, hash: 537122778,
+  hierarchicalHash: 53f94a34}
+- {name: org.jwcarman.clew.model.apps.AppViewMetaTest$WithUi, hash: 813845320, hierarchicalHash: 6477bda2}
+- {name: org.jwcarman.clew.model.apps.package-info, hash: 985015323, hierarchicalHash: 3ab6241b}
 - {name: org.jwcarman.clew.model.completion.CompleteResult, hash: 2393473406, hierarchicalHash: 8ea9817e}
 - {name: org.jwcarman.clew.model.completion.CompleteResult$Completion, hash: 2478213370,
   hierarchicalHash: 122600a78}
@@ -53,7 +62,7 @@ classPath:
 - {name: org.jwcarman.clew.model.prompt.PromptArgument, hash: 814222162, hierarchicalHash: 30880b52}
 - {name: org.jwcarman.clew.model.prompt.PromptMessage, hash: 1647896384, hierarchicalHash: '6238e740'}
 - {name: org.jwcarman.clew.model.prompt.package-info, hash: 2965513483, hierarchicalHash: b0c2250b}
-- {name: org.jwcarman.clew.model.resource.BlobResourceContents, hash: 3744682381, hierarchicalHash: df33518d}
+- {name: org.jwcarman.clew.model.resource.BlobResourceContents, hash: 969802943, hierarchicalHash: 39ce04bf}
 - {name: org.jwcarman.clew.model.resource.ListResourceTemplatesResult, hash: 4144327003,
   hierarchicalHash: f705695b}
 - {name: org.jwcarman.clew.model.resource.ListResourcesResult, hash: 4274931035, hierarchicalHash: fece455b}
@@ -61,7 +70,7 @@ classPath:
 - {name: org.jwcarman.clew.model.resource.Resource, hash: 3608247724, hierarchicalHash: d7117dac}
 - {name: org.jwcarman.clew.model.resource.ResourceContents, hash: 1233861298, hierarchicalHash: 498b3ab2}
 - {name: org.jwcarman.clew.model.resource.ResourceTemplate, hash: 251752922, hierarchicalHash: f0171da}
-- {name: org.jwcarman.clew.model.resource.TextResourceContents, hash: 3011662668, hierarchicalHash: b382534c}
+- {name: org.jwcarman.clew.model.resource.TextResourceContents, hash: 4233627288, hierarchicalHash: fc580698}
 - {name: org.jwcarman.clew.model.resource.package-info, hash: 430384595, hierarchicalHash: 19a725d3}
 - {name: org.jwcarman.clew.model.server.DiscoverResult, hash: 750027590, hierarchicalHash: 2cb48346}
 - {name: org.jwcarman.clew.model.server.Implementation, hash: 1983748174, hierarchicalHash: 763d984e}
@@ -92,6 +101,176 @@ classPath:
 - {name: org.jwcarman.clew.model.tool.ToolAnnotations, hash: 1822110185, hierarchicalHash: 6c9b31e9}
 - {name: org.jwcarman.clew.model.tool.package-info, hash: 1050158117, hierarchicalHash: '3e982425'}
 files:
+- name: AppPermission.java
+  classes:
+  - name: org.jwcarman.clew.model.apps.AppPermission
+    mutants:
+    - line: 41
+      method: wireName
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Serialization]/[method:writes_every_field_in_spec_names()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+- name: AppViewMeta.java
+  classes:
+  - name: org.jwcarman.clew.model.apps.AppViewMeta
+    mutants:
+    - line: 46
+      method: empty
+      methodDesc: ()Lorg/jwcarman/clew/model/apps/AppViewMeta;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:empty_is_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 52
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:empty_is_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 52
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:any_field_makes_it_non_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 52
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:any_field_makes_it_non_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 52
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:empty_is_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 52
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [31]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:any_field_makes_it_non_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 53
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [14]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:an_empty_permission_set_alone_is_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 53
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [14]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:any_field_makes_it_non_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 53
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [19]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:empty_is_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 53
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [19]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:any_field_makes_it_non_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 53
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [22]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:empty_is_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 53
+      method: isEmpty
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [22]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Emptiness]/[method:any_field_makes_it_non_empty()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 65
+      method: permissionsWire
+      methodDesc: ()Ljava/util/Map;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Serialization]/[method:omits_unset_fields()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 65
+      method: permissionsWire
+      methodDesc: ()Ljava/util/Map;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Serialization]/[method:writes_every_field_in_spec_names()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 70
+      method: permissionsWire
+      methodDesc: ()Ljava/util/Map;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [41]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Serialization]/[method:writes_every_field_in_spec_names()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 70
+      method: permissionsWire
+      methodDesc: ()Ljava/util/Map;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [41]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Serialization]/[method:omits_an_empty_permission_set()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 74
+      method: permissionsWire
+      methodDesc: ()Ljava/util/Map;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [59]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:Serialization]/[method:writes_every_field_in_spec_names()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
 - name: AudioContent.java
   classes:
   - name: org.jwcarman.clew.model.content.AudioContent
@@ -127,7 +306,7 @@ files:
   classes:
   - name: org.jwcarman.clew.model.resource.BlobResourceContents
     mutants:
-    - line: 39
+    - line: 42
       method: of
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/BlobResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -135,8 +314,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_contents]/[method:blob_contents_of_uri_and_blob_has_no_mime_type()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
-      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 44
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 47
       method: withMimeType
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/BlobResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -145,7 +324,7 @@ files:
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_contents]/[method:blob_contents_with_mime_type_and_meta_return_copies()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 49
+    - line: 52
       method: withMeta
       methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/resource/BlobResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -153,7 +332,34 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_contents]/[method:blob_contents_with_mime_type_and_meta_return_copies()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
-      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 63
+      method: withUi
+      methodDesc: (Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/BlobResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:WithUi]/[method:blob_without_meta_gets_only_ui()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 63
+      method: withUi
+      methodDesc: (Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/BlobResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:WithUi]/[method:blob_keeps_existing_meta_keys()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 65
+      method: withUi
+      methodDesc: (Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/BlobResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [45]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:WithUi]/[method:blob_without_meta_gets_only_ui()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
 - name: CacheScope.java
   classes:
   - name: org.jwcarman.clew.model.CacheScope
@@ -732,7 +938,7 @@ files:
   classes:
   - name: org.jwcarman.clew.model.resource.TextResourceContents
     mutants:
-    - line: 36
+    - line: 39
       method: of
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/TextResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -740,8 +946,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_contents]/[method:text_contents_of_uri_and_text_has_no_mime_type()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
-      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 41
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 44
       method: withMimeType
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/TextResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -750,7 +956,7 @@ files:
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_contents]/[method:text_contents_with_mime_type_and_meta_return_copies()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
       coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
-    - line: 46
+    - line: 49
       method: withMeta
       methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/resource/TextResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -758,4 +964,31 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.model.FactoriesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.FactoriesTest]/[nested-class:Resource_contents]/[method:text_contents_with_mime_type_and_meta_return_copies()]
       killingTestClass: org.jwcarman.clew.model.FactoriesTest
-      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest]
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 60
+      method: withUi
+      methodDesc: (Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/TextResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:WithUi]/[method:text_without_meta_gets_only_ui()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 60
+      method: withUi
+      methodDesc: (Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/TextResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [11]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:WithUi]/[method:text_keeps_existing_meta_keys()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
+    - line: 62
+      method: withUi
+      methodDesc: (Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/TextResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [45]
+      status: KILLED
+      killingTest: org.jwcarman.clew.model.apps.AppViewMetaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.apps.AppViewMetaTest]/[nested-class:WithUi]/[method:text_replaces_an_existing_ui_key()]
+      killingTestClass: org.jwcarman.clew.model.apps.AppViewMetaTest
+      coveringTestClasses: [org.jwcarman.clew.model.apps.AppViewMetaTest]
