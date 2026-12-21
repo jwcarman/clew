@@ -207,9 +207,9 @@ public final class ResourceHandlers {
     }
     String uri = requested.asString();
     // The gate comes first: a resource the caller may not read is as absent as an unknown one, and
-    // a hidden static resource lets a template that matches its URI answer. Matching asks what the
-    // caller may see; only the match that answers is asked to admit the call, so a hidden resource
-    // a template stands in for is not reported as a refused call.
+    // a hidden non-template resource lets a template that matches its URI answer. Matching asks
+    // what the caller may see; only the match that answers is asked to admit the call, so a hidden
+    // resource a template stands in for is not reported as a refused call.
     Optional<ResourceMatch> visible =
         resources.resolve(uri, invoker -> invoker.permits(ctx.identity()));
     // The request is observed by the entry that answers this caller; if the caller may see none,

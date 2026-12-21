@@ -165,6 +165,11 @@ public final class ResourceRegistry {
     return Optional.ofNullable(byUri.get(uri));
   }
 
+  /** Returns the static resource at exactly that URI, or empty if there is none. */
+  public Optional<StaticResource> findStatic(String uri) {
+    return Optional.ofNullable(staticByUri.get(uri));
+  }
+
   /**
    * Returns the template written exactly as {@code uriTemplate}, or empty if there is none; this is
    * how a completion reference names a template, not how a URI is matched (see {@link #resolve}).

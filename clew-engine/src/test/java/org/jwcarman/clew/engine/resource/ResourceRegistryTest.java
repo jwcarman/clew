@@ -455,6 +455,16 @@ class ResourceRegistryTest {
     }
 
     @Test
+    void find_static_finds_only_a_static_at_exactly_that_uri() {
+      StaticResource view = staticAt("ui://weather");
+      registry.register(view);
+
+      assertThat(registry.findStatic("ui://weather")).containsSame(view);
+      assertThat(registry.findStatic("ui://weather/")).isEmpty();
+      assertThat(registry.find("ui://weather")).isEmpty();
+    }
+
+    @Test
     void statics_resolve_before_templates() throws Exception {
       registry.register(template("anyFile"));
       registry.register(staticAt("files://docs/readme"));
