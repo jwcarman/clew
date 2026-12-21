@@ -76,6 +76,24 @@ class ToolSchemaGeneratorTest {
 
   record Page<T>(List<T> items, int total) {}
 
+  /** An iterable bean with a property, described as the bean it is. */
+  public static final class Shelf implements Iterable<Item> {
+    private final String label;
+
+    Shelf(String label) {
+      this.label = label;
+    }
+
+    public String getLabel() {
+      return label;
+    }
+
+    @Override
+    public Iterator<Item> iterator() {
+      return List.<Item>of().iterator();
+    }
+  }
+
   record Weather(
       @Schema(description = "The temp c") @JsonProperty("temp_c") double tempC,
       @Schema(description = "The secret") @JsonIgnore String secret,
@@ -211,9 +229,9 @@ class ToolSchemaGeneratorTest {
       return Stream.empty();
     }
 
-    @ClewTool(description = "Item iterable")
-    public Iterable<Item> itemIterable() {
-      return List.of();
+    @ClewTool(description = "Shelf")
+    public Shelf shelf() {
+      return new Shelf("top");
     }
 
     @ClewTool(description = "Item iterator")
@@ -889,7 +907,6 @@ class ToolSchemaGeneratorTest {
     @ParameterizedTest
     @CsvSource({
       "itemStream,itemList",
-      "itemIterable,itemList",
       "itemIterator,itemList",
       "boundedStream,itemList",
       "streamTyped,itemList",
@@ -897,9 +914,13 @@ class ToolSchemaGeneratorTest {
       "longs,longList",
       "doubles,doubleList"
     })
-    void a_stream_iterable_or_iterator_is_described_as_the_list_it_drains_to(
-        String method, String list) {
+    void a_stream_or_iterator_is_described_as_the_list_it_drains_to(String method, String list) {
       assertThat(output(method)).isEqualTo(output(list));
+    }
+
+    @Test
+    void an_iterable_that_is_not_a_collection_is_described_as_itself() {
+      assertThat(output("shelf").get("properties").propertyNames()).containsExactly("label");
     }
 
     @ParameterizedTest

@@ -19,7 +19,9 @@ package org.jwcarman.clew.engine.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -337,12 +339,12 @@ class ToolResultMapperTest {
     }
 
     @Test
-    void an_iterable_that_is_not_a_collection_is_drained_into_an_array() {
-      Iterable<Integer> iterable = () -> List.of(7, 8).iterator();
+    void an_iterable_that_is_not_a_collection_is_not_drained() {
+      var shelf = new Shelf("top");
 
-      var result = mapper.map(iterable);
+      var result = mapper.map(shelf);
 
-      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("[7,8]"));
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("{\"label\":\"top\"}"));
     }
 
     @Test
@@ -363,6 +365,24 @@ class ToolResultMapperTest {
       assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("[1,2]"));
       assertThat(result.content()).containsExactly(TextContent.of("Two."));
       assertThat(closed).isTrue();
+    }
+  }
+
+  /** An iterable bean with a property, which Jackson writes as an object. */
+  public static final class Shelf implements Iterable<String> {
+    private final String label;
+
+    Shelf(String label) {
+      this.label = label;
+    }
+
+    public String getLabel() {
+      return label;
+    }
+
+    @Override
+    public Iterator<String> iterator() {
+      return List.of("a", "b").iterator();
     }
   }
 
@@ -392,6 +412,15 @@ class ToolResultMapperTest {
 
       assertThat(tree(result.structuredContent()).get("t").doubleValue())
           .isEqualTo(Double.MAX_VALUE);
+    }
+
+    @Test
+    void a_big_decimal_beyond_the_double_range_passes() {
+      var huge = new BigDecimal("1e400");
+
+      var result = mapper.map(Map.of("huge", huge));
+
+      assertThat(tree(result.structuredContent()).get("huge").decimalValue()).isEqualTo(huge);
     }
   }
 

@@ -107,9 +107,8 @@ A tool returns:
 | `void`, or `null` where there is no output schema | Empty content |
 | Anything else (a record, a bean, a collection, a number) | `structuredContent`, plus one text block holding the same JSON |
 
-A `Stream` (an `IntStream`, `LongStream` or `DoubleStream` too), an `Iterator` or an `Iterable`
-that is not a collection is drained into a list first, and sent as that list would be, with the
-same schema; a stream is always closed, even when reading an element fails (which is the tool's
+A `Stream` (an `IntStream`, `LongStream` or `DoubleStream` too) or an `Iterator` is drained into a
+list first, and sent as that list would be, with the same schema; a stream is always closed, even when reading an element fails (which is the tool's
 failure). A tool declared to return `Object` sends a non-empty collection whose elements are all
 content blocks as `content`, too; a tool with an output schema never does.
 

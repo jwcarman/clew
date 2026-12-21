@@ -45,14 +45,13 @@ import tools.jackson.databind.ObjectMapper;
  * <p>Rules, in order: a {@code CallToolResult} passes through unchanged, except that a missing
  * {@code resultType} becomes {@code "complete"} (the spec requires it); any {@code CharSequence}
  * becomes one text block of its {@code toString()}; a {@code ContentBlock} becomes a one-block
- * list; a collection or array of content blocks becomes the content, in order; a stream, an
- * iterator or an iterable that is not a collection is first drained into a list (and a stream
- * closed); {@code null} (a {@code void} tool included) becomes empty content; anything else becomes
- * {@code structuredContent} plus one text block holding the same JSON; a {@link ToolResult}
- * likewise, except that its text, when it has one, replaces the JSON text, and its {@code meta}
- * becomes the result's {@code _meta}. Every result clew builds has {@code resultType} {@code
- * "complete"}. A {@code null} from a tool that has an output schema never reaches this class: the
- * tools/call handler reports it as a tool failure.
+ * list; a collection or array of content blocks becomes the content, in order; a stream or an
+ * iterator is first drained into a list (and a stream closed); {@code null} (a {@code void} tool
+ * included) becomes empty content; anything else becomes {@code structuredContent} plus one text
+ * block holding the same JSON; a {@link ToolResult} likewise, except that its text, when it has
+ * one, replaces the JSON text, and its {@code meta} becomes the result's {@code _meta}. Every
+ * result clew builds has {@code resultType} {@code "complete"}. A {@code null} from a tool that has
+ * an output schema never reaches this class: the tools/call handler reports it as a tool failure.
  *
  * <p>The user's values (a structured result, a {@link ToolError}'s details, and every {@code _meta}
  * value and the structured content of a returned {@code CallToolResult} or content block) are
@@ -192,10 +191,9 @@ public final class ToolResultMapper {
   }
 
   /**
-   * {@code value} with a stream (closed afterwards, whether draining succeeds or throws), an
-   * iterator or an iterable that is not a collection drained into a list, in order, as is a {@code
-   * ToolResult}'s value; any other value as it is. See {@link ResultShape#isDrained} for what is
-   * drained.
+   * {@code value} with a stream (closed afterwards, whether draining succeeds or throws) or an
+   * iterator drained into a list, in order, as is a {@code ToolResult}'s value; any other value as
+   * it is. See {@link ResultShape#isDrained} for what is drained.
    */
   static Object drained(Object value) {
     return switch (value) {
@@ -209,7 +207,6 @@ public final class ToolResultMapper {
       case Object other when !ResultShape.isDrained(other.getClass()) -> other;
       case BaseStream<?, ?> stream -> drainedStream(stream);
       case Iterator<?> iterator -> listOf(iterator);
-      case Iterable<?> iterable -> listOf(iterable.iterator());
       default -> value;
     };
   }
@@ -303,7 +300,7 @@ public final class ToolResultMapper {
   }
 
   private static void requireFinite(JsonNode node, String at) {
-    if (node.isFloatingPointNumber() && !Double.isFinite(node.doubleValue())) {
+    if ((node.isDouble() || node.isFloat()) && !Double.isFinite(node.doubleValue())) {
       throw new NonFiniteNumber(at, node);
     }
     if (node.isArray()) {

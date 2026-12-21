@@ -16,7 +16,6 @@
 
 package org.jwcarman.clew.engine.tool;
 
-import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.Optional;
@@ -44,8 +43,7 @@ record ResultShape(Kind kind, TypeRef<?> described) {
     /** A {@code CharSequence}: one text block. */
     TEXT,
     /**
-     * A content block, or a collection, array, stream, iterator or other iterable of them: the
-     * result's content.
+     * A content block, or a collection, array, stream or iterator of them: the result's content.
      */
     CONTENT,
     /** A {@code CallToolResult}: sent as the tool built it. */
@@ -103,22 +101,17 @@ record ResultShape(Kind kind, TypeRef<?> described) {
   }
 
   /**
-   * Whether a value of {@code type} is drained into a list before it is mapped: a stream (a
-   * primitive one too), an iterator, or an iterable that is not a collection, except a {@code Path}
-   * (an iterable of its names, which the mapper writes as one string) and a {@code JsonNode}.
+   * Whether a value of {@code type} is drained into a list before it is mapped: a {@code
+   * java.util.stream} stream (a primitive one too) or an iterator. Any other iterable that is not a
+   * collection is mapped as the bean it is, as the binding mapper writes it.
    */
   static boolean isDrained(Class<?> type) {
-    return BaseStream.class.isAssignableFrom(type)
-        || Iterator.class.isAssignableFrom(type)
-        || (Iterable.class.isAssignableFrom(type)
-            && !Collection.class.isAssignableFrom(type)
-            && !Path.class.isAssignableFrom(type)
-            && !JsonNode.class.isAssignableFrom(type));
+    return BaseStream.class.isAssignableFrom(type) || Iterator.class.isAssignableFrom(type);
   }
 
   /**
-   * Whether {@code type} is a collection, array, stream, iterator or other iterable whose elements
-   * are content blocks.
+   * Whether {@code type} is a collection, array, stream or iterator whose elements are content
+   * blocks.
    */
   static boolean isContentBlocks(TypeRef<?> type) {
     return elementType(type)
@@ -127,8 +120,8 @@ record ResultShape(Kind kind, TypeRef<?> described) {
   }
 
   /**
-   * The element type of a collection, array, stream, iterator or other iterable type ({@code
-   * Integer} for an {@code IntStream}, and so on), or empty for any other type.
+   * The element type of a collection, array, stream or iterator type ({@code Integer} for an {@code
+   * IntStream}, and so on), or empty for any other type.
    */
   private static Optional<TypeRef<?>> elementType(TypeRef<?> type) {
     Class<?> erasure = type.erasure();
@@ -153,10 +146,7 @@ record ResultShape(Kind kind, TypeRef<?> described) {
     if (BaseStream.class.isAssignableFrom(erasure)) {
       return type.typeArgument(BaseStream.class, 0);
     }
-    if (Iterator.class.isAssignableFrom(erasure)) {
-      return type.typeArgument(Iterator.class, 0);
-    }
-    return type.typeArgument(Iterable.class, 0);
+    return type.typeArgument(Iterator.class, 0);
   }
 
   /** A wildcard's upper bound ({@code Object} for {@code ?}); any other type itself. */

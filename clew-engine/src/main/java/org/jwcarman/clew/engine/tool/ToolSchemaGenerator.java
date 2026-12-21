@@ -646,10 +646,10 @@ public final class ToolSchemaGenerator {
   /**
    * Returns the {@code outputSchema} for the tool's result, or empty when the result is not
    * structured: {@code void}, text, a content block or a collection, array or stream of them, a
-   * {@code CallToolResult}, {@code Object} or a raw {@code JsonNode}. A stream, an iterator or an
-   * iterable that is not a collection is described as the {@code List} it is drained into. A {@code
-   * ToolResult<T>} is described as its {@code T}, text included ({@code {"type": "string"}}); a raw
-   * or wildcard one, or one of {@code Object} or a {@code JsonNode}, has none.
+   * {@code CallToolResult}, {@code Object} or a raw {@code JsonNode}. A stream or an iterator is
+   * described as the {@code List} it is drained into. A {@code ToolResult<T>} is described as its
+   * {@code T}, text included ({@code {"type": "string"}}); a raw or wildcard one, or one of {@code
+   * Object} or a {@code JsonNode}, has none.
    *
    * @throws IllegalStateException if a {@code ToolResult}'s {@code T} is {@code Void}, a {@code
    *     CallToolResult}, a content block or a collection or array of them, another {@code
