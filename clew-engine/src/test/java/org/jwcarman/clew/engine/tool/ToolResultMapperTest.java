@@ -75,6 +75,32 @@ class ToolResultMapperTest {
     }
 
     @Test
+    void a_tool_result_of_a_string_is_a_json_string_with_its_json_as_text() {
+      CallToolResult result = mapper.map(ToolResult.of("hello"));
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("\"hello\""));
+      assertThat(result.content()).containsExactly(TextContent.of("\"hello\""));
+    }
+
+    @Test
+    void a_tool_result_of_a_string_builder_is_a_json_string() {
+      CallToolResult result = mapper.map(ToolResult.of(new StringBuilder("sb")).withText("Sb."));
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("\"sb\""));
+      assertThat(result.content()).containsExactly(TextContent.of("Sb."));
+    }
+
+    @Test
+    void a_tool_result_of_a_json_array_is_that_array() {
+      JsonNode array = json.readTree("[1,2]");
+
+      CallToolResult result = mapper.map(ToolResult.of(array));
+
+      assertThat(result.structuredContent()).isEqualTo(array);
+      assertThat(result.content()).containsExactly(TextContent.of("[1,2]"));
+    }
+
+    @Test
     void meta_is_written_through_the_binding_mapper() {
       var snake =
           new ToolResultMapper(

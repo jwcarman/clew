@@ -31,6 +31,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Flow;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -196,6 +198,66 @@ class ToolSchemaGeneratorTest {
 
     @ClewTool(description = "Void typed")
     public ToolResult<Void> voidTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Chars typed")
+    public ToolResult<CharSequence> charsTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Builder typed")
+    public ToolResult<StringBuilder> builderTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Count typed")
+    public ToolResult<Integer> countTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "List typed")
+    public ToolResult<List<Item>> listTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Map typed")
+    public ToolResult<Map<String, Item>> mapTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Content block typed")
+    public ToolResult<ContentBlock> contentBlockTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Block list typed")
+    public ToolResult<List<TextContent>> blockListTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Block array typed")
+    public ToolResult<ImageContent[]> blockArrayTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Optional typed")
+    public ToolResult<Optional<Weather>> optionalTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Future typed")
+    public ToolResult<CompletableFuture<Weather>> futureTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Publisher typed")
+    public ToolResult<Flow.Publisher<Weather>> publisherTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Nested typed")
+    public ToolResult<ToolResult<Weather>> nestedTyped() {
       return null;
     }
 
@@ -744,26 +806,52 @@ class ToolSchemaGeneratorTest {
     }
 
     @Test
-    void wildcard_tool_result_has_no_output_schema() {
+    void wildcard_and_object_tool_results_have_no_output_schema() {
       assertThat(generator.outputSchema(signature("wildcardTyped"))).isEmpty();
       assertThat(generator.outputSchema(signature("objectTyped"))).isEmpty();
     }
 
     @ParameterizedTest
-    @CsvSource({
-      "textTyped,String",
-      "blockTyped,TextContent",
-      "callTyped,CallToolResult",
-      "jsonTyped,JsonNode",
-      "voidTyped,Void"
-    })
-    void tool_result_of_a_non_structured_type_fails_startup(String method, String type) {
+    @ValueSource(strings = {"textTyped", "charsTyped", "builderTyped"})
+    void tool_result_of_text_is_a_json_string(String method) {
+      assertThat(output(method)).isEqualTo(mapper.readTree("{\"type\":\"string\"}"));
+    }
+
+    @Test
+    void tool_result_of_a_json_node_has_no_output_schema() {
+      assertThat(generator.outputSchema(signature("jsonTyped"))).isEmpty();
+    }
+
+    @Test
+    void tool_result_of_a_scalar_a_list_or_a_map_is_described_as_its_value() {
+      assertThat(output("countTyped").get("type").asString()).isEqualTo("integer");
+      assertThat(output("listTyped")).isEqualTo(output("itemList"));
+      assertThat(output("mapTyped")).isEqualTo(output("itemMap"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = {
+          "voidTyped|return the value directly, or build a CallToolResult",
+          "callTyped|return the value directly, or build a CallToolResult",
+          "blockTyped|return the value directly, or build a CallToolResult",
+          "contentBlockTyped|return the value directly, or build a CallToolResult",
+          "blockListTyped|return the value directly, or build a CallToolResult",
+          "blockArrayTyped|return the value directly, or build a CallToolResult",
+          "optionalTyped|return the value instead of an Optional",
+          "futureTyped|instead of a future",
+          "publisherTyped|reactive publishers are not supported",
+          "nestedTyped|a ToolResult cannot hold another ToolResult"
+        })
+    void tool_result_of_a_value_that_is_not_structured_data_fails_startup(
+        String method, String fix) {
       assertThatThrownBy(() -> generator.outputSchema(signature(method)))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining(Tools.class.getName() + "." + method)
-          .hasMessageContaining("returns ToolResult<" + type + ">")
-          .hasMessageContaining("structuredContent")
-          .hasMessageContaining("return the " + type + " directly, or wrap the value in a record");
+          .hasMessageContaining("ToolResult<")
+          .hasMessageContaining(fix)
+          .hasMessageNotContaining("JSON object");
     }
 
     @Test

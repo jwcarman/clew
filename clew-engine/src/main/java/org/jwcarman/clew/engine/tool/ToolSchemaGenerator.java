@@ -56,6 +56,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.handler.AnnotationText;
+import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
@@ -228,6 +229,8 @@ public final class ToolSchemaGenerator {
           Map.entry(YearMonth.class, List.of(TYPE, STRING)),
           Map.entry(MonthDay.class, List.of(TYPE, STRING)),
           Map.entry(ZoneOffset.class, List.of(TYPE, STRING)));
+
+  private static final TypeRef<Object> OBJECT = TypeRef.of(Object.class);
 
   /** The property name SEP-2243 uses to mirror an argument into an {@code Mcp-Param-*} header. */
   public static final String X_MCP_HEADER = "x-mcp-header";
@@ -643,11 +646,23 @@ public final class ToolSchemaGenerator {
   /**
    * Returns the {@code outputSchema} for the tool's result, or empty when the result is not
    * structured: {@code void}, text, a content block or a collection or array of them, a {@code
-   * CallToolResult}, {@code Object} or a raw {@code JsonNode}.
+   * CallToolResult}, {@code Object} or a raw {@code JsonNode}. A {@code ToolResult<T>} is described
+   * as its {@code T}, text included ({@code {"type": "string"}}); a raw or wildcard one, or one of
+   * {@code Object} or a {@code JsonNode}, has none.
+   *
+   * @throws IllegalStateException if a {@code ToolResult}'s {@code T} is {@code Void}, a {@code
+   *     CallToolResult}, a content block or a collection or array of them, another {@code
+   *     ToolResult}, or a type a tool method may not return ({@code Optional}, a future, a reactive
+   *     publisher); or if a primitive component or field of the result carries a {@code @Nullable}
    */
   public Optional<ObjectNode> outputSchema(ToolSignature sig) {
     TypeRef<?> type = outputType(sig);
-    if (!isStructured(type)) {
+    ResultShape.Kind kind = ResultShape.of(type).kind();
+    if (kind == ResultShape.Kind.TEXT && sig.handler().resultType().erasure() == ToolResult.class) {
+      // Text inside a ToolResult is structured data: a JSON string, whatever its CharSequence.
+      return Optional.of(mapper.createObjectNode().put(TYPE, STRING));
+    }
+    if (kind != ResultShape.Kind.STRUCTURED) {
       return Optional.empty();
     }
     try {
@@ -657,11 +672,13 @@ public final class ToolSchemaGenerator {
     }
   }
 
-  private static final TypeRef<Object> OBJECT = TypeRef.of(Object.class);
-
   /**
    * The type a result's schema describes: a {@code ToolResult<T>} is described as its {@code T}; a
-   * raw or wildcard {@code ToolResult} has none, which {@link #isStructured} turns into no schema.
+   * raw or wildcard {@code ToolResult} has none: it is described as {@code Object}, which gets no
+   * schema.
+   *
+   * @throws IllegalStateException if {@code T} is not structured data or not a type a tool method
+   *     may return
    */
   private static TypeRef<?> outputType(ToolSignature sig) {
     TypeRef<?> declared = sig.handler().resultType();
@@ -670,15 +687,31 @@ public final class ToolSchemaGenerator {
     }
     TypeRef<?> value =
         declared.typeArgument(ToolResult.class, 0).filter(t -> !t.isWildcard()).orElse(OBJECT);
-    if (value.erasure() == Void.class
-        || (!isStructured(value) && value.erasure() != Object.class)) {
-      String name = value.erasure().getSimpleName();
+    String problem = HandlerMethod.resultTypeProblem(value).orElseGet(() -> valueProblem(value));
+    if (problem != null) {
       throw new IllegalStateException(
-          ("%s: returns ToolResult<%s>, but a ToolResult's value becomes structuredContent, which"
-                  + " must be a JSON object; return the %s directly, or wrap the value in a record")
-              .formatted(sig.subject(), name, name));
+          "%s returns %s, which is not supported: %s"
+              .formatted(sig.subject(), declared.type().getTypeName(), problem));
     }
     return value;
+  }
+
+  /**
+   * Why {@code value} cannot be a {@code ToolResult}'s value, or null if it can: the value is the
+   * tool's structured content, so it must be structured data. Text is (a JSON string); nothing, a
+   * whole result and content blocks are not.
+   */
+  private static String valueProblem(TypeRef<?> value) {
+    if (value.erasure() == ToolResult.class) {
+      return "a ToolResult cannot hold another ToolResult; return the inner ToolResult directly";
+    }
+    return switch (ResultShape.of(value).kind()) {
+      case NOTHING, CONTENT, RESULT ->
+          "a ToolResult's value is the tool's structured content, and a %s is not structured data;"
+                  .formatted(value.type().getTypeName())
+              + " return the value directly, or build a CallToolResult";
+      case TEXT, UNTYPED, STRUCTURED -> null;
+    };
   }
 
   private ObjectNode buildOutputSchema(TypeRef<?> type) {
@@ -747,10 +780,6 @@ public final class ToolSchemaGenerator {
     }
     property.put(X_MCP_HEADER, parameter.header());
     return property;
-  }
-
-  private static boolean isStructured(TypeRef<?> type) {
-    return ResultShape.of(type).kind() == ResultShape.Kind.STRUCTURED;
   }
 
   /** An {@code Optional<T>} argument is described as its {@code T}, since absence is allowed. */

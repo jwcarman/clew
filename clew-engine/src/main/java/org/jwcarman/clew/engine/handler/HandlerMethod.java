@@ -116,8 +116,14 @@ public record HandlerMethod(
     return "%s %s.%s".formatted(label, beanClass.getName(), method.getName());
   }
 
-  /** Why {@code type} cannot be a handler's result type, or empty if it can. */
-  static Optional<String> resultTypeProblem(TypeRef<?> type) {
+  /**
+   * Why {@code type} cannot be a handler's result type, or empty if it can: a type variable that
+   * cannot be resolved, a bare wildcard, an {@code Optional}, a future or a reactive publisher.
+   *
+   * @param type the declared result type, or a type a result wraps
+   * @return the problem, phrased as the end of a sentence, or empty
+   */
+  public static Optional<String> resultTypeProblem(TypeRef<?> type) {
     if (!type.unresolvedVariables().isEmpty()) {
       return Optional.of(
           "its type variables " + type.unresolvedVariables() + " cannot be resolved");

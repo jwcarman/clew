@@ -33,21 +33,35 @@ import java.util.Objects;
  * replaces the JSON text that would otherwise fill {@code content}; without it the JSON is sent.
  * The {@code meta} becomes the result's {@code _meta}.
  *
- * <p>A raw {@code ToolResult}, {@code ToolResult<?>} or {@code ToolResult<Object>} return has no
- * output schema, as a method returning {@code Object} has none.
+ * <p>{@code T} may be anything a tool method may return as structured data: a record, a bean, a
+ * collection, a map, a number, a {@code String} (sent as a JSON string, so {@code
+ * ToolResult<String>} asks for structured data where a bare {@code String} is text) or a {@code
+ * JsonNode}. A raw {@code ToolResult}, {@code ToolResult<?>}, {@code ToolResult<Object>} or {@code
+ * ToolResult<JsonNode>} return has no output schema, as a method returning {@code Object} has none.
+ * Startup fails for a {@code T} that is not structured data ({@code Void}, a {@code
+ * CallToolResult}, a content block or a collection of them, another {@code ToolResult}), or that a
+ * tool method may not return ({@code Optional}, a future, a reactive publisher).
+ *
+ * <p>With a text, the result's {@code content} is that text alone: the serialized JSON the spec
+ * suggests sending beside structured content is left out on purpose, so the model reads the text
+ * and a view reads the data.
  *
  * @param <T> the type of the structured value
  * @param value the structured value; never null
  * @param text the text shown to the model, or null to send the value's JSON
- * @param meta the result's {@code _meta}, or null for none
+ * @param meta the result's {@code _meta}, an unmodifiable copy, or null for none
  */
 public record ToolResult<T>(T value, String text, Map<String, Object> meta) {
 
   /**
-   * Validates that the value is present. Prefer {@link #of(Object)} and the {@code with} methods.
+   * Validates that the value is present and copies {@code meta}. Prefer {@link #of(Object)} and the
+   * {@code with} methods.
+   *
+   * @throws NullPointerException if {@code value} is null, or {@code meta} has a null key or value
    */
   public ToolResult {
     Objects.requireNonNull(value, "value");
+    meta = meta == null ? null : Map.copyOf(meta);
   }
 
   /**
@@ -65,7 +79,7 @@ public record ToolResult<T>(T value, String text, Map<String, Object> meta) {
   /**
    * Returns a copy whose {@code content} is {@code text} instead of the value's JSON.
    *
-   * @param text the text shown to the model
+   * @param text the text shown to the model, or null to send the value's JSON again
    * @return the copy
    */
   public ToolResult<T> withText(String text) {
@@ -73,11 +87,13 @@ public record ToolResult<T>(T value, String text, Map<String, Object> meta) {
   }
 
   /**
-   * Returns a copy carrying {@code meta} as the result's {@code _meta}; its values are written with
-   * the application's JSON mapper.
+   * Returns a copy carrying an unmodifiable copy of {@code meta} as the result's {@code _meta}; its
+   * values are written with the application's JSON mapper. A key whose value would be null is
+   * better left out, so a null key or value is refused.
    *
-   * @param meta the {@code _meta} entries
+   * @param meta the {@code _meta} entries, or null for none
    * @return the copy
+   * @throws NullPointerException if {@code meta} has a null key or value
    */
   public ToolResult<T> withMeta(Map<String, Object> meta) {
     return new ToolResult<>(value, text, meta);
