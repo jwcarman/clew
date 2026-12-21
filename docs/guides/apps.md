@@ -130,8 +130,8 @@ The refresh button needs a tool the view calls and the model never sees:
 
 `visibility` lists who may call the tool: `AppVisibility.MODEL`, `AppVisibility.APP`, or both, the
 default. It is written to `_meta.ui.visibility` only when it is not the default, here
-`"visibility": ["app"]`, and an empty array fails startup. Hosts enforce it: they keep a tool
-without `model` from the model, and refuse a view's call to a tool without `app`.
+`"visibility": ["app"]`, and an empty array fails startup. The spec obliges hosts to keep a tool
+without `model` from the model, and to refuse a view's call to a tool without `app`.
 
 clew never refuses a call because of visibility or the client's capabilities: a host may forward a
 view's call without declaring anything. An app-only tool is an ordinary tool to clew, so validate
@@ -224,8 +224,9 @@ the linked tools' `resourceUri` and the `resources/list` entry name that URI, an
 longer reads. `@ClewApp` and the configuration keys keep the plain URI.
 
 It is off by default: when its page was reloaded after the view changed and the server restarted,
-basic-host read the view again and showed no stale copy. Method views are never versioned, since their content is made per request, and
-versioning is off while [reloading](#the-development-loop).
+basic-host read the view again and showed no stale copy. Method views are never versioned, since
+their content is made per request, and versioning is off while
+[reloading](#the-development-loop).
 
 ## The development loop
 
@@ -447,7 +448,8 @@ pinned Node, off by default so no other build needs Node:
 </profile>
 ```
 
-with `"build": "vite build"` under `scripts` in `package.json`.
+with `"build": "vite build"` under `scripts` in `package.json`. Commit `package-lock.json`:
+`npm ci` needs it.
 `./mvnw -Pfrontend generate-resources` rebuilds the view (the plugin's goals run in that phase); a
 CI job that runs it and then `git diff --exit-code` fails when the committed file is out of date,
 as the everything example's workflow does. In a native image nothing more is needed: clew

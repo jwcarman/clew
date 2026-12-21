@@ -146,5 +146,6 @@ over HTTP, which is polled about every 20 ms. Memory is the peak resident set si
 The six handler classes are 219 lines of Java, Javadoc included, not counting the license header,
 the package line, imports and blank lines. The room data and the native-image hints add 118 more.
 The map view's source, TypeScript and CSS, is in
-[src/main/frontend](https://github.com/jwcarman/clew/tree/main/examples/everything/everything-core/src/main/frontend). Read them in
+[src/main/frontend](https://github.com/jwcarman/clew/tree/main/examples/everything/everything-core/src/main/frontend).
+Read them in
 [everything-core](https://github.com/jwcarman/clew/tree/main/examples/everything/everything-core/src/main/java/org/jwcarman/clew/examples/everything).

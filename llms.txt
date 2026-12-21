@@ -4,8 +4,8 @@
 
 Maven coordinates: `org.jwcarman.clew` (import `clew-bom`, then add
 `clew-streamable-http-spring-boot-starter` for HTTP, or `clew-stdio-spring-boot-starter` for a
-server a client launches over stdio). Pre-1.0 and nothing is released yet: the API may still change,
-so do not assume a type or annotation exists until the docs describe it. The rules an agent needs:
+server a client launches over stdio). 0.1 is released; pre-1.0, the API may still change, so do
+not assume a type or annotation exists until the docs describe it. The rules an agent needs:
 
 - Target Java 25 and Spring Boot 4. `clew-api` and `clew-model` are the contract (semver).
   Elsewhere only the types the guides name as public are stable (the store classes,

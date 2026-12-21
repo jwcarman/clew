@@ -1,9 +1,9 @@
 # Example: everything
 
 Every clew feature in one server, a labyrinth to explore: typed arguments, structured output, an
-MCP Apps view, a tool error, a task, elicitation, a resource, a template, a prompt and completions. It is
-the server behind [Try clew in a minute](https://jwcarman.org/clew/try-clew/), which says how to
-run the published images from an MCP client and what to try.
+MCP Apps view, a tool error, a task, elicitation, a resource, a template, a prompt and completions.
+It is the server behind [Try clew in a minute](https://jwcarman.org/clew/try-clew/), which says how
+to run the published images from an MCP client and what to try.
 
 | Module | What it is |
 |--------|------------|

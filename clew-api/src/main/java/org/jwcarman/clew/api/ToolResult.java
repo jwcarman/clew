@@ -57,7 +57,8 @@ public record ToolResult<T>(T value, String text, Map<String, Object> meta) {
 
   /**
    * Validates that the value is present and copies {@code meta}. Prefer {@link #of(Object)} and the
-   * {@code with} methods.
+   * {@code with} methods: the canonical constructor grows with new fields, so code that calls it or
+   * deconstructs the record with a pattern breaks when one is added.
    *
    * @throws NullPointerException if {@code value} is null, or {@code meta} has a null key or value
    */

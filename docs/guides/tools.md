@@ -123,10 +123,10 @@ value itself, since a handler runs on its own virtual thread and may block.
   content blocks as `content`. A collection that mixes blocks with other values is structured
   content, where the blocks are written as plain values and lose their `type`.
 - **A tool that advertises an output schema** (a generated one, or
-  [your own](#your-own-output-schema) on any return type) owes the client structured content
-  matching it, so every value it returns, text and content blocks included, is sent as
-  `structuredContent`; only a `CallToolResult` is sent as it is. Output validation is off by
-  default, so a schema you supply is your promise: clew checks it only with
+  [your own](#your-own-output-schema), on any return type with structured content) owes the client
+  structured content matching it, so every value it returns, text and content blocks included, is
+  sent as `structuredContent`; only a `CallToolResult` is sent as it is. Output validation is off
+  by default, so a schema you supply is your promise: clew checks it only with
   `clew.tools.validate-output` on.
 
 A structured result advertises an `outputSchema`, so it must not return `null`: a `null` is logged
