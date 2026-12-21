@@ -2,6 +2,7 @@ org.jwcarman.clew.api
 org.jwcarman.clew.autoconfigure
 org.jwcarman.clew.autoconfigure.actuate
 org.jwcarman.clew.autoconfigure.aot
+org.jwcarman.clew.autoconfigure.apps
 org.jwcarman.clew.autoconfigure.http
 org.jwcarman.clew.autoconfigure.observation
 org.jwcarman.clew.autoconfigure.security
@@ -12,6 +13,7 @@ org.jwcarman.clew.benchmarks.jmh_generated
 org.jwcarman.clew.conformance
 org.jwcarman.clew.engine
 org.jwcarman.clew.engine.access
+org.jwcarman.clew.engine.apps
 org.jwcarman.clew.engine.completion
 org.jwcarman.clew.engine.discover
 org.jwcarman.clew.engine.dispatch
@@ -28,6 +30,7 @@ org.jwcarman.clew.engine.task.wire
 org.jwcarman.clew.engine.tool
 org.jwcarman.clew.http
 org.jwcarman.clew.model
+org.jwcarman.clew.model.apps
 org.jwcarman.clew.model.completion
 org.jwcarman.clew.model.content
 org.jwcarman.clew.model.elicitation
