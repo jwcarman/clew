@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `@ClewResource`; links, paths and files are checked at startup.
 - `AppVisibility.APP` makes a tool only a view calls; `server/discover` advertises the
   `io.modelcontextprotocol/ui` extension once a view is registered.
+- A `@ClewApp` tool the model can call fails startup if it returns `void`: it must send content.
 - `ToolResult<T>` sends its value as `structuredContent`, with `T`'s output schema, and its own
   text, if set, in place of the JSON; `withMeta` sets the result's `_meta`.
 - `ClewContext.supportsApps()` tells whether the client declared the MCP Apps extension.
