@@ -79,10 +79,42 @@ jobs:
 
       # -am installs every clew module the listed examples use; name each example module here.
       - name: Install the clew modules the examples use
-        run: ./mvnw -B -ntp install -DskipTests -pl examples/http,examples/tasks,examples/stdio,examples/secured,examples/observability,examples/everything/everything-http,examples/everything/everything-stdio -am
+        run: ./mvnw -B -ntp install -DskipTests -pl examples/http,examples/tasks,examples/stdio,examples/secured,examples/observability,examples/skills,examples/everything/everything-http,examples/everything/everything-stdio -am
 
       - name: Build the examples and run their container ITs
         run: ./mvnw -B -ntp -Pci verify -f examples/pom.xml -Dexamples.skipITs=false
+
+      # The Skills example's jar (built by the step above), against the conformance suite's three
+      # Skills scenarios, one at a time. The two skillmd-metadata checks are in the expected
+      # failures (modelcontextprotocol/conformance#645). The port is the app's own, 8100: no
+      # other step here listens on it.
+      - name: Set up Node.js for the conformance suite
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+
+      - name: Run the Skills conformance scenarios against examples/skills
+        run: |
+          java -jar examples/skills/target/example-skills-*-SNAPSHOT.jar --server.port=8100 \
+            > "$RUNNER_TEMP/example-skills.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          # Poll until the endpoint answers, for at most 60 seconds; a server that exits fails here.
+          deadline=$((SECONDS + 60))
+          until curl -s -o /dev/null http://127.0.0.1:8100/mcp; do
+            if ! kill -0 "$server" 2>/dev/null || (( SECONDS >= deadline )); then
+              cat "$RUNNER_TEMP/example-skills.log"
+              echo "examples/skills did not start" >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          for scenario in sep-2640-skills-enumeration sep-2640-skills-manifest sep-2640-skills-directory; do
+            npx --yes @modelcontextprotocol/conformance@0.2.0 server \
+              --url http://127.0.0.1:8100/mcp \
+              --scenario "$scenario" \
+              --expected-failures clew-conformance/expected-failures-skills.yaml
+          done
 
       # The map view of clew everything is committed, built, so no other build needs Node. This
       # rebuilds it with the frontend profile's pinned Node and locked dependencies, and fails when

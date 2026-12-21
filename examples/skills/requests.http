@@ -1,0 +1,125 @@
+# The trip-planning skill over MCP. Run these in IntelliJ IDEA (or any JetBrains IDE) with the app
+# running: pick the "dev" environment, then run each request. Every request carries the protocol
+# version and the client's capabilities in _meta, and the Mcp-Method header (and Mcp-Name, when the
+# method has a name or uri).
+
+### server/discover: the skills extension and the instructions
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: server/discover
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "server/discover",
+  "params": {
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+  }
+}
+
+### skills/list: the one skill, with its manifest
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: skills/list
+
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "skills/list",
+  "params": {
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+  }
+}
+
+### skills/get: the skill's frontmatter and manifest
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: skills/get
+
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "skills/get",
+  "params": {
+    "uri": "skill://trip-planning/SKILL.md",
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+  }
+}
+
+### resources/read: SKILL.md
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: resources/read
+Mcp-Name: skill://trip-planning/SKILL.md
+
+{
+  "jsonrpc": "2.0",
+  "id": 4,
+  "method": "resources/read",
+  "params": {
+    "uri": "skill://trip-planning/SKILL.md",
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+  }
+}
+
+### resources/read: the permits reference
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: resources/read
+Mcp-Name: skill://trip-planning/reference/permits.md
+
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "resources/read",
+  "params": {
+    "uri": "skill://trip-planning/reference/permits.md",
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+  }
+}
+
+### resources/directory/read: the skill's folder
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: resources/directory/read
+
+{
+  "jsonrpc": "2.0",
+  "id": 6,
+  "method": "resources/directory/read",
+  "params": {
+    "uri": "skill://trip-planning",
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+  }
+}
+
+### find_trails: the hard trails
+POST http://localhost:{{port}}/mcp
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: find_trails
+
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "tools/call",
+  "params": {
+    "name": "find_trails",
+    "arguments": {"query": {"difficulty": "HARD"}},
+    "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+  }
+}
