@@ -35,7 +35,6 @@ import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -188,8 +187,9 @@ class ClewEngineAutoConfigurationTest {
     }
   }
 
-  /** A total whose primitive component is marked nullable, which the schema generator refuses. */
-  public record OddTotal(@Nullable int total) {}
+  /** A total that marks its component required by hand, which the schema generator refuses. */
+  public record OddTotal(
+      @Schema(description = "The total", requiredMode = Schema.RequiredMode.REQUIRED) int total) {}
 
   /** A tool whose result type the generator refuses, rescued by its own output schema. */
   public static class OddTotalTool {
