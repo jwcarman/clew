@@ -38,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -655,8 +656,9 @@ class ConventionViewsTest {
           .register(tools(new WeatherTool()), resources);
       StaticResource view = only(resources);
       write(WEATHER_FILE, "");
+      Supplier<ReadResourceResult> read = view.read();
 
-      assertThatThrownBy(() -> view.read().get())
+      assertThatThrownBy(read::get)
           .isInstanceOf(IllegalStateException.class)
           .hasMessage("View 'ui://weather': classpath:ui/weather.html is empty");
     }

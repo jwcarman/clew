@@ -176,20 +176,20 @@ class ToolHandlersAppsTest {
 
     @Test
     void a_linked_tool_carries_its_resource_uri() {
-      assertThat(toolNamed(methods, "weather", UI_CLIENT).get("_meta").toString())
-          .isEqualTo("{\"ui\":{\"resourceUri\":\"ui://weather\"}}");
+      assertThat(toolNamed(methods, "weather", UI_CLIENT).get("_meta"))
+          .hasToString("{\"ui\":{\"resourceUri\":\"ui://weather\"}}");
     }
 
     @Test
     void an_app_only_tool_states_its_visibility() {
-      assertThat(toolNamed(methods, "enter_room", UI_CLIENT).at("/_meta/ui/visibility").toString())
-          .isEqualTo("[\"app\"]");
+      assertThat(toolNamed(methods, "enter_room", UI_CLIENT).at("/_meta/ui/visibility"))
+          .hasToString("[\"app\"]");
     }
 
     @Test
     void a_model_only_tool_states_its_visibility() {
-      assertThat(toolNamed(methods, "model_only", UI_CLIENT).at("/_meta/ui/visibility").toString())
-          .isEqualTo("[\"model\"]");
+      assertThat(toolNamed(methods, "model_only", UI_CLIENT).at("/_meta/ui/visibility"))
+          .hasToString("[\"model\"]");
     }
 
     @Test
@@ -211,7 +211,7 @@ class ToolHandlersAppsTest {
       assertThat(weather.at("/_meta/ui/resourceUri").asString())
           .isEqualTo(room.at("/_meta/ui/resourceUri").asString());
       assertThat(weather.at("/_meta/ui").has("visibility")).isFalse();
-      assertThat(room.at("/_meta/ui/visibility").toString()).isEqualTo("[\"app\"]");
+      assertThat(room.at("/_meta/ui/visibility")).hasToString("[\"app\"]");
     }
 
     @Test

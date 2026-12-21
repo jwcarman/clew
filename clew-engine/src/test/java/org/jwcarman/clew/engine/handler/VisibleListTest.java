@@ -119,7 +119,7 @@ class VisibleListTest {
 
       JsonNode result = filtered.handle(null, ctx, sink);
 
-      assertThat(result.get("tools").toString()).isEqualTo("[\"a\",\"c\"]");
+      assertThat(result.get("tools")).hasToString("[\"a\",\"c\"]");
       assertThat(result.get("ttlMs").asInt()).isZero();
     }
 
@@ -128,8 +128,8 @@ class VisibleListTest {
       MethodHandler filtered =
           VisibleList.handler(three, "tools", List.of(VisibleList.Entry.open(true)));
 
-      assertThat(filtered.handle(null, withCapabilities("{}"), sink).get("tools").toString())
-          .isEqualTo("[]");
+      assertThat(filtered.handle(null, withCapabilities("{}"), sink).get("tools"))
+          .hasToString("[]");
     }
 
     @Test
@@ -143,12 +143,8 @@ class VisibleListTest {
                   VisibleList.Entry.open(true),
                   VisibleList.Entry.open(false)));
 
-      assertThat(
-              filtered
-                  .handle(null, withCapabilities(UI_CAPABILITIES), sink)
-                  .get("tools")
-                  .toString())
-          .isEqualTo("[\"a\",\"b\",\"c\"]");
+      assertThat(filtered.handle(null, withCapabilities(UI_CAPABILITIES), sink).get("tools"))
+          .hasToString("[\"a\",\"b\",\"c\"]");
     }
 
     @Test
@@ -169,12 +165,8 @@ class VisibleListTest {
                   VisibleList.Entry.of(nobody),
                   VisibleList.Entry.open(true)));
 
-      assertThat(
-              filtered
-                  .handle(null, withCapabilities(UI_CAPABILITIES), sink)
-                  .get("tools")
-                  .toString())
-          .isEqualTo("[\"a\",\"c\"]");
+      assertThat(filtered.handle(null, withCapabilities(UI_CAPABILITIES), sink).get("tools"))
+          .hasToString("[\"a\",\"c\"]");
     }
 
     @Test

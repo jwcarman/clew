@@ -117,16 +117,15 @@ class AppViewMetaTest {
           TextResourceContents.of("ui://a", "<!doctype html>")
               .withMeta(Map.of("k", "v"))
               .withUi(new AppViewMeta(null, null, null, true));
-      assertThat(WIRE.valueToTree(item).get("_meta").toString())
-          .isEqualTo("{\"k\":\"v\",\"ui\":{\"prefersBorder\":true}}");
+      assertThat(WIRE.valueToTree(item).get("_meta"))
+          .hasToString("{\"k\":\"v\",\"ui\":{\"prefersBorder\":true}}");
     }
 
     @Test
     void text_without_meta_gets_only_ui() {
       var item =
           TextResourceContents.of("ui://a", "x").withUi(new AppViewMeta(null, null, "d", null));
-      assertThat(WIRE.valueToTree(item).get("_meta").toString())
-          .isEqualTo("{\"ui\":{\"domain\":\"d\"}}");
+      assertThat(WIRE.valueToTree(item).get("_meta")).hasToString("{\"ui\":{\"domain\":\"d\"}}");
     }
 
     @Test
@@ -135,8 +134,7 @@ class AppViewMetaTest {
           TextResourceContents.of("ui://a", "x")
               .withMeta(Map.of("ui", "old"))
               .withUi(new AppViewMeta(null, null, "d", null));
-      assertThat(WIRE.valueToTree(item).get("_meta").toString())
-          .isEqualTo("{\"ui\":{\"domain\":\"d\"}}");
+      assertThat(WIRE.valueToTree(item).get("_meta")).hasToString("{\"ui\":{\"domain\":\"d\"}}");
     }
 
     @Test
@@ -145,16 +143,15 @@ class AppViewMetaTest {
           BlobResourceContents.of("ui://a", "AAAA")
               .withMeta(Map.of("k", "v"))
               .withUi(new AppViewMeta(null, null, null, true));
-      assertThat(WIRE.valueToTree(item).get("_meta").toString())
-          .isEqualTo("{\"k\":\"v\",\"ui\":{\"prefersBorder\":true}}");
+      assertThat(WIRE.valueToTree(item).get("_meta"))
+          .hasToString("{\"k\":\"v\",\"ui\":{\"prefersBorder\":true}}");
     }
 
     @Test
     void blob_without_meta_gets_only_ui() {
       var item =
           BlobResourceContents.of("ui://a", "AAAA").withUi(new AppViewMeta(null, null, "d", null));
-      assertThat(WIRE.valueToTree(item).get("_meta").toString())
-          .isEqualTo("{\"ui\":{\"domain\":\"d\"}}");
+      assertThat(WIRE.valueToTree(item).get("_meta")).hasToString("{\"ui\":{\"domain\":\"d\"}}");
     }
 
     @Test

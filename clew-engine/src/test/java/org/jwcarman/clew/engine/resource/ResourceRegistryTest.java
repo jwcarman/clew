@@ -388,7 +388,9 @@ class ResourceRegistryTest {
     void a_static_and_a_method_resource_cannot_share_a_uri() throws Exception {
       registry.register(resource("first"));
 
-      assertThatThrownBy(() -> registry.register(staticAt("test://first")))
+      var duplicate = staticAt("test://first");
+
+      assertThatThrownBy(() -> registry.register(duplicate))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("Duplicate resource URI 'test://first'")
           .hasMessageContaining("Resource method " + Resources.class.getName() + ".first");
@@ -465,7 +467,7 @@ class ResourceRegistryTest {
     }
 
     @Test
-    void statics_resolve_before_templates() throws Exception {
+    void statics_resolve_before_templates() {
       registry.register(template("anyFile"));
       registry.register(staticAt("files://docs/readme"));
 

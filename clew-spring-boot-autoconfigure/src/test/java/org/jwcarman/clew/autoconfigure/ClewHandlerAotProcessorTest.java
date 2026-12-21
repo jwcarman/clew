@@ -46,6 +46,7 @@ import org.springframework.aot.generate.DefaultGenerationContext;
 import org.springframework.aot.generate.GeneratedFiles.Kind;
 import org.springframework.aot.generate.InMemoryGeneratedFiles;
 import org.springframework.aot.generate.NameGenerator;
+import org.springframework.aot.hint.ResourcePatternHint;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.predicate.ReflectionHintsPredicates;
 import org.springframework.aot.hint.predicate.ResourceHintsPredicates;
@@ -493,7 +494,7 @@ class ClewHandlerAotProcessorTest {
     void no_pattern_over_the_ui_directory_is_registered() {
       assertThat(hintsFor(MethodLinked.class).resources().resourcePatternHints())
           .flatExtracting(hint -> hint.getIncludes())
-          .extracting(pattern -> pattern.getPattern())
+          .extracting(ResourcePatternHint::getPattern)
           .allMatch(pattern -> !pattern.contains("*"));
     }
 

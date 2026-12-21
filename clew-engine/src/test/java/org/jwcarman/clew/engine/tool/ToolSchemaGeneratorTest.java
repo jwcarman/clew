@@ -931,7 +931,9 @@ class ToolSchemaGeneratorTest {
 
     @Test
     void tool_result_of_a_stream_of_content_blocks_fails_startup() {
-      assertThatThrownBy(() -> generator.outputSchema(signature("blockStreamTyped")))
+      ToolSignature signature = signature("blockStreamTyped");
+
+      assertThatThrownBy(() -> generator.outputSchema(signature))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("return the value directly, or build a CallToolResult");
     }
@@ -971,7 +973,9 @@ class ToolSchemaGeneratorTest {
         })
     void tool_result_of_a_value_that_is_not_structured_data_fails_startup(
         String method, String fix) {
-      assertThatThrownBy(() -> generator.outputSchema(signature(method)))
+      ToolSignature signature = signature(method);
+
+      assertThatThrownBy(() -> generator.outputSchema(signature))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining(Tools.class.getName() + "." + method)
           .hasMessageContaining("ToolResult<")

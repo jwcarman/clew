@@ -402,7 +402,9 @@ class ToolResultMapperTest {
 
     @Test
     void an_infinity_inside_a_record_or_a_list_is_refused_naming_where_it_is() {
-      assertThatThrownBy(() -> mapper.map(new Reading(1.0, List.of(2f, Float.POSITIVE_INFINITY))))
+      var reading = new Reading(1.0, List.of(2f, Float.POSITIVE_INFINITY));
+
+      assertThatThrownBy(() -> mapper.map(reading))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("'/more/1'");
     }

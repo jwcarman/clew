@@ -293,10 +293,10 @@ class ClewAppsScannerTest {
             assertThat(context).hasNotFailed();
             assertThat(tool(context, "weather").at("/_meta/ui/resourceUri").asString())
                 .isEqualTo(WEATHER);
-            assertThat(tool(context, "show_map").at("/_meta/ui").toString())
-                .isEqualTo("{\"resourceUri\":\"ui://labyrinth/map\"}");
-            assertThat(tool(context, "enter_room").at("/_meta/ui").toString())
-                .isEqualTo("{\"resourceUri\":\"ui://labyrinth/map\",\"visibility\":[\"app\"]}");
+            assertThat(tool(context, "show_map").at("/_meta/ui"))
+                .hasToString("{\"resourceUri\":\"ui://labyrinth/map\"}");
+            assertThat(tool(context, "enter_room").at("/_meta/ui"))
+                .hasToString("{\"resourceUri\":\"ui://labyrinth/map\",\"visibility\":[\"app\"]}");
           });
     }
 
@@ -308,7 +308,7 @@ class ClewAppsScannerTest {
             assertThat(map.get("name").asString()).isEqualTo("labyrinth/map");
             assertThat(map.get("title").asString()).isEqualTo("The labyrinth");
             assertThat(map.get("mimeType").asString()).isEqualTo(AppsExtension.MIME_TYPE);
-            assertThat(map.at("/_meta/ui").toString()).isEqualTo("{\"prefersBorder\":true}");
+            assertThat(map.at("/_meta/ui")).hasToString("{\"prefersBorder\":true}");
             JsonNode weather = listed(context, WEATHER);
             assertThat(weather.get("name").asString()).isEqualTo("weather");
             assertThat(weather.has("_meta")).isFalse();
@@ -327,7 +327,7 @@ class ClewAppsScannerTest {
             assertThat(contents.get("mimeType").asString()).isEqualTo(AppsExtension.MIME_TYPE);
             assertThat(contents.get("text").asString())
                 .isEqualTo("<!DOCTYPE html>\n<html><body>The labyrinth</body></html>\n");
-            assertThat(contents.at("/_meta/ui").toString()).isEqualTo("{\"prefersBorder\":true}");
+            assertThat(contents.at("/_meta/ui")).hasToString("{\"prefersBorder\":true}");
           });
     }
 
@@ -335,8 +335,8 @@ class ClewAppsScannerTest {
     void server_discover_advertises_the_apps_extension() {
       linked()
           .run(context ->
-              assertThat(extensions(context).path(AppsExtension.ID).toString())
-                  .isEqualTo("{\"mimeTypes\":[\"text/html;profile=mcp-app\"]}"));
+              assertThat(extensions(context).path(AppsExtension.ID))
+                  .hasToString("{\"mimeTypes\":[\"text/html;profile=mcp-app\"]}"));
     }
 
     @Test
@@ -372,10 +372,10 @@ class ClewAppsScannerTest {
           .withPropertyValues("clew.apps.views.[report].domain=report.example")
           .run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(listed(context, "ui://report").at("/_meta/ui").toString())
-                .isEqualTo("{\"domain\":\"report.example\"}");
-            assertThat(read(context, "ui://report").at("/contents/0/_meta/ui").toString())
-                .isEqualTo("{\"domain\":\"report.example\"}");
+            assertThat(listed(context, "ui://report").at("/_meta/ui"))
+                .hasToString("{\"domain\":\"report.example\"}");
+            assertThat(read(context, "ui://report").at("/contents/0/_meta/ui"))
+                .hasToString("{\"domain\":\"report.example\"}");
             assertThat(extensions(context).has(AppsExtension.ID)).isTrue();
           });
     }
