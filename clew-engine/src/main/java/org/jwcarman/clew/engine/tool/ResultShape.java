@@ -16,8 +16,14 @@
 
 package org.jwcarman.clew.engine.tool;
 
+import java.nio.file.Path;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.Optional;
+import java.util.stream.BaseStream;
+import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 import org.jwcarman.clew.model.content.ContentBlock;
 import org.jwcarman.clew.model.tool.CallToolResult;
 import org.jwcarman.specular.TypeRef;
@@ -37,15 +43,23 @@ record ResultShape(Kind kind, TypeRef<?> described) {
     NOTHING,
     /** A {@code CharSequence}: one text block. */
     TEXT,
-    /** A content block, or a collection or array of them: the result's content. */
+    /**
+     * A content block, or a collection, array, stream, iterator or other iterable of them: the
+     * result's content.
+     */
     CONTENT,
     /** A {@code CallToolResult}: sent as the tool built it. */
     RESULT,
     /** Structured content with no generated schema ({@code Object}, {@code JsonNode}). */
     UNTYPED,
-    /** Structured content described by {@link #described}. */
+    /**
+     * Structured content described by {@link #described}: the declared type, or a list of the
+     * elements for a type whose values are drained into one (see {@link #isDrained}).
+     */
     STRUCTURED
   }
+
+  private static final TypeRef<Object> OBJECT = TypeRef.of(Object.class);
 
   private static final ResultShape NOTHING = new ResultShape(Kind.NOTHING, null);
   private static final ResultShape TEXT = new ResultShape(Kind.TEXT, null);
@@ -81,25 +95,68 @@ record ResultShape(Kind kind, TypeRef<?> described) {
     if (erasure == Object.class || JsonNode.class.isAssignableFrom(erasure)) {
       return UNTYPED;
     }
+    if (isDrained(erasure)) {
+      TypeRef<?> element = elementType(type).map(ResultShape::bound).orElse(OBJECT);
+      return new ResultShape(Kind.STRUCTURED, TypeRef.listOf(element));
+    }
     return new ResultShape(Kind.STRUCTURED, type);
   }
 
-  /** Whether {@code type} is a collection or array whose elements are content blocks. */
+  /**
+   * Whether a value of {@code type} is drained into a list before it is mapped: a stream (a
+   * primitive one too), an iterator, or an iterable that is not a collection, except a {@code Path}
+   * (an iterable of its names, which the mapper writes as one string) and a {@code JsonNode}.
+   */
+  static boolean isDrained(Class<?> type) {
+    return BaseStream.class.isAssignableFrom(type)
+        || Iterator.class.isAssignableFrom(type)
+        || (Iterable.class.isAssignableFrom(type)
+            && !Collection.class.isAssignableFrom(type)
+            && !Path.class.isAssignableFrom(type)
+            && !JsonNode.class.isAssignableFrom(type));
+  }
+
+  /**
+   * Whether {@code type} is a collection, array, stream, iterator or other iterable whose elements
+   * are content blocks.
+   */
   static boolean isContentBlocks(TypeRef<?> type) {
     return elementType(type)
         .map(element -> ContentBlock.class.isAssignableFrom(bound(element).erasure()))
         .orElse(false);
   }
 
-  /** The element type of a collection or array type, or empty for any other type. */
+  /**
+   * The element type of a collection, array, stream, iterator or other iterable type ({@code
+   * Integer} for an {@code IntStream}, and so on), or empty for any other type.
+   */
   private static Optional<TypeRef<?>> elementType(TypeRef<?> type) {
+    Class<?> erasure = type.erasure();
     if (type.isArray()) {
       return type.componentType();
     }
-    if (Collection.class.isAssignableFrom(type.erasure())) {
+    if (Collection.class.isAssignableFrom(erasure)) {
       return type.typeArgument(Collection.class, 0);
     }
-    return Optional.empty();
+    if (!isDrained(erasure)) {
+      return Optional.empty();
+    }
+    if (IntStream.class.isAssignableFrom(erasure)) {
+      return Optional.of(TypeRef.of(Integer.class));
+    }
+    if (LongStream.class.isAssignableFrom(erasure)) {
+      return Optional.of(TypeRef.of(Long.class));
+    }
+    if (DoubleStream.class.isAssignableFrom(erasure)) {
+      return Optional.of(TypeRef.of(Double.class));
+    }
+    if (BaseStream.class.isAssignableFrom(erasure)) {
+      return type.typeArgument(BaseStream.class, 0);
+    }
+    if (Iterator.class.isAssignableFrom(erasure)) {
+      return type.typeArgument(Iterator.class, 0);
+    }
+    return type.typeArgument(Iterable.class, 0);
   }
 
   /** A wildcard's upper bound ({@code Object} for {@code ?}); any other type itself. */
@@ -107,6 +164,6 @@ record ResultShape(Kind kind, TypeRef<?> described) {
     if (!type.isWildcard()) {
       return type;
     }
-    return type.upperBounds().stream().findFirst().orElse(TypeRef.of(Object.class));
+    return type.upperBounds().stream().findFirst().orElse(OBJECT);
   }
 }

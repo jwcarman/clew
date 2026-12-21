@@ -25,6 +25,8 @@ import ch.qos.logback.core.read.ListAppender;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -66,6 +68,37 @@ class ToolHandlersReturnsTest {
   record Sum(int total) {}
 
   public static class Tools {
+
+    final AtomicBoolean closed = new AtomicBoolean();
+
+    @ClewTool(description = "Sums")
+    public Stream<Sum> sums() {
+      return Stream.of(new Sum(1), new Sum(2)).onClose(() -> closed.set(true));
+    }
+
+    @ClewTool(description = "Sum list")
+    public List<Sum> sumList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Failing sums")
+    public Stream<Sum> failingSums() {
+      return Stream.of(1)
+          .<Sum>map(i -> {
+            throw new IllegalStateException("cursor lost");
+          })
+          .onClose(() -> closed.set(true));
+    }
+
+    @ClewTool(description = "Streamed blocks")
+    public Stream<ContentBlock> streamedBlocks() {
+      return Stream.of(TextContent.of("s1"), TextContent.of("s2"));
+    }
+
+    @ClewTool(description = "Streamed holes")
+    public Stream<TextContent> streamedHoles() {
+      return Stream.of(TextContent.of("a"), null);
+    }
 
     @ClewTool(description = "Blocks")
     public List<ContentBlock> blocks() {
@@ -114,6 +147,7 @@ class ToolHandlersReturnsTest {
   }
 
   private final JsonMapper json = JsonMapper.builder().build();
+  private final Tools bean = new Tools();
   private final MethodRegistry methods = new MethodRegistry();
   private final ClewEngine engine = TestEngines.engine(methods);
   private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(ToolHandlers.class);
@@ -126,7 +160,6 @@ class ToolHandlersReturnsTest {
   void register_tools() {
     ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
     ToolRegistry tools = new ToolRegistry();
-    Tools bean = new Tools();
     Arrays.stream(Tools.class.getDeclaredMethods())
         .filter(m -> m.isAnnotationPresent(ClewTool.class))
         .map(m -> RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json, false))
@@ -262,6 +295,57 @@ class ToolHandlersReturnsTest {
 
       assertThat(listed("objects").at("/outputSchema/type").asString()).isEqualTo("array");
       assertThat(result.get("structuredContent").isArray()).isTrue();
+    }
+  }
+
+  @Nested
+  class Streams {
+
+    @Test
+    void a_stream_is_sent_as_an_array_and_closed() {
+      JsonNode result = call("sums");
+
+      assertThat(result.get("structuredContent"))
+          .isEqualTo(json.readTree("[{\"total\":1},{\"total\":2}]"));
+      assertThat(bean.closed).isTrue();
+    }
+
+    @Test
+    void a_stream_advertises_the_schema_of_a_list() {
+      assertThat(listed("sums").get("outputSchema"))
+          .isEqualTo(listed("sum_list").get("outputSchema"));
+    }
+
+    @Test
+    void a_stream_that_fails_while_draining_is_a_generic_tool_error_and_is_closed() {
+      JsonNode result = call("failing_sums");
+
+      assertThat(result.get("isError").asBoolean()).isTrue();
+      assertThat(texts(result)).containsExactly(GENERIC_FAILURE);
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event -> assertThat(event.getFormattedMessage()).contains("'failing_sums'"));
+      assertThat(bean.closed).isTrue();
+    }
+
+    @Test
+    void a_stream_of_blocks_is_the_content() {
+      JsonNode result = call("streamed_blocks");
+
+      assertThat(texts(result)).containsExactly("s1", "s2");
+      assertThat(result.has("structuredContent")).isFalse();
+      assertThat(listed("streamed_blocks").has("outputSchema")).isFalse();
+    }
+
+    @Test
+    void a_stream_of_blocks_holding_null_is_a_generic_tool_error() {
+      JsonNode result = call("streamed_holes");
+
+      assertThat(texts(result)).containsExactly(GENERIC_FAILURE);
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(
+              event -> assertThat(event.getFormattedMessage()).contains("null content block"));
     }
   }
 

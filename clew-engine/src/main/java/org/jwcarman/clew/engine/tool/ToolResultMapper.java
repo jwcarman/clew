@@ -19,10 +19,12 @@ package org.jwcarman.clew.engine.tool;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.BaseStream;
 import org.jwcarman.clew.api.ToolError;
 import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.handler.internal.UserValues;
@@ -43,13 +45,14 @@ import tools.jackson.databind.ObjectMapper;
  * <p>Rules, in order: a {@code CallToolResult} passes through unchanged, except that a missing
  * {@code resultType} becomes {@code "complete"} (the spec requires it); any {@code CharSequence}
  * becomes one text block of its {@code toString()}; a {@code ContentBlock} becomes a one-block
- * list; a collection or array of content blocks becomes the content, in order; {@code null} (a
- * {@code void} tool included) becomes empty content; anything else becomes {@code
- * structuredContent} plus one text block holding the same JSON; a {@link ToolResult} likewise,
- * except that its text, when it has one, replaces the JSON text, and its {@code meta} becomes the
- * result's {@code _meta}. Every result clew builds has {@code resultType} {@code "complete"}. A
- * {@code null} from a tool that has an output schema never reaches this class: the tools/call
- * handler reports it as a tool failure.
+ * list; a collection or array of content blocks becomes the content, in order; a stream, an
+ * iterator or an iterable that is not a collection is first drained into a list (and a stream
+ * closed); {@code null} (a {@code void} tool included) becomes empty content; anything else becomes
+ * {@code structuredContent} plus one text block holding the same JSON; a {@link ToolResult}
+ * likewise, except that its text, when it has one, replaces the JSON text, and its {@code meta}
+ * becomes the result's {@code _meta}. Every result clew builds has {@code resultType} {@code
+ * "complete"}. A {@code null} from a tool that has an output schema never reaches this class: the
+ * tools/call handler reports it as a tool failure.
  *
  * <p>The user's values (a structured result, a {@link ToolError}'s details, and every {@code _meta}
  * value and the structured content of a returned {@code CallToolResult} or content block) are
@@ -145,20 +148,58 @@ public final class ToolResultMapper {
    * otherwise when it holds at least one element and every element is a content block.
    */
   CallToolResult map(Object returnValue, ResultShape.Kind declared) {
-    return switch (returnValue) {
+    Object value = drained(returnValue);
+    return switch (value) {
       case null -> CallToolResult.of();
       case CallToolResult passthrough -> complete(passthrough);
       case CharSequence text -> CallToolResult.of(TextContent.of(text.toString()));
       case ContentBlock block -> CallToolResult.of(values.content(block));
       case ToolResult<?> typed -> typed(typed);
       default -> {
-        List<?> elements = elements(returnValue);
+        List<?> elements = elements(value);
         yield elements != null && isContent(elements, declared)
             ? CallToolResult.of(
                 elements.stream().map(element -> values.content((ContentBlock) element)).toList())
-            : structured(returnValue);
+            : structured(value);
       }
     };
+  }
+
+  /**
+   * {@code value} with a stream (closed afterwards, whether draining succeeds or throws), an
+   * iterator or an iterable that is not a collection drained into a list, in order, as is a {@code
+   * ToolResult}'s value; any other value as it is. See {@link ResultShape#isDrained} for what is
+   * drained.
+   */
+  static Object drained(Object value) {
+    return switch (value) {
+      case null -> null;
+      case ToolResult<?> result -> {
+        Object inner = drained(result.value());
+        yield inner == result.value()
+            ? result
+            : new ToolResult<>(inner, result.text(), result.meta());
+      }
+      case Object other when !ResultShape.isDrained(other.getClass()) -> other;
+      case BaseStream<?, ?> stream -> drainedStream(stream);
+      case Iterator<?> iterator -> listOf(iterator);
+      case Iterable<?> iterable -> listOf(iterable.iterator());
+      default -> value;
+    };
+  }
+
+  private static List<Object> drainedStream(BaseStream<?, ?> stream) {
+    // A stream may hold a resource, such as a JDBC cursor, so it is closed even when an element
+    // fails.
+    try (stream) {
+      return listOf(stream.iterator());
+    }
+  }
+
+  private static List<Object> listOf(Iterator<?> iterator) {
+    List<Object> list = new ArrayList<>();
+    iterator.forEachRemaining(list::add);
+    return list;
   }
 
   /** The elements of a collection or an object array, in order; null for any other value. */

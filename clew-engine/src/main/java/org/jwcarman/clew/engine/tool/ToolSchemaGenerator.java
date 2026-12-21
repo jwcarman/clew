@@ -657,7 +657,8 @@ public final class ToolSchemaGenerator {
    */
   public Optional<ObjectNode> outputSchema(ToolSignature sig) {
     TypeRef<?> type = outputType(sig);
-    ResultShape.Kind kind = ResultShape.of(type).kind();
+    ResultShape shape = ResultShape.of(type);
+    ResultShape.Kind kind = shape.kind();
     if (kind == ResultShape.Kind.TEXT && sig.handler().resultType().erasure() == ToolResult.class) {
       // Text inside a ToolResult is structured data: a JSON string, whatever its CharSequence.
       return Optional.of(mapper.createObjectNode().put(TYPE, STRING));
@@ -666,7 +667,7 @@ public final class ToolSchemaGenerator {
       return Optional.empty();
     }
     try {
-      return Optional.of(buildOutputSchema(type));
+      return Optional.of(buildOutputSchema(shape.described()));
     } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
       throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
     }

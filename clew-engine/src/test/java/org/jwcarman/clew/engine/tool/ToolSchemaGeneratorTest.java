@@ -27,12 +27,17 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Flow;
+import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -198,6 +203,76 @@ class ToolSchemaGeneratorTest {
 
     @ClewTool(description = "Void typed")
     public ToolResult<Void> voidTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Item stream")
+    public Stream<Item> itemStream() {
+      return Stream.empty();
+    }
+
+    @ClewTool(description = "Item iterable")
+    public Iterable<Item> itemIterable() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Item iterator")
+    public Iterator<Item> itemIterator() {
+      return List.<Item>of().iterator();
+    }
+
+    @ClewTool(description = "Bounded stream")
+    public Stream<? extends Item> boundedStream() {
+      return Stream.empty();
+    }
+
+    @ClewTool(description = "Ints")
+    public IntStream ints() {
+      return IntStream.empty();
+    }
+
+    @ClewTool(description = "Integer list")
+    public List<Integer> integerList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Longs")
+    public LongStream longs() {
+      return LongStream.empty();
+    }
+
+    @ClewTool(description = "Long list")
+    public List<Long> longList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Doubles")
+    public DoubleStream doubles() {
+      return DoubleStream.empty();
+    }
+
+    @ClewTool(description = "Double list")
+    public List<Double> doubleList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Block stream")
+    public Stream<TextContent> blockStream() {
+      return Stream.empty();
+    }
+
+    @ClewTool(description = "Block iterator")
+    public Iterator<ContentBlock> blockIterator() {
+      return List.<ContentBlock>of().iterator();
+    }
+
+    @ClewTool(description = "Stream typed")
+    public ToolResult<Stream<Item>> streamTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Block stream typed")
+    public ToolResult<Stream<ImageContent>> blockStreamTyped() {
       return null;
     }
 
@@ -809,6 +884,35 @@ class ToolSchemaGeneratorTest {
     void wildcard_and_object_tool_results_have_no_output_schema() {
       assertThat(generator.outputSchema(signature("wildcardTyped"))).isEmpty();
       assertThat(generator.outputSchema(signature("objectTyped"))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "itemStream,itemList",
+      "itemIterable,itemList",
+      "itemIterator,itemList",
+      "boundedStream,itemList",
+      "streamTyped,itemList",
+      "ints,integerList",
+      "longs,longList",
+      "doubles,doubleList"
+    })
+    void a_stream_iterable_or_iterator_is_described_as_the_list_it_drains_to(
+        String method, String list) {
+      assertThat(output(method)).isEqualTo(output(list));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"blockStream", "blockIterator"})
+    void no_output_schema_for_a_stream_or_iterator_of_content_blocks(String method) {
+      assertThat(generator.outputSchema(signature(method))).isEmpty();
+    }
+
+    @Test
+    void tool_result_of_a_stream_of_content_blocks_fails_startup() {
+      assertThatThrownBy(() -> generator.outputSchema(signature("blockStreamTyped")))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("return the value directly, or build a CallToolResult");
     }
 
     @ParameterizedTest

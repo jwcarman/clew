@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A tool may return a `Stream` (an `IntStream`, `LongStream` or `DoubleStream` too), an `Iterator`
+  or an `Iterable` that is not a collection: clew drains it into a list, then maps it as a `List`
+  would be, advertising the same schema. A stream is always closed, also when an element fails.
+
 ### Changed
 
 - A tool that returns any `CharSequence` (a `StringBuilder`, say) sends one text block of its

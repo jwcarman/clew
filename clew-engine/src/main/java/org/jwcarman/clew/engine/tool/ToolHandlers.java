@@ -642,8 +642,9 @@ public final class ToolHandlers {
     Object value;
     String problem;
     try {
-      value = tool.invoker().invoke(arguments, context);
-      // Reading the returned content is still the tool's code: a list that throws is its failure.
+      // Reading the returned content is still the tool's code: a list or a stream that throws is
+      // its failure. A stream is drained here, so it is read (and closed) once, inside this try.
+      value = ToolResultMapper.drained(tool.invoker().invoke(arguments, context));
       problem = contentProblem(value, declared(tool));
     } catch (RuntimeException e) {
       Optional<JsonNode> settled = settler.settle(e);

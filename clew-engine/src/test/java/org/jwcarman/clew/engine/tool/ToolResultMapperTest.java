@@ -17,9 +17,14 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -275,6 +280,89 @@ class ToolResultMapperTest {
 
       assertThat(tree(result.structuredContent()).asInt()).isEqualTo(42);
       assertThat(((TextContent) result.content().get(0)).text()).isEqualTo("42");
+    }
+  }
+
+  @Nested
+  class Drained {
+
+    @Test
+    void a_stream_is_drained_into_an_array_and_closed() {
+      AtomicBoolean closed = new AtomicBoolean();
+
+      var result = mapper.map(Stream.of(1, 2, 3).onClose(() -> closed.set(true)));
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("[1,2,3]"));
+      assertThat(result.content()).containsExactly(TextContent.of("[1,2,3]"));
+      assertThat(closed).isTrue();
+    }
+
+    @Test
+    void a_primitive_stream_is_drained_into_an_array_and_closed() {
+      AtomicBoolean closed = new AtomicBoolean();
+
+      var result = mapper.map(IntStream.of(4, 5).onClose(() -> closed.set(true)));
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("[4,5]"));
+      assertThat(closed).isTrue();
+    }
+
+    @Test
+    void a_stream_that_fails_while_draining_is_still_closed() {
+      AtomicBoolean closed = new AtomicBoolean();
+      Stream<Integer> failing =
+          Stream.of(1, 2)
+              .<Integer>map(i -> {
+                throw new IllegalStateException("cursor lost");
+              })
+              .onClose(() -> closed.set(true));
+
+      assertThatThrownBy(() -> mapper.map(failing)).hasMessage("cursor lost");
+      assertThat(closed).isTrue();
+    }
+
+    @Test
+    void a_stream_of_blocks_becomes_the_content() {
+      var result = mapper.map(Stream.of(TextContent.of("a"), TextContent.of("b")));
+
+      assertThat(result.content()).containsExactly(TextContent.of("a"), TextContent.of("b"));
+      assertThat(result.structuredContent()).isNull();
+    }
+
+    @Test
+    void an_iterator_is_drained_into_an_array() {
+      var result = mapper.map(List.of("x", "y").iterator());
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("[\"x\",\"y\"]"));
+    }
+
+    @Test
+    void an_iterable_that_is_not_a_collection_is_drained_into_an_array() {
+      Iterable<Integer> iterable = () -> List.of(7, 8).iterator();
+
+      var result = mapper.map(iterable);
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("[7,8]"));
+    }
+
+    @Test
+    void a_path_is_not_drained() {
+      var result = mapper.map(Path.of("a", "b"));
+
+      assertThat(tree(result.structuredContent()).isString()).isTrue();
+    }
+
+    @Test
+    void a_tool_results_stream_is_drained_and_closed() {
+      AtomicBoolean closed = new AtomicBoolean();
+
+      var result =
+          mapper.map(
+              ToolResult.of(Stream.of(1, 2).onClose(() -> closed.set(true))).withText("Two."));
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("[1,2]"));
+      assertThat(result.content()).containsExactly(TextContent.of("Two."));
+      assertThat(closed).isTrue();
     }
   }
 
