@@ -180,7 +180,7 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          pattern='^(examples/everything/|clew-engine/|clew-spring-boot-autoconfigure/|clew-http/|\.github/workflows/examples\.yml$)'
+          pattern='^(examples/everything/|examples/apps/|clew-engine/|clew-spring-boot-autoconfigure/|clew-http/|\.github/workflows/examples\.yml$)'
           if grep -qE "$pattern" <<< "$(git diff --name-only "$BASE" "$HEAD")"; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
@@ -197,6 +197,7 @@ jobs:
     timeout-minutes: 20
     env:
       E2E: examples/everything/everything-e2e
+      APPS_E2E: examples/apps/e2e
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -221,8 +222,8 @@ jobs:
             maven-v1-${{ runner.os }}-examples-
             maven-v1-${{ runner.os }}-
 
-      - name: Package the everything-http jar
-        run: ./mvnw -B -ntp -pl examples/everything/everything-http -am package -DskipTests
+      - name: Package the everything-http and apps jars
+        run: ./mvnw -B -ntp -pl examples/everything/everything-http,examples/apps -am package -DskipTests
 
       # The Node the map view's frontend profile pins (frontend.node.version).
       - name: Set up Node.js
@@ -230,10 +231,16 @@ jobs:
         with:
           node-version: '26.15.1'
           cache: npm
-          cache-dependency-path: examples/everything/everything-e2e/package-lock.json
+          cache-dependency-path: |
+            examples/everything/everything-e2e/package-lock.json
+            examples/apps/e2e/package-lock.json
 
       - name: Install the test's dependencies
         working-directory: ${{ env.E2E }}
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Install the trail card test's dependencies
+        working-directory: ${{ env.APPS_E2E }}
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       # The build script holds the pinned ext-apps commits, so its hash and the patch's key the
@@ -266,7 +273,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-v1-${{ runner.os }}-${{ hashFiles('examples/everything/everything-e2e/package-lock.json') }}
+          key: playwright-v1-${{ runner.os }}-${{ hashFiles('examples/everything/everything-e2e/package-lock.json', 'examples/apps/e2e/package-lock.json') }}
 
       - name: Install Chromium
         working-directory: ${{ env.E2E }}
@@ -286,6 +293,10 @@ jobs:
         working-directory: ${{ env.E2E }}
         run: npm run e2e
 
+      - name: Test the trail card in basic-host
+        working-directory: ${{ env.APPS_E2E }}
+        run: npm run e2e
+
       - name: Upload the Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -294,5 +305,7 @@ jobs:
           path: |
             examples/everything/everything-e2e/playwright-report
             examples/everything/everything-e2e/test-results
+            examples/apps/e2e/playwright-report
+            examples/apps/e2e/test-results
           if-no-files-found: ignore
           retention-days: 5
