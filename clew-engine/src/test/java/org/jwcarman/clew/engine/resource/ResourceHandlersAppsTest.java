@@ -49,6 +49,7 @@ import org.jwcarman.clew.model.resource.Resource;
 import org.jwcarman.clew.model.resource.TextResourceContents;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
@@ -70,6 +71,17 @@ class ResourceHandlersAppsTest {
     public TextResourceContents own() {
       return TextResourceContents.of("ui://own", "<p>own</p>")
           .withUi(new AppViewMeta(null, null, "own.example", null));
+    }
+
+    @ClewResource(uri = "ui://bordered", description = "Bordered")
+    public TextResourceContents bordered() {
+      return TextResourceContents.of("ui://bordered", "<p>bordered</p>")
+          .withUi(
+              new AppViewMeta(
+                  new AppViewMeta.Csp(List.of("https://api.example"), null, null, null),
+                  null,
+                  null,
+                  true));
     }
 
     @ClewResource(uri = "ui://blob", description = "A blob")
@@ -158,6 +170,14 @@ class ResourceHandlersAppsTest {
 
   private static MethodRegistry started(
       AppViews apps, List<StaticResource> statics, List<RegisteredResource> resources) {
+    return started(apps, statics, resources, JSON);
+  }
+
+  private static MethodRegistry started(
+      AppViews apps,
+      List<StaticResource> statics,
+      List<RegisteredResource> resources,
+      JsonMapper binding) {
     ResourceRegistry registry = new ResourceRegistry();
     resources.forEach(registry::register);
     statics.forEach(registry::register);
@@ -165,7 +185,7 @@ class ResourceHandlersAppsTest {
     ExceptionTranslators none = new ExceptionTranslators(List.of());
     new ResourceHandlers(
             registry,
-            new ResourceResultMapper(JSON),
+            new ResourceResultMapper(binding),
             new HandlerFailures(none, JSON, JSON),
             JSON,
             TestReplays.replay(JSON),
@@ -390,6 +410,21 @@ class ResourceHandlersAppsTest {
       JsonNode ui = read(methods, "ui://own", PLAIN_CLIENT).at("/contents/0/_meta/ui");
 
       assertThat(ui.get("domain").asString()).isEqualTo("own.example");
+    }
+
+    @Test
+    void an_items_own_ui_meta_keeps_its_spec_names_whatever_the_binding_mapper_does() {
+      JsonMapper snakeCase =
+          JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+      MethodRegistry methods =
+          started(views(AppListing.ALL), List.of(), List.of(view("bordered", false)), snakeCase);
+
+      JsonNode ui = read(methods, "ui://bordered", PLAIN_CLIENT).at("/contents/0/_meta/ui");
+
+      assertThat(ui.has("prefers_border")).isFalse();
+      assertThat(ui.has("prefersBorder")).isTrue();
+      assertThat(ui.get("prefersBorder").asBoolean()).isTrue();
+      assertThat(ui.at("/csp/connectDomains/0").asString()).isEqualTo("https://api.example");
     }
 
     @Test

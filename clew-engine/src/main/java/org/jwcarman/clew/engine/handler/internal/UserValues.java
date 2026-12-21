@@ -20,6 +20,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.jwcarman.clew.model.apps.AppViewMeta;
 import org.jwcarman.clew.model.content.AudioContent;
 import org.jwcarman.clew.model.content.ContentBlock;
 import org.jwcarman.clew.model.content.EmbeddedResource;
@@ -37,6 +38,10 @@ import tools.jackson.databind.ObjectMapper;
  * values, a tool's structured content) to JSON trees with the binding mapper, so clew's wire
  * mapper, which later writes the record, never serializes a user type. A {@link JsonNode} is
  * already JSON and is kept as it is; so is null.
+ *
+ * <p>clew's own wire types inside {@code _meta} stay clew's: an {@link AppViewMeta} is kept as it
+ * is, so the wire mapper writes it with the names the MCP Apps spec fixes, whatever naming the
+ * application's mapper uses.
  */
 public final class UserValues {
 
@@ -48,11 +53,13 @@ public final class UserValues {
   }
 
   /**
-   * Returns {@code value} as JSON: null and a {@link JsonNode} unchanged, anything else as the tree
-   * the binding mapper writes.
+   * Returns {@code value} as JSON: null, a {@link JsonNode} and an {@link AppViewMeta} unchanged,
+   * anything else as the tree the binding mapper writes.
    */
   public Object value(Object value) {
-    return value == null || value instanceof JsonNode ? value : binding.valueToTree(value);
+    return value == null || value instanceof JsonNode || value instanceof AppViewMeta
+        ? value
+        : binding.valueToTree(value);
   }
 
   /**
