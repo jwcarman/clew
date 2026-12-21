@@ -203,7 +203,7 @@ marked replaced), and whether observations are on. A replaced `ToolRegistry`,
 an `IdentityAuthentications` bean gets none:
 
 ```text
-clew 0.1.0 · MCP 2026-07-28 · Streamable HTTP at /mcp
+clew 0.2.0 · MCP 2026-07-28 · Streamable HTTP at /mcp
   tools       3  export, import_, ping
   prompts     0
   resources   0

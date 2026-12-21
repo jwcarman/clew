@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
 ### Added
 
 - MCP Apps: `@ClewApp` links a tool, or every tool of a bean, to a `ui://` view, and writes
@@ -34,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- clew depends on `swagger-annotations` 3.0.0 (was 2.2.52), the Jackson 3 line, for `@Schema`.
 - The everything example's `show_map` sends a text map and the map view's data, not an image;
   `describe_room` sends a sentence and the room's data.
 - A tool that returns any `CharSequence` (a `StringBuilder`, say) sends one text block of its
@@ -995,6 +998,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stdio subprocess tests, and clew everything over HTTP and stdio, each against a native image,
   run weekly.
 
-[Unreleased]: https://github.com/jwcarman/clew/compare/0.1.1...HEAD
+[Unreleased]: https://github.com/jwcarman/clew/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/jwcarman/clew/releases/tag/0.2.0
 [0.1.1]: https://github.com/jwcarman/clew/releases/tag/0.1.1
 [0.1.0]: https://github.com/jwcarman/clew/releases/tag/0.1.0

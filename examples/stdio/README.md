@@ -52,7 +52,7 @@ this standalone `pom.xml` builds the same app:
       <dependency>
         <groupId>org.jwcarman.clew</groupId>
         <artifactId>clew-bom</artifactId>
-        <version>0.1.1</version>
+        <version>0.2.0</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
