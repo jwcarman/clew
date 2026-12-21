@@ -54,7 +54,8 @@ close that gap.
 - No frontend and no Node: the skill is files on the classpath, so this is the minimal "add a skill"
   starting point.
 - Tests over HTTP: the skill is listed, its `SKILL.md` and supporting file read back,
-  the frontmatter passes the startup checks, and conformance's Skills scenarios where the pinned suite has them.
+  the frontmatter passes the startup checks, and conformance's Skills scenarios where the pinned
+  suite has them.
 - README: run it, the skill's layout, and the standalone pom.
 
 ## Left to the builder
