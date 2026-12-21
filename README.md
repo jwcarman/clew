@@ -28,8 +28,8 @@ starter, and get a stateless MCP server over Streamable HTTP or stdio, with jour
 replay safely, elicitation, and durable long-running tasks that survive a lost node. It targets
 MCP 2026-07-28, Java 25 and Spring Boot 4.
 
-**Status:** pre-1.0 and under active development; nothing is released yet, so the API may still
-change.
+**Status:** 0.x and under active development, on Maven Central; the API may still change before
+1.0.
 
 **Documentation: [jwcarman.org/clew](https://jwcarman.org/clew/)**
 
