@@ -75,13 +75,16 @@ public final class SkillFrontmatter {
   private static final Pattern NOT_FINITE =
       Pattern.compile("[-+]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN)");
 
-  private static final Pattern NULL = Pattern.compile("null|Null|NULL|~|");
+  private static final Pattern NULL = Pattern.compile("null|Null|NULL|");
   private static final Pattern TRUE = Pattern.compile("true|True|TRUE");
   private static final Pattern FALSE = Pattern.compile("false|False|FALSE");
   private static final Pattern INT = Pattern.compile("[-+]?[0-9]+");
   private static final Pattern HEX = Pattern.compile("0x[0-9a-fA-F]+");
   private static final Pattern FLOAT =
       Pattern.compile("[-+]?(\\.[0-9]+|[0-9]+(\\.[0-9]*)?)([eE][-+]?[0-9]+)?");
+
+  /** Read as null by the YAML 1.2 core schema, but as the string "~" by Jackson's YAML module. */
+  private static final String TILDE = "~";
 
   private static final String STANDARD_TAG_PREFIX = "tag:yaml.org,2002:";
 
@@ -206,6 +209,9 @@ public final class SkillFrontmatter {
       if (key.equals("<<")) {
         throw refused(event, "merge keys (<<) are not allowed; write the keys out");
       }
+      if (key.equals(TILDE)) {
+        throw refused(event, "key '~' is read differently by YAML hosts; quote it");
+      }
       if (DATE.matcher(key).matches() || isAmbiguous(key)) {
         throw refused(
             event,
@@ -232,6 +238,10 @@ public final class SkillFrontmatter {
     private Object readPlain(ScalarEvent scalar, String key) {
       String value = scalar.getValue();
       String written = "'" + key + ": " + value + "'";
+      if (value.equals(TILDE)) {
+        throw refused(
+            scalar, written + " is read differently by YAML hosts; write null or quote it");
+      }
       if (DATE.matcher(value).matches()) {
         throw refused(
             scalar,

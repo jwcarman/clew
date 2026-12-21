@@ -63,7 +63,7 @@ class SkillFrontmatterTest {
             "010"      | 010        | String
             "yes"      | yes        | String
             plain text | plain text | String
-            ~          |            | null
+            null       |            | null
             """)
     void plain_scalars_resolve_by_the_yaml_1_2_core_schema(
         String raw, String expected, String type) {
@@ -137,6 +137,33 @@ class SkillFrontmatterTest {
               F
                   + ": line 6: 'enabled: off' is read differently by YAML 1.1 and YAML 1.2 hosts;"
                   + " quote it");
+    }
+
+    @Test
+    void a_tilde_value_fails_saying_to_write_null() {
+      String skillMd = withKey("~");
+      assertThatThrownBy(() -> SkillFrontmatter.parse(skillMd, F))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              F + ": line 4: 'key: ~' is read differently by YAML hosts; write null or quote it");
+    }
+
+    @Test
+    void a_tilde_key_fails_saying_to_quote_it() {
+      String skillMd = "---\nname: a\n~: x\n---\n";
+      assertThatThrownBy(() -> SkillFrontmatter.parse(skillMd, F))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(F + ": line 3: key '~' is read differently by YAML hosts; quote it");
+    }
+
+    @Test
+    void a_quoted_tilde_is_a_string() {
+      assertThat(valueOf("\"~\"")).isEqualTo("~");
+    }
+
+    @Test
+    void a_null_value_is_null() {
+      assertThat(SkillFrontmatter.parse(withKey("null"), F)).containsEntry("key", null);
     }
 
     @Test
