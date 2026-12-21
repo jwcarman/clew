@@ -82,10 +82,9 @@ class AppsExampleTest {
 
       assertThat(contents.path("mimeType").asString()).isEqualTo(APP_MIME_TYPE);
       assertThat(contents.path("text").asString()).startsWithIgnoringCase("<!doctype html>");
-      assertThat(contents.at("/_meta/ui/prefersBorder").isBoolean())
+      assertThat(contents.at("/_meta/ui/prefersBorder").asBoolean())
           .as(contents.path("_meta").toString())
           .isTrue();
-      assertThat(contents.at("/_meta/ui/prefersBorder").asBoolean()).isTrue();
     }
 
     /** The bundle inlines third-party code, so it must carry each package's license notice. */
