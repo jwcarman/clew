@@ -18,7 +18,9 @@ package org.jwcarman.clew.model.resource;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import org.jwcarman.clew.model.apps.AppViewMeta;
 
 /**
  * Spec type {@code TextResourceContents}.
@@ -44,5 +46,15 @@ public record TextResourceContents(
   /** Returns a copy with the given {@code _meta}. */
   public TextResourceContents withMeta(Map<String, Object> meta) {
     return new TextResourceContents(uri, mimeType, text, meta);
+  }
+
+  /**
+   * Returns a copy whose {@code _meta} is the existing {@code _meta}, if any, plus the key {@code
+   * ui} set to {@code ui}; other keys are kept.
+   */
+  public TextResourceContents withUi(AppViewMeta ui) {
+    Map<String, Object> merged = meta == null ? new LinkedHashMap<>() : new LinkedHashMap<>(meta);
+    merged.put("ui", ui);
+    return new TextResourceContents(uri, mimeType, text, merged);
   }
 }
