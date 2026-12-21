@@ -55,11 +55,15 @@ public record AppViewMeta(
         && prefersBorder == null;
   }
 
-  /** The wire form of {@link #permissions()}: an empty object per permission, in enum order. */
+  /**
+   * The wire form of {@link #permissions()}: an empty object per permission, in enum order. Empty
+   * when there are none, and then not written.
+   */
   @JsonProperty("permissions")
+  @JsonInclude(Include.NON_EMPTY)
   Map<String, Map<String, Object>> permissionsWire() {
     if (permissions == null || permissions.isEmpty()) {
-      return null;
+      return Map.of();
     }
     Map<String, Map<String, Object>> wire = new LinkedHashMap<>();
     for (AppPermission permission : AppPermission.values()) {

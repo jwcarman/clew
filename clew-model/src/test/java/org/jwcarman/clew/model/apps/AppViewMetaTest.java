@@ -62,6 +62,12 @@ class AppViewMetaTest {
     }
 
     @Test
+    void omits_an_empty_permission_set() {
+      var meta = new AppViewMeta(null, Set.of(), null, null);
+      assertThat(WIRE.writeValueAsString(meta)).isEqualTo("{}");
+    }
+
+    @Test
     void writes_permissions_in_declaration_order() {
       var meta = new AppViewMeta(null, Set.copyOf(List.of(AppPermission.values())), null, null);
       assertThat(WIRE.writeValueAsString(meta))

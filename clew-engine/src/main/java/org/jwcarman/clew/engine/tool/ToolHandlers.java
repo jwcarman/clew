@@ -296,9 +296,11 @@ public final class ToolHandlers {
    * view.
    */
   private Map<String, Object> meta(AppLink link) {
-    if (link == null) {
-      return null;
-    }
+    return link == null ? null : Map.of("ui", ui(link));
+  }
+
+  /** The tool's {@code _meta.ui} for the view {@code link} names. */
+  private Map<String, Object> ui(AppLink link) {
     Map<String, Object> ui = new LinkedHashMap<>();
     ui.put("resourceUri", apps.servedUri(link.uri()));
     if (!link.defaultVisibility()) {
@@ -309,7 +311,7 @@ public final class ToolHandlers {
               .map(AppVisibility::wireName)
               .toList());
     }
-    return Map.of("ui", ui);
+    return ui;
   }
 
   private Tool descriptor(RegisteredTool tool) {
