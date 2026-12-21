@@ -21,11 +21,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.engine.apps.AppListing;
+import org.jwcarman.clew.model.apps.AppPermission;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.util.unit.DataSize;
 
@@ -154,6 +160,92 @@ class ClewPropertiesTest {
   }
 
   @Nested
+  class Apps {
+
+    @Test
+    void the_apps_defaults_apply_when_nothing_is_configured() {
+      runner.run(context -> {
+        ClewProperties.Apps apps = context.getBean(ClewProperties.class).apps();
+        assertThat(apps.listing()).isEqualTo(AppListing.ALL);
+        assertThat(apps.versionedUris()).isFalse();
+        assertThat(apps.ttl()).isEqualTo(Duration.ofHours(1));
+        assertThat(apps.reload()).isFalse();
+        assertThat(apps.sizeWarning()).isEqualTo(DataSize.ofMegabytes(1));
+        assertThat(apps.sizeWarning().toBytes()).isEqualTo(1_048_576L);
+        assertThat(apps.defaults()).isEqualTo(new ClewProperties.Defaults(null, null, null, null));
+        assertThat(apps.views()).isEmpty();
+      });
+    }
+
+    @Test
+    void the_apps_properties_bind() {
+      runner
+          .withPropertyValues(
+              "clew.apps.listing=filtered",
+              "clew.apps.versioned-uris=true",
+              "clew.apps.ttl=10m",
+              "clew.apps.reload=true",
+              "clew.apps.size-warning=256KB",
+              "clew.apps.defaults.csp.connect-domains=https://api.example",
+              "clew.apps.defaults.csp.resource-domains=https://cdn.example",
+              "clew.apps.defaults.csp.frame-domains=https://frame.example",
+              "clew.apps.defaults.csp.base-uri-domains=https://base.example",
+              "clew.apps.defaults.permissions=camera,clipboard-write",
+              "clew.apps.defaults.domain=app.example",
+              "clew.apps.defaults.prefers-border=false")
+          .run(context -> {
+            ClewProperties.Apps apps = context.getBean(ClewProperties.class).apps();
+            assertThat(apps.listing()).isEqualTo(AppListing.FILTERED);
+            assertThat(apps.versionedUris()).isTrue();
+            assertThat(apps.ttl()).isEqualTo(Duration.ofMinutes(10));
+            assertThat(apps.reload()).isTrue();
+            assertThat(apps.sizeWarning()).isEqualTo(DataSize.ofKilobytes(256));
+            assertThat(apps.defaults())
+                .isEqualTo(
+                    new ClewProperties.Defaults(
+                        new ClewProperties.Csp(
+                            List.of("https://api.example"),
+                            List.of("https://cdn.example"),
+                            List.of("https://frame.example"),
+                            List.of("https://base.example")),
+                        Set.of(AppPermission.CAMERA, AppPermission.CLIPBOARD_WRITE),
+                        "app.example",
+                        false));
+          });
+    }
+
+    @Test
+    void a_view_is_keyed_by_its_path_in_brackets() {
+      ClewProperties.Apps apps =
+          new Binder(
+                  new MapConfigurationPropertySource(
+                      Map.of(
+                          "clew.apps.views.[labyrinth/map].title", "The labyrinth",
+                          "clew.apps.views.[labyrinth/map].description", "Its rooms",
+                          "clew.apps.views.[labyrinth/map].prefers-border", "true")))
+              .bindOrCreate("clew.apps", ClewProperties.Apps.class);
+
+      assertThat(apps.views())
+          .containsExactly(
+              Map.entry(
+                  "labyrinth/map",
+                  new ClewProperties.View("The labyrinth", "Its rooms", null, null, null, true)));
+    }
+
+    @Test
+    void an_unknown_permission_fails_startup_naming_the_property() {
+      runner
+          .withPropertyValues("clew.apps.defaults.permissions=telepathy")
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure())
+                .hasStackTraceContaining("clew.apps.defaults.permissions")
+                .hasStackTraceContaining("telepathy");
+          });
+    }
+  }
+
+  @Nested
   class Path_validation {
 
     @Test
@@ -196,7 +288,7 @@ class ClewPropertiesTest {
           .contains("tokenTtl=PT10M")
           .doesNotContain(active)
           .doesNotContain(previous);
-      assertThat(new ClewProperties(null, null, replay, null, null, null, null).toString())
+      assertThat(new ClewProperties(null, null, replay, null, null, null, null, null).toString())
           .doesNotContain(active)
           .doesNotContain(previous);
     }

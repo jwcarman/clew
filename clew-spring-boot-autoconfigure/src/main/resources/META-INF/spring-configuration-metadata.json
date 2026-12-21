@@ -46,6 +46,21 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
     },
     {
+      "name": "clew.apps",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Apps",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    },
+    {
+      "name": "clew.apps.defaults",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Defaults",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Apps"
+    },
+    {
+      "name": "clew.apps.defaults.csp",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Csp",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Defaults"
+    },
+    {
       "name": "clew.oauth2",
       "type": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties",
       "sourceType": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties"
@@ -315,6 +330,89 @@
       "description": "Whether to log the startup banner when the application has started.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Banner",
       "defaultValue": true
+    },
+    {
+      "name": "clew.apps.listing",
+      "type": "org.jwcarman.clew.engine.apps.AppListing",
+      "description": "Which clients tools/list shows the tools only a view calls: all lists every tool to every client; filtered lists them, and the views in resources/list, only to a client that declares the io.modelcontextprotocol/ui extension.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Apps",
+      "defaultValue": "all"
+    },
+    {
+      "name": "clew.apps.versioned-uris",
+      "type": "boolean",
+      "description": "Whether each file view is served under its URI plus ?v= and the first 12 hex digits of the SHA-256 of its content, so a host never shows a stale copy. Off while reloading; method views are never versioned.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Apps",
+      "defaultValue": false
+    },
+    {
+      "name": "clew.apps.ttl",
+      "type": "java.time.Duration",
+      "description": "How long a host may cache a file view's content; zero while reloading.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Apps",
+      "defaultValue": "1h"
+    },
+    {
+      "name": "clew.apps.reload",
+      "type": "boolean",
+      "description": "Whether a file view is read again on every resources/read, for development. It also sets the cache lifetime to zero and turns versioning off.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Apps",
+      "defaultValue": false
+    },
+    {
+      "name": "clew.apps.size-warning",
+      "type": "org.springframework.util.unit.DataSize",
+      "description": "The size above which a file view logs a warning at startup, since hosts fetch a view whole; 0 turns the warning off, and a negative size fails startup.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Apps",
+      "defaultValue": "1MB"
+    },
+    {
+      "name": "clew.apps.views",
+      "type": "java.util.Map<java.lang.String, org.jwcarman.clew.autoconfigure.ClewProperties$View>",
+      "description": "Each view's own title, description, csp (connect-domains, resource-domains, frame-domains, base-uri-domains), permissions, domain and prefers-border, keyed by its path in brackets: clew.apps.views.[labyrinth/map].title. A value replaces the clew.apps.defaults one for its field; lists are not merged. A key that names no view fails startup.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Apps"
+    },
+    {
+      "name": "clew.apps.defaults.permissions",
+      "type": "java.util.Set<org.jwcarman.clew.model.apps.AppPermission>",
+      "description": "The browser permissions every view asks for: camera, microphone, geolocation and clipboard-write. An unknown name fails startup.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Defaults"
+    },
+    {
+      "name": "clew.apps.defaults.domain",
+      "type": "java.lang.String",
+      "description": "The host-specific sandbox domain the views run on.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Defaults"
+    },
+    {
+      "name": "clew.apps.defaults.prefers-border",
+      "type": "java.lang.Boolean",
+      "description": "Whether the views prefer the host to draw a border around them.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Defaults"
+    },
+    {
+      "name": "clew.apps.defaults.csp.connect-domains",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Origins every view may connect to (fetch, WebSocket), beyond the host's restrictive default.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Csp"
+    },
+    {
+      "name": "clew.apps.defaults.csp.resource-domains",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Origins every view may load scripts, styles, images and fonts from.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Csp"
+    },
+    {
+      "name": "clew.apps.defaults.csp.frame-domains",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Origins every view may embed as frames.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Csp"
+    },
+    {
+      "name": "clew.apps.defaults.csp.base-uri-domains",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Origins allowed as every view's base URI.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Csp"
     },
     {
       "name": "clew.oauth2.resource",

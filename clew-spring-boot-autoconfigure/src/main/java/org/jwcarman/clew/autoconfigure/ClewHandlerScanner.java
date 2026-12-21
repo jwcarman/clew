@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.jwcarman.clew.api.ClewApp;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewPrompt;
@@ -35,8 +36,11 @@ import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.autoconfigure.apps.ConventionViews;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.apps.AppViews;
+import org.jwcarman.clew.engine.apps.AppsExtension;
+import org.jwcarman.clew.engine.apps.ViewUris;
 import org.jwcarman.clew.engine.completion.CompletionHandlers;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionResultMapper;
@@ -95,7 +99,8 @@ import tools.jackson.databind.node.ObjectNode;
  * Finds the clew handler methods ({@code @ClewTool}, {@code @ClewPrompt}, {@code @ClewResource},
  * {@code @ClewResourceTemplate} and {@code @ClewCompletion}) of every singleton bean in one pass
  * once all singletons exist, then registers, in order: the tools, the prompts, the resources, the
- * resource templates, the completers (which are checked against the prompts and templates), their
+ * resource templates, the views the tools link to that no method declares (loaded by {@link
+ * ConventionViews}), the completers (which are checked against the prompts and templates), their
  * JSON-RPC handlers, and {@code server/discover}. A primitive with no entry registers no method and
  * is not advertised.
  *
@@ -140,15 +145,17 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
 
   /**
    * The tool-only collaborators: the registry, the schema generator, the result mapper, the
-   * exception translators that turn a tool's exception into an error result, and whether each
-   * call's arguments are checked against the tool's input schema.
+   * exception translators that turn a tool's exception into an error result, whether each call's
+   * arguments are checked against the tool's input schema, and the loader of the views the tools
+   * link to.
    */
   record ToolServices(
       ToolRegistry tools,
       ToolSchemaGenerator schemas,
       ToolResultMapper resultMapper,
       ExceptionTranslators translators,
-      boolean validateInput) {}
+      boolean validateInput,
+      ConventionViews views) {}
 
   /**
    * How a registered handler is run: the replay that begins each round of a request that may ask
@@ -190,6 +197,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final ToolResultMapper resultMapper;
   private final ExceptionTranslators translators;
   private final boolean validateInput;
+  private final ConventionViews views;
   private final PromptRegistry prompts;
   private final ResourceRegistry resources;
   private final CompletionRegistry completions;
@@ -224,6 +232,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.resultMapper = services.tools().resultMapper();
     this.translators = services.tools().translators();
     this.validateInput = services.tools().validateInput();
+    this.views = services.tools().views();
     this.prompts = services.prompts();
     this.resources = services.resources();
     this.completions = services.completions();
@@ -253,6 +262,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     registerPrompts(found);
     registerResources(found);
     registerResourceTemplates(found);
+    AppViews apps = views.register(tools, resources);
     registerCompletions(found);
     warnIfEphemeralKey(found);
     boolean anyTasks = tools.all().stream().anyMatch(tool -> tool.taskOptions().isPresent());
@@ -265,7 +275,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
             failures,
             wire,
             replay,
-            new ToolHandlers.Options(tasks, validateInput, AppViews.none()));
+            new ToolHandlers.Options(tasks, validateInput, apps));
     toolHandlers.registerWith(methods);
     if (tasks != null) {
       new TaskHandlers(
@@ -279,8 +289,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
     new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
-    new ResourceHandlers(
-            resources, new ResourceResultMapper(binding), failures, wire, replay, AppViews.none())
+    new ResourceHandlers(resources, new ResourceResultMapper(binding), failures, wire, replay, apps)
         .registerWith(methods);
     new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
@@ -288,6 +297,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     Map<String, Map<String, Object>> extensions = new LinkedHashMap<>();
     if (anyTasks) {
       extensions.put(TasksExtension.ID, Map.of());
+    }
+    if (anyViews()) {
+      extensions.put(AppsExtension.ID, Map.of("mimeTypes", List.of(AppsExtension.MIME_TYPE)));
     }
     new DiscoverHandler(
             identity.serverInfo(),
@@ -303,6 +315,13 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
         resources.resources().size(),
         resources.templates().size(),
         completions.all().size());
+  }
+
+  /** Whether any view is registered: a convention view or a method {@code ui://} resource. */
+  private boolean anyViews() {
+    return resources.statics().stream().anyMatch(view -> ViewUris.isView(view.uri()))
+        || resources.resources().stream()
+            .anyMatch(resource -> ViewUris.isView(resource.signature().uri()));
   }
 
   /**
@@ -485,6 +504,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
     warnAboutInterfaceOnlyHandlers(beanName, userClass);
     List<Method> handlerMethods = handlerMethods(userClass);
+    requireToolForClassApp(beanName, userClass, handlerMethods);
     if (handlerMethods.isEmpty()) {
       return;
     }
@@ -499,6 +519,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     boolean proxied = AopUtils.isAopProxy(bean);
     for (Method method : handlerMethods) {
       requireToolForTask(beanName, userClass, method);
+      requireToolForApp(beanName, userClass, method);
       requireOnePrimitive(beanName, userClass, method);
       if (proxied && Modifier.isFinal(method.getModifiers())) {
         throw new IllegalStateException(
@@ -522,6 +543,31 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
           ("Bean '%s': method %s.%s is annotated with @ClewTask but not with @ClewTool. Add"
                   + " @ClewTool, which makes it a tool, or remove @ClewTask.")
               .formatted(beanName, userClass.getName(), method.getName()));
+    }
+  }
+
+  /** {@code @ClewApp} only links a tool, so on a method without {@code @ClewTool} it fails. */
+  private static void requireToolForApp(String beanName, Class<?> userClass, Method method) {
+    if (method.isAnnotationPresent(ClewApp.class) && !method.isAnnotationPresent(ClewTool.class)) {
+      throw new IllegalStateException(
+          ("Bean '%s': method %s.%s is annotated with @ClewApp but not with @ClewTool. Add"
+                  + " @ClewTool, which makes it a tool, or remove @ClewApp.")
+              .formatted(beanName, userClass.getName(), method.getName()));
+    }
+  }
+
+  /**
+   * A class-level {@code @ClewApp} links the bean's tools, so on a bean with no {@code @ClewTool}
+   * method it fails.
+   */
+  private static void requireToolForClassApp(
+      String beanName, Class<?> userClass, List<Method> handlerMethods) {
+    if (userClass.isAnnotationPresent(ClewApp.class)
+        && handlerMethods.stream().noneMatch(m -> m.isAnnotationPresent(ClewTool.class))) {
+      throw new IllegalStateException(
+          ("Bean '%s': class %s is annotated with @ClewApp but has no @ClewTool method. Add"
+                  + " @ClewTool to the methods the view's tools are, or remove @ClewApp.")
+              .formatted(beanName, userClass.getName()));
     }
   }
 
@@ -609,10 +655,12 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   /**
-   * Whether the method carries a handler annotation, or {@code @ClewTask}, which must be caught.
+   * Whether the method carries a handler annotation, or {@code @ClewTask} or {@code @ClewApp},
+   * which qualify a tool and must be caught on any other method.
    */
   private static boolean isHandler(Method method) {
     return method.isAnnotationPresent(ClewTask.class)
+        || method.isAnnotationPresent(ClewApp.class)
         || HANDLER_ANNOTATIONS.stream().anyMatch(method::isAnnotationPresent);
   }
 

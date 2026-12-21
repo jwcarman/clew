@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
 import org.jwcarman.clew.api.ClewPromptTemplates;
+import org.jwcarman.clew.engine.apps.ViewUris;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -33,6 +34,7 @@ import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.resource.StaticResource;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
@@ -50,8 +52,9 @@ import org.springframework.util.ClassUtils;
 /**
  * Logs a one-shot summary of the server at INFO once the application has started: the clew version,
  * the MCP version and the transport on a header line, then the primitives that were registered,
- * with their names when there are few, the task tools if there are any, and how the replay key is
- * set. It is one log call, so lines from other threads cannot interleave with it.
+ * with their names when there are few, the views by path ({@code apps}) and the task tools if there
+ * are any, and how the replay key is set. It is one log call, so lines from other threads cannot
+ * interleave with it.
  *
  * <p>Rows for the pluggable pieces follow: the {@code task store} (only with task tools: the
  * store's class, marked not durable for the in-memory default), the {@code identity} resolver (only
@@ -155,6 +158,10 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
     rows.add(row("prompts", prompts.all(), prompt -> prompt.signature().name()));
     rows.add(row("resources", resources.resources(), r -> r.signature().name()));
     rows.add(row("templates", resources.templates(), t -> t.signature().name()));
+    List<String> views = views();
+    if (!views.isEmpty()) {
+      rows.add(row("apps", views, path -> path));
+    }
     rows.add(row("completions", completions.all(), c -> completionName(c.signature())));
     List<RegisteredTool> taskTools =
         tools.all().stream().filter(tool -> tool.taskOptions().isPresent()).toList();
@@ -191,6 +198,23 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
       }
     }
     return "\n" + String.join("\n", lines);
+  }
+
+  /**
+   * The paths of the views, the URI after {@code ui://}: the method views, then the views loaded
+   * from files, each in registration order.
+   */
+  private List<String> views() {
+    List<String> paths = new ArrayList<>();
+    resources.resources().stream()
+        .map(resource -> resource.signature().uri())
+        .filter(ViewUris::isView)
+        .forEach(uri -> paths.add(ViewUris.path(uri)));
+    resources.statics().stream()
+        .map(StaticResource::descriptor)
+        .filter(descriptor -> ViewUris.isView(descriptor.uri()))
+        .forEach(descriptor -> paths.add(descriptor.name()));
+    return paths;
   }
 
   /** The task store's class, marked not durable when it is clew's in-memory default. */

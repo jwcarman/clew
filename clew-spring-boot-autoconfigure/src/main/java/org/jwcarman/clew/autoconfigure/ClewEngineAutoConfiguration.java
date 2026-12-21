@@ -26,6 +26,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewPromptTemplates;
+import org.jwcarman.clew.autoconfigure.apps.ConventionViews;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
@@ -435,15 +436,25 @@ public class ClewEngineAutoConfiguration {
     return new ClewEngine(methods, WIRE.valueToTree(withoutIcons), observations);
   }
 
+  /**
+   * The tool collaborators, with the loader of the views the tools link to, which reads {@code
+   * ui/<path>.html} with the application's class loader.
+   */
   @Bean
   ClewHandlerScanner.ToolServices clewToolServices(
       ToolRegistry tools,
       ToolSchemaGenerator schemas,
       ToolResultMapper resultMapper,
       ExceptionTranslators translators,
-      ClewProperties properties) {
+      ClewProperties properties,
+      ResourceLoader resourceLoader) {
     return new ClewHandlerScanner.ToolServices(
-        tools, schemas, resultMapper, translators, properties.tools().validateInput());
+        tools,
+        schemas,
+        resultMapper,
+        translators,
+        properties.tools().validateInput(),
+        new ConventionViews(properties.apps(), resourceLoader.getClassLoader()));
   }
 
   @Bean

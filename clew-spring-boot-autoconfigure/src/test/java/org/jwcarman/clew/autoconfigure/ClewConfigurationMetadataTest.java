@@ -164,6 +164,42 @@ class ClewConfigurationMetadataTest {
     }
 
     @Test
+    void every_apps_property_is_listed_with_a_description() throws Exception {
+      Map<String, JsonNode> properties = properties();
+
+      assertThat(properties)
+          .containsKeys(
+              "clew.apps.listing",
+              "clew.apps.versioned-uris",
+              "clew.apps.ttl",
+              "clew.apps.reload",
+              "clew.apps.size-warning",
+              "clew.apps.views",
+              "clew.apps.defaults.permissions",
+              "clew.apps.defaults.domain",
+              "clew.apps.defaults.prefers-border",
+              "clew.apps.defaults.csp.connect-domains",
+              "clew.apps.defaults.csp.resource-domains",
+              "clew.apps.defaults.csp.frame-domains",
+              "clew.apps.defaults.csp.base-uri-domains");
+      properties.forEach((name, property) -> {
+        if (name.startsWith("clew.apps.")) {
+          assertThat(property.path("description").asString()).as(name).isNotBlank();
+        }
+      });
+      assertThat(properties.get("clew.apps.listing").get("defaultValue").asString())
+          .isEqualTo("all");
+      assertThat(properties.get("clew.apps.versioned-uris").get("defaultValue").asBoolean())
+          .isFalse();
+      assertThat(properties.get("clew.apps.ttl").get("defaultValue").asString()).isEqualTo("1h");
+      assertThat(properties.get("clew.apps.reload").get("defaultValue").asBoolean()).isFalse();
+      assertThat(properties.get("clew.apps.size-warning").get("defaultValue").asString())
+          .isEqualTo("1MB");
+      assertThat(properties.get("clew.apps.views").get("description").asString())
+          .contains("[labyrinth/map]");
+    }
+
+    @Test
     void the_redis_key_prefix_default_is_listed() throws Exception {
       assertThat(properties().get("clew.tasks.redis.key-prefix").get("defaultValue").asString())
           .isEqualTo("{clew:tasks}:");
@@ -220,6 +256,12 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.observability.", ClewProperties.Observability.class);
       addComponents(expected, "clew.oauth2.", ClewOAuth2Properties.class);
       addComponents(expected, "clew.stdio.", ClewStdioProperties.class);
+      addComponents(expected, "clew.apps.", ClewProperties.Apps.class);
+      addComponents(expected, "clew.apps.defaults.", ClewProperties.Defaults.class);
+      addComponents(expected, "clew.apps.defaults.csp.", ClewProperties.Csp.class);
+      // Nested records are groups, not properties.
+      expected.remove("clew.apps.defaults");
+      expected.remove("clew.apps.defaults.csp");
 
       assertThat(properties().keySet()).containsExactlyInAnyOrderElementsOf(expected);
     }
@@ -293,6 +335,16 @@ class ClewConfigurationMetadataTest {
                             .get("defaultValue")
                             .asString()))
                 .isEqualTo(bound.tasks().maxJournalSize());
+            assertThat(
+                    DurationStyle.detectAndParse(
+                        properties.get("clew.apps.ttl").get("defaultValue").asString()))
+                .isEqualTo(bound.apps().ttl());
+            assertThat(
+                    DataSize.parse(
+                        properties.get("clew.apps.size-warning").get("defaultValue").asString()))
+                .isEqualTo(bound.apps().sizeWarning());
+            assertThat(properties.get("clew.apps.listing").get("defaultValue").asString())
+                .isEqualToIgnoringCase(bound.apps().listing().name());
           });
     }
 
@@ -311,6 +363,12 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.observability.", ClewProperties.Observability.class);
       addTypes(expected, "clew.oauth2.", ClewOAuth2Properties.class);
       addTypes(expected, "clew.stdio.", ClewStdioProperties.class);
+      addTypes(expected, "clew.apps.", ClewProperties.Apps.class);
+      addTypes(expected, "clew.apps.defaults.", ClewProperties.Defaults.class);
+      addTypes(expected, "clew.apps.defaults.csp.", ClewProperties.Csp.class);
+      // Nested records are groups, not properties.
+      expected.remove("clew.apps.defaults");
+      expected.remove("clew.apps.defaults.csp");
 
       Map<String, String> listed = new HashMap<>();
       properties().forEach((name, property) -> listed.put(name, property.get("type").asString()));
