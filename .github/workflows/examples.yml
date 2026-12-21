@@ -70,7 +70,8 @@ jobs:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: maven-v1-${{ runner.os }}-examples-${{ hashFiles('**/pom.xml') }}
+          # This workflow is in the key too, so a change to what it fetches saves a new cache.
+          key: maven-v1-${{ runner.os }}-examples-${{ hashFiles('**/pom.xml', '.github/workflows/examples.yml') }}
           restore-keys: |
             maven-v1-${{ runner.os }}-examples-
             maven-v1-${{ runner.os }}-
@@ -82,8 +83,17 @@ jobs:
       - name: Build the examples and run their container ITs
         run: ./mvnw -B -ntp -Pci verify -f examples/pom.xml -Dexamples.skipITs=false
 
-      # Saved from a push to the default branch only, when the poms changed. Snapshots are left
-      # out, so no stale build of clew's own modules comes back.
+      # The release images job (everything.yml) restores this cache and never saves one, so it
+      # fetches here what only that job uses: versions:set, clean, and the native profile's AOT
+      # build of the two apps. Then a release needs nothing from Maven Central, which throttles.
+      - name: Fetch what the image job uses
+        run: |
+          ./mvnw -B -ntp -N versions:help clean:help
+          ./mvnw -B -ntp -Pnative package -DskipTests -DskipNativeBuild=true \
+            -pl examples/everything/everything-http,examples/everything/everything-stdio
+
+      # Saved from a push to the default branch only, when the poms or this workflow changed.
+      # Snapshots are left out, so no stale build of clew's own modules comes back.
       - name: Leave snapshots out of the Maven cache
         if: >-
           steps.maven-cache.outputs.cache-hit != 'true' &&

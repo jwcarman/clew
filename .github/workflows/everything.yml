@@ -182,17 +182,18 @@ jobs:
       # Restore only, never save. A run reads caches of its own ref (a release tag, or main for a
       # dispatch) and of main; only pushes to main save one (see maven-ci.yml's and the other
       # workflows' save steps), so every cache it can read was written by main's own builds.
-      # Nothing it does can write a cache another run would read.
+      # Nothing it does can write a cache another run would read. It reads the Examples workflow's
+      # cache, which fetches what this job uses (examples.yml's "Fetch what the image job uses"),
+      # so the build needs nothing from Maven Central; the same key finds the exact match.
       - name: Restore the Maven cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
             ~/.m2/wrapper
-          key: maven-v1-${{ runner.os }}-everything-${{ hashFiles('**/pom.xml') }}
+          key: maven-v1-${{ runner.os }}-examples-${{ hashFiles('**/pom.xml', '.github/workflows/examples.yml') }}
           restore-keys: |
-            maven-v1-${{ runner.os }}-everything-
-            maven-v1-${{ runner.os }}-
+            maven-v1-${{ runner.os }}-examples-
 
       - name: Show Docker
         run: docker info
