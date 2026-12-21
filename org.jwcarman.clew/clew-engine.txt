@@ -138,14 +138,15 @@ classPath:
 - {name: org.jwcarman.clew.engine.access.RecordingGate$Call, hash: 3621496253, hierarchicalHash: 1588abc1c}
 - {name: org.jwcarman.clew.engine.access.SubjectGate, hash: 1010019787, hierarchicalHash: 3c33adcb}
 - {name: org.jwcarman.clew.engine.access.package-info, hash: 3544458561, hierarchicalHash: d3442541}
-- {name: org.jwcarman.clew.engine.apps.AppLink, hash: 3070059822, hierarchicalHash: b6fd652e}
-- {name: org.jwcarman.clew.engine.apps.AppLinkTest, hash: 2684366876, hierarchicalHash: a000301c}
-- {name: org.jwcarman.clew.engine.apps.AppLinkTest$BareOnClass, hash: 2760483381, hierarchicalHash: 14489d251}
-- {name: org.jwcarman.clew.engine.apps.AppLinkTest$Class_level, hash: 943896158, hierarchicalHash: d842e67a}
-- {name: org.jwcarman.clew.engine.apps.AppLinkTest$Invalid, hash: 3896884645, hierarchicalHash: 18845edc1}
-- {name: org.jwcarman.clew.engine.apps.AppLinkTest$Method_level, hash: 997207902, hierarchicalHash: db705f7a}
-- {name: org.jwcarman.clew.engine.apps.AppLinkTest$Plain, hash: 2819680608, hierarchicalHash: 14811197c}
-- {name: org.jwcarman.clew.engine.apps.AppLinkTest$Shared, hash: 4238060306, hierarchicalHash: 19c9bdb2e}
+- {name: org.jwcarman.clew.engine.apps.AppLink, hash: 2175293583, hierarchicalHash: 81a8588f}
+- {name: org.jwcarman.clew.engine.apps.AppLinkTest, hash: 3369094109, hierarchicalHash: c8d04bdd}
+- {name: org.jwcarman.clew.engine.apps.AppLinkTest$BareOnClass, hash: 3140461161, hierarchicalHash: 183ffee46}
+- {name: org.jwcarman.clew.engine.apps.AppLinkTest$Class_level, hash: 2654516985, hierarchicalHash: 1670902d6}
+- {name: org.jwcarman.clew.engine.apps.AppLinkTest$Invalid, hash: 3285109577, hierarchicalHash: 18c9f1726}
+- {name: org.jwcarman.clew.engine.apps.AppLinkTest$Method_level, hash: 4138817036, hierarchicalHash: 1bf81a1e9}
+- {name: org.jwcarman.clew.engine.apps.AppLinkTest$Plain, hash: 2715748387, hierarchicalHash: 16aaf5400}
+- {name: org.jwcarman.clew.engine.apps.AppLinkTest$Shared, hash: 794340192, hierarchicalHash: f828f73d}
+- {name: org.jwcarman.clew.engine.apps.AppLinkTest$SharedSilent, hash: 3426067282, hierarchicalHash: 19505ef2f}
 - {name: org.jwcarman.clew.engine.apps.AppListing, hash: 2718499911, hierarchicalHash: a2090447}
 - {name: org.jwcarman.clew.engine.apps.AppViews, hash: 438717670, hierarchicalHash: 1a264ce6}
 - {name: org.jwcarman.clew.engine.apps.AppViewsTest, hash: 2593843821, hierarchicalHash: 9a9aea6d}
@@ -2696,7 +2697,7 @@ files:
   classes:
   - name: org.jwcarman.clew.engine.apps.AppLink
     mutants:
-    - line: 46
+    - line: 47
       method: appOnly
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2704,8 +2705,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Method_level]/[method:app_visibility_is_app_only_and_not_default()]
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
-      coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest]
-    - line: 46
+      coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest]
+    - line: 47
       method: appOnly
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -2713,8 +2715,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Method_level]/[method:bare_annotation_links_ui_and_the_tool_name()]
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
-      coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest]
-    - line: 51
+      coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest]
+    - line: 52
       method: defaultVisibility
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -2723,7 +2726,7 @@ files:
       killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Method_level]/[method:bare_annotation_links_ui_and_the_tool_name()]
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest]
-    - line: 51
+    - line: 52
       method: defaultVisibility
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -2732,7 +2735,7 @@ files:
       killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Method_level]/[method:app_visibility_is_app_only_and_not_default()]
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest]
-    - line: 69
+    - line: 71
       method: of
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2752,7 +2755,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolSchemaCarryOversTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
         org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolSignatureTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 69
+    - line: 71
       method: of
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2761,7 +2764,7 @@ files:
       killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Invalid]/[method:class_level_without_a_value_fails()]
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest]
-    - line: 75
+    - line: 77
       method: of
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2781,7 +2784,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolSchemaCarryOversTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
         org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolSignatureTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 75
+    - line: 77
       method: of
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2801,7 +2804,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolSchemaCarryOversTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
         org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolSignatureTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 78
+    - line: 80
       method: of
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2821,7 +2824,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolSchemaCarryOversTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
         org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolSignatureTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 78
+    - line: 80
       method: of
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2841,7 +2844,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolSchemaCarryOversTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
         org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolSignatureTest, org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 81
+    - line: 83
       method: of
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2851,7 +2854,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
         org.jwcarman.clew.engine.tool.ToolSignatureTest]
-    - line: 81
+    - line: 83
       method: of
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2861,17 +2864,87 @@ files:
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
         org.jwcarman.clew.engine.tool.ToolSignatureTest]
-    - line: 86
+    - line: 91
       method: of
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [101]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Class_level]/[method:class_level_value_applies_to_every_method()]
+      killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Invalid]/[method:a_class_level_link_on_a_void_tool_fails()]
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
         org.jwcarman.clew.engine.tool.ToolSignatureTest]
-    - line: 93
+    - line: 91
+      method: of
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [105]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Invalid]/[method:a_class_level_link_on_a_void_tool_fails()]
+      killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
+      coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest]
+    - line: 98
+      method: of
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [127]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Method_level]/[method:an_app_only_tool_may_return_void()]
+      killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
+      coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest]
+    - line: 103
+      method: returnsVoid
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Method_level]/[method:a_value_is_kept()]
+      killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
+      coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest]
+    - line: 103
+      method: returnsVoid
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Invalid]/[method:a_class_level_link_on_a_void_tool_fails()]
+      killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
+      coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest]
+    - line: 103
+      method: returnsVoid
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [15]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Invalid]/[method:a_model_visible_tool_returning_boxed_void_fails()]
+      killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
+      coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest]
+    - line: 103
+      method: returnsVoid
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [15]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Method_level]/[method:a_value_is_kept()]
+      killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
+      coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest]
+    - line: 103
+      method: returnsVoid
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [25]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Method_level]/[method:a_value_is_kept()]
+      killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
+      coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
+        org.jwcarman.clew.engine.tool.ToolSignatureTest]
+    - line: 107
       method: uri
       methodDesc: (Lorg/jwcarman/clew/api/ClewApp;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2881,7 +2954,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
         org.jwcarman.clew.engine.tool.ToolSignatureTest]
-    - line: 93
+    - line: 107
       method: uri
       methodDesc: (Lorg/jwcarman/clew/api/ClewApp;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2891,7 +2964,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest,
         org.jwcarman.clew.engine.tool.ToolSignatureTest]
-    - line: 94
+    - line: 108
       method: uri
       methodDesc: (Lorg/jwcarman/clew/api/ClewApp;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2900,7 +2973,7 @@ files:
       killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Invalid]/[method:a_value_with_dot_dot_segments_fails()]
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest]
-    - line: 95
+    - line: 109
       method: uri
       methodDesc: (Lorg/jwcarman/clew/api/ClewApp;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -2909,7 +2982,7 @@ files:
       killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Class_level]/[method:class_level_value_applies_to_every_method()]
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolHandlersAppsTest]
-    - line: 98
+    - line: 112
       method: uri
       methodDesc: (Lorg/jwcarman/clew/api/ClewApp;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2918,7 +2991,7 @@ files:
       killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Invalid]/[method:bare_annotation_on_an_invalid_tool_name_asks_for_a_value()]
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolSignatureTest]
-    - line: 98
+    - line: 112
       method: uri
       methodDesc: (Lorg/jwcarman/clew/api/ClewApp;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2927,7 +3000,7 @@ files:
       killingTest: org.jwcarman.clew.engine.apps.AppLinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.apps.AppLinkTest]/[nested-class:Method_level]/[method:app_visibility_is_app_only_and_not_default()]
       killingTestClass: org.jwcarman.clew.engine.apps.AppLinkTest
       coveringTestClasses: [org.jwcarman.clew.engine.apps.AppLinkTest, org.jwcarman.clew.engine.tool.ToolSignatureTest]
-    - line: 104
+    - line: 118
       method: uri
       methodDesc: (Lorg/jwcarman/clew/api/ClewApp;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator

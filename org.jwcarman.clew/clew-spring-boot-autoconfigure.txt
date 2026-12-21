@@ -416,22 +416,23 @@ classPath:
   hierarchicalHash: d87ef209}
 - {name: org.jwcarman.clew.autoconfigure.ClewHintsAndIconsTest$Server_icon_properties,
   hash: 1322171782, hierarchicalHash: d1e0ed65}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties, hash: 2712231375, hierarchicalHash: a1a95dcf}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Apps, hash: 982398808, hierarchicalHash: dc379527}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Banner, hash: 2084415600, hierarchicalHash: 11de7063f}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Csp, hash: 3571399099, hierarchicalHash: 17688978a}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Defaults, hash: 935636337, hierarchicalHash: d96e0b40}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Http, hash: 208945266, hierarchicalHash: ae1d9e41}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Icon, hash: 2900319239, hierarchicalHash: 14e88b9d6}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Observability, hash: 1862385560,
-  hierarchicalHash: 110ab1d67}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Replay, hash: 584781007, hierarchicalHash: c4846a9e}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Server, hash: 3511272070, hierarchicalHash: 172f32055}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$TaskStoreType, hash: 717513591,
-  hierarchicalHash: cc6dc146}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Tasks, hash: 2716754213, hierarchicalHash: 14397bef4}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Tools, hash: 2432157068, hierarchicalHash: 132a1235b}
-- {name: org.jwcarman.clew.autoconfigure.ClewProperties$View, hash: 691068005, hierarchicalHash: cada3a34}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties, hash: 3054001620, hierarchicalHash: b6085dd4}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Apps, hash: 1561343846, hierarchicalHash: 11318953a}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Banner, hash: 2164107381, hierarchicalHash: '137060649'}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Csp, hash: 3789371843, hierarchicalHash: '197e59797'}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Defaults, hash: 1132768633,
+  hierarchicalHash: f98d0b4d}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Http, hash: 661471359, hierarchicalHash: dd759e53}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Icon, hash: 3095026703, hierarchicalHash: 16e82b9e3}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Observability, hash: 1942077341,
+  hierarchicalHash: 129ca1d71}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Replay, hash: 970460379, hierarchicalHash: efe06aaf}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Server, hash: 3810509456, hierarchicalHash: '199282064'}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$TaskStoreType, hash: 799695743,
+  hierarchicalHash: e5b2c153}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Tasks, hash: 3422511413, hierarchicalHash: 18207bf09}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$Tools, hash: 2542912914, hierarchicalHash: 14d9a2366}
+- {name: org.jwcarman.clew.autoconfigure.ClewProperties$View, hash: 986963055, hierarchicalHash: f0dc3a43}
 - {name: org.jwcarman.clew.autoconfigure.ClewPropertiesTest, hash: 2151151599, hierarchicalHash: 8037f7ef}
 - {name: org.jwcarman.clew.autoconfigure.ClewPropertiesTest$Apps, hash: 3654559093,
   hierarchicalHash: 15a0c1d64}
@@ -7765,8 +7766,9 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
         org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.actuate.ClewActuatorAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest,
+        org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
@@ -7786,8 +7788,9 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
         org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.actuate.ClewActuatorAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest,
+        org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
@@ -7807,8 +7810,9 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
         org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.actuate.ClewActuatorAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest,
+        org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
@@ -8063,8 +8067,8 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
         org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.actuate.ClewActuatorAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest,
+        org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
@@ -8082,8 +8086,8 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
         org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.actuate.ClewActuatorAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest,
+        org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
@@ -8113,8 +8117,8 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
         org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.actuate.ClewActuatorAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest,
+        org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
@@ -8549,7 +8553,7 @@ files:
   classes:
   - name: org.jwcarman.clew.autoconfigure.ClewProperties
     mutants:
-    - line: 359
+    - line: 360
       method: intBytes
       methodDesc: (Lorg/springframework/util/unit/DataSize;Ljava/lang/String;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -8576,7 +8580,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 359
+    - line: 360
       method: intBytes
       methodDesc: (Lorg/springframework/util/unit/DataSize;Ljava/lang/String;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -8603,7 +8607,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 359
+    - line: 360
       method: intBytes
       methodDesc: (Lorg/springframework/util/unit/DataSize;Ljava/lang/String;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -8630,7 +8634,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 359
+    - line: 360
       method: intBytes
       methodDesc: (Lorg/springframework/util/unit/DataSize;Ljava/lang/String;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -8657,7 +8661,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 364
+    - line: 365
       method: intBytes
       methodDesc: (Lorg/springframework/util/unit/DataSize;Ljava/lang/String;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -8686,7 +8690,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
   - name: org.jwcarman.clew.autoconfigure.ClewProperties$Apps
     mutants:
-    - line: 93
+    - line: 94
       method: <init>
       methodDesc: (Lorg/jwcarman/clew/engine/apps/AppListing;ZLjava/time/Duration;ZLorg/springframework/util/unit/DataSize;Lorg/jwcarman/clew/autoconfigure/ClewProperties$Defaults;Ljava/util/Map;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -8713,7 +8717,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 93
+    - line: 94
       method: <init>
       methodDesc: (Lorg/jwcarman/clew/engine/apps/AppListing;ZLjava/time/Duration;ZLorg/springframework/util/unit/DataSize;Lorg/jwcarman/clew/autoconfigure/ClewProperties$Defaults;Ljava/util/Map;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -8742,7 +8746,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
   - name: org.jwcarman.clew.autoconfigure.ClewProperties$Http
     mutants:
-    - line: 243
+    - line: 244
       method: <init>
       methodDesc: (Ljava/lang/String;Ljava/util/List;Lorg/springframework/util/unit/DataSize;Ljava/time/Duration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -8769,7 +8773,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 243
+    - line: 244
       method: <init>
       methodDesc: (Ljava/lang/String;Ljava/util/List;Lorg/springframework/util/unit/DataSize;Ljava/time/Duration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -8796,7 +8800,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 243
+    - line: 244
       method: <init>
       methodDesc: (Ljava/lang/String;Ljava/util/List;Lorg/springframework/util/unit/DataSize;Ljava/time/Duration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -8823,7 +8827,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 243
+    - line: 244
       method: <init>
       methodDesc: (Ljava/lang/String;Ljava/util/List;Lorg/springframework/util/unit/DataSize;Ljava/time/Duration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -8850,7 +8854,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 243
+    - line: 244
       method: <init>
       methodDesc: (Ljava/lang/String;Ljava/util/List;Lorg/springframework/util/unit/DataSize;Ljava/time/Duration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -8877,7 +8881,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 243
+    - line: 244
       method: <init>
       methodDesc: (Ljava/lang/String;Ljava/util/List;Lorg/springframework/util/unit/DataSize;Ljava/time/Duration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -8906,7 +8910,7 @@ files:
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
   - name: org.jwcarman.clew.autoconfigure.ClewProperties$Replay
     mutants:
-    - line: 280
+    - line: 281
       method: toString
       methodDesc: ()Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -8915,7 +8919,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.ClewPropertiesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewPropertiesTest]/[nested-class:Replay_text]/[method:the_text_of_a_replay_shows_no_key()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewPropertiesTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewPropertiesTest]
-    - line: 282
+    - line: 283
       method: toString
       methodDesc: ()Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -8924,7 +8928,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.ClewPropertiesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewPropertiesTest]/[nested-class:Replay_text]/[method:the_text_of_a_replay_shows_no_key()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewPropertiesTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewPropertiesTest]
-    - line: 282
+    - line: 283
       method: toString
       methodDesc: ()Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -8933,7 +8937,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.ClewPropertiesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewPropertiesTest]/[nested-class:Records_built_directly]/[method:a_blank_key_and_no_previous_keys_read_as_unset_and_none()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewPropertiesTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewPropertiesTest]
-    - line: 283
+    - line: 284
       method: toString
       methodDesc: ()Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -8942,7 +8946,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.ClewPropertiesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.ClewPropertiesTest]/[nested-class:Records_built_directly]/[method:a_blank_key_and_no_previous_keys_read_as_unset_and_none()]
       killingTestClass: org.jwcarman.clew.autoconfigure.ClewPropertiesTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewPropertiesTest]
-    - line: 283
+    - line: 284
       method: toString
       methodDesc: ()Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
