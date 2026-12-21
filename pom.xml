@@ -80,6 +80,8 @@
         <jsonschema-generator.version>5.0.0</jsonschema-generator.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <swagger-annotations.version>3.0.0</swagger-annotations.version>
+        <!-- The version Jackson 3.1.9's YAML module uses; clew reads SKILL.md frontmatter with it. -->
+        <snakeyaml-engine.version>3.0.1</snakeyaml-engine.version>
 
         <!-- Ahead of the Spring Boot BOM (2.2.4) on purpose: 3.x is built on Testcontainers 2.0.5. -->
         <testcontainers-redis.version>3.0.1</testcontainers-redis.version>
@@ -152,6 +154,11 @@
                 <groupId>io.swagger.core.v3</groupId>
                 <artifactId>swagger-annotations</artifactId>
                 <version>${swagger-annotations.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.snakeyaml</groupId>
+                <artifactId>snakeyaml-engine</artifactId>
+                <version>${snakeyaml-engine.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.networknt</groupId>
