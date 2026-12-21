@@ -40,12 +40,15 @@ import tools.jackson.databind.node.StringNode;
 /**
  * A minimal MCP client over Streamable HTTP, for the examples' tests: one JSON-RPC request per
  * call, with the headers and {@code _meta} the protocol requires. It declares the elicitation and
- * tasks capabilities, so a server may ask for input and run a tool as a task.
+ * tasks capabilities, so a server may ask for input and run a tool as a task; {@link #withApps()}
+ * gives a client that declares the MCP Apps extension too, as a host that renders views does.
  */
 public final class McpTestClient {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String TASKS = "io.modelcontextprotocol/tasks";
+  private static final String APPS = "io.modelcontextprotocol/ui";
+  private static final String APP_MIME_TYPE = "text/html;profile=mcp-app";
   private static final String META_PREFIX = "io.modelcontextprotocol/";
   private static final Set<String> TERMINAL = Set.of("completed", "failed", "cancelled");
   private static final Duration TASK_DEADLINE = Duration.ofSeconds(30);
@@ -54,20 +57,41 @@ public final class McpTestClient {
       HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
   private final URI endpoint;
   private final String bearer;
+  private final boolean declaresApps;
+  private final String origin;
 
   /** Creates a client for the MCP endpoint, such as {@code http://localhost:8093/mcp}. */
   public McpTestClient(URI endpoint) {
-    this(endpoint, null);
+    this(endpoint, null, false, null);
   }
 
-  private McpTestClient(URI endpoint, String bearer) {
+  private McpTestClient(URI endpoint, String bearer, boolean declaresApps, String origin) {
     this.endpoint = endpoint;
     this.bearer = bearer;
+    this.declaresApps = declaresApps;
+    this.origin = origin;
   }
 
   /** Returns a client for the same endpoint that sends {@code Authorization: Bearer token}. */
   public McpTestClient withBearer(String token) {
-    return new McpTestClient(endpoint, token);
+    return new McpTestClient(endpoint, token, declaresApps, origin);
+  }
+
+  /**
+   * Returns a client for the same endpoint that sends {@code Origin: origin} on every request, as a
+   * browser does for a page served from {@code origin}.
+   */
+  public McpTestClient withOrigin(String origin) {
+    return new McpTestClient(endpoint, bearer, declaresApps, origin);
+  }
+
+  /**
+   * Returns a client for the same endpoint that also declares the MCP Apps extension, {@code
+   * io.modelcontextprotocol/ui} with {@code mimeTypes ["text/html;profile=mcp-app"]}, on every
+   * request: a client that renders views.
+   */
+  public McpTestClient withApps() {
+    return new McpTestClient(endpoint, bearer, true, origin);
   }
 
   /**
@@ -80,7 +104,11 @@ public final class McpTestClient {
   public McpResponse send(String method, String name, ObjectNode params) {
     ObjectNode capabilities = JSON.createObjectNode();
     capabilities.putObject("elicitation");
-    capabilities.putObject("extensions").putObject(TASKS);
+    ObjectNode extensions = capabilities.putObject("extensions");
+    extensions.putObject(TASKS);
+    if (declaresApps) {
+      extensions.putObject(APPS).putArray("mimeTypes").add(APP_MIME_TYPE);
+    }
     // A copy, so the caller's params are left as they were.
     ObjectNode sent = params.deepCopy();
     // Merged into any _meta the caller sent, such as a traceparent, rather than replacing it.
@@ -104,6 +132,9 @@ public final class McpTestClient {
     }
     if (bearer != null) {
       request.header("Authorization", "Bearer " + bearer);
+    }
+    if (origin != null) {
+      request.header("Origin", origin);
     }
     return read(execute(request.build()));
   }

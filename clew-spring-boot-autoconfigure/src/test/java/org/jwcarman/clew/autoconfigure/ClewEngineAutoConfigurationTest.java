@@ -176,6 +176,69 @@ class ClewEngineAutoConfigurationTest {
     }
   }
 
+  /** A total the output schema resource caps at 10. */
+  public record Total(int total) {}
+
+  /** A tool whose output schema is read from a classpath resource. */
+  public static class TotalTool {
+    @ClewTool(outputSchema = "schemas/output-total.json", description = "Total")
+    public Total total(@Schema(description = "The total") int total) {
+      return new Total(total);
+    }
+  }
+
+  /** A total that marks its component required by hand, which the schema generator refuses. */
+  public record OddTotal(
+      @Schema(description = "The total", requiredMode = Schema.RequiredMode.REQUIRED) int total) {}
+
+  /** A tool whose result type the generator refuses, rescued by its own output schema. */
+  public static class OddTotalTool {
+    @ClewTool(outputSchema = "schemas/output-total.json", description = "Odd total")
+    public OddTotal oddTotal() {
+      return new OddTotal(1);
+    }
+  }
+
+  /** A tool whose output schema resource describes an array. */
+  public static class NamesTool {
+    @ClewTool(outputSchema = "schemas/array.json", description = "Names")
+    public List<String> names() {
+      return List.of("Ada");
+    }
+  }
+
+  /** A tool whose output schema resource does not exist. */
+  public static class LostOutputSchema {
+    @ClewTool(outputSchema = "schemas/absent.json", description = "Lost")
+    public Total lostOutput() {
+      return new Total(1);
+    }
+  }
+
+  /** A tool whose output schema resource is not valid JSON. */
+  public static class BrokenOutputSchema {
+    @ClewTool(outputSchema = "schemas/broken.json", description = "Broken")
+    public Total brokenOutput() {
+      return new Total(1);
+    }
+  }
+
+  /** A tool whose output schema resource is a JSON array, not a schema object. */
+  public static class RootArrayOutputSchema {
+    @ClewTool(outputSchema = "schemas/root-array.json", description = "Root array")
+    public Total rootArray() {
+      return new Total(1);
+    }
+  }
+
+  /** A text tool, which has no structured content to describe, with an output schema. */
+  public static class TextOutputSchema {
+    @ClewTool(outputSchema = "schemas/output-total.json", description = "Text")
+    public String textOutput() {
+      return "text";
+    }
+  }
+
   /** A shipping address, which cannot travel in a header. */
   public record Address(
       @Schema(description = "The street") String street,
@@ -1408,6 +1471,104 @@ class ClewEngineAutoConfigurationTest {
                 .contains("'listed'")
                 .contains("schemas/array.json")
                 .contains("\"type\": \"object\"");
+          });
+    }
+
+    @Test
+    void output_schema_resource_replaces_the_generated_schema_and_is_validated() {
+      runner
+          .withBean(TotalTool.class)
+          .withPropertyValues("clew.tools.validate-output=true")
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode tool = call(context, "tools/list", "{}").get("tools").get(0);
+            assertThat(tool.get("outputSchema"))
+                .isEqualTo(
+                    JSON.readTree(
+                        new ClassPathResource("schemas/output-total.json")
+                            .getContentAsByteArray()));
+
+            JsonNode fine = callTool(context, "total", "{\"total\":3}");
+            JsonNode broken = callTool(context, "total", "{\"total\":99}");
+            assertThat(fine.at("/structuredContent/total").asInt()).isEqualTo(3);
+            assertThat(broken.get("isError").asBoolean()).isTrue();
+          });
+    }
+
+    @Test
+    void an_output_schema_rescues_a_result_type_the_generator_refuses() {
+      runner
+          .withBean(OddTotalTool.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode tool = call(context, "tools/list", "{}").get("tools").get(0);
+            assertThat(tool.get("outputSchema"))
+                .isEqualTo(
+                    JSON.readTree(
+                        new ClassPathResource("schemas/output-total.json")
+                            .getContentAsByteArray()));
+          });
+    }
+
+    @Test
+    void an_output_schema_may_describe_an_array() {
+      runner
+          .withBean(NamesTool.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode tool = call(context, "tools/list", "{}").get("tools").get(0);
+            assertThat(tool.at("/outputSchema/type").asString()).isEqualTo("array");
+          });
+    }
+
+    @Test
+    void missing_output_schema_resource_fails_startup() {
+      runner
+          .withBean(LostOutputSchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'lost_output'")
+                .contains("output schema resource 'schemas/absent.json'")
+                .contains("not found");
+          });
+    }
+
+    @Test
+    void an_output_schema_that_is_not_json_fails_startup() {
+      runner
+          .withBean(BrokenOutputSchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'broken_output'")
+                .contains("schemas/broken.json")
+                .contains("not valid JSON");
+          });
+    }
+
+    @Test
+    void an_output_schema_that_is_not_a_json_object_fails_startup() {
+      runner
+          .withBean(RootArrayOutputSchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'root_array'")
+                .contains("schemas/root-array.json")
+                .contains("must hold a JSON object, a JSON Schema");
+          });
+    }
+
+    @Test
+    void an_output_schema_on_a_tool_without_structured_content_fails_startup() {
+      runner
+          .withBean(TextOutputSchema.class)
+          .run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(messages(context.getStartupFailure()))
+                .contains("'text_output'")
+                .contains("no structured content");
           });
     }
 

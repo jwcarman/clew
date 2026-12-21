@@ -44,10 +44,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -55,7 +57,9 @@ import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.model.content.TextContent;
 import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.jwcarman.clew.model.tool.CallToolResult;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -114,6 +118,31 @@ class ToolValidationTest {
     public Sum sum(@Schema(description = "The total") int total) {
       runs.incrementAndGet();
       return new Sum(total);
+    }
+
+    @ClewTool(description = "Typed sum")
+    public ToolResult<Sum> typedSum(@Schema(description = "The total") int total) {
+      runs.incrementAndGet();
+      return ToolResult.of(new Sum(total)).withText("Total " + total);
+    }
+
+    @ClewTool(description = "Raw sum")
+    public CallToolResult rawSum(@Schema(description = "The total") int total) {
+      runs.incrementAndGet();
+      return CallToolResult.of(TextContent.of("Total " + total))
+          .withStructuredContent(new Sum(total));
+    }
+
+    @ClewTool(description = "Raw text")
+    public CallToolResult rawText() {
+      runs.incrementAndGet();
+      return CallToolResult.of(TextContent.of("no data"));
+    }
+
+    @ClewTool(description = "Raw refusal")
+    public CallToolResult rawRefusal() {
+      runs.incrementAndGet();
+      return CallToolResult.error(TextContent.of("Out of stock"));
     }
 
     @ClewTool(description = "Scale")
@@ -200,7 +229,8 @@ class ToolValidationTest {
   }
 
   private MethodRegistry register(RegisteredTool... tools) {
-    return register(new ToolResultMapper(json), new ToolHandlers.Options(null, true), tools);
+    return register(
+        new ToolResultMapper(json), new ToolHandlers.Options(null, true, AppViews.none()), tools);
   }
 
   private JsonNode call(MethodRegistry methods, String name, String arguments) {
@@ -361,7 +391,7 @@ class ToolValidationTest {
       MethodRegistry methods =
           register(
               new ToolResultMapper(json),
-              new ToolHandlers.Options(null, false),
+              new ToolHandlers.Options(null, false, AppViews.none()),
               tool("order").withInputSchema(schema(ORDER_SCHEMA)));
 
       JsonNode result =
@@ -451,7 +481,7 @@ class ToolValidationTest {
               null);
 
       ToolResultMapper mapper = new ToolResultMapper(json, true);
-      ToolHandlers.Options options = new ToolHandlers.Options(null, true);
+      ToolHandlers.Options options = new ToolHandlers.Options(null, true, AppViews.none());
 
       assertThatThrownBy(() -> register(mapper, options, broken))
           .isInstanceOf(IllegalStateException.class)
@@ -483,7 +513,9 @@ class ToolValidationTest {
     void output_validation_flags_a_mismatched_result() {
       MethodRegistry methods =
           register(
-              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), capped());
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 
@@ -501,10 +533,59 @@ class ToolValidationTest {
     }
 
     @Test
+    void a_tool_result_breaking_its_schema_is_an_error() {
+      RegisteredTool typed = tool("typedSum");
+      RegisteredTool capped =
+          new RegisteredTool(
+              typed.signature(),
+              typed.inputSchema(),
+              schema(
+                  """
+                  {"type": "object",
+                   "properties": {"total": {"type": "integer", "maximum": 10}},
+                   "required": ["total"]}
+                  """),
+              typed.invoker(),
+              null);
+      MethodRegistry methods =
+          register(
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              capped);
+
+      JsonNode broken = call(methods, "typed_sum", "{\"total\": 99}");
+      JsonNode fine = call(methods, "typed_sum", "{\"total\": 3}");
+
+      assertThat(broken.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(broken.at(TEXT).asString())
+          .isEqualTo("Tool result does not match its output schema");
+      assertThat(fine.has(IS_ERROR)).isFalse();
+      assertThat(fine.at(TEXT).asString()).isEqualTo("Total 3");
+      assertThat(fine.at("/structuredContent/total").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void a_tool_result_advertises_and_passes_its_generated_schema() {
+      RegisteredTool typed = tool("typedSum");
+      MethodRegistry methods =
+          register(
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              typed);
+
+      JsonNode result = call(methods, "typed_sum", "{\"total\": 99}");
+
+      assertThat(typed.outputSchema()).isEqualTo(tool("sum").outputSchema());
+      assertThat(result.has(IS_ERROR)).isFalse();
+    }
+
+    @Test
     void a_matching_result_passes_output_validation() {
       MethodRegistry methods =
           register(
-              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), capped());
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 3}");
 
@@ -516,17 +597,82 @@ class ToolValidationTest {
     void a_generated_output_schema_passes_its_own_result() {
       MethodRegistry methods =
           register(
-              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), tool("sum"));
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              tool("sum"));
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 
       assertThat(result.at("/structuredContent/total").asInt()).isEqualTo(99);
     }
 
+    private static final String CAPPED =
+        """
+        {"type": "object",
+         "properties": {"total": {"type": "integer", "maximum": 10}},
+         "required": ["total"]}
+        """;
+
+    @Test
+    void a_custom_output_schema_on_a_call_tool_result_is_validated() {
+      MethodRegistry methods =
+          register(
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              tool("rawSum").withOutputSchema(schema(CAPPED)));
+
+      JsonNode broken = call(methods, "raw_sum", "{\"total\": 99}");
+      JsonNode fine = call(methods, "raw_sum", "{\"total\": 3}");
+
+      assertThat(broken.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(broken.at(TEXT).asString())
+          .isEqualTo("Tool result does not match its output schema");
+      assertThat(fine.has(IS_ERROR)).isFalse();
+      assertThat(fine.at("/structuredContent/total").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void a_result_without_structured_content_breaks_a_declared_output_schema() {
+      MethodRegistry methods =
+          register(
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              tool("rawText").withOutputSchema(schema(CAPPED)));
+
+      JsonNode result = call(methods, "raw_text", "{}");
+
+      assertThat(result.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(result.at(TEXT).asString())
+          .isEqualTo("Tool result does not match its output schema");
+      assertThat(logs.list)
+          .filteredOn(event -> event.getLevel() == Level.WARN)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("Tool 'raw_text'")
+                  .contains("no structuredContent"));
+    }
+
+    @Test
+    void an_error_result_is_sent_as_the_tool_built_it_and_not_checked_against_the_schema() {
+      MethodRegistry methods =
+          register(
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              tool("rawRefusal").withOutputSchema(schema(CAPPED)));
+
+      JsonNode result = call(methods, "raw_refusal", "{}");
+
+      assertThat(result.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(result.at(TEXT).asString()).isEqualTo("Out of stock");
+      assertThat(logs.list).noneMatch(event -> event.getLevel() == Level.WARN);
+    }
+
     @Test
     void output_validation_is_off_by_default() {
       ToolResultMapper mapper = new ToolResultMapper(json);
-      MethodRegistry methods = register(mapper, new ToolHandlers.Options(null, true), capped());
+      MethodRegistry methods =
+          register(mapper, new ToolHandlers.Options(null, true, AppViews.none()), capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 

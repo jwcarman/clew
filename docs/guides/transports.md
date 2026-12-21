@@ -51,7 +51,8 @@ errors.
 **Origin.** With no allowlist only a missing or loopback `Origin` is accepted. Each entry of
 `clew.http.allowed-origins` is `scheme://host` with an optional `:port` and nothing else, in lower
 case and without the scheme's default port, as a browser sends it. A host with a trailing dot or
-any other entry fails startup with a message that starts `clew.http.allowed-origins: `.
+any other entry fails startup with a message that starts `clew.http.allowed-origins: `. A host in a
+browser needs CORS as well: see [Browser hosts](#browser-hosts).
 
 **Plain JSON or SSE.** A response is plain JSON unless a handler sends a notification first
 (progress, for example), when it switches to a Server-Sent Events stream. Either way the handler
@@ -79,6 +80,34 @@ client disconnects.
 **Identity.** The caller is what the `ClewIdentityResolver` makes of the servlet request: by
 default its user principal, or the validated token under [`clew-oauth2`](security.md). Declare a
 `ClewIdentityResolver` bean to replace it; never put a credential in the identity it returns.
+
+### Browser hosts
+
+A host that runs in a browser, such as basic-host, the [MCP Apps](apps.md) reference host, calls
+the endpoint from a page on another origin, so the browser sends a CORS preflight first. clew
+adds no CORS of its own: configure it with Spring MVC for the endpoint's path, allowing `POST` and
+any request header (a `tools/call` can carry an `Mcp-Param-*` header per argument). The everything
+example does it this way, reading the origins from a property where this has them inline:
+
+```java
+@Configuration(proxyBeanMethods = false)
+public class BrowserHostCors implements WebMvcConfigurer {
+
+  @Override
+  public void addCorsMappings(CorsRegistry registry) {
+    registry
+        .addMapping("/mcp")
+        .allowedOrigins("http://localhost:8093")
+        .allowedMethods("POST")
+        .allowedHeaders("*");
+  }
+}
+```
+
+CORS is the browser's rule, and clew's [`Origin`](#streamable-http) check still applies. With
+`clew.http.allowed-origins` empty, a page on a loopback host (`localhost`, `127.0.0.1` or `[::1]`,
+on any port) passes it; any other page must be listed there, or clew answers 403. A list replaces
+the loopback default, so once you set one, list every host's page.
 
 ## Serving over stdio
 

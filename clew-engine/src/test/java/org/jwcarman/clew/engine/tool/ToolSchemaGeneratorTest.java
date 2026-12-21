@@ -26,19 +26,33 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Flow;
+import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.model.content.ContentBlock;
+import org.jwcarman.clew.model.content.ImageContent;
 import org.jwcarman.clew.model.content.TextContent;
 import org.jwcarman.clew.model.tool.CallToolResult;
 import tools.jackson.databind.JsonNode;
@@ -61,6 +75,24 @@ class ToolSchemaGeneratorTest {
       @Schema(description = "The sku") String sku, @Schema(description = "The qty") int qty) {}
 
   record Page<T>(List<T> items, int total) {}
+
+  /** An iterable bean with a property, described as the bean it is. */
+  public static final class Shelf implements Iterable<Item> {
+    private final String label;
+
+    Shelf(String label) {
+      this.label = label;
+    }
+
+    public String getLabel() {
+      return label;
+    }
+
+    @Override
+    public Iterator<Item> iterator() {
+      return List.<Item>of().iterator();
+    }
+  }
 
   record Weather(
       @Schema(description = "The temp c") @JsonProperty("temp_c") double tempC,
@@ -142,6 +174,186 @@ class ToolSchemaGeneratorTest {
       return null;
     }
 
+    @ClewTool(description = "Typed")
+    public ToolResult<Weather> typedWeather() {
+      return null;
+    }
+
+    @ClewTool(description = "Typed page")
+    public ToolResult<Page<Item>> typedPage() {
+      return null;
+    }
+
+    @ClewTool(description = "Page")
+    public Page<Item> plainPage() {
+      return null;
+    }
+
+    @ClewTool(description = "Wildcard typed")
+    public ToolResult<?> wildcardTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Object typed")
+    public ToolResult<Object> objectTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Text typed")
+    public ToolResult<String> textTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Block typed")
+    public ToolResult<TextContent> blockTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Call typed")
+    public ToolResult<CallToolResult> callTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Json typed")
+    public ToolResult<JsonNode> jsonTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Void typed")
+    public ToolResult<Void> voidTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Item stream")
+    public Stream<Item> itemStream() {
+      return Stream.empty();
+    }
+
+    @ClewTool(description = "Shelf")
+    public Shelf shelf() {
+      return new Shelf("top");
+    }
+
+    @ClewTool(description = "Item iterator")
+    public Iterator<Item> itemIterator() {
+      return List.<Item>of().iterator();
+    }
+
+    @ClewTool(description = "Bounded stream")
+    public Stream<? extends Item> boundedStream() {
+      return Stream.empty();
+    }
+
+    @ClewTool(description = "Ints")
+    public IntStream ints() {
+      return IntStream.empty();
+    }
+
+    @ClewTool(description = "Integer list")
+    public List<Integer> integerList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Longs")
+    public LongStream longs() {
+      return LongStream.empty();
+    }
+
+    @ClewTool(description = "Long list")
+    public List<Long> longList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Doubles")
+    public DoubleStream doubles() {
+      return DoubleStream.empty();
+    }
+
+    @ClewTool(description = "Double list")
+    public List<Double> doubleList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Block stream")
+    public Stream<TextContent> blockStream() {
+      return Stream.empty();
+    }
+
+    @ClewTool(description = "Block iterator")
+    public Iterator<ContentBlock> blockIterator() {
+      return List.<ContentBlock>of().iterator();
+    }
+
+    @ClewTool(description = "Stream typed")
+    public ToolResult<Stream<Item>> streamTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Block stream typed")
+    public ToolResult<Stream<ImageContent>> blockStreamTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Chars typed")
+    public ToolResult<CharSequence> charsTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Builder typed")
+    public ToolResult<StringBuilder> builderTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Count typed")
+    public ToolResult<Integer> countTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "List typed")
+    public ToolResult<List<Item>> listTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Map typed")
+    public ToolResult<Map<String, Item>> mapTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Content block typed")
+    public ToolResult<ContentBlock> contentBlockTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Block list typed")
+    public ToolResult<List<TextContent>> blockListTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Block array typed")
+    public ToolResult<ImageContent[]> blockArrayTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Optional typed")
+    public ToolResult<Optional<Weather>> optionalTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Future typed")
+    public ToolResult<CompletableFuture<Weather>> futureTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Publisher typed")
+    public ToolResult<Flow.Publisher<Weather>> publisherTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Nested typed")
+    public ToolResult<ToolResult<Weather>> nestedTyped() {
+      return null;
+    }
+
     @ClewTool(description = "Forecast")
     public Forecast forecast() {
       return null;
@@ -200,6 +412,36 @@ class ToolSchemaGeneratorTest {
     @ClewTool(description = "Content block")
     public ContentBlock contentBlock() {
       return null;
+    }
+
+    @ClewTool(description = "Builder")
+    public StringBuilder builder() {
+      return null;
+    }
+
+    @ClewTool(description = "Block list")
+    public List<ContentBlock> blockList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Text list")
+    public List<TextContent> textList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Block set")
+    public Set<? extends ContentBlock> blockSet() {
+      return Set.of();
+    }
+
+    @ClewTool(description = "Block collection")
+    public Collection<ImageContent> blockCollection() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Block array")
+    public TextContent[] blockArray() {
+      return new TextContent[0];
     }
 
     @ClewTool(description = "Call tool result")
@@ -641,6 +883,104 @@ class ToolSchemaGeneratorTest {
       assertThat(generator.outputSchema(signature("textContent"))).isEmpty();
       assertThat(generator.outputSchema(signature("contentBlock"))).isEmpty();
       assertThat(generator.outputSchema(signature("callToolResult"))).isEmpty();
+      assertThat(generator.outputSchema(signature("builder"))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"blockList", "textList", "blockSet", "blockCollection", "blockArray"})
+    void no_output_schema_for_collections_and_arrays_of_content_blocks(String method) {
+      assertThat(generator.outputSchema(signature(method))).isEmpty();
+    }
+
+    @Test
+    void tool_result_output_schema_is_its_type_arguments() {
+      assertThat(output("typedWeather")).isEqualTo(output("weather"));
+      assertThat(output("typedPage")).isEqualTo(output("plainPage"));
+    }
+
+    @Test
+    void wildcard_and_object_tool_results_have_no_output_schema() {
+      assertThat(generator.outputSchema(signature("wildcardTyped"))).isEmpty();
+      assertThat(generator.outputSchema(signature("objectTyped"))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "itemStream,itemList",
+      "itemIterator,itemList",
+      "boundedStream,itemList",
+      "streamTyped,itemList",
+      "ints,integerList",
+      "longs,longList",
+      "doubles,doubleList"
+    })
+    void a_stream_or_iterator_is_described_as_the_list_it_drains_to(String method, String list) {
+      assertThat(output(method)).isEqualTo(output(list));
+    }
+
+    @Test
+    void an_iterable_that_is_not_a_collection_is_described_as_itself() {
+      assertThat(output("shelf").get("properties").propertyNames()).containsExactly("label");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"blockStream", "blockIterator"})
+    void no_output_schema_for_a_stream_or_iterator_of_content_blocks(String method) {
+      assertThat(generator.outputSchema(signature(method))).isEmpty();
+    }
+
+    @Test
+    void tool_result_of_a_stream_of_content_blocks_fails_startup() {
+      ToolSignature signature = signature("blockStreamTyped");
+
+      assertThatThrownBy(() -> generator.outputSchema(signature))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("return the value directly, or build a CallToolResult");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"textTyped", "charsTyped", "builderTyped"})
+    void tool_result_of_text_is_a_json_string(String method) {
+      assertThat(output(method)).isEqualTo(mapper.readTree("{\"type\":\"string\"}"));
+    }
+
+    @Test
+    void tool_result_of_a_json_node_has_no_output_schema() {
+      assertThat(generator.outputSchema(signature("jsonTyped"))).isEmpty();
+    }
+
+    @Test
+    void tool_result_of_a_scalar_a_list_or_a_map_is_described_as_its_value() {
+      assertThat(output("countTyped").get("type").asString()).isEqualTo("integer");
+      assertThat(output("listTyped")).isEqualTo(output("itemList"));
+      assertThat(output("mapTyped")).isEqualTo(output("itemMap"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = {
+          "voidTyped|return the value directly, or build a CallToolResult",
+          "callTyped|return the value directly, or build a CallToolResult",
+          "blockTyped|return the value directly, or build a CallToolResult",
+          "contentBlockTyped|return the value directly, or build a CallToolResult",
+          "blockListTyped|return the value directly, or build a CallToolResult",
+          "blockArrayTyped|return the value directly, or build a CallToolResult",
+          "optionalTyped|return the value instead of an Optional",
+          "futureTyped|instead of a future",
+          "publisherTyped|reactive publishers are not supported",
+          "nestedTyped|a ToolResult cannot hold another ToolResult"
+        })
+    void tool_result_of_a_value_that_is_not_structured_data_fails_startup(
+        String method, String fix) {
+      ToolSignature signature = signature(method);
+
+      assertThatThrownBy(() -> generator.outputSchema(signature))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(Tools.class.getName() + "." + method)
+          .hasMessageContaining("ToolResult<")
+          .hasMessageContaining(fix)
+          .hasMessageNotContaining("JSON object");
     }
 
     @Test

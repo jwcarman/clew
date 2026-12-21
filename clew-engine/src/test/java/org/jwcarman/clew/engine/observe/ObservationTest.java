@@ -617,6 +617,21 @@ class ObservationTest {
     }
 
     @Test
+    void a_file_view_read_is_observed_under_its_uri() {
+      ObservedServer server = server(TestObservationRegistry.create());
+
+      server.result(
+          "resources/read",
+          "{\"uri\":\"" + ObservedServer.VIEW + "\"}",
+          server.client(ObservedServer.PLAIN));
+
+      ClewRequestObservationContext context = last(server);
+      assertThat(context.getTarget()).isEqualTo(ObservedServer.VIEW);
+      assertThat(context.getResourceUri()).isEqualTo(ObservedServer.VIEW);
+      assertThat(context.getContextualName()).isEqualTo("resources/read");
+    }
+
+    @Test
     void request_context_carries_the_identity() {
       ObservedServer server = server(TestObservationRegistry.create());
       ClewIdentity alice = new ClewIdentity("https://issuer", "alice", Map.of());

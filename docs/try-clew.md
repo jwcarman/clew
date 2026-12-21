@@ -1,7 +1,7 @@
 # Try clew in a minute
 
 clew everything is one MCP server that uses every feature clew has: typed arguments, structured
-output, an image, a tool error, a task, elicitation, a resource, a template, a prompt and
+output, an MCP Apps view, a tool error, a task, elicitation, a resource, a template, a prompt and
 completions. It ships as two native container images, so you need Docker and an MCP client, and
 no JDK or Maven:
 
@@ -23,6 +23,7 @@ clew speaks MCP 2026-07-28 and nothing older, so the client must speak it too:
 |--------|-------|
 | [Claude Code](#claude-code) | Yes |
 | [MCP Inspector](#mcp-inspector) | Yes, with the Modern protocol era |
+| basic-host, the MCP Apps reference host | With ext-apps pull request #858 applied (see [The map view](#the-map-view)) |
 | Claude Desktop | Once it supports 2026-07-28 |
 | VS Code | Once it supports 2026-07-28 |
 
@@ -89,14 +90,32 @@ The labyrinth has eight rooms; `labyrinth://map` lists their ids.
 | Try | It shows |
 |-----|----------|
 | `measure_thread` with `corridors` 3, then 0 | Typed arguments and a generated schema; 0 is a tool error naming the limit |
-| `describe_room` with `room` `bull-court` | A record as structured content, with an output schema |
-| `show_map` | Text and an image in one result |
+| `describe_room` with `room` `bull-court` | A `ToolResult`: a sentence for the model, the room as structured content, with an output schema |
+| `show_map` | A text map of every room for the model; in a host that shows [the map view](#the-map-view), the labyrinth drawn |
 | `pull_the_thread` | A tool error with a code (`THREAD_SNAGGED`) and details the model can act on |
 | `walk_the_labyrinth` with `corridors` 20 | A task: progress per corridor; cancel it partway |
 | `plan_expedition` | Elicitation: a form with a room to choose and 2 torches by default |
 | Read `labyrinth://map` | A static resource |
 | Read `labyrinth://rooms/{room}`, typing `s` for `room` | A template whose variable completes (`sunken-stair`) |
 | Get the `escape_plan` prompt, typing `b` for `room` | Prompt arguments: `room` completes, `companion` is optional |
+
+## The map view
+
+`show_map` and `describe_room` link to an [MCP Apps](guides/apps.md) view, `ui://labyrinth/map`,
+which a host that shows views draws as the labyrinth with the current room marked. Click a room:
+the view calls `describe_room` for it, then the app-only `unwind_thread`, and Ariadne's thread is
+laid from the Entrance to the room. Each tool sends the same result to every client, so a client
+that shows no views, Claude Code among them, reads the text.
+
+The host that draws it today is basic-host, the MCP Apps reference host, with
+[pull request #858](https://github.com/modelcontextprotocol/ext-apps/pull/858) applied so it speaks
+MCP 2026-07-28. Claude's custom connectors cannot connect to clew today: they open with the older
+`initialize` handshake. basic-host runs in a browser, so the server must allow its page by CORS.
+[everything-e2e](https://github.com/jwcarman/clew/tree/main/examples/everything/everything-e2e)
+builds basic-host with that pull request, runs the server with CORS for it, and tests the view
+with Playwright; its README shows how to run it.
+
+## What else to know
 
 The server logs one warning at startup, that no `clew.replay.active-key` is set. That is expected:
 the image uses an ephemeral key, so an answer the server is waiting for doesn't survive a restart.
@@ -124,6 +143,9 @@ over HTTP, which is polled about every 20 ms. Memory is the peak resident set si
 
 ## How much code is this?
 
-The five handler classes are 169 lines of Java, Javadoc included, not counting the license header,
-imports and blank lines. The room data and the native-image hints add 65 more. Read them in
+The six handler classes are 219 lines of Java, Javadoc included, not counting the license header,
+the package line, imports and blank lines. The room data and the native-image hints add 118 more.
+The map view's source, TypeScript and CSS, is in
+[src/main/frontend](https://github.com/jwcarman/clew/tree/main/examples/everything/everything-core/src/main/frontend).
+Read them in
 [everything-core](https://github.com/jwcarman/clew/tree/main/examples/everything/everything-core/src/main/java/org/jwcarman/clew/examples/everything).

@@ -69,13 +69,45 @@ public record RegisteredTool(
       Object bean,
       ObjectMapper binding,
       boolean customInputSchema) {
+    return of(signature, schemas, bean, binding, customInputSchema, false);
+  }
+
+  /**
+   * Builds a tool as {@link #of(ToolSignature, ToolSchemaGenerator, Object, ObjectMapper, boolean)}
+   * does, except that when {@code customOutputSchema} is true no output schema is generated: the
+   * author supplies one with {@link #withOutputSchema}, so a result type the generator cannot
+   * describe is accepted. The result type is still checked as for a generated schema (the {@code
+   * ToolResult} rules).
+   *
+   * @param customInputSchema true when the author owns the input schema, so record arguments are
+   *     not checked
+   * @param customOutputSchema true when the author owns the output schema, so none is generated
+   * @throws IllegalArgumentException if {@code bean} is not an instance of the signature's bean
+   *     class
+   * @throws IllegalStateException if a record argument has a component that {@code binding} does
+   *     not supply from the arguments, or the result type is one a tool may not return
+   */
+  public static RegisteredTool of(
+      ToolSignature signature,
+      ToolSchemaGenerator schemas,
+      Object bean,
+      ObjectMapper binding,
+      boolean customInputSchema,
+      boolean customOutputSchema) {
     if (!customInputSchema) {
       requireCanonicalRecords(signature, binding);
+    }
+    ObjectNode outputSchema;
+    if (customOutputSchema) {
+      schemas.checkOutputType(signature);
+      outputSchema = null;
+    } else {
+      outputSchema = schemas.outputSchema(signature).orElse(null);
     }
     return new RegisteredTool(
         signature,
         schemas.inputSchema(signature),
-        schemas.outputSchema(signature).orElse(null),
+        outputSchema,
         new HandlerInvoker(signature.handler(), bean, binding),
         null);
   }
@@ -164,5 +196,27 @@ public record RegisteredTool(
   public RegisteredTool withInputSchema(ObjectNode schema) {
     CustomInputSchema.require(signature, schema);
     return new RegisteredTool(signature, schema.deepCopy(), outputSchema, invoker, task);
+  }
+
+  /**
+   * Returns a copy that advertises {@code schema}, a user-supplied output schema, instead of the
+   * generated one (or instead of none); output validation, when on, checks results against it. Any
+   * JSON Schema is accepted, whatever the {@code type} of its root.
+   *
+   * @throws IllegalStateException naming the tool, if its declared result has no structured
+   *     content: {@code void}, a {@code CharSequence}, or content blocks (one, or a collection,
+   *     array, stream or iterator of them)
+   */
+  public RegisteredTool withOutputSchema(ObjectNode schema) {
+    if (!ResultShape.of(signature).structured()) {
+      throw new IllegalStateException(
+          ("Tool '%s' (%s) has @ClewTool(outputSchema), but returns %s, which has no structured"
+                  + " content to describe; remove outputSchema, or return the structured value")
+              .formatted(
+                  signature.name(),
+                  signature.subject(),
+                  signature.handler().resultType().type().getTypeName()));
+    }
+    return new RegisteredTool(signature, inputSchema, schema.deepCopy(), invoker, task);
   }
 }

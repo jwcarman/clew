@@ -26,6 +26,7 @@ import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.apps.AppsExtension;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.model.ProgressNotificationParams;
@@ -167,6 +168,12 @@ public final class HandlerContext implements ClewContext {
             null, progressToken, progress.progress(), progress.total(), progress.message());
     sink.notify(new JsonRpcNotification(PROGRESS, wire.valueToTree(params)));
     last = progress.progress();
+  }
+
+  @Override
+  public boolean supportsApps() {
+    requireOwner("supportsApps");
+    return AppsExtension.supports(round.clientCapabilities());
   }
 
   @Override

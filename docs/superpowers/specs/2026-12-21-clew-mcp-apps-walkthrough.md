@@ -101,6 +101,7 @@ The refresh button needs a tool the model never sees:
   tool list and let only the view call it.
 - With `clew.apps.listing=filtered`, clew also leaves the tool out of `tools/list` for clients
   that don't declare the Apps extension. (The default of that setting waits on spike S0.)
+  *(Note 2026-12-21: S0 set it to `all`; see 2026-12-21-clew-mcp-apps-spikes.md.)*
 - clew never refuses the call itself on capability grounds. Method security still applies, so
   secure it as you would any tool.
 - An app-only tool returns a plain record here: no model reads its result, so text doesn't matter.
@@ -257,6 +258,9 @@ If something is wrong, startup fails and names the fix. For example:
 
 ## Step 6: try it in a host
 
+*(Note 2026-12-21: Claude's connectors could not connect to clew (legacy `initialize`); see
+2026-12-21-clew-mcp-apps-spikes.md and the Apps guide's Hosts section.)*
+
 - **Claude:** expose the server over HTTPS (a tunnel such as `cloudflared` works for trying it),
   add it as a custom connector, and ask "what's the weather in Columbus?". The card renders; the
   refresh button calls `refresh_weather`.
@@ -316,6 +320,7 @@ production.
   metadata for that content.
 - **Durable tasks:** a `@ClewTask` tool can carry `@ClewApp`, but what hosts give a view during a
   task is still unverified (spike S1). Until then, don't make a view-called tool `required` as a
-  task.
+  task. *(Note 2026-12-21: S1 found basic-host runs a view's task call synchronously; the walk
+  view was dropped. See 2026-12-21-clew-mcp-apps-spikes.md.)*
 - **Convention views are open to every caller.** Put anything sensitive in the tools' results,
   which method security guards, not in the HTML.

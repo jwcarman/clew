@@ -17,14 +17,23 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
+import java.nio.file.Path;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.content.AudioContent;
 import org.jwcarman.clew.model.content.ImageContent;
@@ -39,11 +48,81 @@ class ToolResultMapperTest {
 
   record Weather(String city, int tempC) {}
 
+  record Room(String id, List<String> exits) {}
+
   private final JsonMapper json = JsonMapper.builder().build();
   private final ToolResultMapper mapper = new ToolResultMapper(json);
 
   private JsonNode tree(Object value) {
     return json.valueToTree(value);
+  }
+
+  @Nested
+  class Typed_tool_result {
+
+    @Test
+    void tool_result_splits_text_and_structured_content() {
+      CallToolResult result =
+          mapper.map(ToolResult.of(new Room("a", List.of("b"))).withText("Room a."));
+
+      assertThat(result.content()).containsExactly(TextContent.of("Room a."));
+      assertThat(result.structuredContent().toString())
+          .isEqualTo("{\"id\":\"a\",\"exits\":[\"b\"]}");
+      assertThat(result.resultType()).isEqualTo(ResultType.COMPLETE);
+      assertThat(result.meta()).isNull();
+    }
+
+    @Test
+    void without_text_the_json_is_the_text() {
+      CallToolResult result = mapper.map(ToolResult.of(new Room("a", List.of("b"))));
+
+      assertThat(result.content())
+          .containsExactly(TextContent.of("{\"id\":\"a\",\"exits\":[\"b\"]}"));
+      assertThat(result.structuredContent().toString())
+          .isEqualTo("{\"id\":\"a\",\"exits\":[\"b\"]}");
+    }
+
+    @Test
+    void a_tool_result_of_a_string_is_a_json_string_with_its_json_as_text() {
+      CallToolResult result = mapper.map(ToolResult.of("hello"));
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("\"hello\""));
+      assertThat(result.content()).containsExactly(TextContent.of("\"hello\""));
+    }
+
+    @Test
+    void a_tool_result_of_a_string_builder_is_a_json_string() {
+      CallToolResult result = mapper.map(ToolResult.of(new StringBuilder("sb")).withText("Sb."));
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("\"sb\""));
+      assertThat(result.content()).containsExactly(TextContent.of("Sb."));
+    }
+
+    @Test
+    void a_tool_result_of_a_json_array_is_that_array() {
+      JsonNode array = json.readTree("[1,2]");
+
+      CallToolResult result = mapper.map(ToolResult.of(array));
+
+      assertThat(result.structuredContent()).isEqualTo(array);
+      assertThat(result.content()).containsExactly(TextContent.of("[1,2]"));
+    }
+
+    @Test
+    void meta_is_written_through_the_binding_mapper() {
+      var snake =
+          new ToolResultMapper(
+              JsonMapper.builder()
+                  .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+                  .build());
+
+      CallToolResult result =
+          snake.map(
+              ToolResult.of(new Weather("Oslo", 3)).withMeta(Map.of("k", new Weather("x", 1))));
+
+      assertThat(tree(result.meta()).get("k").get("temp_c").asInt()).isEqualTo(1);
+      assertThat(tree(result.structuredContent()).get("temp_c").asInt()).isEqualTo(3);
+    }
   }
 
   @Nested
@@ -87,6 +166,14 @@ class ToolResultMapperTest {
       assertThat(result.structuredContent()).isNull();
       assertThat(result.isError()).isNull();
     }
+
+    @Test
+    void any_char_sequence_becomes_one_text_block() {
+      var result = mapper.map(new StringBuilder("sb"));
+
+      assertThat(result.content()).containsExactly(TextContent.of("sb"));
+      assertThat(result.structuredContent()).isNull();
+    }
   }
 
   @Nested
@@ -100,6 +187,40 @@ class ToolResultMapperTest {
 
       assertThat(result.resultType()).isEqualTo(ResultType.COMPLETE);
       assertThat(result.content()).containsExactly(image);
+    }
+
+    @Test
+    void a_list_of_only_blocks_becomes_the_content_in_order() {
+      var text = TextContent.of("a");
+      var image = ImageContent.of("aGk=", "image/png");
+
+      var result = mapper.map(List.of(text, image));
+
+      assertThat(result.content()).containsExactly(text, image);
+      assertThat(result.structuredContent()).isNull();
+    }
+
+    @Test
+    void an_array_of_only_blocks_becomes_the_content_in_order() {
+      var result = mapper.map(new TextContent[] {TextContent.of("a"), TextContent.of("b")});
+
+      assertThat(result.content()).containsExactly(TextContent.of("a"), TextContent.of("b"));
+      assertThat(result.structuredContent()).isNull();
+    }
+
+    @Test
+    void a_list_mixing_blocks_and_other_values_stays_structured() {
+      var result = mapper.map(List.of(TextContent.of("a"), 1));
+
+      assertThat(tree(result.structuredContent()).isArray()).isTrue();
+    }
+
+    @Test
+    void an_empty_list_stays_structured() {
+      var result = mapper.map(List.of());
+
+      assertThat(tree(result.structuredContent()).isArray()).isTrue();
+      assertThat(result.content()).containsExactly(TextContent.of("[]"));
     }
   }
 
@@ -166,6 +287,147 @@ class ToolResultMapperTest {
   }
 
   @Nested
+  class Drained {
+
+    @Test
+    void a_stream_is_drained_into_an_array_and_closed() {
+      AtomicBoolean closed = new AtomicBoolean();
+
+      var result = mapper.map(Stream.of(1, 2, 3).onClose(() -> closed.set(true)));
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("[1,2,3]"));
+      assertThat(result.content()).containsExactly(TextContent.of("[1,2,3]"));
+      assertThat(closed).isTrue();
+    }
+
+    @Test
+    void a_primitive_stream_is_drained_into_an_array_and_closed() {
+      AtomicBoolean closed = new AtomicBoolean();
+
+      var result = mapper.map(IntStream.of(4, 5).onClose(() -> closed.set(true)));
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("[4,5]"));
+      assertThat(closed).isTrue();
+    }
+
+    @Test
+    void a_stream_that_fails_while_draining_is_still_closed() {
+      AtomicBoolean closed = new AtomicBoolean();
+      Stream<Integer> failing =
+          Stream.of(1, 2)
+              .<Integer>map(i -> {
+                throw new IllegalStateException("cursor lost");
+              })
+              .onClose(() -> closed.set(true));
+
+      assertThatThrownBy(() -> mapper.map(failing)).hasMessage("cursor lost");
+      assertThat(closed).isTrue();
+    }
+
+    @Test
+    void a_stream_of_blocks_becomes_the_content() {
+      var result = mapper.map(Stream.of(TextContent.of("a"), TextContent.of("b")));
+
+      assertThat(result.content()).containsExactly(TextContent.of("a"), TextContent.of("b"));
+      assertThat(result.structuredContent()).isNull();
+    }
+
+    @Test
+    void an_iterator_is_drained_into_an_array() {
+      var result = mapper.map(List.of("x", "y").iterator());
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("[\"x\",\"y\"]"));
+    }
+
+    @Test
+    void an_iterable_that_is_not_a_collection_is_not_drained() {
+      var shelf = new Shelf("top");
+
+      var result = mapper.map(shelf);
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("{\"label\":\"top\"}"));
+    }
+
+    @Test
+    void a_path_is_not_drained() {
+      var result = mapper.map(Path.of("a", "b"));
+
+      assertThat(tree(result.structuredContent()).isString()).isTrue();
+    }
+
+    @Test
+    void a_tool_results_stream_is_drained_and_closed() {
+      AtomicBoolean closed = new AtomicBoolean();
+
+      var result =
+          mapper.map(
+              ToolResult.of(Stream.of(1, 2).onClose(() -> closed.set(true))).withText("Two."));
+
+      assertThat(tree(result.structuredContent())).isEqualTo(json.readTree("[1,2]"));
+      assertThat(result.content()).containsExactly(TextContent.of("Two."));
+      assertThat(closed).isTrue();
+    }
+  }
+
+  /** An iterable bean with a property, which Jackson writes as an object. */
+  public static final class Shelf implements Iterable<String> {
+    private final String label;
+
+    Shelf(String label) {
+      this.label = label;
+    }
+
+    public String getLabel() {
+      return label;
+    }
+
+    @Override
+    public Iterator<String> iterator() {
+      return List.of("a", "b").iterator();
+    }
+  }
+
+  record Reading(double t, List<Float> more) {}
+
+  @Nested
+  class Non_finite_numbers {
+
+    @Test
+    void a_nan_is_refused_naming_where_it_is() {
+      assertThatThrownBy(() -> mapper.map(Double.NaN))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("non-finite number")
+          .hasMessageContaining("''");
+    }
+
+    @Test
+    void an_infinity_inside_a_record_or_a_list_is_refused_naming_where_it_is() {
+      var reading = new Reading(1.0, List.of(2f, Float.POSITIVE_INFINITY));
+
+      assertThatThrownBy(() -> mapper.map(reading))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("'/more/1'");
+    }
+
+    @Test
+    void finite_numbers_at_the_limits_pass() {
+      var result = mapper.map(new Reading(Double.MAX_VALUE, List.of(-Float.MAX_VALUE)));
+
+      assertThat(tree(result.structuredContent()).get("t").doubleValue())
+          .isEqualTo(Double.MAX_VALUE);
+    }
+
+    @Test
+    void a_big_decimal_beyond_the_double_range_passes() {
+      var huge = new BigDecimal("1e400");
+
+      var result = mapper.map(Map.of("huge", huge));
+
+      assertThat(tree(result.structuredContent()).get("huge").decimalValue()).isEqualTo(huge);
+    }
+  }
+
+  @Nested
   class Errors {
 
     @Test
@@ -205,6 +467,17 @@ class ToolResultMapperTest {
 
     private final JsonMapper snakeCase =
         JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+
+    @Test
+    void a_tool_results_meta_reaches_the_wire_in_insertion_order() {
+      Map<String, Object> meta = new LinkedHashMap<>();
+      List<String> keys = IntStream.range(0, 12).mapToObj(i -> "key" + (11 - i)).toList();
+      keys.forEach(key -> meta.put(key, key));
+
+      JsonNode wire = tree(mapper.map(ToolResult.of("x").withMeta(meta)));
+
+      assertThat(wire.get("_meta").propertyNames()).containsExactlyElementsOf(keys);
+    }
 
     @Test
     void a_passthrough_result_has_its_user_values_written_by_the_binding_mapper() {

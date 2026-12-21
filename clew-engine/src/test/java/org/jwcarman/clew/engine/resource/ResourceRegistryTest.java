@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -31,12 +32,16 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.StringConverter;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.Resource;
+import org.jwcarman.clew.model.resource.TextResourceContents;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -131,6 +136,17 @@ class ResourceRegistryTest {
     return registry.resolve(uri, OPEN).map(ResourceMatch::label).orElse("nothing");
   }
 
+  private static StaticResource staticAt(String uri) {
+    return staticAt(uri, "static");
+  }
+
+  private static StaticResource staticAt(String uri, String name) {
+    return new StaticResource(
+        new Resource(uri, name, null, null, null, null, null, null, null),
+        () -> ReadResourceResult.of(TextResourceContents.of(uri, "static")),
+        false);
+  }
+
   private void registerHandlers() {
     var translators = new ExceptionTranslators(List.of());
     new ResourceHandlers(
@@ -138,7 +154,8 @@ class ResourceRegistryTest {
             new ResourceResultMapper(json),
             new HandlerFailures(translators, json, json),
             json,
-            TestReplays.replay(json))
+            TestReplays.replay(json),
+            AppViews.none())
         .registerWith(new MethodRegistry());
   }
 
@@ -284,7 +301,10 @@ class ResourceRegistryTest {
       registry.register(template("anyFile"));
       registry.register(resource("readme"));
 
-      ResourceMatch match = registry.resolve("files://docs/readme", OPEN).orElseThrow();
+      ResourceMatch.Method match =
+          assertThat(registry.resolve("files://docs/readme", OPEN).orElseThrow())
+              .asInstanceOf(InstanceOfAssertFactories.type(ResourceMatch.Method.class))
+              .actual();
 
       assertThat(match.label()).isEqualTo("resource 'files://docs/readme'");
       assertThat(match.mimeType()).isEqualTo("text/plain");
@@ -296,7 +316,10 @@ class ResourceRegistryTest {
       registry.register(template("anyFile"));
       registry.register(template("doc"));
 
-      ResourceMatch match = registry.resolve("files://docs/guides/setup.md", OPEN).orElseThrow();
+      ResourceMatch.Method match =
+          assertThat(registry.resolve("files://docs/guides/setup.md", OPEN).orElseThrow())
+              .asInstanceOf(InstanceOfAssertFactories.type(ResourceMatch.Method.class))
+              .actual();
 
       assertThat(match.label()).isEqualTo("resource template 'files://docs/{+path}'");
       assertThat(match.mimeType()).isEqualTo("text/markdown");
@@ -355,6 +378,116 @@ class ResourceRegistryTest {
 
       assertThat(registry.resolve("notes://1", OPEN)).isEmpty();
       assertThat(registry.resolve("files://docs/a%zz", OPEN)).isEmpty();
+    }
+  }
+
+  @Nested
+  class Statics {
+
+    @Test
+    void a_static_and_a_method_resource_cannot_share_a_uri() throws Exception {
+      registry.register(resource("first"));
+
+      var duplicate = staticAt("test://first");
+
+      assertThatThrownBy(() -> registry.register(duplicate))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Duplicate resource URI 'test://first'")
+          .hasMessageContaining("Resource method " + Resources.class.getName() + ".first");
+    }
+
+    @Test
+    void a_method_resource_cannot_take_a_statics_uri() throws Exception {
+      registry.register(staticAt("test://first"));
+
+      var method = resource("first");
+
+      assertThatThrownBy(() -> registry.register(method))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Duplicate resource URI 'test://first'");
+    }
+
+    @Test
+    void two_statics_cannot_share_a_uri() {
+      registry.register(staticAt("ui://x"));
+
+      var again = staticAt("ui://x");
+
+      assertThatThrownBy(() -> registry.register(again))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Duplicate resource URI 'ui://x'")
+          .hasMessageContaining("static resource 'static' and static resource 'static'");
+    }
+
+    @Test
+    void the_duplicate_message_names_each_static_by_its_descriptor_name() {
+      registry.register(staticAt("ui://x", "first-view"));
+
+      var again = staticAt("ui://x", "second-view");
+
+      assertThatThrownBy(() -> registry.register(again))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("static resource 'first-view'")
+          .hasMessageContaining("static resource 'second-view'");
+    }
+
+    @Test
+    void resolve_returns_the_static_variant_for_a_static() {
+      StaticResource view = staticAt("ui://x");
+      registry.register(view);
+
+      ResourceMatch match = registry.resolve("ui://x", OPEN).orElseThrow();
+
+      assertThat(match).isEqualTo(new ResourceMatch.Static(view, "ui://x"));
+      assertThat(match.label()).isEqualTo("resource 'ui://x'");
+      assertThat(match.target()).isEqualTo("ui://x");
+    }
+
+    @Test
+    void statics_count_toward_isEmpty_and_are_listed_in_registration_order() {
+      assertThat(registry.isEmpty()).isTrue();
+
+      var first = staticAt("ui://a");
+      var second = staticAt("ui://b");
+      registry.register(first);
+      registry.register(second);
+
+      assertThat(registry.isEmpty()).isFalse();
+      assertThat(registry.statics()).containsExactly(first, second);
+    }
+
+    @Test
+    void find_static_finds_only_a_static_at_exactly_that_uri() {
+      StaticResource view = staticAt("ui://weather");
+      registry.register(view);
+
+      assertThat(registry.findStatic("ui://weather")).containsSame(view);
+      assertThat(registry.findStatic("ui://weather/")).isEmpty();
+      assertThat(registry.find("ui://weather")).isEmpty();
+    }
+
+    @Test
+    void statics_resolve_before_templates() {
+      registry.register(template("anyFile"));
+      registry.register(staticAt("files://docs/readme"));
+
+      assertThat(resolvedLabel("files://docs/readme")).isEqualTo("resource 'files://docs/readme'");
+      assertThat(registry.resolve("files://docs/readme", OPEN).orElseThrow())
+          .isInstanceOf(ResourceMatch.Static.class);
+      assertThat(registry.resolve("files://docs/other", OPEN).orElseThrow())
+          .isInstanceOf(ResourceMatch.Method.class);
+    }
+
+    @Test
+    void a_static_registered_after_the_handlers_are_registered_is_rejected() {
+      registry.register(staticAt("ui://a"));
+      registerHandlers();
+
+      var late = staticAt("ui://b");
+
+      assertThatThrownBy(() -> registry.register(late))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("already published");
     }
   }
 }

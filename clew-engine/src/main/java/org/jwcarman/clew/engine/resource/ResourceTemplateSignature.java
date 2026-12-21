@@ -22,6 +22,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.engine.apps.ViewUris;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Descriptions;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
@@ -157,6 +158,12 @@ public final class ResourceTemplateSignature {
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
     String uriTemplate = annotation.uriTemplate();
     HeaderSafe.requireUri(subject, uriTemplate);
+    if (ViewUris.isView(uriTemplate)) {
+      throw new IllegalStateException(
+          ("%s has the URI template '%s': a view cannot be a resource template; declare a"
+                  + " @ClewResource per view")
+              .formatted(subject, uriTemplate));
+    }
     UriTemplate template = parse(subject, uriTemplate);
     requireVariablesAsParameters(subject, template, handler);
     StringSourced.requireConvertible(handler, LABEL, converter);

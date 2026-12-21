@@ -43,6 +43,7 @@ import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.access.HandlerGate;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -151,7 +152,8 @@ class ResourceHandlersEdgesTest {
             new ResourceResultMapper(json),
             new HandlerFailures(new ExceptionTranslators(List.of()), json, json),
             json,
-            TestReplays.replay(json))
+            TestReplays.replay(json),
+            AppViews.none())
         .registerWith(methods);
   }
 

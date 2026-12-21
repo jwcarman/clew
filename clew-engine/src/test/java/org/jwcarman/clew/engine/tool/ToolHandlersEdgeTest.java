@@ -43,6 +43,7 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -151,7 +152,7 @@ class ToolHandlersEdgeTest {
             new HandlerFailures(translators, json, json),
             json,
             TestReplays.replay(json),
-            new ToolHandlers.Options(null, true))
+            new ToolHandlers.Options(null, true, AppViews.none()))
         .registerWith(methods);
     originalLevel = handlerLogger.getLevel();
     originalAdditive = handlerLogger.isAdditive();
@@ -287,7 +288,7 @@ class ToolHandlersEdgeTest {
               new HandlerFailures(none, json, json),
               json,
               TestReplays.replay(json),
-              new ToolHandlers.Options(null, true))
+              new ToolHandlers.Options(null, true, AppViews.none()))
           .registerWith(own);
       MethodHandler handler = own.find(TOOLS_CALL).orElseThrow();
       JsonNode params = json.readTree("{\"name\":\"region\",\"arguments\":{\"region\":\"eu\"}}");

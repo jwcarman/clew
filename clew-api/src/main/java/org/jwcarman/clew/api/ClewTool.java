@@ -118,4 +118,26 @@ public @interface ClewTool {
    * the generated schema cannot see it.
    */
   String inputSchema() default "";
+
+  /**
+   * A classpath resource holding the tool's output schema, to advertise instead of the generated
+   * one; empty means generate it from the method's return type.
+   *
+   * <p>The path is resolved from the classpath root with the bean class's class loader, for example
+   * {@code "schemas/order-summary.json"} (no {@code classpath:} prefix). Use it when the generated
+   * schema cannot describe what the tool sends: a custom serializer changes a type's JSON shape, or
+   * the result needs keywords no Java type produces. The resource is read once at startup by the
+   * application's Jackson mapper; startup fails, naming the tool, if it is missing, is not valid
+   * JSON, or is not a JSON object. Any JSON Schema 2020-12 schema is allowed: its root may be of
+   * any {@code type}, as {@code structuredContent} may be any JSON value.
+   *
+   * <p>It replaces the generated schema for any return type with structured content, including a
+   * {@code CallToolResult} (whose {@code structuredContent} the tool then promises conforms) and a
+   * {@code ToolResult}. A result must conform to the schema (the MCP specification requires it);
+   * with output validation on, one that does not, or that carries no {@code structuredContent},
+   * becomes an error result. Startup fails, naming the tool, for a return type that has no
+   * structured content: {@code void}, a {@code CharSequence}, or content blocks (one, or a
+   * collection, array or stream of them).
+   */
+  String outputSchema() default "";
 }

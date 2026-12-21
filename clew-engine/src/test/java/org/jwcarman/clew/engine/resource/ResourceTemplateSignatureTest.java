@@ -127,6 +127,16 @@ class ResourceTemplateSignatureTest {
       return "";
     }
 
+    @ClewResourceTemplate(uriTemplate = "ui://{path}", description = "A view template")
+    public String viewTemplate(@Schema(description = "The path") String path) {
+      return path;
+    }
+
+    @ClewResourceTemplate(uriTemplate = "UI://x/{id}", description = "A shouting view template")
+    public String shoutingViewTemplate(@Schema(description = "The id") String id) {
+      return id;
+    }
+
     @ClewResource(uri = "items://static", description = "Not a template")
     public String notATemplate() {
       return "";
@@ -304,6 +314,22 @@ class ResourceTemplateSignatureTest {
     @Test
     void every_variable_appears_in_the_signature() {
       assertThat(List.of(signature("fileContents").skeleton())).containsExactly("files://{}/{+}");
+    }
+  }
+
+  @Nested
+  class Views {
+
+    @ParameterizedTest
+    @ValueSource(strings = {"viewTemplate", "shoutingViewTemplate"})
+    void a_ui_template_fails(String method) {
+      var m = declared(method);
+
+      assertThatThrownBy(() -> ResourceTemplateSignature.of(m, Templates.class, STRINGS))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(subject(method))
+          .hasMessageContaining(
+              "a view cannot be a resource template; declare a @ClewResource per view");
     }
   }
 }

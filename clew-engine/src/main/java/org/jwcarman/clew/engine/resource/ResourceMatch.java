@@ -20,30 +20,66 @@ import java.util.Objects;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 
 /**
- * What a requested URI resolved to: the handler that reads it, the MIME type its contents carry,
- * the decoded template variables (empty for a static resource), the label that names the handler in
- * logs and the target that names it in observations.
- *
- * @param invoker invokes the resource or template method
- * @param mimeType the MIME type from the annotation, or null for none
- * @param variables each template variable's decoded value, empty for a static resource
- * @param label names the handler in logs, such as {@code resource 'docs://readme'}; it holds no
- *     client input
- * @param target the registered URI or URI template, never the requested URI: what an observation
- *     and an audit record name the read by
+ * What a requested URI resolved to: either a method that reads it ({@link Method}) or content clew
+ * holds ({@link Static}). Both name the handler in logs by a label and in observations by a target.
  */
-record ResourceMatch(
-    HandlerInvoker invoker,
-    String mimeType,
-    Map<String, String> variables,
-    String label,
-    String target) {
+sealed interface ResourceMatch permits ResourceMatch.Method, ResourceMatch.Static {
 
-  /** Requires the invoker, the variables, the label and the target; copies the variables. */
-  public ResourceMatch {
-    Objects.requireNonNull(invoker, "invoker");
-    Objects.requireNonNull(label, "label");
-    Objects.requireNonNull(target, "target");
-    variables = Map.copyOf(variables);
+  /**
+   * Returns what names the handler in logs, such as {@code resource 'docs://readme'}; it holds no
+   * client input.
+   */
+  String label();
+
+  /**
+   * Returns the registered URI or URI template, never the requested URI: what an observation and an
+   * audit record name the read by.
+   */
+  String target();
+
+  /**
+   * A resource or template method reads the URI.
+   *
+   * @param invoker invokes the resource or template method
+   * @param mimeType the MIME type from the annotation, or null for none
+   * @param variables each template variable's decoded value, empty for a resource at that exact URI
+   * @param label names the handler in logs; it holds no client input
+   * @param target the registered URI or URI template, never the requested URI
+   */
+  record Method(
+      HandlerInvoker invoker,
+      String mimeType,
+      Map<String, String> variables,
+      String label,
+      String target)
+      implements ResourceMatch {
+
+    /** Requires the invoker, the variables, the label and the target; copies the variables. */
+    public Method {
+      Objects.requireNonNull(invoker, "invoker");
+      Objects.requireNonNull(label, "label");
+      Objects.requireNonNull(target, "target");
+      variables = Map.copyOf(variables);
+    }
+  }
+
+  /**
+   * Content clew holds answers the URI.
+   *
+   * @param resource the static resource
+   * @param target its URI
+   */
+  record Static(StaticResource resource, String target) implements ResourceMatch {
+
+    /** Requires the resource and the target. */
+    public Static {
+      Objects.requireNonNull(resource, "resource");
+      Objects.requireNonNull(target, "target");
+    }
+
+    @Override
+    public String label() {
+      return "resource '" + target + "'";
+    }
   }
 }

@@ -55,7 +55,8 @@ Without that parent, run the `spring-boot-maven-plugin`'s `process-aot` goal and
 
 Handlers need nothing: at build time clew registers the reflection for every handler method, its
 parameter and return types (schemas are still generated at startup, from those hints), every
-`@ClewTool(inputSchema)` file, clew's own model types, templates under `prompts/**` and the JDBC
+`@ClewTool(inputSchema)` and `@ClewTool(outputSchema)` file, the exact `ui/<path>.html` file of
+each view a tool links to, clew's own model types, templates under `prompts/**` and the JDBC
 reference scripts (so `spring.sql.init` finds them). Method security works through
 your `@EnableMethodSecurity` proxies, which Spring AOT builds, and Spring registers its own hints
 for `@bean` references in expressions. clew registers each superclass and interface that declares

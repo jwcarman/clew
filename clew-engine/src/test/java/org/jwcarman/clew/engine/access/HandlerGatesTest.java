@@ -46,6 +46,7 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.completion.CompletionHandlers;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionResultMapper;
@@ -236,7 +237,7 @@ class HandlerGatesTest {
               failures,
               json,
               TestReplays.replay(json, observations),
-              new ToolHandlers.Options(null, true))
+              new ToolHandlers.Options(null, true, AppViews.none()))
           .registerWith(methods);
       new PromptHandlers(
               prompts,
@@ -250,7 +251,8 @@ class HandlerGatesTest {
               new ResourceResultMapper(json),
               failures,
               json,
-              TestReplays.replay(json, observations))
+              TestReplays.replay(json, observations),
+              AppViews.none())
           .registerWith(methods);
       new CompletionHandlers(
               completions,

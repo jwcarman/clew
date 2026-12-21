@@ -17,8 +17,14 @@
 package org.jwcarman.clew.autoconfigure;
 
 import java.time.Duration;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.jwcarman.clew.api.Theme;
+import org.jwcarman.clew.engine.apps.AppListing;
+import org.jwcarman.clew.model.apps.AppPermission;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
@@ -34,6 +40,7 @@ import org.springframework.util.unit.DataSize;
  * @param banner the startup banner
  * @param tools tool calls: whether arguments and results are checked against their schemas
  * @param observability what clew's observations record beyond the semantic conventions' defaults
+ * @param apps MCP Apps: how views are listed, cached, versioned and reloaded, and their metadata
  */
 @ConfigurationProperties("clew")
 public record ClewProperties(
@@ -43,7 +50,98 @@ public record ClewProperties(
     @DefaultValue Tasks tasks,
     @DefaultValue Banner banner,
     @DefaultValue Tools tools,
-    @DefaultValue Observability observability) {
+    @DefaultValue Observability observability,
+    @DefaultValue Apps apps) {
+
+  /**
+   * MCP Apps: the views tools link to with {@code @ClewApp}. A view no method declares is loaded
+   * from {@code classpath:ui/<path>.html}, where {@code <path>} is its URI after {@code ui://}.
+   *
+   * @param listing which clients {@code tools/list} shows the tools only a view calls: {@code all},
+   *     the default, lists every tool to every client, because a host that renders views need not
+   *     declare the {@code io.modelcontextprotocol/ui} extension; {@code filtered} lists them, and
+   *     lists views, only to a client that declares it, which suits deployments whose hosts all
+   *     declare it
+   * @param versionedUris whether each file view is served under its URI plus {@code ?v=} and the
+   *     first 12 hex digits of the SHA-256 of its content, so a host never shows a stale copy;
+   *     {@code false} by default, because the host tested, basic-host, re-read the view on reload,
+   *     and off while reloading. Method views are never versioned
+   * @param ttl how long a host may cache a file view's content, one hour by default; zero while
+   *     reloading
+   * @param reload whether a file view is read again on every {@code resources/read}, for
+   *     development; {@code false} by default. It also sets the cache lifetime to zero and turns
+   *     versioning off
+   * @param sizeWarning the size above which a file view logs a warning at startup, since hosts
+   *     fetch a view whole; 1MB by default, and 0 turns the warning off. A negative size fails
+   *     startup
+   * @param defaults the metadata of every view, which a view's own value replaces field by field
+   * @param views each view's own title, description and metadata, keyed by its path, the URI after
+   *     {@code ui://}, in brackets: {@code clew.apps.views.[labyrinth/map].title}. A key that names
+   *     no view fails startup. A value replaces the default for its field; lists are not merged
+   */
+  public record Apps(
+      @DefaultValue("all") AppListing listing,
+      @DefaultValue("false") boolean versionedUris,
+      @DefaultValue("1h") Duration ttl,
+      @DefaultValue("false") boolean reload,
+      @DefaultValue("1MB") DataSize sizeWarning,
+      @DefaultValue Defaults defaults,
+      Map<String, View> views) {
+
+    /** An unset map of views is an empty one; the map keeps its order. */
+    public Apps {
+      views = views == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(views));
+    }
+  }
+
+  /**
+   * One view's own title, description and metadata; an unset field takes the default from {@code
+   * clew.apps.defaults}, and is omitted if that is unset too.
+   *
+   * @param title the view's title in {@code resources/list}; file views only, as a method view's
+   *     comes from its annotation
+   * @param description the view's description in {@code resources/list}; file views only
+   * @param csp the origins the view may reach, beyond the host's restrictive default
+   * @param permissions the browser permissions the view asks for: {@code camera}, {@code
+   *     microphone}, {@code geolocation} and {@code clipboard-write}. An unknown name fails startup
+   * @param domain the host-specific sandbox domain the view runs on
+   * @param prefersBorder whether the view prefers the host to draw a border around it
+   */
+  public record View(
+      String title,
+      String description,
+      Csp csp,
+      Set<AppPermission> permissions,
+      String domain,
+      Boolean prefersBorder) {}
+
+  /**
+   * The metadata of every view, which a view's own value replaces field by field; no title or
+   * description, which belong to one view.
+   *
+   * @param csp the origins every view may reach, beyond the host's restrictive default
+   * @param permissions the browser permissions every view asks for: {@code camera}, {@code
+   *     microphone}, {@code geolocation} and {@code clipboard-write}. An unknown name fails startup
+   * @param domain the host-specific sandbox domain the views run on
+   * @param prefersBorder whether the views prefer the host to draw a border around them
+   */
+  public record Defaults(
+      Csp csp, Set<AppPermission> permissions, String domain, Boolean prefersBorder) {}
+
+  /**
+   * The origins a view may reach, beyond the host's restrictive default. Each list is one field: a
+   * view's own list replaces the default list whole.
+   *
+   * @param connectDomains origins the view may connect to ({@code fetch}, WebSocket)
+   * @param resourceDomains origins the view may load scripts, styles, images and fonts from
+   * @param frameDomains origins the view may embed as frames
+   * @param baseUriDomains origins allowed as the view's base URI
+   */
+  public record Csp(
+      List<String> connectDomains,
+      List<String> resourceDomains,
+      List<String> frameDomains,
+      List<String> baseUriDomains) {}
 
   /**
    * Observability.

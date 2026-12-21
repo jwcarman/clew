@@ -171,7 +171,7 @@ class ClewHandlerScannerEdgeTest {
             assertThat(messages(context.getStartupFailure()))
                 .contains("'listed'")
                 .contains("schemas/root-array.json")
-                .contains("must hold a JSON object");
+                .contains("must hold a JSON object whose root is \"type\": \"object\"");
           });
     }
   }

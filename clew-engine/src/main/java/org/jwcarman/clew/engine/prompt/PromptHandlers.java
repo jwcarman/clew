@@ -25,7 +25,6 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
-import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -84,8 +83,9 @@ public final class PromptHandlers {
     // One node is handed to every prompts/list request. Nothing downstream mutates a result node
     // (the codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = wire.valueToTree(listPromptsResult());
-    List<HandlerInvoker> invokers = prompts.all().stream().map(RegisteredPrompt::invoker).toList();
-    registry.register("prompts/list", VisibleList.handler(listResult, "prompts", invokers));
+    List<VisibleList.Entry> entries =
+        prompts.all().stream().map(prompt -> VisibleList.Entry.of(prompt.invoker())).toList();
+    registry.register("prompts/list", VisibleList.handler(listResult, "prompts", entries));
     registry.register("prompts/get", this::get);
   }
 

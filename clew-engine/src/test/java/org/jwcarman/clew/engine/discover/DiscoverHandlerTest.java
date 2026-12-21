@@ -22,7 +22,9 @@ import com.networknt.schema.Error;
 import com.networknt.schema.InputFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -35,6 +37,7 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestEngines;
+import org.jwcarman.clew.engine.apps.AppsExtension;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.completion.RegisteredCompletion;
@@ -49,6 +52,7 @@ import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
 import org.jwcarman.clew.engine.resource.RegisteredResource;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.resource.ResourceSignature;
+import org.jwcarman.clew.engine.task.wire.TasksExtension;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -237,7 +241,7 @@ class DiscoverHandlerTest {
                   registryWithOnePrompt(),
                   registryWithOneResource(),
                   noCompletions(),
-                  false));
+                  Map.of()));
 
       assertThat(validate(result)).isEmpty();
     }
@@ -264,7 +268,7 @@ class DiscoverHandlerTest {
               new PromptRegistry(),
               new ResourceRegistry(),
               noCompletions(),
-              false);
+              Map.of());
 
       assertThat(capabilities.tools()).isNotNull();
       assertThat(capabilities.tools().listChanged()).isFalse();
@@ -281,7 +285,7 @@ class DiscoverHandlerTest {
               new PromptRegistry(),
               new ResourceRegistry(),
               noCompletions(),
-              false);
+              Map.of());
 
       assertThat(capabilities.tools()).isNull();
     }
@@ -294,14 +298,14 @@ class DiscoverHandlerTest {
               registryWithOnePrompt(),
               new ResourceRegistry(),
               noCompletions(),
-              false);
+              Map.of());
       ServerCapabilities without =
           DiscoverHandler.capabilitiesFor(
               new ToolRegistry(),
               new PromptRegistry(),
               new ResourceRegistry(),
               noCompletions(),
-              false);
+              Map.of());
 
       assertThat(with.prompts()).isEqualTo(new ServerCapabilities.Prompts(false));
       assertThat(with.tools()).isNull();
@@ -316,14 +320,14 @@ class DiscoverHandlerTest {
               new PromptRegistry(),
               registryWithOneResource(),
               noCompletions(),
-              false);
+              Map.of());
       ServerCapabilities without =
           DiscoverHandler.capabilitiesFor(
               new ToolRegistry(),
               new PromptRegistry(),
               new ResourceRegistry(),
               noCompletions(),
-              false);
+              Map.of());
 
       assertThat(with.resources()).isEqualTo(new ServerCapabilities.Resources(null, false));
       assertThat(with.tools()).isNull();
@@ -340,7 +344,7 @@ class DiscoverHandlerTest {
                   new PromptRegistry(),
                   registryWithOneResource(),
                   noCompletions(),
-                  false));
+                  Map.of()));
 
       assertThat(validate(result)).isEmpty();
       assertThat(result.get("capabilities").get("resources"))
@@ -355,14 +359,14 @@ class DiscoverHandlerTest {
               registryWithOnePrompt(),
               new ResourceRegistry(),
               registryWithOneCompleter(),
-              false);
+              Map.of());
       ServerCapabilities without =
           DiscoverHandler.capabilitiesFor(
               new ToolRegistry(),
               registryWithOnePrompt(),
               new ResourceRegistry(),
               noCompletions(),
-              false);
+              Map.of());
 
       assertThat(with.completions()).isEqualTo(ServerCapabilities.Completions.of());
       assertThat(without.completions()).isNull();
@@ -378,7 +382,7 @@ class DiscoverHandlerTest {
                   registryWithOnePrompt(),
                   new ResourceRegistry(),
                   registryWithOneCompleter(),
-                  false));
+                  Map.of()));
 
       assertThat(validate(result)).isEmpty();
       assertThat(result.get("capabilities").get("completions")).hasToString("{}");
@@ -392,14 +396,14 @@ class DiscoverHandlerTest {
               new PromptRegistry(),
               new ResourceRegistry(),
               noCompletions(),
-              true);
+              Map.of(TasksExtension.ID, Map.of()));
       ServerCapabilities without =
           DiscoverHandler.capabilitiesFor(
               registryWithOneTool(),
               new PromptRegistry(),
               new ResourceRegistry(),
               noCompletions(),
-              false);
+              Map.of());
 
       JsonNode advertised = discover(with);
       assertThat(advertised.get("capabilities").get("extensions"))
@@ -407,6 +411,63 @@ class DiscoverHandlerTest {
       assertThat(validate(advertised)).isEmpty();
       assertThat(without.extensions()).isNull();
       assertThat(discover(without).get("capabilities").has("extensions")).isFalse();
+    }
+
+    @Test
+    void apps_entry_is_written_when_views_exist() throws NoSuchMethodException {
+      Map<String, Map<String, Object>> extensions = new LinkedHashMap<>();
+      extensions.put(AppsExtension.ID, Map.of("mimeTypes", List.of("text/html;profile=mcp-app")));
+
+      JsonNode result =
+          discover(
+              DiscoverHandler.capabilitiesFor(
+                  registryWithOneTool(),
+                  new PromptRegistry(),
+                  new ResourceRegistry(),
+                  noCompletions(),
+                  extensions));
+
+      assertThat(result.get("capabilities").get("extensions"))
+          .hasToString(
+              "{\"io.modelcontextprotocol/ui\":{\"mimeTypes\":[\"text/html;profile=mcp-app\"]}}");
+      assertThat(validate(result)).isEmpty();
+    }
+
+    @Test
+    void no_extensions_member_without_tasks_or_views() throws NoSuchMethodException {
+      ServerCapabilities capabilities =
+          DiscoverHandler.capabilitiesFor(
+              registryWithOneTool(),
+              new PromptRegistry(),
+              new ResourceRegistry(),
+              noCompletions(),
+              Map.of());
+
+      assertThat(capabilities.extensions()).isNull();
+      assertThat(discover(capabilities).get("capabilities").has("extensions")).isFalse();
+    }
+
+    @Test
+    void tasks_and_apps_together() throws NoSuchMethodException {
+      Map<String, Map<String, Object>> extensions = new LinkedHashMap<>();
+      extensions.put(TasksExtension.ID, Map.of());
+      extensions.put(AppsExtension.ID, Map.of("mimeTypes", List.of("text/html;profile=mcp-app")));
+
+      JsonNode result =
+          discover(
+              DiscoverHandler.capabilitiesFor(
+                  registryWithOneTool(),
+                  new PromptRegistry(),
+                  new ResourceRegistry(),
+                  noCompletions(),
+                  extensions));
+
+      JsonNode written = result.get("capabilities").get("extensions");
+      assertThat(written.propertyNames())
+          .containsExactly("io.modelcontextprotocol/tasks", "io.modelcontextprotocol/ui");
+      assertThat(written.get("io.modelcontextprotocol/ui").get("mimeTypes").get(0).asString())
+          .isEqualTo("text/html;profile=mcp-app");
+      assertThat(validate(result)).isEmpty();
     }
   }
 }

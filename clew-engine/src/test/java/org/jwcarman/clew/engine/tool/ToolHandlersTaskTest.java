@@ -52,6 +52,7 @@ import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
@@ -59,6 +60,7 @@ import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.access.RecordingGate;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -76,6 +78,9 @@ import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.ForwardingTaskStore;
 import org.jwcarman.clew.engine.task.Heartbeat;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
+import org.jwcarman.clew.engine.task.Lease;
+import org.jwcarman.clew.engine.task.TaskIdentity;
+import org.jwcarman.clew.engine.task.TaskIds;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskRunner;
@@ -106,12 +111,22 @@ class ToolHandlersTaskTest {
 
   record Name(String name) {}
 
+  record Forecast(String city, int high) {}
+
   /** Task tools and one plain tool, each counting what it ran. */
   public static class TaskTools {
     final AtomicInteger work = new AtomicInteger();
     final AtomicInteger mandatoryRuns = new AtomicInteger();
     final List<Thread> bareThreads = new CopyOnWriteArrayList<>();
     final List<StepKey> stepKeys = new CopyOnWriteArrayList<>();
+    final List<Boolean> appsSupport = new CopyOnWriteArrayList<>();
+
+    @ClewTool(description = "Reports whether the client renders apps")
+    @ClewTask
+    public String reportsApps(ClewContext ctx) {
+      appsSupport.add(ctx.supportsApps());
+      return "reported";
+    }
 
     @ClewTool(description = "Slow")
     @ClewTask
@@ -196,6 +211,21 @@ class ToolHandlersTaskTest {
             stepKeys.add(key);
             return key.value();
           });
+    }
+
+    @ClewTool(description = "Forecast")
+    @ClewTask
+    public Forecast forecast(ClewContext ctx) {
+      return new Forecast("Oslo", ctx.step("work", Integer.class, () -> 21));
+    }
+
+    @ClewTool(description = "Typed forecast")
+    @ClewTask
+    public ToolResult<Forecast> typedForecast(ClewContext ctx) {
+      Forecast forecast = new Forecast("Oslo", ctx.step("work", Integer.class, () -> 21));
+      return ToolResult.of(forecast)
+          .withText("Mild in Oslo")
+          .withMeta(Map.of("view", Map.of("zoom", 3)));
     }
 
     @ClewTool(description = "Plain")
@@ -338,7 +368,8 @@ class ToolHandlersTaskTest {
             new HandlerFailures(none, json, json),
             json,
             replay,
-            new ToolHandlers.Options(new ToolHandlers.Tasks(store, runner, settings, clock), true));
+            new ToolHandlers.Options(
+                new ToolHandlers.Tasks(store, runner, settings, clock), true, AppViews.none()));
     handlers.registerWith(methods);
   }
 
@@ -681,6 +712,52 @@ class ToolHandlersTaskTest {
   }
 
   @Nested
+  class Structured_results {
+
+    private JsonNode taskResultOf(String tool) throws InterruptedException {
+      new TaskHandlers(store, runner, settings, handlers::workFor, json, clock)
+          .registerWith(methods);
+      String taskId = call(DECLARING, "{\"name\":\"" + tool + "\"}").get("taskId").asString();
+      assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.COMPLETED);
+      sink = new RecordingSink();
+      engine.handle(
+          new JsonRpcRequest(
+              json.getNodeFactory().numberNode(8),
+              "tasks/get",
+              json.readTree("{\"taskId\":\"" + taskId + "\"}")),
+          client(DECLARING),
+          sink);
+      JsonNode got = ((JsonRpcResult) sink.responses().get(0)).result();
+      assertThat(got.get("status").asString()).isEqualTo("completed");
+      return got.get("result");
+    }
+
+    @Test
+    void a_record_result_completes_and_replays_through_tasks_get_unchanged() throws Exception {
+      JsonNode sync = call(NOT_DECLARING, "{\"name\":\"forecast\"}");
+
+      JsonNode replayed = taskResultOf("forecast");
+
+      assertThat(replayed).isEqualTo(sync);
+      assertThat(replayed.get("structuredContent"))
+          .isEqualTo(json.readTree("{\"city\":\"Oslo\",\"high\":21}"));
+      assertThat(text(replayed)).isEqualTo("{\"city\":\"Oslo\",\"high\":21}");
+    }
+
+    @Test
+    void a_tool_result_keeps_its_text_and_meta_through_tasks_get() throws Exception {
+      JsonNode sync = call(NOT_DECLARING, "{\"name\":\"typed_forecast\"}");
+
+      JsonNode replayed = taskResultOf("typed_forecast");
+
+      assertThat(replayed).isEqualTo(sync);
+      assertThat(text(replayed)).isEqualTo("Mild in Oslo");
+      assertThat(replayed.at("/_meta/view/zoom").asInt()).isEqualTo(3);
+      assertThat(replayed.at("/structuredContent/high").asInt()).isEqualTo(21);
+    }
+  }
+
+  @Nested
   class Active_caps {
 
     private void assertRefused(ClewIdentity caller) {
@@ -921,7 +998,7 @@ class ToolHandlersTaskTest {
               json,
               new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
               new ToolHandlers.Options(
-                  new ToolHandlers.Tasks(store, runner, settings, clock), true));
+                  new ToolHandlers.Tasks(store, runner, settings, clock), true, AppViews.none()));
       gatedHandlers.registerWith(registered);
       return gatedHandlers;
     }
@@ -985,6 +1062,71 @@ class ToolHandlersTaskTest {
 
       assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(gate.asked()).containsExactly(ALICE_ID);
+    }
+  }
+
+  @Nested
+  class Apps_support {
+
+    private static final String UI_CLIENT =
+        "{\"extensions\":{\"io.modelcontextprotocol/tasks\":{},"
+            + "\"io.modelcontextprotocol/ui\":{\"mimeTypes\":[\"text/html;profile=mcp-app\"]}}}";
+
+    @Test
+    void supports_apps_inside_a_task_after_takeover_reads_the_creating_request()
+        throws InterruptedException {
+      MethodRegistry registered = new MethodRegistry();
+      ToolHandlers taskHandlers = handlersOn(registered);
+      new TaskHandlers(store, runner, settings, taskHandlers::workFor, json, clock)
+          .registerWith(registered);
+      String taskId = TaskIds.newId();
+      TaskRequest request =
+          new TaskRequest(
+              "reports_apps",
+              json.createObjectNode(),
+              (ObjectNode) json.readTree(UI_CLIENT),
+              ALICE,
+              TaskIdentity.attributes(ALICE_ID, json),
+              TakeoverPolicy.RESUME,
+              T0,
+              Duration.ofHours(1));
+      store.create(
+          TaskRecord.of(taskId, "exec-1", request, json.createArrayNode())
+              .withLease(new Lease("node-b", T0.minusSeconds(30), "token")));
+
+      // The second runner takes over on a read whose own client does not render apps.
+      registered
+          .find("tasks/get")
+          .orElseThrow()
+          .handle(
+              json.readTree("{\"taskId\":\"" + taskId + "\"}"),
+              client(DECLARING),
+              new RecordingSink());
+
+      assertThat(settled(taskId).phase().state()).isEqualTo(TaskState.COMPLETED);
+      assertThat(bean.appsSupport).containsExactly(true);
+    }
+
+    private ToolHandlers handlersOn(MethodRegistry registered) {
+      ExceptionTranslators none = new ExceptionTranslators(List.of());
+      ToolRegistry registry = new ToolRegistry();
+      ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
+      Arrays.stream(TaskTools.class.getDeclaredMethods())
+          .filter(m -> m.getName().equals("reportsApps"))
+          .map(m -> registered(m, schemas))
+          .forEach(registry::register);
+      ToolHandlers built =
+          new ToolHandlers(
+              registry,
+              new ToolResultMapper(json),
+              none,
+              new HandlerFailures(none, json, json),
+              json,
+              new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
+              new ToolHandlers.Options(
+                  new ToolHandlers.Tasks(store, runner, settings, clock), true, AppViews.none()));
+      built.registerWith(registered);
+      return built;
     }
   }
 }

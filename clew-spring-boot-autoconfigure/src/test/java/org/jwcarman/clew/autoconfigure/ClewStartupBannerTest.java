@@ -45,6 +45,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.jwcarman.clew.api.ClewApp;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewPrompt;
@@ -203,6 +204,26 @@ class ClewStartupBannerTest {
     @ClewTool(description = "T11")
     public String t11() {
       return "";
+    }
+  }
+
+  /** A method view, {@code ui://labyrinth/map}, and a convention view, {@code ui://weather}. */
+  @ClewApp("ui://labyrinth/map")
+  public static class Views {
+    @ClewTool(description = "Map")
+    public String map() {
+      return "";
+    }
+
+    @ClewTool(description = "Forecast")
+    @ClewApp("ui://weather")
+    public String forecast() {
+      return "";
+    }
+
+    @ClewResource(uri = "ui://labyrinth/map", name = "map-view", description = "Map view")
+    public String mapView() {
+      return "<!doctype html>";
     }
   }
 
@@ -393,6 +414,22 @@ class ClewStartupBannerTest {
       assertThat(banner)
           .contains("\n  tools       3  export, import_, ping\n")
           .contains("\n  completions 0\n  tasks       2  export, import_\n  task store ");
+    }
+
+    @Test
+    void the_banner_lists_the_views_by_path() {
+      String banner = only(bannerLogs(engine.withBean(Views.class)));
+
+      assertThat(banner)
+          .contains(
+              "\n  templates   0\n  apps        2  labyrinth/map, weather\n  completions 0\n");
+    }
+
+    @Test
+    void has_no_apps_row_without_views() {
+      String banner = only(bannerLogs(engine.withBean(Weather.class)));
+
+      assertThat(banner).doesNotContain("apps");
     }
 
     @Test

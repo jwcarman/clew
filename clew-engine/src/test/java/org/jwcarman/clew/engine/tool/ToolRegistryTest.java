@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -122,7 +123,7 @@ class ToolRegistryTest {
               new HandlerFailures(translators, json, json),
               json,
               TestReplays.replay(json),
-              new ToolHandlers.Options(null, true))
+              new ToolHandlers.Options(null, true, AppViews.none()))
           .registerWith(new MethodRegistry());
       var late = tool("second");
 

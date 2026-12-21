@@ -21,6 +21,8 @@ import java.math.BigInteger;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,6 +31,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import org.jwcarman.clew.api.AppVisibility;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTask;
@@ -39,12 +42,14 @@ import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.apps.AppLink;
+import org.jwcarman.clew.engine.apps.AppListing;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerFailures.Translation;
-import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
@@ -84,7 +89,7 @@ import tools.jackson.databind.node.ObjectNode;
 /** The {@code tools/list} and {@code tools/call} method handlers. */
 public final class ToolHandlers {
 
-  private static final String GENERIC_FAILURE = "Tool execution failed";
+  private static final String GENERIC_FAILURE = ToolResultMapper.GENERIC_FAILURE;
   private static final Logger LOG = LoggerFactory.getLogger(ToolHandlers.class);
   private static final TypeReference<Map<String, Object>> SCHEMA_TYPE = new TypeReference<>() {};
 
@@ -109,10 +114,15 @@ public final class ToolHandlers {
   private final Replay replay;
   private final Tasks tasks;
   private final boolean validateInput;
+  private final AppViews apps;
   private final TaskResults taskResults;
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
   private final Map<String, SchemaValidator> inputValidators = new ConcurrentHashMap<>();
   private final Map<String, SchemaValidator> outputValidators = new ConcurrentHashMap<>();
+
+  /** The shape of each tool's declared result. */
+  private final Map<String, ResultShape.Kind> resultKinds = new ConcurrentHashMap<>();
+
   // The task starts in flight on this node, added to the store's counts so this node never passes
   // a cap; nothing is held across a store call.
   private final InFlightStarts inFlight = new InFlightStarts();
@@ -142,8 +152,16 @@ public final class ToolHandlers {
    * @param tasks what runs task tools as tasks; null when no tool is a task tool
    * @param validateInput whether each call's arguments are checked against the tool's advertised
    *     input schema before they are bound
+   * @param apps the views tools link to: the URI each is served under, and whom the listing shows
+   *     app-only tools to
    */
-  public record Options(Tasks tasks, boolean validateInput) {}
+  public record Options(Tasks tasks, boolean validateInput, AppViews apps) {
+
+    /** Requires the views; {@link AppViews#none()} is a server with none. */
+    public Options {
+      Objects.requireNonNull(apps, "apps");
+    }
+  }
 
   /**
    * Creates handlers over the registry that translate tool exceptions with {@code translators} and
@@ -168,6 +186,7 @@ public final class ToolHandlers {
     this.replay = Objects.requireNonNull(replay, "replay");
     this.tasks = options.tasks();
     this.validateInput = options.validateInput();
+    this.apps = options.apps();
     this.taskResults = new TaskResults(wire);
   }
 
@@ -192,6 +211,13 @@ public final class ToolHandlers {
     for (RegisteredTool tool : tools.all()) {
       String name = tool.signature().name();
       headerArguments.put(name, headerArguments(tool));
+      // A tool that advertises an output schema (generated, or by hand on an Object or a
+      // CallToolResult) owes structured content matching it, whatever its method declares.
+      resultKinds.put(
+          name,
+          tool.outputSchema() != null
+              ? ResultShape.Kind.STRUCTURED
+              : ResultShape.of(tool.signature()).kind());
       if (validateInput) {
         inputValidators.put(name, compile(tool, "input", tool.inputSchema()));
       }
@@ -202,8 +228,8 @@ public final class ToolHandlers {
     // One node is handed to every tools/list request. Nothing downstream mutates a result node (the
     // codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = wire.valueToTree(listToolsResult());
-    List<HandlerInvoker> invokers = tools.all().stream().map(RegisteredTool::invoker).toList();
-    registry.register("tools/list", VisibleList.handler(listResult, "tools", invokers));
+    List<VisibleList.Entry> entries = tools.all().stream().map(this::listEntry).toList();
+    registry.register("tools/list", VisibleList.handler(listResult, "tools", entries));
     registry.register("tools/call", this::call);
   }
 
@@ -254,6 +280,40 @@ public final class ToolHandlers {
         null, ResultType.COMPLETE, 0L, CacheScope.PRIVATE, descriptors, null);
   }
 
+  /**
+   * The tool's place in the listing: held to its gate, and, when the listing is filtered, shown
+   * only to a client that renders views if the model never sees it.
+   */
+  private VisibleList.Entry listEntry(RegisteredTool tool) {
+    AppLink link = tool.signature().app();
+    return new VisibleList.Entry(
+        tool.invoker(), link != null && link.appOnly() && apps.listing() == AppListing.FILTERED);
+  }
+
+  /**
+   * The tool's {@code _meta}: {@code ui.resourceUri} of the view it links to, as that view is
+   * served, and {@code ui.visibility} when it is not the default. Null when the tool links to no
+   * view.
+   */
+  private Map<String, Object> meta(AppLink link) {
+    return link == null ? null : Map.of("ui", ui(link));
+  }
+
+  /** The tool's {@code _meta.ui} for the view {@code link} names. */
+  private Map<String, Object> ui(AppLink link) {
+    Map<String, Object> ui = new LinkedHashMap<>();
+    ui.put("resourceUri", apps.servedUri(link.uri()));
+    if (!link.defaultVisibility()) {
+      ui.put(
+          "visibility",
+          Arrays.stream(AppVisibility.values())
+              .filter(link.visibility()::contains)
+              .map(AppVisibility::wireName)
+              .toList());
+    }
+    return ui;
+  }
+
   private Tool descriptor(RegisteredTool tool) {
     ToolSignature sig = tool.signature();
     return new Tool(
@@ -264,7 +324,7 @@ public final class ToolHandlers {
         schema(tool.outputSchema()),
         sig.annotations(),
         sig.icons().isEmpty() ? null : sig.icons(),
-        null);
+        meta(sig.app()));
   }
 
   private Map<String, Object> schema(ObjectNode node) {
@@ -590,9 +650,10 @@ public final class ToolHandlers {
     Object value;
     String problem;
     try {
-      value = tool.invoker().invoke(arguments, context);
-      // Reading the returned content is still the tool's code: a list that throws is its failure.
-      problem = contentProblem(value);
+      // Reading the returned content is still the tool's code: a list or a stream that throws is
+      // its failure. A stream is drained here, so it is read (and closed) once, inside this try.
+      value = ToolResultMapper.drained(tool.invoker().invoke(arguments, context));
+      problem = contentProblem(value, declared(tool));
     } catch (RuntimeException e) {
       Optional<JsonNode> settled = settler.settle(e);
       if (settled.isPresent()) {
@@ -628,17 +689,33 @@ public final class ToolHandlers {
       return render(tool, () -> ToolResultMapper.error(GENERIC_FAILURE));
     }
     String name = tool.signature().name();
-    return render(tool, () -> mapper.map(value, name, outputValidators.get(name)));
+    ResultShape.Kind declared = declared(tool);
+    return render(tool, () -> mapper.map(value, declared, name, outputValidators.get(name)));
   }
 
-  /** What is wrong with the content of a {@code CallToolResult} a tool returned, or null. */
-  private static String contentProblem(Object value) {
+  /** The shape of the tool's declared result. */
+  private ResultShape.Kind declared(RegisteredTool tool) {
+    return resultKinds.get(tool.signature().name());
+  }
+
+  /**
+   * What is wrong with the content a tool returned, or null: a {@code CallToolResult}'s content, or
+   * the collection or array of a tool that declares one of content blocks.
+   */
+  private static String contentProblem(Object value, ResultShape.Kind declared) {
     return switch (value) {
       case CallToolResult result when result.content() == null ->
           "returned a CallToolResult with null content";
       case CallToolResult result when result.content().stream().anyMatch(Objects::isNull) ->
           "returned a CallToolResult holding a null content block";
-      case null, default -> null;
+      case null -> null;
+      default -> {
+        List<Object> elements =
+            declared == ResultShape.Kind.CONTENT ? ToolResultMapper.elements(value) : null;
+        yield elements != null && elements.stream().anyMatch(Objects::isNull)
+            ? "returned a null content block"
+            : null;
+      }
     };
   }
 

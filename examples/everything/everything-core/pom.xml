@@ -32,14 +32,19 @@
     <name>Clew Example: everything core</name>
     <description>The labyrinth's handlers, shared by the HTTP and stdio apps (not published)</description>
 
+    <properties>
+        <!-- The map view is built from src/main/frontend and committed; Sonar reads its source,
+             not the bundle. -->
+        <sonar.exclusions>src/main/resources/ui/**</sonar.exclusions>
+        <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
+        <!-- The Node.js LTS that builds the map view, with the npm it bundles. -->
+        <frontend.node.version>v26.15.1</frontend.node.version>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-api</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.jwcarman.clew</groupId>
-            <artifactId>clew-model</artifactId>
         </dependency>
         <dependency>
             <groupId>io.swagger.core.v3</groupId>
@@ -54,4 +59,57 @@
             <artifactId>spring-context</artifactId>
         </dependency>
     </dependencies>
+
+    <profiles>
+        <profile>
+            <!-- Rebuilds the map view, src/main/resources/ui/labyrinth/map.html, from
+                 src/main/frontend: a pinned Node, the dependencies package-lock.json pins, then the
+                 type check and Vite. Off by default, so no other build needs Node; the Examples
+                 workflow runs it and fails when the rebuilt file differs from the committed one. -->
+            <id>frontend</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.eirslett</groupId>
+                        <artifactId>frontend-maven-plugin</artifactId>
+                        <version>${frontend-maven-plugin.version}</version>
+                        <configuration>
+                            <workingDirectory>src/main/frontend</workingDirectory>
+                            <installDirectory>${project.build.directory}/node</installDirectory>
+                            <npmRegistryURL>https://registry.npmjs.org/</npmRegistryURL>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>install-node</id>
+                                <goals>
+                                    <goal>install-node-and-npm</goal>
+                                </goals>
+                                <configuration>
+                                    <nodeVersion>${frontend.node.version}</nodeVersion>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>npm-ci</id>
+                                <goals>
+                                    <goal>npm</goal>
+                                </goals>
+                                <configuration>
+                                    <arguments>ci --no-audit --no-fund</arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>build-view</id>
+                                <goals>
+                                    <goal>npm</goal>
+                                </goals>
+                                <configuration>
+                                    <arguments>run build</arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

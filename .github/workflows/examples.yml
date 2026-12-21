@@ -15,7 +15,8 @@
 #
 
 # The examples' fast tests already run in maven.yml. This workflow adds their Docker-backed
-# integration tests (Redis, PostgreSQL, Keycloak), which the main build skips.
+# integration tests (Redis, PostgreSQL, Keycloak), which the main build skips, and the map view of
+# clew everything tested in a real MCP Apps host (the map-view job).
 # Branch protection can require the check named by the job, "examples".
 
 name: Examples
@@ -83,6 +84,14 @@ jobs:
       - name: Build the examples and run their container ITs
         run: ./mvnw -B -ntp -Pci verify -f examples/pom.xml -Dexamples.skipITs=false
 
+      # The map view of clew everything is committed, built, so no other build needs Node. This
+      # rebuilds it with the frontend profile's pinned Node and locked dependencies, and fails when
+      # the rebuilt file differs from the committed one.
+      - name: Check the committed map view is up to date
+        run: |
+          ./mvnw -B -ntp -pl examples/everything/everything-core -am -Pfrontend generate-resources
+          git diff --exit-code -- examples/everything/everything-core/src/main/resources/ui
+
       # The release images job (everything.yml) restores this cache and never saves one, so it
       # fetches here what only that job uses: versions:set, clean, and the native profile's AOT
       # build of the two apps. Then a release needs nothing from Maven Central, which throttles.
@@ -112,3 +121,146 @@ jobs:
             ~/.m2/repository
             ~/.m2/wrapper
           key: ${{ steps.maven-cache.outputs.cache-primary-key }}
+
+  # Whether the map-view job has anything to test: a change to clew everything, the parts of clew a
+  # view goes through, or this workflow. A workflow's own paths filter would hold back the examples
+  # job too, so the diff is taken here.
+  map-view-paths:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Look for changes the map view depends on
+        id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          # A new branch, or a base no longer in the history: test it.
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pattern='^(examples/everything/|clew-engine/|clew-spring-boot-autoconfigure/|clew-http/|\.github/workflows/examples\.yml$)'
+          if grep -qE "$pattern" <<< "$(git diff --name-only "$BASE" "$HEAD")"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The labyrinth map view in basic-host, the MCP Apps reference host, driven by Playwright
+  # (examples/everything/everything-e2e). Kept out of mvn verify: it needs Node, a browser and a
+  # build of basic-host from source.
+  map-view:
+    needs: map-view-paths
+    if: needs.map-view-paths.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      E2E: examples/everything/everything-e2e
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'liberica'
+
+      # The examples job's cache, read only: that job saves it.
+      - name: Restore the Maven cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-v1-${{ runner.os }}-examples-${{ hashFiles('**/pom.xml', '.github/workflows/examples.yml') }}
+          restore-keys: |
+            maven-v1-${{ runner.os }}-examples-
+            maven-v1-${{ runner.os }}-
+
+      - name: Package the everything-http jar
+        run: ./mvnw -B -ntp -pl examples/everything/everything-http -am package -DskipTests
+
+      # The Node the map view's frontend profile pins (frontend.node.version).
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          cache: npm
+          cache-dependency-path: examples/everything/everything-e2e/package-lock.json
+
+      - name: Install the test's dependencies
+        working-directory: ${{ env.E2E }}
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      # The build script holds the pinned ext-apps commits, so its hash and the patch's key the
+      # build. Saved from a push to the default branch only, as the Maven cache is.
+      - name: Restore the basic-host build
+        id: basic-host-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: examples/everything/everything-e2e/ext-apps
+          key: basic-host-v1-${{ runner.os }}-${{ hashFiles('examples/everything/everything-e2e/scripts/build-basic-host.sh', 'examples/everything/everything-e2e/patches/**') }}
+
+      - name: Build basic-host
+        working-directory: ${{ env.E2E }}
+        run: npm run build-host
+
+      - name: Save the basic-host build
+        if: >-
+          steps.basic-host-cache.outputs.cache-hit != 'true' &&
+          github.event_name == 'push' &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: examples/everything/everything-e2e/ext-apps
+          key: ${{ steps.basic-host-cache.outputs.cache-primary-key }}
+
+      # The browser, keyed on the lock file that pins Playwright. The system libraries it needs
+      # are installed either way.
+      - name: Restore the Playwright browser
+        id: playwright-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-v1-${{ runner.os }}-${{ hashFiles('examples/everything/everything-e2e/package-lock.json') }}
+
+      - name: Install Chromium
+        working-directory: ${{ env.E2E }}
+        run: npm run install-browser
+
+      - name: Save the Playwright browser
+        if: >-
+          steps.playwright-cache.outputs.cache-hit != 'true' &&
+          github.event_name == 'push' &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+
+      - name: Test the map view in basic-host
+        working-directory: ${{ env.E2E }}
+        run: npm run e2e
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: map-view-playwright-report
+          path: |
+            examples/everything/everything-e2e/playwright-report
+            examples/everything/everything-e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 5

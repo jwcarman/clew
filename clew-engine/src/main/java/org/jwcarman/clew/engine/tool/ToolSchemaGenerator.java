@@ -54,15 +54,15 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.handler.AnnotationText;
+import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
 import org.jwcarman.clew.engine.internal.SchemaAnnotations;
 import org.jwcarman.clew.engine.internal.UnsupportedAnnotationException;
-import org.jwcarman.clew.model.content.ContentBlock;
-import org.jwcarman.clew.model.tool.CallToolResult;
 import org.jwcarman.specular.TypeRef;
 import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.JsonNode;
@@ -229,6 +229,8 @@ public final class ToolSchemaGenerator {
           Map.entry(YearMonth.class, List.of(TYPE, STRING)),
           Map.entry(MonthDay.class, List.of(TYPE, STRING)),
           Map.entry(ZoneOffset.class, List.of(TYPE, STRING)));
+
+  private static final TypeRef<Object> OBJECT = TypeRef.of(Object.class);
 
   /** The property name SEP-2243 uses to mirror an argument into an {@code Mcp-Param-*} header. */
   public static final String X_MCP_HEADER = "x-mcp-header";
@@ -643,23 +645,91 @@ public final class ToolSchemaGenerator {
 
   /**
    * Returns the {@code outputSchema} for the tool's result, or empty when the result is not
-   * structured: {@code void}, text, content blocks, a {@code CallToolResult}, {@code Object} or a
-   * raw {@code JsonNode}.
+   * structured: {@code void}, text, a content block or a collection, array or stream of them, a
+   * {@code CallToolResult}, {@code Object} or a raw {@code JsonNode}. A stream or an iterator is
+   * described as the {@code List} it is drained into. A {@code ToolResult<T>} is described as its
+   * {@code T}, text included ({@code {"type": "string"}}); a raw or wildcard one, or one of {@code
+   * Object} or a {@code JsonNode}, has none.
+   *
+   * @throws IllegalStateException if a {@code ToolResult}'s {@code T} is {@code Void}, a {@code
+   *     CallToolResult}, a content block or a collection or array of them, another {@code
+   *     ToolResult}, or a type a tool method may not return ({@code Optional}, a future, a reactive
+   *     publisher); or if a primitive component or field of the result carries a {@code @Nullable}
    */
   public Optional<ObjectNode> outputSchema(ToolSignature sig) {
-    if (!isStructured(sig.handler().resultType())) {
+    TypeRef<?> type = outputType(sig);
+    ResultShape shape = ResultShape.of(type);
+    ResultShape.Kind kind = shape.kind();
+    if (kind == ResultShape.Kind.TEXT && sig.handler().resultType().erasure() == ToolResult.class) {
+      // Text inside a ToolResult is structured data: a JSON string, whatever its CharSequence.
+      return Optional.of(mapper.createObjectNode().put(TYPE, STRING));
+    }
+    if (kind != ResultShape.Kind.STRUCTURED) {
       return Optional.empty();
     }
     try {
-      return Optional.of(buildOutputSchema(sig));
+      return Optional.of(buildOutputSchema(shape.described()));
     } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
       throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
     }
   }
 
-  private ObjectNode buildOutputSchema(ToolSignature sig) {
+  /**
+   * Checks the tool's result type as {@link #outputSchema} does, without generating a schema: for a
+   * tool whose output schema the author supplies.
+   *
+   * @throws IllegalStateException if a {@code ToolResult}'s {@code T} is not structured data or not
+   *     a type a tool method may return
+   */
+  public void checkOutputType(ToolSignature sig) {
+    outputType(sig);
+  }
+
+  /**
+   * The type a result's schema describes: a {@code ToolResult<T>} is described as its {@code T}; a
+   * raw or wildcard {@code ToolResult} has none: it is described as {@code Object}, which gets no
+   * schema.
+   *
+   * @throws IllegalStateException if {@code T} is not structured data or not a type a tool method
+   *     may return
+   */
+  private static TypeRef<?> outputType(ToolSignature sig) {
+    TypeRef<?> declared = sig.handler().resultType();
+    if (declared.erasure() != ToolResult.class) {
+      return declared;
+    }
+    TypeRef<?> value =
+        declared.typeArgument(ToolResult.class, 0).filter(t -> !t.isWildcard()).orElse(OBJECT);
+    String problem = HandlerMethod.resultTypeProblem(value).orElseGet(() -> valueProblem(value));
+    if (problem != null) {
+      throw new IllegalStateException(
+          "%s returns %s, which is not supported: %s"
+              .formatted(sig.subject(), declared.type().getTypeName(), problem));
+    }
+    return value;
+  }
+
+  /**
+   * Why {@code value} cannot be a {@code ToolResult}'s value, or null if it can: the value is the
+   * tool's structured content, so it must be structured data. Text is (a JSON string); nothing, a
+   * whole result and content blocks are not.
+   */
+  private static String valueProblem(TypeRef<?> value) {
+    if (value.erasure() == ToolResult.class) {
+      return "a ToolResult cannot hold another ToolResult; return the inner ToolResult directly";
+    }
+    return switch (ResultShape.of(value).kind()) {
+      case NOTHING, CONTENT, RESULT ->
+          "a ToolResult's value is the tool's structured content, and a %s is not structured data;"
+                  .formatted(value.type().getTypeName())
+              + " return the value directly, or build a CallToolResult";
+      case TEXT, UNTYPED, STRUCTURED -> null;
+    };
+  }
+
+  private ObjectNode buildOutputSchema(TypeRef<?> type) {
     SchemaBuilder builder = outputGenerator.buildMultipleSchemaDefinitions();
-    ObjectNode schema = builder.createSchemaReference(sig.handler().resultType().type());
+    ObjectNode schema = builder.createSchemaReference(type.type());
     ObjectNode defs = builder.collectDefinitions(DEFS);
     if (!defs.isEmpty()) {
       schema.set(DEFS, defs);
@@ -723,16 +793,6 @@ public final class ToolSchemaGenerator {
     }
     property.put(X_MCP_HEADER, parameter.header());
     return property;
-  }
-
-  private static boolean isStructured(TypeRef<?> type) {
-    Class<?> erasure = type.erasure();
-    return erasure != void.class
-        && erasure != Object.class
-        && !CharSequence.class.isAssignableFrom(erasure)
-        && !ContentBlock.class.isAssignableFrom(erasure)
-        && !CallToolResult.class.isAssignableFrom(erasure)
-        && !JsonNode.class.isAssignableFrom(erasure);
   }
 
   /** An {@code Optional<T>} argument is described as its {@code T}, since absence is allowed. */

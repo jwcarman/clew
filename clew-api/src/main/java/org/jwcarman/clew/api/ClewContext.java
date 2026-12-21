@@ -124,6 +124,18 @@ public interface ClewContext {
   void progress(Progress progress);
 
   /**
+   * Returns whether the client renders MCP Apps views. It reads the client capabilities of the
+   * request, and inside a task those of the request that created it, even after another node took
+   * the task over. A handler uses it to tailor {@code content} for a text-only client: the Apps
+   * specification says a tool that links a view should still return text a client without views can
+   * use.
+   *
+   * @return true if the client lists the MCP Apps view type among the types it renders
+   * @throws IllegalStateException if called from any thread other than the handler's own
+   */
+  boolean supportsApps();
+
+  /**
    * Returns whether this request was cancelled: its client disconnected, its exchange failed or it
    * timed out, or the handler's thread is interrupted. A cancel stays visible even if the handler
    * caught the {@code InterruptedException} without restoring the interrupt. A long-running handler

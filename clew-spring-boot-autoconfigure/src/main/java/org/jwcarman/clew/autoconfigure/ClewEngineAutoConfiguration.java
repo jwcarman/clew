@@ -26,6 +26,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewPromptTemplates;
+import org.jwcarman.clew.autoconfigure.apps.ConventionViews;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
@@ -95,17 +96,18 @@ import tools.jackson.databind.json.JsonMapper;
  * plain default {@code JsonMapper}: it binds tool arguments, writes structured results, {@code
  * ToolError} details, {@code ProtocolError} data, the values of a replay journal (step results and
  * elicited answers) and every {@code _meta} value (and a passthrough {@code structuredContent})
- * inside a model record a handler returns, reads a {@code @ClewTool(inputSchema)} resource, and
- * drives the schema generator, so the advertised schemas match what binding accepts. The data of an
- * error clew raises itself (such as "Resource not found") is clew's, so clew's own mapper writes
- * it. Clew never customizes the application's mapper, and it is not an override seam of its own:
- * configure Jackson as usual (for example {@code spring.jackson.*} or a {@code
- * JsonMapperBuilderCustomizer}). Its settings are the application's own choice: one that changes a
- * value's shape applies too, so with {@code WRAP_ROOT_VALUE} a structured result is wrapped and no
- * longer matches the generated {@code outputSchema}. A custom serializer or deserializer is
- * invisible to the schema generator: annotate the type, or supply {@code @ClewTool(inputSchema)}.
- * Prompt arguments, resource template variables and completion values are strings, converted by the
- * {@link StringConverter}, not by Jackson.
+ * inside a model record a handler returns, reads a {@code @ClewTool(inputSchema)} or {@code
+ * outputSchema} resource, and drives the schema generator, so the advertised schemas match what
+ * binding accepts. The data of an error clew raises itself (such as "Resource not found") is
+ * clew's, so clew's own mapper writes it. Clew never customizes the application's mapper, and it is
+ * not an override seam of its own: configure Jackson as usual (for example {@code spring.jackson.*}
+ * or a {@code JsonMapperBuilderCustomizer}). Its settings are the application's own choice: one
+ * that changes a value's shape applies too, so with {@code WRAP_ROOT_VALUE} a structured result is
+ * wrapped and no longer matches the generated {@code outputSchema}. A custom serializer or
+ * deserializer is invisible to the schema generator: annotate the type, or supply
+ * {@code @ClewTool(inputSchema)} or {@code @ClewTool(outputSchema)}. Prompt arguments, resource
+ * template variables and completion values are strings, converted by the {@link StringConverter},
+ * not by Jackson.
  *
  * <p>Observations use the application's one {@link ObservationRegistry} bean, and none without one;
  * two fail startup. A {@code GlobalObservationConvention} bean, which Boot registers on that
@@ -435,15 +437,25 @@ public class ClewEngineAutoConfiguration {
     return new ClewEngine(methods, WIRE.valueToTree(withoutIcons), observations);
   }
 
+  /**
+   * The tool collaborators, with the loader of the views the tools link to, which reads {@code
+   * ui/<path>.html} with the application's class loader.
+   */
   @Bean
   ClewHandlerScanner.ToolServices clewToolServices(
       ToolRegistry tools,
       ToolSchemaGenerator schemas,
       ToolResultMapper resultMapper,
       ExceptionTranslators translators,
-      ClewProperties properties) {
+      ClewProperties properties,
+      ResourceLoader resourceLoader) {
     return new ClewHandlerScanner.ToolServices(
-        tools, schemas, resultMapper, translators, properties.tools().validateInput());
+        tools,
+        schemas,
+        resultMapper,
+        translators,
+        properties.tools().validateInput(),
+        new ConventionViews(properties.apps(), resourceLoader.getClassLoader()));
   }
 
   @Bean

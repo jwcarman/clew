@@ -4,14 +4,14 @@
 
 Maven coordinates: `org.jwcarman.clew` (import `clew-bom`, then add
 `clew-streamable-http-spring-boot-starter` for HTTP, or `clew-stdio-spring-boot-starter` for a
-server a client launches over stdio). Pre-1.0 and nothing is released yet: the API may still change,
-so do not assume a type or annotation exists until the docs describe it. The rules an agent needs:
+server a client launches over stdio). 0.1 is released; pre-1.0, the API may still change, so do
+not assume a type or annotation exists until the docs describe it. The rules an agent needs:
 
 - Target Java 25 and Spring Boot 4. `clew-api` and `clew-model` are the contract (semver).
   Elsewhere only the types the guides name as public are stable (the store classes,
   `ClewOAuth2Configurer`, `JwtIdentityResolver`, `TaskStore`, `TaskStoreContract`, the override
   beans, `ClewAuditEvents`); the rest of the engine, HTTP, stdio and autoconfigure is internal.
-  Model types live in packages by spec area: `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task}`.
+  Model types live in packages by spec area: `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task,apps}`.
 - A handler is a public instance method on a singleton Spring bean; annotate the concrete method.
   The default name is the method name in snake_case (`getWeather` is `get_weather`).
 - Describe everything a model reads. A blank `description` on the annotation, or a missing
@@ -27,6 +27,13 @@ so do not assume a type or annotation exists until the docs describe it. The rul
   becomes `structuredContent` with a generated `outputSchema` (so it must not return `null`). Build
   model values with the static factories (`TextContent.of(text)`, `CallToolResult.of(blocks...)`,
   `CallToolResult.error(...)`), then the `with` methods for optional fields, never the constructors.
+- Return `ToolResult.of(value).withText("...")` to send `value` as `structuredContent` (with `T`'s
+  output schema) and your text, instead of the JSON, to the model.
+- MCP Apps: `@ClewApp` on a tool (or its class) links it to a `ui://` view; a view no
+  `@ClewResource` serves is loaded from exactly `classpath:ui/<path>.html` (`ui://labyrinth/map` is
+  `ui/labyrinth/map.html`). `@ClewApp(value = "ui://x", visibility = AppVisibility.APP)` makes an
+  app-only tool. View metadata is configuration: `clew.apps.views.[<path>].csp.*`, `.permissions`,
+  `.prefers-border`, `.domain`, and `clew.apps.defaults.*`. A missing file fails startup.
 - Fail a tool visibly with `throw new ClewToolException("message")`, or
   `new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND").withDetails(info))`. Any
   other exception reaches the model only as "Tool execution failed" unless a
@@ -129,9 +136,10 @@ so do not assume a type or annotation exists until the docs describe it. The rul
 
 ## Handlers
 
-- [Tools](https://jwcarman.org/clew/guides/tools/index.md): arguments, `@Schema` and `@ClewParam`, optional arguments, results, errors, hints, schemas, header mirroring, your own input schema, validation
+- [Tools](https://jwcarman.org/clew/guides/tools/index.md): arguments, `@Schema` and `@ClewParam`, optional arguments, results, `ToolResult`, errors, hints, schemas, header mirroring, your own input and output schemas, validation
 - [Prompts](https://jwcarman.org/clew/guides/prompts/index.md): arguments, results, `ClewPromptTemplates`, placeholders in annotations
 - [Resources and Templates](https://jwcarman.org/clew/guides/resources/index.md): `@ClewResource`, `@ClewResourceTemplate`, return types, `null` for a missing resource, URI template rules
+- [Apps](https://jwcarman.org/clew/guides/apps/index.md): MCP Apps views: `@ClewApp`, the `ui/` convention, visibility, `ToolResult`, `clew.apps.*` metadata, listing, versioned URIs, hosts, size, building a view
 - [Completion](https://jwcarman.org/clew/guides/completion/index.md): `@ClewCompletion` targets, parameters, results
 - [Elicitation](https://jwcarman.org/clew/guides/elicitation/index.md): `ctx.elicit`, `ElicitResult`, journaled steps and replay rules, `ElicitForm` choices and defaults
 
@@ -139,7 +147,7 @@ so do not assume a type or annotation exists until the docs describe it. The rul
 
 - [Tasks and Task Stores](https://jwcarman.org/clew/guides/tasks/index.md): `@ClewTask`, the task protocol, store selection, Redis, JDBC, limits, identity, several nodes, writing a `TaskStore`
 - [Security](https://jwcarman.org/clew/guides/security/index.md): OAuth2 resource server, own filter chain, the caller, Keycloak, method security and what startup refuses
-- [Transports](https://jwcarman.org/clew/guides/transports/index.md): Streamable HTTP (headers, origin, timeout) and stdio (stdout guard, shutdown)
+- [Transports](https://jwcarman.org/clew/guides/transports/index.md): Streamable HTTP (headers, origin, timeout, CORS for browser hosts) and stdio (stdout guard, shutdown)
 - [Native Image](https://jwcarman.org/clew/guides/native-image/index.md): building, hints, what is fixed at build time, `native-acceptance.sh`
 - [Observability](https://jwcarman.org/clew/guides/observability/index.md): observations, conventions, MDC, audit events
 

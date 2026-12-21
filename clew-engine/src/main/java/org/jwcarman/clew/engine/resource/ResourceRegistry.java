@@ -31,8 +31,8 @@ import org.jwcarman.clew.engine.handler.HandlerMethod;
  * The resources and resource templates a server offers: resources in registration order, templates
  * in precedence order.
  *
- * <p>A URI resolves to the static resource at exactly that URI if there is one; otherwise to the
- * first template that matches it, trying templates by most literal characters, then by fewer {@code
+ * <p>A URI resolves to the resource at exactly that URI if there is one; otherwise to the first
+ * template that matches it, trying templates by most literal characters, then by fewer {@code
  * {+name}} variables, then in registration order.
  *
  * <p>Registration happens at startup, before requests are served. Lookups never lock: they read a
@@ -42,8 +42,8 @@ public final class ResourceRegistry {
 
   /**
    * The longest requested URI matched against templates; a longer one matches no template, so it is
-   * "Resource not found" unless a static resource has exactly that URI. This bounds the work a
-   * client can make the matcher do.
+   * "Resource not found" unless a resource has exactly that URI. This bounds the work a client can
+   * make the matcher do.
    */
   public static final int MAX_TEMPLATE_URI_LENGTH = 2048;
 
@@ -54,6 +54,8 @@ public final class ResourceRegistry {
 
   private final Map<String, RegisteredResource> byUri = new ConcurrentHashMap<>();
   private final List<RegisteredResource> ordered = new CopyOnWriteArrayList<>();
+  private final Map<String, StaticResource> staticByUri = new ConcurrentHashMap<>();
+  private final List<StaticResource> staticOrdered = new CopyOnWriteArrayList<>();
   private final Map<String, RegisteredResourceTemplate> bySkeleton = new ConcurrentHashMap<>();
   private final Map<String, RegisteredResourceTemplate> byTemplate = new ConcurrentHashMap<>();
 
@@ -73,13 +75,46 @@ public final class ResourceRegistry {
   public void register(RegisteredResource resource) {
     String uri = resource.signature().uri();
     requireNotFrozen("resource", uri);
+    StaticResource taken = staticByUri.get(uri);
+    if (taken != null) {
+      throw duplicate(uri, subject(taken), resource.signature().subject());
+    }
     RegisteredResource existing = byUri.putIfAbsent(uri, resource);
     if (existing != null) {
-      throw new IllegalStateException(
-          "Duplicate resource URI '%s': %s and %s both declare it; keep one"
-              .formatted(uri, existing.signature().subject(), resource.signature().subject()));
+      throw duplicate(uri, existing.signature().subject(), resource.signature().subject());
     }
     ordered.add(resource);
+  }
+
+  /**
+   * Registers a static resource.
+   *
+   * @throws IllegalStateException if a resource of either kind is already registered at the same
+   *     URI, or if the registry was frozen because the resource handlers were already registered
+   *     from it
+   */
+  public void register(StaticResource resource) {
+    String uri = resource.uri();
+    requireNotFrozen("resource", uri);
+    RegisteredResource method = byUri.get(uri);
+    if (method != null) {
+      throw duplicate(uri, method.signature().subject(), subject(resource));
+    }
+    StaticResource taken = staticByUri.putIfAbsent(uri, resource);
+    if (taken != null) {
+      throw duplicate(uri, subject(taken), subject(resource));
+    }
+    staticOrdered.add(resource);
+  }
+
+  private static String subject(StaticResource resource) {
+    return "static resource '" + resource.descriptor().name() + "'";
+  }
+
+  private static IllegalStateException duplicate(String uri, String first, String second) {
+    return new IllegalStateException(
+        "Duplicate resource URI '%s': %s and %s both declare it; keep one"
+            .formatted(uri, first, second));
   }
 
   /**
@@ -112,6 +147,11 @@ public final class ResourceRegistry {
     return List.copyOf(ordered);
   }
 
+  /** Returns every static resource, in registration order. */
+  public List<StaticResource> statics() {
+    return List.copyOf(staticOrdered);
+  }
+
   /**
    * Returns every resource template, in precedence order, which is the order {@link #resolve} tries
    * them and the order {@code resources/templates/list} lists them.
@@ -125,6 +165,11 @@ public final class ResourceRegistry {
     return Optional.ofNullable(byUri.get(uri));
   }
 
+  /** Returns the static resource at exactly that URI, or empty if there is none. */
+  public Optional<StaticResource> findStatic(String uri) {
+    return Optional.ofNullable(staticByUri.get(uri));
+  }
+
   /**
    * Returns the template written exactly as {@code uriTemplate}, or empty if there is none; this is
    * how a completion reference names a template, not how a URI is matched (see {@link #resolve}).
@@ -134,19 +179,23 @@ public final class ResourceRegistry {
   }
 
   /**
-   * Returns what reads {@code uri}: the static resource at exactly that URI, else (if the URI is no
-   * longer than {@link #MAX_TEMPLATE_URI_LENGTH}) the first template in precedence order that
-   * matches it, with its decoded variables; empty if nothing does. A resource or template whose
-   * handler {@code visible} refuses counts as absent: a hidden static resource lets a template that
-   * matches its URI answer.
+   * Returns what reads {@code uri}: the resource at exactly that URI, else (if the URI is no longer
+   * than {@link #MAX_TEMPLATE_URI_LENGTH}) the first template in precedence order that matches it,
+   * with its decoded variables; empty if nothing does. A resource or template whose handler {@code
+   * visible} refuses counts as absent: a hidden non-template resource lets a template that matches
+   * its URI answer.
    *
    * @param visible whether the caller may use a handler
    */
   Optional<ResourceMatch> resolve(String uri, Predicate<HandlerInvoker> visible) {
+    StaticResource content = staticByUri.get(uri);
+    if (content != null) {
+      return Optional.of(new ResourceMatch.Static(content, uri));
+    }
     RegisteredResource resource = byUri.get(uri);
     if (resource != null && visible.test(resource.invoker())) {
       return Optional.of(
-          new ResourceMatch(
+          new ResourceMatch.Method(
               resource.invoker(),
               resource.signature().mimeType(),
               Map.of(),
@@ -162,7 +211,7 @@ public final class ResourceRegistry {
       // Match first: the gate is asked only of a template that would answer this URI.
       if (variables.isPresent() && visible.test(template.invoker())) {
         return Optional.of(
-            new ResourceMatch(
+            new ResourceMatch.Method(
                 template.invoker(),
                 signature.mimeType(),
                 variables.get(),
@@ -179,7 +228,7 @@ public final class ResourceRegistry {
    * cover every kind of entry the registry holds.
    */
   public boolean isEmpty() {
-    return ordered.isEmpty() && templates.get().isEmpty();
+    return ordered.isEmpty() && staticOrdered.isEmpty() && templates.get().isEmpty();
   }
 
   /** Rejects every later registration; called once the resource handlers are registered. */

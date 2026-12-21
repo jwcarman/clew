@@ -106,10 +106,16 @@
                     <licenseSets>
                         <licenseSet>
                             <!-- The .http and .jsonl request files are plain requests, with no
-                                 comment style for a header. -->
+                                 comment style for a header, and a .patch is a diff. The map
+                                 view's e2e folder holds a build of ext-apps (not ours) and
+                                 Playwright's output. -->
                             <excludes combine.children="append">
                                 <exclude>**/*.http</exclude>
                                 <exclude>**/*.jsonl</exclude>
+                                <exclude>**/*.patch</exclude>
+                                <exclude>**/everything-e2e/ext-apps/**</exclude>
+                                <exclude>**/everything-e2e/test-results/**</exclude>
+                                <exclude>**/everything-e2e/playwright-report/**</exclude>
                             </excludes>
                         </licenseSet>
                     </licenseSets>

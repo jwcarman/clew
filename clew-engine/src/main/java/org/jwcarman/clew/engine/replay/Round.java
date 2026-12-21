@@ -798,6 +798,16 @@ public final class Round {
   }
 
   /**
+   * Returns the client capabilities this round reads: the request's, or inside a task the creating
+   * request's.
+   *
+   * @return the capabilities, or null if there are none
+   */
+  public ObjectNode clientCapabilities() {
+    return clientCapabilities;
+  }
+
+  /**
    * Checks that this request's client can answer a form elicitation. An {@code elicitation} object
    * with neither mode counts as form support.
    */

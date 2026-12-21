@@ -76,6 +76,7 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -507,7 +508,7 @@ class ToolHandlersTest {
             new HandlerFailures(registered, json, json),
             json,
             TestReplays.replay(json),
-            new ToolHandlers.Options(null, true))
+            new ToolHandlers.Options(null, true, AppViews.none()))
         .registerWith(methods);
     originalLevel = handlerLogger.getLevel();
     originalAdditive = handlerLogger.isAdditive();
@@ -615,7 +616,7 @@ class ToolHandlersTest {
               new HandlerFailures(none, json, json),
               json,
               TestReplays.replay(json),
-              new ToolHandlers.Options(null, true))
+              new ToolHandlers.Options(null, true, AppViews.none()))
           .registerWith(empty);
 
       assertThat(empty.find("tools/list")).isEmpty();
@@ -1473,7 +1474,7 @@ class ToolHandlersTest {
               new HandlerFailures(none, json, json),
               json,
               TestReplays.replay(json),
-              new ToolHandlers.Options(null, true))
+              new ToolHandlers.Options(null, true, AppViews.none()))
           .registerWith(own);
       MethodHandler call = own.find("tools/call").orElseThrow();
       JsonNode params =
@@ -1528,7 +1529,7 @@ class ToolHandlersTest {
               new HandlerFailures(none, json, hostile),
               json,
               TestReplays.replay(json),
-              new ToolHandlers.Options(null, true))
+              new ToolHandlers.Options(null, true, AppViews.none()))
           .registerWith(own);
       return own;
     }
@@ -1593,7 +1594,7 @@ class ToolHandlersTest {
               new HandlerFailures(none, json, json),
               json,
               replay,
-              new ToolHandlers.Options(null, true))
+              new ToolHandlers.Options(null, true, AppViews.none()))
           .registerWith(own);
     }
 

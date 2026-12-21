@@ -1,0 +1,13 @@
+diff --git a/examples/basic-host/src/implementation.ts b/examples/basic-host/src/implementation.ts
+index 125dd6cb..ac71841c 100644
+--- a/examples/basic-host/src/implementation.ts
++++ b/examples/basic-host/src/implementation.ts
+@@ -12,7 +12,7 @@ import { HOST_STYLE_VARIABLES } from "./host-styles";
+ import { VIEW_STATE_MAX_BYTES, loadStoredToolCalls, loadViewState, removeStoredToolCall, saveViewState, type ViewState } from "./storage";
+ 
+ 
+-const SANDBOX_PROXY_BASE_URL = "http://localhost:8081/sandbox.html";
++const SANDBOX_PROXY_BASE_URL = "http://localhost:8095/sandbox.html";
+ const IMPLEMENTATION = { name: "MCP Apps Host", version: "1.0.0" };
+ const DISPLAY_MODES: McpUiDisplayMode[] = ["inline", "fullscreen"];
+ 

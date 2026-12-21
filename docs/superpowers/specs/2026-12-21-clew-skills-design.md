@@ -1,6 +1,6 @@
 # clew Skills extension design
 
-Status: approved 2026-12-21 · Date: 2026-12-21 · Author: James Carman · Target: 0.2.0, after MCP Apps ·
+Status: approved 2026-12-21 · Date: 2026-12-21 · Author: James Carman · Target: 0.3.0 (moved from 0.2.0 on 2026-12-21) ·
 Reviewed: builder check; Fable (2026-12-21)
 
 ## 1. Intent and why
@@ -11,7 +11,7 @@ instructions) and supporting files, which a host loads into the agent when the t
 Its own pitch includes "shipping the instructions for using a server together with the server
 itself".
 
-James wants it in 0.2.0, after MCP Apps, as part of keeping clew at the state of the art. Like Apps
+James wants it in 0.3.0, the release after MCP Apps (0.2.0), as part of keeping clew at the state of the art. Like Apps
 and tasks it goes in the engine. It is written against 2026-07-28 from the start (per-request
 capabilities, `server/discover`, `ttlMs`/`cacheScope`, `resultType`), so it fits clew's model with
 no translation.
@@ -32,7 +32,7 @@ annotation, no configuration. Startup fails, naming the fix, for anything a host
   completeness) checked at startup.
 - Native images; a showcase skill; a guide; the conformance suite's Skills scenarios.
 
-**Non-goals (0.2.0)**
+**Non-goals (0.3.0)**
 - Dynamic skills (`"resources": "dynamic"`, content generated per read). See §9.
 - Per-caller or confidential skills (filtering lists or reads by identity). See §9.
 - Reloading skills in a running server: devtools restarts cover the dev loop (§5.7).
@@ -209,7 +209,7 @@ Every Skills result and every skill-file read carries `resultType: "complete"`, 
 public` and `ttlMs` from `clew.skills.ttl` (default 5 minutes, the spec's example).
 
 Skills are open to every caller who can reach the server, like Apps' convention views: there are no
-per-caller or confidential skills in 0.2.0. Put anything confidential behind tools, which method
+per-caller or confidential skills in 0.3.0. Put anything confidential behind tools, which method
 security guards. `public` is right only while skills are the same for every caller; per-caller
 skills (§9) must change it.
 

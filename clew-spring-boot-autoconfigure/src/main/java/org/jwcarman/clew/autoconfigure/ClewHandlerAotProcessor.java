@@ -25,8 +25,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
+import org.jwcarman.clew.api.ClewApp;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.autoconfigure.apps.ConventionViews;
+import org.jwcarman.clew.engine.apps.AppLink;
+import org.jwcarman.clew.engine.handler.HandlerMethod;
+import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.springframework.aot.generate.GenerationContext;
 import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
 import org.springframework.aot.hint.ExecutableMode;
@@ -56,7 +61,10 @@ import org.springframework.javapoet.CodeBlock;
  *   <li>binding hints ({@link BindingReflectionHintsRegistrar}) for each parameter type and the
  *       return type, resolved against the user class, so a handler inherited from {@code Base<T>}
  *       gets {@code T}'s binding. A {@link ClewContext} is not bound from JSON, so it gets none;
- *   <li>a resource hint for a {@code @ClewTool(inputSchema)} file;
+ *   <li>a resource hint for a {@code @ClewTool(inputSchema)} or {@code @ClewTool(outputSchema)}
+ *       file;
+ *   <li>a resource hint for the exact file {@code ui/<path>.html} of each tool linked to a view
+ *       with {@code @ClewApp}, never a pattern over {@code ui/};
  *   <li>a type hint on each superclass and interface that declares a method the handler overrides
  *       or implements. Method security finds an annotation there through that type's declared
  *       methods, which a native image lists only for a registered type; without the hint the
@@ -68,11 +76,16 @@ import org.springframework.javapoet.CodeBlock;
  * the scanner, running from the generated code, introspects only the marked beans: in a native
  * image the other beans' methods are not registered for reflection.
  *
- * <p>A bean with no handler methods contributes nothing. Types a handler names only in its body
- * (elicited, step result and error data types) are the application's to register, with
+ * <p>A class-level {@code @ClewApp} on a bean with no {@code @ClewTool} method fails the build with
+ * the scanner's message, since a native run may never scan that bean. A bean with no handler
+ * methods otherwise contributes nothing. Types a handler names only in its body (elicited, step
+ * result and error data types) are the application's to register, with
  * {@code @RegisterReflectionForBinding}.
  */
 final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
+
+  /** How a startup error names a tool method, as {@code ToolSignature} does. */
+  private static final String TOOL_LABEL = "Tool method";
 
   private final BindingReflectionHintsRegistrar bindings = new BindingReflectionHintsRegistrar();
 
@@ -80,6 +93,12 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
   public BeanRegistrationAotContribution processAheadOfTime(RegisteredBean registeredBean) {
     Class<?> userClass = registeredBean.getBeanClass();
     List<Method> handlers = ClewHandlerScanner.handlerMethods(userClass);
+    // The scanner fails startup for this; in a native image it may never see the bean.
+    if (userClass.isAnnotationPresent(ClewApp.class)
+        && handlers.stream().noneMatch(m -> m.isAnnotationPresent(ClewTool.class))) {
+      throw new IllegalStateException(
+          ClewHandlerScanner.classAppWithoutToolMessage(registeredBean.getBeanName(), userClass));
+    }
     if (handlers.isEmpty()) {
       return null;
     }
@@ -136,10 +155,29 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
     }
     bind(hints, handler.getGenericReturnType(), userClass);
     ClewTool tool = handler.getAnnotation(ClewTool.class);
-    if (tool != null && !tool.inputSchema().isEmpty()) {
-      // The path as the scanner reads it: from the classpath root, without a leading slash.
-      hints.resources().registerPattern(new ClassPathResource(tool.inputSchema()).getPath());
+    if (tool != null) {
+      for (String schema : List.of(tool.inputSchema(), tool.outputSchema())) {
+        if (!schema.isEmpty()) {
+          // The path as the scanner reads it: from the classpath root, without a leading slash.
+          hints.resources().registerPattern(new ClassPathResource(schema).getPath());
+        }
+      }
+      registerView(hints, handler, userClass, tool);
     }
+  }
+
+  /**
+   * Registers the file a linked tool's view is read from, {@code ui/<path>.html}, as {@code
+   * ConventionViews} reads it. The name and the link are derived as at run time, so the build
+   * registers exactly the file the run looks for, and a link that would fail startup fails the
+   * build.
+   */
+  private static void registerView(
+      RuntimeHints hints, Method handler, Class<?> userClass, ClewTool tool) {
+    String name = HandlerNames.nameOrDefault(tool.name(), handler);
+    String subject = HandlerMethod.describe(TOOL_LABEL, handler, userClass);
+    AppLink.of(handler, userClass, name, subject)
+        .ifPresent(link -> hints.resources().registerPattern(ConventionViews.file(link.uri())));
   }
 
   /**

@@ -44,6 +44,10 @@ import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
 import org.jwcarman.clew.engine.resource.RegisteredResourceTemplate;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
+import org.jwcarman.clew.engine.resource.StaticResource;
+import org.jwcarman.clew.model.resource.ReadResourceResult;
+import org.jwcarman.clew.model.resource.Resource;
+import org.jwcarman.clew.model.resource.TextResourceContents;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -198,6 +202,20 @@ class CompletionRegistryTest {
           .isFalse();
       assertThat(registry.namesStaticResource(CompletionRef.prompt("greeting"), ANONYMOUS))
           .isFalse();
+    }
+
+    @Test
+    void a_file_view_is_a_static_resource_to_every_caller() {
+      resources.register(
+          new StaticResource(
+              new Resource("ui://weather", "weather", null, null, null, null, null, null, null),
+              () -> ReadResourceResult.of(TextResourceContents.of("ui://weather", "<p>w</p>")),
+              false));
+
+      assertThat(
+              registry.namesStaticResource(
+                  CompletionRef.resourceTemplate("ui://weather"), ANONYMOUS))
+          .isTrue();
     }
 
     @Test

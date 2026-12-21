@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- MCP Apps: `@ClewApp` links a tool, or every tool of a bean, to a `ui://` view, and writes
+  `_meta.ui` on the tool. A view is loaded from `classpath:ui/<path>.html`, or served by a `ui://`
+  `@ClewResource`; links, paths and files are checked at startup.
+- `AppVisibility.APP` makes a tool only a view calls; `server/discover` advertises the
+  `io.modelcontextprotocol/ui` extension once a view is registered.
+- `ToolResult<T>` sends its value as `structuredContent`, with `T`'s output schema, and its own
+  text, if set, in place of the JSON; `withMeta` sets the result's `_meta`.
+- `ClewContext.supportsApps()` tells whether the client declared the MCP Apps extension.
+- `clew.apps.*` properties: view metadata (`views`, `defaults`), `listing`, `versioned-uris`,
+  `ttl`, `reload` and `size-warning`. `AppViewMeta` and `withUi` set a method view's metadata.
+- The startup banner has an `apps` row naming the views.
+- The everything example has a labyrinth map view: `show_map` and `describe_room` draw it, and a
+  click lays Ariadne's thread with the app-only `unwind_thread`. CORS for browser hosts is opt-in.
+- A tool may return a `Stream` (an `IntStream`, `LongStream` or `DoubleStream` too) or an
+  `Iterator`: clew drains it into a list, then maps it as a `List` would be, advertising the same
+  schema. A stream is always closed, also when an element fails.
+- `@ClewTool(outputSchema = "schemas/x.json")` advertises a classpath resource as the tool's output
+  schema instead of the generated one, for any return type with structured content
+  (`CallToolResult` and `ToolResult` too); output validation checks results against it. A tool
+  that advertises an output schema sends every value but a `CallToolResult` as
+  `structuredContent`, text and content blocks included.
+
+### Changed
+
+- The everything example's `show_map` sends a text map and the map view's data, not an image;
+  `describe_room` sends a sentence and the room's data.
+- A tool that returns any `CharSequence` (a `StringBuilder`, say) sends one text block of its
+  `toString()`, as a `String` does, instead of a quoted JSON string and `structuredContent`.
+
+### Fixed
+
+- A tool that returns a collection or array of content blocks (`List<ContentBlock>`,
+  `TextContent[]`, ...) sends them as the result's `content`, in order, with no
+  `structuredContent` or `outputSchema`, as `CallToolResult.of(list)` does. It sent the blocks as
+  `structuredContent` without their `type`, breaking its own advertised schema. A tool declared to
+  return `Object` gets the same when every element of a non-empty collection is a block.
+- A structured result holding NaN or an infinity is a generic tool error with a warning naming the
+  tool and where the number is. It was sent as the string `"NaN"`, breaking a number schema.
+
 ## [0.1.1] - 2026-12-20
 
 ### Fixed
