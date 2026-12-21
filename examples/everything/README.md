@@ -1,7 +1,8 @@
 # Example: everything
 
 Every clew feature in one server, a labyrinth to explore: typed arguments, structured output, an
-MCP Apps view, a tool error, a task, elicitation, a resource, a template, a prompt and completions.
+MCP Apps view, a tool error, a task, elicitation, a resource, a template, a prompt, completions and
+a skill.
 It is the server behind [Try clew in a minute](https://jwcarman.org/clew/try-clew/), which says how
 to run the published images from an MCP client and what to try.
 
@@ -13,6 +14,26 @@ to run the published images from an MCP client and what to try.
 | `everything-e2e` | Playwright tests of the map view in basic-host (Node, not Maven) |
 
 The transport is fixed when a native image is built, so the two apps share one handler module.
+
+## The labyrinth guide skill
+
+The server offers one [skill](https://jwcarman.org/clew/guides/skills/), `labyrinth-guide`, with a
+nested skill, `expedition-planning`, and a reference page listing every room and its exits. The
+guide says how to explore with `describe_room`, `show_map` and `labyrinth://map`, and when to walk
+with the `walk_the_labyrinth` task and how to follow it; the nested skill says how to answer
+`plan_expedition`'s questions. The server's instructions end by telling the model to load
+`skill://labyrinth-guide/SKILL.md` before exploring.
+
+The skill lives in `everything-core`, under
+[`src/main/resources/labyrinth-skills/`](everything-core/src/main/resources/labyrinth-skills), so
+both apps share it. The core is a library jar inside each app's boot jar, and clew's default
+location, `classpath*:skills/`, serves only the application's own skills: it ignores every
+dependency jar's, so a library can't publish skills to an app by being on its classpath. Each app
+opts in by naming the core's folder in its `application.properties`:
+
+```properties
+clew.skills.locations=classpath*:labyrinth-skills/
+```
 
 ## Run it on the JVM
 
@@ -61,6 +82,9 @@ of memory for Docker on an Apple silicon Mac.
 `EverythingHttpTest` runs with `./mvnw -Pci verify`. `EverythingStdioIT` runs with
 `-Dexamples.skipITs=false`: with no `clew.everything.stdio.command` set it launches the app from
 the test classpath, which is how the examples workflow runs it on every push.
+`EverythingBootJarIT` runs with it too: it starts the repackaged boot jar with `java -jar` and
+checks the guide is served from the nested core jar, then adds a decoy jar with skills under
+`skills/` through `loader.path` and checks clew ignores them.
 `EverythingHttpRemoteIT` tests an HTTP server that is already running, at
 `clew.everything.http.url`. `test-images.sh` runs both ITs against the images, and
 `./native-acceptance.sh --leg everything` against the native binaries.

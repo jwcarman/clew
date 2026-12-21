@@ -19,7 +19,11 @@ package org.jwcarman.clew.examples.everything.http;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +58,12 @@ abstract class EverythingHttpScenarios {
   private static final String DESCRIBE_ROOM = "describe_room";
   private static final String SHOW_MAP = "show_map";
   private static final String UNWIND_THREAD = "unwind_thread";
+  private static final String SKILLS_EXTENSION = "io.modelcontextprotocol/skills";
+  private static final String GUIDE = "skill://labyrinth-guide/SKILL.md";
+  private static final String PLANNING = "skill://labyrinth-guide/expedition-planning/SKILL.md";
+  private static final String ROOMS = "skill://labyrinth-guide/reference/rooms.md";
+  private static final String GUIDE_FOLDER = "skill://labyrinth-guide";
+  private static final String DIRECTORY = "inode/directory";
 
   private McpTestClient client;
 
@@ -484,6 +494,129 @@ abstract class EverythingHttpScenarios {
       JsonNode error = client.getPrompt("escape_plan", Map.of("room", "nowhere")).error();
 
       assertThat(error.path("code").asInt()).as(error.toString()).isEqualTo(-32602);
+    }
+  }
+
+  @Nested
+  class Skills {
+
+    @Test
+    void discover_carries_the_skills_extension() {
+      JsonNode result = client.discover().result();
+
+      assertThat(result.at("/capabilities/extensions").path(SKILLS_EXTENSION))
+          .as(result.toString())
+          .isEqualTo(JSON.createObjectNode().put("directoryRead", true));
+      assertThat(result.path("instructions").asString()).contains(GUIDE);
+    }
+
+    @Test
+    void skills_list_names_the_guide_and_its_nested_skill() {
+      JsonNode result = client.listSkills().result();
+
+      assertThat(uris(result.path("skills")))
+          .as(result.toString())
+          .containsExactly(GUIDE, PLANNING);
+      assertThat(result.path("ttlMs").asLong()).isEqualTo(300_000L);
+      assertThat(result.path("cacheScope").asString()).isEqualTo("public");
+      assertThat(uris(listedSkill(GUIDE).path("resources")))
+          .containsExactly(GUIDE, PLANNING, ROOMS);
+    }
+
+    @Test
+    void every_manifest_file_reads_back_with_its_digest_and_size() throws NoSuchAlgorithmException {
+      List<JsonNode> entries = new ArrayList<>();
+      client
+          .listSkills()
+          .result()
+          .path("skills")
+          .forEach(skill -> skill.path("resources").forEach(entries::add));
+      assertThat(entries).isNotEmpty();
+
+      for (JsonNode entry : entries) {
+        String uri = entry.path("uri").asString();
+        byte[] bytes =
+            client
+                .readResource(uri)
+                .result()
+                .at("/contents/0/text")
+                .asString()
+                .getBytes(StandardCharsets.UTF_8);
+        String digest =
+            "sha256:"
+                + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        assertThat(digest).as(uri).isEqualTo(entry.path("digest").asString());
+        assertThat((long) bytes.length).as(uri).isEqualTo(entry.path("size").asLong());
+      }
+    }
+
+    @Test
+    void skills_get_returns_the_nested_skill() {
+      JsonNode result = client.getSkill(PLANNING).result();
+
+      JsonNode skill = result.path("skill");
+      assertThat(skill.path("uri").asString()).as(result.toString()).isEqualTo(PLANNING);
+      assertThat(skill.at("/frontmatter/name").asString()).isEqualTo("expedition-planning");
+      assertThat(uris(skill.path("resources"))).containsExactly(PLANNING);
+      assertThat(skill).isEqualTo(listedSkill(PLANNING));
+    }
+
+    @Test
+    void directory_read_lists_the_guide_folder() {
+      JsonNode result = client.readDirectory(GUIDE_FOLDER).result();
+
+      JsonNode resources = result.path("resources");
+      assertThat(uris(resources))
+          .as(result.toString())
+          .containsExactly(
+              GUIDE, GUIDE_FOLDER + "/expedition-planning", GUIDE_FOLDER + "/reference");
+      JsonNode skillMd = resources.get(0);
+      JsonNode guide = listedSkill(GUIDE);
+      assertThat(skillMd.path("mimeType").asString()).isEqualTo("text/markdown");
+      assertThat(skillMd.path("name").asString()).isEqualTo("labyrinth-guide");
+      assertThat(skillMd.path("description").asString())
+          .isNotBlank()
+          .isEqualTo(guide.at("/frontmatter/description").asString());
+      assertThat(skillMd.path("size").asLong())
+          .isEqualTo(manifestEntry(guide, GUIDE).path("size").asLong());
+      assertThat(resources.get(1).path("mimeType").asString()).isEqualTo(DIRECTORY);
+      assertThat(resources.get(2).path("mimeType").asString()).isEqualTo(DIRECTORY);
+    }
+
+    @Test
+    void skill_files_are_not_in_resources_list() {
+      JsonNode resources =
+          client.send("resources/list", null, JSON.createObjectNode()).result().path("resources");
+
+      assertThat(uris(resources))
+          .as(resources.toString())
+          .isNotEmpty()
+          .noneMatch(uri -> uri.startsWith("skill://"));
+    }
+
+    /** The {@code skills/list} entry for the skill at {@code uri}. */
+    private JsonNode listedSkill(String uri) {
+      for (JsonNode skill : client.listSkills().result().path("skills")) {
+        if (uri.equals(skill.path("uri").asString())) {
+          return skill;
+        }
+      }
+      throw new AssertionError("No skills/list entry with uri " + uri);
+    }
+
+    private static JsonNode manifestEntry(JsonNode skill, String uri) {
+      for (JsonNode entry : skill.path("resources")) {
+        if (uri.equals(entry.path("uri").asString())) {
+          return entry;
+        }
+      }
+      throw new AssertionError("No manifest entry with uri " + uri + " in " + skill);
+    }
+
+    private static List<String> uris(JsonNode array) {
+      List<String> uris = new ArrayList<>();
+      array.forEach(entry -> uris.add(entry.path("uri").asString()));
+      return uris;
     }
   }
 

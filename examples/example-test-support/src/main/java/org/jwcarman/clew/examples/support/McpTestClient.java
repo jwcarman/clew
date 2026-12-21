@@ -146,9 +146,34 @@ public final class McpTestClient {
 
   /** Sends {@code resources/read} for {@code uri}. */
   public McpResponse readResource(String uri) {
+    return send("resources/read", uri, uriParams(uri));
+  }
+
+  /** Sends {@code skills/list}. */
+  public McpResponse listSkills() {
+    return send("skills/list", null, JSON.createObjectNode());
+  }
+
+  /**
+   * Sends {@code skills/get} for the skill whose {@code SKILL.md} is at {@code uri}, with no {@code
+   * Mcp-Name}: the protocol mirrors none for it.
+   */
+  public McpResponse getSkill(String uri) {
+    return send("skills/get", null, uriParams(uri));
+  }
+
+  /**
+   * Sends {@code resources/directory/read} for the folder at {@code uri}, with no {@code Mcp-Name}:
+   * the protocol mirrors none for it.
+   */
+  public McpResponse readDirectory(String uri) {
+    return send("resources/directory/read", null, uriParams(uri));
+  }
+
+  private static ObjectNode uriParams(String uri) {
     ObjectNode params = JSON.createObjectNode();
     params.put("uri", uri);
-    return send("resources/read", uri, params);
+    return params;
   }
 
   /** Sends {@code prompts/get} for {@code prompt} with {@code arguments}. */

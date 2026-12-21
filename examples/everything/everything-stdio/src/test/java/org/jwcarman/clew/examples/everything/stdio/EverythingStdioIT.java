@@ -135,6 +135,25 @@ class EverythingStdioIT {
   }
 
   @Nested
+  class Skills {
+
+    @Test
+    void lists_the_labyrinth_guide_over_stdio() {
+      launch();
+
+      JsonNode result = server.result(send("skills/list", JSON.createObjectNode()));
+
+      List<String> uris = new ArrayList<>();
+      result.path("skills").forEach(skill -> uris.add(skill.path("uri").asString()));
+      assertThat(uris)
+          .as(result.toString())
+          .containsExactly(
+              "skill://labyrinth-guide/SKILL.md",
+              "skill://labyrinth-guide/expedition-planning/SKILL.md");
+    }
+  }
+
+  @Nested
   class Streams {
 
     @Test
