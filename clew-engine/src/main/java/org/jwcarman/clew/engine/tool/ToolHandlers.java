@@ -710,7 +710,7 @@ public final class ToolHandlers {
           "returned a CallToolResult holding a null content block";
       case null -> null;
       default -> {
-        List<?> elements =
+        List<Object> elements =
             declared == ResultShape.Kind.CONTENT ? ToolResultMapper.elements(value) : null;
         yield elements != null && elements.stream().anyMatch(Objects::isNull)
             ? "returned a null content block"

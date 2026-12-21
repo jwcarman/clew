@@ -57,7 +57,7 @@ public final class McpTestClient {
       HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
   private final URI endpoint;
   private final String bearer;
-  private final boolean apps;
+  private final boolean declaresApps;
   private final String origin;
 
   /** Creates a client for the MCP endpoint, such as {@code http://localhost:8093/mcp}. */
@@ -65,16 +65,16 @@ public final class McpTestClient {
     this(endpoint, null, false, null);
   }
 
-  private McpTestClient(URI endpoint, String bearer, boolean apps, String origin) {
+  private McpTestClient(URI endpoint, String bearer, boolean declaresApps, String origin) {
     this.endpoint = endpoint;
     this.bearer = bearer;
-    this.apps = apps;
+    this.declaresApps = declaresApps;
     this.origin = origin;
   }
 
   /** Returns a client for the same endpoint that sends {@code Authorization: Bearer token}. */
   public McpTestClient withBearer(String token) {
-    return new McpTestClient(endpoint, token, apps, origin);
+    return new McpTestClient(endpoint, token, declaresApps, origin);
   }
 
   /**
@@ -82,7 +82,7 @@ public final class McpTestClient {
    * browser does for a page served from {@code origin}.
    */
   public McpTestClient withOrigin(String origin) {
-    return new McpTestClient(endpoint, bearer, apps, origin);
+    return new McpTestClient(endpoint, bearer, declaresApps, origin);
   }
 
   /**
@@ -106,7 +106,7 @@ public final class McpTestClient {
     capabilities.putObject("elicitation");
     ObjectNode extensions = capabilities.putObject("extensions");
     extensions.putObject(TASKS);
-    if (apps) {
+    if (declaresApps) {
       extensions.putObject(APPS).putArray("mimeTypes").add(APP_MIME_TYPE);
     }
     // A copy, so the caller's params are left as they were.

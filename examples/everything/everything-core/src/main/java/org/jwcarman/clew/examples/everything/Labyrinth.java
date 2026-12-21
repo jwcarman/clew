@@ -84,12 +84,12 @@ public class Labyrinth {
   public List<Room> path(Room room) {
     Map<String, String> cameFrom = new HashMap<>();
     Deque<String> queue = new ArrayDeque<>(List.of(entrance().id()));
-    cameFrom.put(entrance().id(), null);
+    // The entrance is its own parent, which ends the walk back and marks it as reached.
+    cameFrom.put(entrance().id(), entrance().id());
     while (!queue.isEmpty() && !cameFrom.containsKey(room.id())) {
       String id = queue.removeFirst();
       for (String exit : find(id).map(Room::exits).orElse(List.of())) {
-        if (!cameFrom.containsKey(exit)) {
-          cameFrom.put(exit, id);
+        if (cameFrom.putIfAbsent(exit, id) == null) {
           queue.addLast(exit);
         }
       }
@@ -100,8 +100,14 @@ public class Labyrinth {
               .formatted(room.id()));
     }
     Deque<Room> path = new ArrayDeque<>();
-    for (String id = room.id(); id != null; id = cameFrom.get(id)) {
+    String id = room.id();
+    while (true) {
       path.addFirst(find(id).orElseThrow());
+      String parent = cameFrom.get(id);
+      if (parent.equals(id)) {
+        break;
+      }
+      id = parent;
     }
     return List.copyOf(path);
   }

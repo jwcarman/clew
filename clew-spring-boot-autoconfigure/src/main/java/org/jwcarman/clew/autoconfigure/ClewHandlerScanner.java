@@ -120,6 +120,9 @@ import tools.jackson.databind.node.ObjectNode;
  */
 final class ClewHandlerScanner implements SmartInitializingSingleton {
 
+  /** The kind of a tool's input schema, as the schema messages name it. */
+  private static final String INPUT = "input";
+
   private static final Logger LOG = LoggerFactory.getLogger(ClewHandlerScanner.class);
 
   /** The bean-definition attribute that marks, at build time, a bean with handler methods. */
@@ -380,12 +383,12 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
    * reads it.
    */
   private RegisteredTool withInputSchema(RegisteredTool tool, Found handler, String path) {
-    ObjectNode schema = schemaResource(tool, handler, "input", path);
+    ObjectNode schema = schemaResource(tool, handler, INPUT, path);
     try {
       return tool.withInputSchema(schema);
     } catch (IllegalStateException e) {
       throw new IllegalStateException(
-          schemaSubject(tool, handler, "input", path) + " does not agree with the method", e);
+          schemaSubject(tool, handler, INPUT, path) + " does not agree with the method", e);
     }
   }
 
@@ -416,7 +419,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     if (!(schema instanceof ObjectNode object)) {
       throw new IllegalStateException(
           subject
-              + (kind.equals("input")
+              + (kind.equals(INPUT)
                   ? " must hold a JSON object whose root is \"type\": \"object\""
                   : " must hold a JSON object, a JSON Schema"));
     }

@@ -187,7 +187,7 @@ public final class ToolResultMapper {
           CallToolResult.of(values.content(block));
       case ToolResult<?> typed -> typed(typed);
       default -> {
-        List<?> elements = elements(value);
+        List<Object> elements = elements(value);
         yield elements != null && isContent(elements, declared)
             ? CallToolResult.of(
                 elements.stream().map(element -> values.content((ContentBlock) element)).toList())
@@ -232,7 +232,7 @@ public final class ToolResultMapper {
   }
 
   /** The elements of a collection or an object array, in order; null for any other value. */
-  static List<?> elements(Object value) {
+  static List<Object> elements(Object value) {
     return switch (value) {
       case Collection<?> collection -> new ArrayList<>(collection);
       case Object[] array -> Arrays.asList(array);
@@ -240,7 +240,7 @@ public final class ToolResultMapper {
     };
   }
 
-  private static boolean isContent(List<?> elements, ResultShape.Kind declared) {
+  private static boolean isContent(List<Object> elements, ResultShape.Kind declared) {
     return switch (declared) {
       case CONTENT -> true;
       case STRUCTURED -> false;

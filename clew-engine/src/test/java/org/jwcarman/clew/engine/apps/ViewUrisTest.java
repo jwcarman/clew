@@ -63,6 +63,14 @@ class ViewUrisTest {
     }
 
     @Test
+    void a_very_long_path_is_judged_without_overflowing_the_stack() {
+      String segments = "a/".repeat(500_000);
+
+      assertThat(ViewUris.isValid("ui://" + segments + "b")).isTrue();
+      assertThat(ViewUris.isValid("ui://" + segments + "B")).isFalse();
+    }
+
+    @Test
     void control_characters_in_the_message_are_replaced() {
       assertThatThrownBy(() -> ViewUris.require("Tool 'x'", "ui://a\nb"))
           .hasMessageContaining("ui://a?b")

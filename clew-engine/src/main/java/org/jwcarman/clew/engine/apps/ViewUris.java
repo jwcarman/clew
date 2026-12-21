@@ -16,8 +16,6 @@
 
 package org.jwcarman.clew.engine.apps;
 
-import java.util.regex.Pattern;
-
 /**
  * The rule a view's URI follows: {@code ui://} and a path of segments of lowercase letters, digits,
  * {@code .}, {@code _} and {@code -}, separated by {@code /}, none of them {@code .} or {@code ..}.
@@ -26,8 +24,6 @@ public final class ViewUris {
 
   /** The only spelling of a view's scheme clew accepts. */
   private static final String PREFIX = "ui://";
-
-  private static final Pattern PATH = Pattern.compile("[a-z0-9._-]+(/[a-z0-9._-]+)*");
 
   private ViewUris() {}
 
@@ -44,16 +40,33 @@ public final class ViewUris {
     if (!uri.startsWith(PREFIX)) {
       return false;
     }
-    String path = path(uri);
-    if (!PATH.matcher(path).matches()) {
-      return false;
-    }
-    for (String segment : path.split("/")) {
-      if (segment.equals(".") || segment.equals("..")) {
+    // One pass over the characters, with no regex: the URI may be long, and a regex repeating a
+    // group can overflow the stack on a long input.
+    int segmentStart = PREFIX.length();
+    for (int i = segmentStart; i <= uri.length(); i++) {
+      if (i == uri.length() || uri.charAt(i) == '/') {
+        if (!isSegment(uri, segmentStart, i)) {
+          return false;
+        }
+        segmentStart = i + 1;
+      } else if (!isSegmentCharacter(uri.charAt(i))) {
         return false;
       }
     }
     return true;
+  }
+
+  private static boolean isSegment(String uri, int start, int end) {
+    int length = end - start;
+    if (length == 0) {
+      return false;
+    }
+    return !(length == 1 && uri.charAt(start) == '.')
+        && !(length == 2 && uri.charAt(start) == '.' && uri.charAt(start + 1) == '.');
+  }
+
+  private static boolean isSegmentCharacter(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
   }
 
   /**
