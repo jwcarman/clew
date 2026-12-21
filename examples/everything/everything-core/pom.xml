@@ -47,10 +47,6 @@
             <artifactId>clew-api</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.jwcarman.clew</groupId>
-            <artifactId>clew-model</artifactId>
-        </dependency>
-        <dependency>
             <groupId>io.swagger.core.v3</groupId>
             <artifactId>swagger-annotations</artifactId>
         </dependency>

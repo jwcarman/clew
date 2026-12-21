@@ -20,7 +20,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -161,20 +160,21 @@ abstract class EverythingHttpScenarios {
   class ShowMap {
 
     @Test
-    void show_map_gives_the_model_a_sentence_and_an_image_and_the_view_the_rooms() {
+    void show_map_gives_the_model_a_text_map_and_the_view_the_rooms() {
       JsonNode result = client.withApps().callTool(SHOW_MAP, Map.of()).result();
-      JsonNode content = result.path("content");
 
-      assertThat(content).as(result.toString()).hasSize(2);
-      assertThat(content.at("/0/type").asString()).isEqualTo("text");
-      assertThat(content.at("/0/text").asString()).isEqualTo("The labyrinth has 8 rooms.");
-      assertThat(content.at("/1/type").asString()).isEqualTo("image");
-      assertThat(content.at("/1/mimeType").asString()).isEqualTo("image/png");
-      byte[] png = Base64.getDecoder().decode(content.at("/1/data").asString());
-      assertThat(png).startsWith(0x89, 'P', 'N', 'G');
-      assertThat(result.at("/structuredContent/rooms")).hasSize(8);
-      assertThat(result.at("/structuredContent/rooms/0/exits")).isNotEmpty();
-      assertThat(tool(SHOW_MAP).has("outputSchema")).isFalse();
+      assertThat(result.path("content")).as(result.toString()).hasSize(1);
+      assertThat(result.at("/content/0/type").asString()).isEqualTo("text");
+      assertThat(text(result))
+          .startsWith("The labyrinth has 8 rooms. You are in the Entrance.")
+          .contains("Bronze Door: exits to gallery-of-masks, well-of-stars and bull-court.");
+      JsonNode view = result.path("structuredContent");
+      assertThat(view.path("rooms")).hasSize(8);
+      assertThat(view.path("current").asString()).isEqualTo("entrance");
+      view.path("rooms")
+          .forEach(room -> assertThat(text(result)).contains(room.path("name").asString()));
+      assertThat(tool(SHOW_MAP).at("/outputSchema/properties").propertyNames())
+          .containsExactlyInAnyOrder("rooms", "current");
     }
 
     /** MCP Apps degrade gracefully: the same result goes to every client, view or not. */

@@ -25,9 +25,6 @@ import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.examples.everything.Labyrinth.MapView;
 import org.jwcarman.clew.examples.everything.Labyrinth.Room;
-import org.jwcarman.clew.model.content.ImageContent;
-import org.jwcarman.clew.model.content.TextContent;
-import org.jwcarman.clew.model.tool.CallToolResult;
 import org.springframework.stereotype.Component;
 
 /**
@@ -55,15 +52,14 @@ public class LabyrinthMapTools {
   }
 
   /**
-   * A built result, passed through as it is: text and an image for the model, which a client
-   * without views shows, and the rooms as structured content for the view. It has no output schema.
+   * A typed result: its text, a map of every room and its exits, is for the model and for hosts
+   * that show no views; its structured content, the rooms with the entrance highlighted, is for the
+   * view.
    */
   @ClewTool(description = "Shows the map of the labyrinth", readOnly = Hint.TRUE)
-  public CallToolResult showMap() {
-    return CallToolResult.of(
-            TextContent.of("The labyrinth has %d rooms.".formatted(labyrinth.rooms().size())),
-            ImageContent.of(labyrinth.mapImage(), "image/png"))
-        .withStructuredContent(labyrinth.view());
+  public ToolResult<MapView> showMap() {
+    Room entrance = labyrinth.entrance();
+    return ToolResult.of(labyrinth.view(entrance)).withText(labyrinth.textMap(entrance));
   }
 
   /** An app-only tool: the view calls it when a room is clicked, and the model never sees it. */
