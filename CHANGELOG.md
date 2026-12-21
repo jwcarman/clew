@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A tool that returns any `CharSequence` (a `StringBuilder`, say) sends one text block of its
+  `toString()`, as a `String` does, instead of a quoted JSON string and `structuredContent`.
+
+### Fixed
+
+- A tool that returns a collection or array of content blocks (`List<ContentBlock>`,
+  `TextContent[]`, ...) sends them as the result's `content`, in order, with no
+  `structuredContent` or `outputSchema`, as `CallToolResult.of(list)` does. It sent the blocks as
+  `structuredContent` without their `type`, breaking its own advertised schema. A tool declared to
+  return `Object` gets the same when every element of a non-empty collection is a block.
+
 ## [0.1.1] - 2026-12-20
 
 ### Fixed

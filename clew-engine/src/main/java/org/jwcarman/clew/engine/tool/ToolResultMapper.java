@@ -16,6 +16,9 @@
 
 package org.jwcarman.clew.engine.tool;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,13 +41,15 @@ import tools.jackson.databind.ObjectMapper;
  * Maps a tool's return value to a {@link CallToolResult}; the one place that mapping lives.
  *
  * <p>Rules, in order: a {@code CallToolResult} passes through unchanged, except that a missing
- * {@code resultType} becomes {@code "complete"} (the spec requires it); a {@code String} becomes
- * one text block; a {@code ContentBlock} becomes a one-block list; {@code null} (a {@code void}
- * tool included) becomes empty content; anything else becomes {@code structuredContent} plus one
- * text block holding the same JSON; a {@link ToolResult} likewise, except that its text, when it
- * has one, replaces the JSON text, and its {@code meta} becomes the result's {@code _meta}. Every
- * result clew builds has {@code resultType} {@code "complete"}. A {@code null} from a tool that has
- * an output schema never reaches this class: the tools/call handler reports it as a tool failure.
+ * {@code resultType} becomes {@code "complete"} (the spec requires it); any {@code CharSequence}
+ * becomes one text block of its {@code toString()}; a {@code ContentBlock} becomes a one-block
+ * list; a collection or array of content blocks becomes the content, in order; {@code null} (a
+ * {@code void} tool included) becomes empty content; anything else becomes {@code
+ * structuredContent} plus one text block holding the same JSON; a {@link ToolResult} likewise,
+ * except that its text, when it has one, replaces the JSON text, and its {@code meta} becomes the
+ * result's {@code _meta}. Every result clew builds has {@code resultType} {@code "complete"}. A
+ * {@code null} from a tool that has an output schema never reaches this class: the tools/call
+ * handler reports it as a tool failure.
  *
  * <p>The user's values (a structured result, a {@link ToolError}'s details, and every {@code _meta}
  * value and the structured content of a returned {@code CallToolResult} or content block) are
@@ -98,8 +103,12 @@ public final class ToolResultMapper {
    * breaks it becomes an {@code isError} result saying {@value #OUTPUT_MISMATCH}, and a warning
    * names the tool. A null {@code outputSchema} (no schema, or validation off) checks nothing.
    */
-  CallToolResult map(Object returnValue, String toolName, SchemaValidator outputSchema) {
-    CallToolResult result = map(returnValue);
+  CallToolResult map(
+      Object returnValue,
+      ResultShape.Kind declared,
+      String toolName,
+      SchemaValidator outputSchema) {
+    CallToolResult result = map(returnValue, declared);
     if (outputSchema == null
         || Boolean.TRUE.equals(result.isError())
         || !(result.structuredContent() instanceof JsonNode structured)) {
@@ -120,15 +129,52 @@ public final class ToolResultMapper {
     return error(OUTPUT_MISMATCH);
   }
 
-  /** Maps the value a tool returned (null for none). */
+  /**
+   * Maps the value a tool returned (null for none), judged by the value alone: a collection or
+   * array is the result's content only when it holds at least one element and every element is a
+   * content block.
+   */
   public CallToolResult map(Object returnValue) {
+    return map(returnValue, ResultShape.Kind.UNTYPED);
+  }
+
+  /**
+   * Maps the value a tool whose method declares a result of shape {@code declared} returned. A
+   * collection or array is the result's content always when the method declares one of content
+   * blocks, never when it declares a structured type (whose schema the value must match), and
+   * otherwise when it holds at least one element and every element is a content block.
+   */
+  CallToolResult map(Object returnValue, ResultShape.Kind declared) {
     return switch (returnValue) {
       case null -> CallToolResult.of();
       case CallToolResult passthrough -> complete(passthrough);
-      case String text -> CallToolResult.of(TextContent.of(text));
+      case CharSequence text -> CallToolResult.of(TextContent.of(text.toString()));
       case ContentBlock block -> CallToolResult.of(values.content(block));
       case ToolResult<?> typed -> typed(typed);
-      default -> structured(returnValue);
+      default -> {
+        List<?> elements = elements(returnValue);
+        yield elements != null && isContent(elements, declared)
+            ? CallToolResult.of(
+                elements.stream().map(element -> values.content((ContentBlock) element)).toList())
+            : structured(returnValue);
+      }
+    };
+  }
+
+  /** The elements of a collection or an object array, in order; null for any other value. */
+  static List<?> elements(Object value) {
+    return switch (value) {
+      case Collection<?> collection -> new ArrayList<>(collection);
+      case Object[] array -> Arrays.asList(array);
+      default -> null;
+    };
+  }
+
+  private static boolean isContent(List<?> elements, ResultShape.Kind declared) {
+    return switch (declared) {
+      case CONTENT -> true;
+      case STRUCTURED -> false;
+      default -> !elements.isEmpty() && elements.stream().allMatch(ContentBlock.class::isInstance);
     };
   }
 

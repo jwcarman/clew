@@ -132,6 +132,14 @@ class ToolResultMapperTest {
       assertThat(result.structuredContent()).isNull();
       assertThat(result.isError()).isNull();
     }
+
+    @Test
+    void any_char_sequence_becomes_one_text_block() {
+      var result = mapper.map(new StringBuilder("sb"));
+
+      assertThat(result.content()).containsExactly(TextContent.of("sb"));
+      assertThat(result.structuredContent()).isNull();
+    }
   }
 
   @Nested
@@ -145,6 +153,40 @@ class ToolResultMapperTest {
 
       assertThat(result.resultType()).isEqualTo(ResultType.COMPLETE);
       assertThat(result.content()).containsExactly(image);
+    }
+
+    @Test
+    void a_list_of_only_blocks_becomes_the_content_in_order() {
+      var text = TextContent.of("a");
+      var image = ImageContent.of("aGk=", "image/png");
+
+      var result = mapper.map(List.of(text, image));
+
+      assertThat(result.content()).containsExactly(text, image);
+      assertThat(result.structuredContent()).isNull();
+    }
+
+    @Test
+    void an_array_of_only_blocks_becomes_the_content_in_order() {
+      var result = mapper.map(new TextContent[] {TextContent.of("a"), TextContent.of("b")});
+
+      assertThat(result.content()).containsExactly(TextContent.of("a"), TextContent.of("b"));
+      assertThat(result.structuredContent()).isNull();
+    }
+
+    @Test
+    void a_list_mixing_blocks_and_other_values_stays_structured() {
+      var result = mapper.map(List.of(TextContent.of("a"), 1));
+
+      assertThat(tree(result.structuredContent()).isArray()).isTrue();
+    }
+
+    @Test
+    void an_empty_list_stays_structured() {
+      var result = mapper.map(List.of());
+
+      assertThat(tree(result.structuredContent()).isArray()).isTrue();
+      assertThat(result.content()).containsExactly(TextContent.of("[]"));
     }
   }
 

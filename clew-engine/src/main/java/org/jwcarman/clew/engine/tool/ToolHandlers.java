@@ -119,6 +119,10 @@ public final class ToolHandlers {
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
   private final Map<String, SchemaValidator> inputValidators = new ConcurrentHashMap<>();
   private final Map<String, SchemaValidator> outputValidators = new ConcurrentHashMap<>();
+
+  /** The shape of each tool's declared result. */
+  private final Map<String, ResultShape.Kind> resultKinds = new ConcurrentHashMap<>();
+
   // The task starts in flight on this node, added to the store's counts so this node never passes
   // a cap; nothing is held across a store call.
   private final InFlightStarts inFlight = new InFlightStarts();
@@ -207,6 +211,7 @@ public final class ToolHandlers {
     for (RegisteredTool tool : tools.all()) {
       String name = tool.signature().name();
       headerArguments.put(name, headerArguments(tool));
+      resultKinds.put(name, ResultShape.of(tool.signature()).kind());
       if (validateInput) {
         inputValidators.put(name, compile(tool, "input", tool.inputSchema()));
       }
@@ -639,7 +644,7 @@ public final class ToolHandlers {
     try {
       value = tool.invoker().invoke(arguments, context);
       // Reading the returned content is still the tool's code: a list that throws is its failure.
-      problem = contentProblem(value);
+      problem = contentProblem(value, declared(tool));
     } catch (RuntimeException e) {
       Optional<JsonNode> settled = settler.settle(e);
       if (settled.isPresent()) {
@@ -675,17 +680,33 @@ public final class ToolHandlers {
       return render(tool, () -> ToolResultMapper.error(GENERIC_FAILURE));
     }
     String name = tool.signature().name();
-    return render(tool, () -> mapper.map(value, name, outputValidators.get(name)));
+    ResultShape.Kind declared = declared(tool);
+    return render(tool, () -> mapper.map(value, declared, name, outputValidators.get(name)));
   }
 
-  /** What is wrong with the content of a {@code CallToolResult} a tool returned, or null. */
-  private static String contentProblem(Object value) {
+  /** The shape of the tool's declared result. */
+  private ResultShape.Kind declared(RegisteredTool tool) {
+    return resultKinds.get(tool.signature().name());
+  }
+
+  /**
+   * What is wrong with the content a tool returned, or null: a {@code CallToolResult}'s content, or
+   * the collection or array of a tool that declares one of content blocks.
+   */
+  private static String contentProblem(Object value, ResultShape.Kind declared) {
     return switch (value) {
       case CallToolResult result when result.content() == null ->
           "returned a CallToolResult with null content";
       case CallToolResult result when result.content().stream().anyMatch(Objects::isNull) ->
           "returned a CallToolResult holding a null content block";
-      case null, default -> null;
+      case null -> null;
+      default -> {
+        List<?> elements =
+            declared == ResultShape.Kind.CONTENT ? ToolResultMapper.elements(value) : null;
+        yield elements != null && elements.stream().anyMatch(Objects::isNull)
+            ? "returned a null content block"
+            : null;
+      }
     };
   }
 

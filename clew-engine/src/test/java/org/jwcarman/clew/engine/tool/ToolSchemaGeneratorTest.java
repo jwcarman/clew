@@ -26,9 +26,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -36,12 +38,14 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.model.content.ContentBlock;
+import org.jwcarman.clew.model.content.ImageContent;
 import org.jwcarman.clew.model.content.TextContent;
 import org.jwcarman.clew.model.tool.CallToolResult;
 import tools.jackson.databind.JsonNode;
@@ -253,6 +257,36 @@ class ToolSchemaGeneratorTest {
     @ClewTool(description = "Content block")
     public ContentBlock contentBlock() {
       return null;
+    }
+
+    @ClewTool(description = "Builder")
+    public StringBuilder builder() {
+      return null;
+    }
+
+    @ClewTool(description = "Block list")
+    public List<ContentBlock> blockList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Text list")
+    public List<TextContent> textList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Block set")
+    public Set<? extends ContentBlock> blockSet() {
+      return Set.of();
+    }
+
+    @ClewTool(description = "Block collection")
+    public Collection<ImageContent> blockCollection() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Block array")
+    public TextContent[] blockArray() {
+      return new TextContent[0];
     }
 
     @ClewTool(description = "Call tool result")
@@ -694,6 +728,13 @@ class ToolSchemaGeneratorTest {
       assertThat(generator.outputSchema(signature("textContent"))).isEmpty();
       assertThat(generator.outputSchema(signature("contentBlock"))).isEmpty();
       assertThat(generator.outputSchema(signature("callToolResult"))).isEmpty();
+      assertThat(generator.outputSchema(signature("builder"))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"blockList", "textList", "blockSet", "blockCollection", "blockArray"})
+    void no_output_schema_for_collections_and_arrays_of_content_blocks(String method) {
+      assertThat(generator.outputSchema(signature(method))).isEmpty();
     }
 
     @Test

@@ -1,0 +1,288 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.engine.tool;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.RecordingSink;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestEngines;
+import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.apps.AppViews;
+import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.ExceptionTranslators;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
+import org.jwcarman.clew.model.content.ContentBlock;
+import org.jwcarman.clew.model.content.ImageContent;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
+
+/** What each kind of return value becomes on the wire, end to end through tools/call. */
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class ToolHandlersReturnsTest {
+
+  private static final RequestContext CTX =
+      RequestContext.of(
+          new RequestMeta(ProtocolVersion.CURRENT, JsonNodeFactory.instance.objectNode(), null));
+
+  private static final String GENERIC_FAILURE = "Tool execution failed";
+
+  record Sum(int total) {}
+
+  public static class Tools {
+
+    @ClewTool(description = "Blocks")
+    public List<ContentBlock> blocks() {
+      return List.of(TextContent.of("a"), ImageContent.of("AAAA", "image/png"));
+    }
+
+    @ClewTool(description = "Texts")
+    public List<TextContent> texts() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Block array")
+    public ContentBlock[] blockArray() {
+      return new ContentBlock[] {TextContent.of("x"), TextContent.of("y")};
+    }
+
+    @ClewTool(description = "Holes")
+    public List<ContentBlock> holes() {
+      return Arrays.asList(TextContent.of("a"), null);
+    }
+
+    @ClewTool(description = "Untyped blocks")
+    public Object untypedBlocks() {
+      return List.of(TextContent.of("a"), TextContent.of("b"));
+    }
+
+    @ClewTool(description = "Untyped mixed")
+    public Object untypedMixed() {
+      return List.of(TextContent.of("a"), 1);
+    }
+
+    @ClewTool(description = "Objects")
+    public List<Object> objects() {
+      return List.of(TextContent.of("a"));
+    }
+
+    @ClewTool(description = "Builder")
+    public StringBuilder builder() {
+      return new StringBuilder("sb");
+    }
+
+    @ClewTool(description = "Untyped buffer")
+    public Object untypedBuffer() {
+      return new StringBuffer("buf");
+    }
+  }
+
+  private final JsonMapper json = JsonMapper.builder().build();
+  private final MethodRegistry methods = new MethodRegistry();
+  private final ClewEngine engine = TestEngines.engine(methods);
+  private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(ToolHandlers.class);
+  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private Level originalLevel;
+  private boolean originalAdditive;
+  private RecordingSink sink = new RecordingSink();
+
+  @BeforeEach
+  void register_tools() {
+    ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
+    ToolRegistry tools = new ToolRegistry();
+    Tools bean = new Tools();
+    Arrays.stream(Tools.class.getDeclaredMethods())
+        .filter(m -> m.isAnnotationPresent(ClewTool.class))
+        .map(m -> RegisteredTool.of(ToolSignature.of(m, Tools.class), schemas, bean, json, false))
+        .forEach(tools::register);
+    ExceptionTranslators none = new ExceptionTranslators(List.of());
+    new ToolHandlers(
+            tools,
+            new ToolResultMapper(json),
+            none,
+            new HandlerFailures(none, json, json),
+            json,
+            TestReplays.replay(json),
+            new ToolHandlers.Options(null, true, AppViews.none()))
+        .registerWith(methods);
+    originalLevel = handlerLogger.getLevel();
+    originalAdditive = handlerLogger.isAdditive();
+    handlerLogger.setLevel(Level.DEBUG);
+    handlerLogger.setAdditive(false);
+    logs.start();
+    handlerLogger.addAppender(logs);
+  }
+
+  @AfterEach
+  void detach_log_appender() {
+    handlerLogger.detachAppender(logs);
+    handlerLogger.setLevel(originalLevel);
+    handlerLogger.setAdditive(originalAdditive);
+    logs.stop();
+  }
+
+  private JsonNode send(String method, String params) {
+    sink = new RecordingSink();
+    engine.handle(
+        new JsonRpcRequest(json.getNodeFactory().numberNode(7), method, json.readTree(params)),
+        CTX,
+        sink);
+    assertThat(sink.responses()).hasSize(1);
+    return ((JsonRpcResult) sink.responses().get(0)).result();
+  }
+
+  private JsonNode call(String name) {
+    return send("tools/call", "{\"name\":\"" + name + "\"}");
+  }
+
+  private JsonNode listed(String name) {
+    for (JsonNode tool : send("tools/list", "{}").get("tools")) {
+      if (tool.get("name").asString().equals(name)) {
+        return tool;
+      }
+    }
+    throw new AssertionError("no tool " + name);
+  }
+
+  private List<ILoggingEvent> warnings() {
+    return logs.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+  }
+
+  private static List<String> texts(JsonNode result) {
+    List<String> texts = new ArrayList<>();
+    result.get("content").forEach(block -> texts.add(block.path("text").asString()));
+    return texts;
+  }
+
+  @Nested
+  class Content_block_collections {
+
+    @Test
+    void a_list_of_blocks_is_the_content_in_order_with_no_structured_content() {
+      JsonNode result = call("blocks");
+
+      assertThat(result.get("content")).hasSize(2);
+      assertThat(result.at("/content/0/type").asString()).isEqualTo("text");
+      assertThat(result.at("/content/0/text").asString()).isEqualTo("a");
+      assertThat(result.at("/content/1/type").asString()).isEqualTo("image");
+      assertThat(result.at("/content/1/mimeType").asString()).isEqualTo("image/png");
+      assertThat(result.has("structuredContent")).isFalse();
+      assertThat(result.has("isError")).isFalse();
+    }
+
+    @Test
+    void a_list_of_blocks_advertises_no_output_schema() {
+      assertThat(listed("blocks").has("outputSchema")).isFalse();
+      assertThat(listed("texts").has("outputSchema")).isFalse();
+      assertThat(listed("block_array").has("outputSchema")).isFalse();
+    }
+
+    @Test
+    void an_empty_list_of_blocks_is_empty_content() {
+      JsonNode result = call("texts");
+
+      assertThat(result.get("content")).isEmpty();
+      assertThat(result.has("structuredContent")).isFalse();
+    }
+
+    @Test
+    void an_array_of_blocks_is_the_content_in_order() {
+      assertThat(texts(call("block_array"))).containsExactly("x", "y");
+    }
+
+    @Test
+    void a_null_block_is_a_generic_tool_error_and_a_warning() {
+      JsonNode result = call("holes");
+
+      assertThat(result.get("isError").asBoolean()).isTrue();
+      assertThat(texts(result)).containsExactly(GENERIC_FAILURE);
+      assertThat(warnings())
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("'holes'")
+                  .contains("null content block"));
+    }
+
+    @Test
+    void an_object_returning_only_blocks_is_the_content() {
+      JsonNode result = call("untyped_blocks");
+
+      assertThat(texts(result)).containsExactly("a", "b");
+      assertThat(result.has("structuredContent")).isFalse();
+    }
+
+    @Test
+    void an_object_returning_blocks_mixed_with_other_values_is_structured_content() {
+      JsonNode result = call("untyped_mixed");
+
+      assertThat(result.get("structuredContent").isArray()).isTrue();
+      assertThat(result.at("/structuredContent/1").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void a_list_with_an_output_schema_stays_structured_content_even_when_it_holds_only_blocks() {
+      JsonNode result = call("objects");
+
+      assertThat(listed("objects").at("/outputSchema/type").asString()).isEqualTo("array");
+      assertThat(result.get("structuredContent").isArray()).isTrue();
+    }
+  }
+
+  @Nested
+  class Char_sequences {
+
+    @Test
+    void a_string_builder_is_one_text_block_with_no_structured_content() {
+      JsonNode result = call("builder");
+
+      assertThat(texts(result)).containsExactly("sb");
+      assertThat(result.has("structuredContent")).isFalse();
+      assertThat(listed("builder").has("outputSchema")).isFalse();
+    }
+
+    @Test
+    void an_object_returning_a_string_buffer_is_one_text_block() {
+      JsonNode result = call("untyped_buffer");
+
+      assertThat(texts(result)).containsExactly("buf");
+      assertThat(result.has("structuredContent")).isFalse();
+    }
+  }
+}

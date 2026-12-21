@@ -62,8 +62,6 @@ import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
 import org.jwcarman.clew.engine.internal.SchemaAnnotations;
 import org.jwcarman.clew.engine.internal.UnsupportedAnnotationException;
-import org.jwcarman.clew.model.content.ContentBlock;
-import org.jwcarman.clew.model.tool.CallToolResult;
 import org.jwcarman.specular.TypeRef;
 import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.JsonNode;
@@ -644,8 +642,8 @@ public final class ToolSchemaGenerator {
 
   /**
    * Returns the {@code outputSchema} for the tool's result, or empty when the result is not
-   * structured: {@code void}, text, content blocks, a {@code CallToolResult}, {@code Object} or a
-   * raw {@code JsonNode}.
+   * structured: {@code void}, text, a content block or a collection or array of them, a {@code
+   * CallToolResult}, {@code Object} or a raw {@code JsonNode}.
    */
   public Optional<ObjectNode> outputSchema(ToolSignature sig) {
     TypeRef<?> type = outputType(sig);
@@ -752,13 +750,7 @@ public final class ToolSchemaGenerator {
   }
 
   private static boolean isStructured(TypeRef<?> type) {
-    Class<?> erasure = type.erasure();
-    return erasure != void.class
-        && erasure != Object.class
-        && !CharSequence.class.isAssignableFrom(erasure)
-        && !ContentBlock.class.isAssignableFrom(erasure)
-        && !CallToolResult.class.isAssignableFrom(erasure)
-        && !JsonNode.class.isAssignableFrom(erasure);
+    return ResultShape.of(type).kind() == ResultShape.Kind.STRUCTURED;
   }
 
   /** An {@code Optional<T>} argument is described as its {@code T}, since absence is allowed. */
