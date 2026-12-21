@@ -181,10 +181,9 @@ public final class ResourceHandlers {
 
   private Resource descriptor(RegisteredResource resource) {
     ResourceSignature sig = resource.signature();
+    // Only a view has configured metadata.
     Map<String, Object> meta =
-        ViewUris.isView(sig.uri())
-            ? apps.meta(sig.uri()).<Map<String, Object>>map(ui -> Map.of("ui", ui)).orElse(null)
-            : null;
+        apps.meta(sig.uri()).<Map<String, Object>>map(ui -> Map.of("ui", ui)).orElse(null);
     return new Resource(
         sig.uri(),
         sig.name(),

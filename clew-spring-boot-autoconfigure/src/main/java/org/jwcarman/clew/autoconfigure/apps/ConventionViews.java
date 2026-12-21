@@ -111,7 +111,7 @@ public final class ConventionViews {
    * @param tools the registered tools, whose links name the views
    * @param resources the registered resources, among them the method views; the convention views
    *     are added to it
-   * @return the listing mode, each view's served URI and each view's resolved metadata
+   * @return the listing mode, each view's served URI and each method view's resolved metadata
    * @throws IllegalStateException if a view's file is missing, empty or not valid UTF-8, or a key
    *     under {@code clew.apps.views} names no view
    */
@@ -134,15 +134,19 @@ public final class ConventionViews {
     requireKnownKeys(paths);
 
     Map<String, String> servedUris = new LinkedHashMap<>();
-    Map<String, AppViewMeta> meta = new LinkedHashMap<>();
     conventionViews.forEach((uri, toolName) -> {
-      AppViewMeta resolved = meta(ViewUris.path(uri));
-      StaticResource view = load(uri, toolName, resolved);
+      StaticResource view = load(uri, toolName, meta(ViewUris.path(uri)));
       resources.register(view);
       servedUris.put(uri, view.uri());
-      putIfSet(meta, uri, resolved);
     });
-    methodViews.forEach(uri -> putIfSet(meta, uri, meta(ViewUris.path(uri))));
+    // A convention view carries its own metadata; only the method views need it described.
+    Map<String, AppViewMeta> meta = new LinkedHashMap<>();
+    for (String uri : methodViews) {
+      AppViewMeta resolved = meta(ViewUris.path(uri));
+      if (!resolved.isEmpty()) {
+        meta.put(uri, resolved);
+      }
+    }
     return new AppViews(apps.listing(), servedUris, meta);
   }
 
@@ -174,12 +178,6 @@ public final class ConventionViews {
                         ? "there are no views"
                         : "the views are: " + String.join(", ", paths)));
       }
-    }
-  }
-
-  private static void putIfSet(Map<String, AppViewMeta> meta, String uri, AppViewMeta resolved) {
-    if (!resolved.isEmpty()) {
-      meta.put(uri, resolved);
     }
   }
 

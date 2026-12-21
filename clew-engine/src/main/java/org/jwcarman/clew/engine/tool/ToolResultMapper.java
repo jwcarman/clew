@@ -204,13 +204,8 @@ public final class ToolResultMapper {
   static Object drained(Object value) {
     return switch (value) {
       case null -> null;
-      case ToolResult<?> result -> {
-        Object inner = drained(result.value());
-        yield inner == result.value()
-            ? result
-            : new ToolResult<>(inner, result.text(), result.meta());
-      }
-      case Object other when !ResultShape.isDrained(other.getClass()) -> other;
+      case ToolResult<?> result ->
+          new ToolResult<>(drained(result.value()), result.text(), result.meta());
       case BaseStream<?, ?> stream -> drainedStream(stream);
       case Iterator<?> iterator -> listOf(iterator);
       default -> value;
@@ -313,10 +308,10 @@ public final class ToolResultMapper {
       for (int i = 0; i < node.size(); i++) {
         requireFinite(node.get(i), at + "/" + i);
       }
-    } else if (node.isObject()) {
-      node.properties()
-          .forEach(member -> requireFinite(member.getValue(), at + "/" + escaped(member.getKey())));
     }
+    // An object's members; any other node has none.
+    node.properties()
+        .forEach(member -> requireFinite(member.getValue(), at + "/" + escaped(member.getKey())));
   }
 
   /** A member name as a JSON Pointer reference token (RFC 6901). */

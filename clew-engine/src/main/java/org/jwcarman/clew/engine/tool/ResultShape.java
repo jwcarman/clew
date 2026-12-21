@@ -20,9 +20,6 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.Optional;
 import java.util.stream.BaseStream;
-import java.util.stream.DoubleStream;
-import java.util.stream.IntStream;
-import java.util.stream.LongStream;
 import org.jwcarman.clew.model.content.ContentBlock;
 import org.jwcarman.clew.model.tool.CallToolResult;
 import org.jwcarman.specular.TypeRef;
@@ -96,7 +93,7 @@ record ResultShape(Kind kind, TypeRef<?> described) {
       return UNTYPED;
     }
     if (isDrained(erasure)) {
-      TypeRef<?> element = elementType(type).map(ResultShape::bound).orElse(OBJECT);
+      TypeRef<?> element = elementType(type).orElse(OBJECT);
       return new ResultShape(Kind.STRUCTURED, TypeRef.listOf(element));
     }
     return new ResultShape(Kind.STRUCTURED, type);
@@ -116,8 +113,9 @@ record ResultShape(Kind kind, TypeRef<?> described) {
    * blocks.
    */
   static boolean isContentBlocks(TypeRef<?> type) {
+    // A wildcard erases to its upper bound, so Set<? extends ContentBlock> holds blocks.
     return elementType(type)
-        .map(element -> ContentBlock.class.isAssignableFrom(bound(element).erasure()))
+        .map(element -> ContentBlock.class.isAssignableFrom(element.erasure()))
         .orElse(false);
   }
 
@@ -133,29 +131,11 @@ record ResultShape(Kind kind, TypeRef<?> described) {
     if (Collection.class.isAssignableFrom(erasure)) {
       return type.typeArgument(Collection.class, 0);
     }
-    if (!isDrained(erasure)) {
-      return Optional.empty();
-    }
-    if (IntStream.class.isAssignableFrom(erasure)) {
-      return Optional.of(TypeRef.of(Integer.class));
-    }
-    if (LongStream.class.isAssignableFrom(erasure)) {
-      return Optional.of(TypeRef.of(Long.class));
-    }
-    if (DoubleStream.class.isAssignableFrom(erasure)) {
-      return Optional.of(TypeRef.of(Double.class));
-    }
     if (BaseStream.class.isAssignableFrom(erasure)) {
+      // A primitive stream binds BaseStream's element too: IntStream is a BaseStream<Integer, ..>.
       return type.typeArgument(BaseStream.class, 0);
     }
+    // Empty for a type that is not an iterator.
     return type.typeArgument(Iterator.class, 0);
-  }
-
-  /** A wildcard's upper bound ({@code Object} for {@code ?}); any other type itself. */
-  private static TypeRef<?> bound(TypeRef<?> type) {
-    if (!type.isWildcard()) {
-      return type;
-    }
-    return type.upperBounds().stream().findFirst().orElse(OBJECT);
   }
 }

@@ -62,7 +62,7 @@ public record AppViewMeta(
   @JsonProperty("permissions")
   @JsonInclude(Include.NON_EMPTY)
   Map<String, Map<String, Object>> permissionsWire() {
-    if (permissions == null || permissions.isEmpty()) {
+    if (permissions == null) {
       return Map.of();
     }
     Map<String, Map<String, Object>> wire = new LinkedHashMap<>();
