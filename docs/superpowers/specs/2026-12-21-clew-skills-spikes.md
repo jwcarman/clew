@@ -83,6 +83,7 @@ Not needed. In a native image the runtime walk finds both the default location
 | Host | Reaches the server over 2026-07-28 (no `initialize`) | Calls `skills/list` | Sees `directoryRead` | Loads `SKILL.md` | Reads `reference/permits.md` | Verifies digest and size |
 |------|------|------|------|------|------|------|
 | fast-agent 0.11.2 (MCP Python SDK 2.4.0) | Yes (`--mcp-protocol modern`) | Yes | Yes | Yes | Yes | Yes, no complaint |
+| Claude Code 2.1.352 (desktop, agent-sdk 0.3.345) | Yes (`server/discover`) | No | No | Yes, as a plain resource | Yes, as a plain resource | No |
 
 How it was run: `uvx --from fast-agent-mcp fast-agent go --url ... --mcp-protocol modern --model
 passthrough --no-shell`. No language model was involved: the `passthrough` model calls fast-agent's
@@ -100,4 +101,24 @@ passthrough --no-shell`. No language model was involved: the `passthrough` model
 Not covered:
 - **Installing the skill.** fast-agent's `/skills add` puts a skill into its managed skills folder.
   It is an interactive command, which `-m` does not run, so it was not tried.
-- **Other hosts.** Claude Code and MCPJam Inspector are not covered here.
+- **Other hosts.** MCPJam Inspector is not covered here.
+
+## Claude Code
+
+Claude Code 2.1.352 connected through a logging proxy, with the server added for one scratch folder
+(`claude mcp add --transport http`). It ran one headless session on Haiku (`claude -p`), asked
+to list its skills and load `trip-planning`.
+
+- **The extension.** Claude Code declares only `io.modelcontextprotocol/tasks` in its client
+  capabilities. It never calls `skills/list`, `skills/get` or `resources/directory/read`.
+- **What it called.** `server/discover`, `resources/list`, `tools/list`, then `resources/read` for
+  `skill://trip-planning/SKILL.md` and `skill://trip-planning/reference/permits.md`.
+- **How the model found the skill.** The skill files are not in `resources/list`, so the model took
+  the URI from the server's instructions ("Load skill://trip-planning/SKILL.md before planning a
+  trip"). It then followed the relative link to `reference/permits.md`, and its summary of the
+  permits was correct.
+- **What's missing.** The skill never entered Claude Code's own skill list, which the model reported
+  as separate from its Skill tool. No digest or size was checked.
+- **Result.** clew serves Claude Code correctly as a plain MCP server. Pointing at the skill from
+  `clew.server.instructions`, as `examples/skills` does, is what makes the skill usable there today.
+  Neither result is a clew bug.
