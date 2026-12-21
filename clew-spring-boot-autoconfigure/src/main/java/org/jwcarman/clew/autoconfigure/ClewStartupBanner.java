@@ -70,8 +70,6 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
   /** The most names of one primitive the banner lists; more than this shows the count only. */
   private static final int MAX_NAMES = 10;
 
-  private static final String DEV_VERSION = "dev";
-
   /** The bean names clew's own overridable beans have; another name means the user's. */
   private static final String CLEW_PROMPT_TEMPLATES = "clewPromptTemplates";
 
@@ -165,8 +163,7 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
 
     List<String> lines = new ArrayList<>();
     lines.add(
-        "clew %s · MCP %s · %s"
-            .formatted(version(clewVersion()), ProtocolVersion.CURRENT, transport));
+        "clew %s · MCP %s · %s".formatted(ClewVersion.VERSION, ProtocolVersion.CURRENT, transport));
     for (Row row : rows) {
       if (row.counted()) {
         String line = "  %-" + labelWidth + "s %" + countWidth + "d";
@@ -265,17 +262,5 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
   /** What a completer completes, as {@code <prompt name or URI template>:<argument>}. */
   static String completionName(CompletionSignature signature) {
     return signature.ref().name() + ":" + signature.argument();
-  }
-
-  /** The version of this jar from its manifest, or {@code null} when it is not run from a jar. */
-  private static String clewVersion() {
-    return ClewStartupBanner.class.getPackage().getImplementationVersion();
-  }
-
-  /** The version to show: the jar's {@code Implementation-Version}, or {@code dev} without one. */
-  static String version(String implementationVersion) {
-    return implementationVersion == null || implementationVersion.isBlank()
-        ? DEV_VERSION
-        : implementationVersion;
   }
 }

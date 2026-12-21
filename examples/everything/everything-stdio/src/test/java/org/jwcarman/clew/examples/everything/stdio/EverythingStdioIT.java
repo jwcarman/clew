@@ -83,6 +83,18 @@ class EverythingStdioIT {
     }
 
     @Test
+    void server_info_carries_the_apps_build_version() {
+      launch();
+
+      JsonNode result = server.result(send("tools/list", JSON.createObjectNode()));
+
+      assertThat(result.at("/_meta/io.modelcontextprotocol~1serverInfo/version").asString())
+          .as(result.toString())
+          .matches("\\d+\\.\\d+\\.\\d+(-SNAPSHOT)?")
+          .isNotEqualTo("0.0.0");
+    }
+
+    @Test
     void walks_the_labyrinth_as_a_task() {
       launch();
       ObjectNode params = JSON.createObjectNode().put("name", "walk_the_labyrinth");

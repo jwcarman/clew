@@ -86,6 +86,20 @@ abstract class EverythingHttpScenarios {
   }
 
   @Nested
+  class ServerInfo {
+
+    @Test
+    void server_info_carries_the_apps_build_version() {
+      JsonNode result = client.send("tools/list", null, JSON.createObjectNode()).result();
+
+      assertThat(result.at("/_meta/io.modelcontextprotocol~1serverInfo/version").asString())
+          .as(result.toString())
+          .matches("\\d+\\.\\d+\\.\\d+(-SNAPSHOT)?")
+          .isNotEqualTo("0.0.0");
+    }
+  }
+
+  @Nested
   class MeasureThread {
 
     @Test
