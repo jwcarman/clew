@@ -194,7 +194,8 @@ serializer or deserializer is invisible to the schema generator: annotate the ty
 
 Once the application has started, clew logs one INFO banner with the clew version, the MCP
 version and the transport, then a row each for tools, prompts, resources, templates, completions
-and task tools, with the count and, when there are ten or fewer, their names. Rows for the
+and task tools, with the count and, when there are ten or fewer, their names; with
+[MCP Apps](apps.md) views, an `apps` row names them by path. Rows for the
 pluggable pieces follow: the task store (with task tools; a replaced `TaskStore` shows here, by
 its class), how callers are identified (over HTTP; a replaced `ClewIdentityResolver` shows here,
 marked replaced), and whether observations are on. A replaced `ToolRegistry`,

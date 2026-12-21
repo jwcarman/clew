@@ -98,6 +98,28 @@ See [Tools](guides/tools.md#validation).
 | `clew.tools.validate-input` | `boolean` | `true` | Whether each tool call's arguments are checked against the tool's advertised input schema before they are bound. A call that breaks it gets an isError result listing the violations, and the tool never runs. |
 | `clew.tools.validate-output` | `boolean` | `false` | Whether each structured tool result is checked against the tool's output schema; meant for tests and CI. A result that breaks it becomes an isError result, "Tool result does not match its output schema", and a warning names the tool. |
 
+## Apps
+
+MCP Apps views. See [Apps](guides/apps.md).
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.apps.listing` | `all or filtered` | `all` | Which clients `tools/list` shows the tools only a view calls, and `resources/list` the views: all lists them to every client; filtered only to a client that declares the io.modelcontextprotocol/ui extension. The default is all because a host that renders views need not declare the extension (basic-host declares it on no request); filtered suits deployments whose hosts all declare it. |
+| `clew.apps.versioned-uris` | `boolean` | `false` | Whether each file view is served under its URI plus ?v= and the first 12 hex digits of the SHA-256 of its content, so a host never shows a stale copy. Off by default, because the host tested, basic-host, read the view again after a restart; off while reloading. Method views are never versioned. |
+| `clew.apps.ttl` | `Duration` | `1h` | How long a host may cache a file view's content; zero while reloading. |
+| `clew.apps.reload` | `boolean` | `false` | Whether a file view is read again on every resources/read, for development. It also sets the cache lifetime to zero and turns versioning off. |
+| `clew.apps.size-warning` | `DataSize` | `1MB` | The size above which a file view logs a warning at startup, since hosts fetch a view whole; 0 turns the warning off, and a negative size fails startup. |
+| `clew.apps.views.[<path>].title` | `String` | none | The view's title in resources/list; file views only. The key is the view's path, its URI after ui://, in brackets. A key that names no view fails startup. |
+| `clew.apps.views.[<path>].description` | `String` | none | The view's description in resources/list; file views only. |
+| `clew.apps.views.[<path>].csp.connect-domains` | `List<String>` | none | Origins the view may connect to (fetch, WebSocket), beyond the host's restrictive default. |
+| `clew.apps.views.[<path>].csp.resource-domains` | `List<String>` | none | Origins the view may load scripts, styles, images and fonts from. |
+| `clew.apps.views.[<path>].csp.frame-domains` | `List<String>` | none | Origins the view may embed as frames. |
+| `clew.apps.views.[<path>].csp.base-uri-domains` | `List<String>` | none | Origins allowed as the view's base URI. |
+| `clew.apps.views.[<path>].permissions` | `Set<AppPermission>` | none | The browser permissions the view asks for: camera, microphone, geolocation and clipboard-write. An unknown name fails startup. |
+| `clew.apps.views.[<path>].domain` | `String` | none | The host-specific sandbox domain the view runs on; one value suits one host. |
+| `clew.apps.views.[<path>].prefers-border` | `Boolean` | none | Whether the view prefers the host to draw a border around it. |
+| `clew.apps.defaults.*` | | none | The same fields as a view's, but title and description, for every view. A view's own value replaces the default for its field; lists are not merged. |
+
 ## Observability
 
 What clew's observations record. See [Observability](guides/observability.md#client-address).

@@ -94,15 +94,16 @@ plugins:
           - configuration.md: "every `clew.*` property with its type and default"
           - examples.md: "the runnable apps under `examples/`"
         Handlers:
-          - guides/tools.md: "arguments, `@Schema` and `@ClewParam`, optional arguments, results, errors, hints, schemas, header mirroring, your own input schema, validation"
+          - guides/tools.md: "arguments, `@Schema` and `@ClewParam`, optional arguments, results, `ToolResult`, errors, hints, schemas, header mirroring, your own input and output schemas, validation"
           - guides/prompts.md: "arguments, results, `ClewPromptTemplates`, placeholders in annotations"
           - guides/resources.md: "`@ClewResource`, `@ClewResourceTemplate`, return types, `null` for a missing resource, URI template rules"
+          - guides/apps.md: "MCP Apps views: `@ClewApp`, the `ui/` convention, visibility, `ToolResult`, `clew.apps.*` metadata, listing, versioned URIs, hosts, size, building a view"
           - guides/completion.md: "`@ClewCompletion` targets, parameters, results"
           - guides/elicitation.md: "`ctx.elicit`, `ElicitResult`, journaled steps and replay rules, `ElicitForm` choices and defaults"
         Tasks and operations:
           - guides/tasks.md: "`@ClewTask`, the task protocol, store selection, Redis, JDBC, limits, identity, several nodes, writing a `TaskStore`"
           - guides/security.md: "OAuth2 resource server, own filter chain, the caller, Keycloak, method security and what startup refuses"
-          - guides/transports.md: "Streamable HTTP (headers, origin, timeout) and stdio (stdout guard, shutdown)"
+          - guides/transports.md: "Streamable HTTP (headers, origin, timeout, CORS for browser hosts) and stdio (stdout guard, shutdown)"
           - guides/native-image.md: "building, hints, what is fixed at build time, `native-acceptance.sh`"
           - guides/observability.md: "observations, conventions, MDC, audit events"
 
@@ -118,6 +119,7 @@ nav:
       - Tools: guides/tools.md
       - Prompts: guides/prompts.md
       - Resources and Templates: guides/resources.md
+      - Apps: guides/apps.md
       - Completion: guides/completion.md
       - Elicitation: guides/elicitation.md
       - Tasks and Task Stores: guides/tasks.md
