@@ -20,6 +20,7 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import org.jwcarman.clew.model.apps.AppViewMeta;
 
 /**
@@ -51,8 +52,11 @@ public record TextResourceContents(
   /**
    * Returns a copy whose {@code _meta} is the existing {@code _meta}, if any, plus the key {@code
    * ui} set to {@code ui}; other keys are kept.
+   *
+   * @throws NullPointerException if {@code ui} is null
    */
   public TextResourceContents withUi(AppViewMeta ui) {
+    Objects.requireNonNull(ui, "ui");
     Map<String, Object> merged = meta == null ? new LinkedHashMap<>() : new LinkedHashMap<>(meta);
     merged.put("ui", ui);
     return new TextResourceContents(uri, mimeType, text, merged);

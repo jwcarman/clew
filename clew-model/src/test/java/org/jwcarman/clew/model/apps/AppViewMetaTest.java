@@ -16,6 +16,7 @@
 package org.jwcarman.clew.model.apps;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import java.util.List;
 import java.util.Map;
@@ -154,6 +155,15 @@ class AppViewMetaTest {
           BlobResourceContents.of("ui://a", "AAAA").withUi(new AppViewMeta(null, null, "d", null));
       assertThat(WIRE.valueToTree(item).get("_meta").toString())
           .isEqualTo("{\"ui\":{\"domain\":\"d\"}}");
+    }
+
+    @Test
+    void a_null_ui_is_refused() {
+      var text = TextResourceContents.of("ui://a", "x");
+      var blob = BlobResourceContents.of("ui://a", "AAAA");
+
+      assertThatNullPointerException().isThrownBy(() -> text.withUi(null)).withMessage("ui");
+      assertThatNullPointerException().isThrownBy(() -> blob.withUi(null)).withMessage("ui");
     }
   }
 }
