@@ -165,4 +165,26 @@ public record RegisteredTool(
     CustomInputSchema.require(signature, schema);
     return new RegisteredTool(signature, schema.deepCopy(), outputSchema, invoker, task);
   }
+
+  /**
+   * Returns a copy that advertises {@code schema}, a user-supplied output schema, instead of the
+   * generated one (or instead of none); output validation, when on, checks results against it. Any
+   * JSON Schema is accepted, whatever the {@code type} of its root.
+   *
+   * @throws IllegalStateException naming the tool, if its declared result has no structured
+   *     content: {@code void}, a {@code CharSequence}, or content blocks (one, or a collection,
+   *     array, stream or iterator of them)
+   */
+  public RegisteredTool withOutputSchema(ObjectNode schema) {
+    if (!ResultShape.of(signature).structured()) {
+      throw new IllegalStateException(
+          ("Tool '%s' (%s) has @ClewTool(outputSchema), but returns %s, which has no structured"
+                  + " content to describe; remove outputSchema, or return the structured value")
+              .formatted(
+                  signature.name(),
+                  signature.subject(),
+                  signature.handler().resultType().type().getTypeName()));
+    }
+    return new RegisteredTool(signature, inputSchema, schema.deepCopy(), invoker, task);
+  }
 }

@@ -57,7 +57,9 @@ import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.model.content.TextContent;
 import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.jwcarman.clew.model.tool.CallToolResult;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -122,6 +124,19 @@ class ToolValidationTest {
     public ToolResult<Sum> typedSum(@Schema(description = "The total") int total) {
       runs.incrementAndGet();
       return ToolResult.of(new Sum(total)).withText("Total " + total);
+    }
+
+    @ClewTool(description = "Raw sum")
+    public CallToolResult rawSum(@Schema(description = "The total") int total) {
+      runs.incrementAndGet();
+      return CallToolResult.of(TextContent.of("Total " + total))
+          .withStructuredContent(new Sum(total));
+    }
+
+    @ClewTool(description = "Raw text")
+    public CallToolResult rawText() {
+      runs.incrementAndGet();
+      return CallToolResult.of(TextContent.of("no data"));
     }
 
     @ClewTool(description = "Scale")
@@ -583,6 +598,53 @@ class ToolValidationTest {
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 
       assertThat(result.at("/structuredContent/total").asInt()).isEqualTo(99);
+    }
+
+    private static final String CAPPED =
+        """
+        {"type": "object",
+         "properties": {"total": {"type": "integer", "maximum": 10}},
+         "required": ["total"]}
+        """;
+
+    @Test
+    void a_custom_output_schema_on_a_call_tool_result_is_validated() {
+      MethodRegistry methods =
+          register(
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              tool("rawSum").withOutputSchema(schema(CAPPED)));
+
+      JsonNode broken = call(methods, "raw_sum", "{\"total\": 99}");
+      JsonNode fine = call(methods, "raw_sum", "{\"total\": 3}");
+
+      assertThat(broken.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(broken.at(TEXT).asString())
+          .isEqualTo("Tool result does not match its output schema");
+      assertThat(fine.has(IS_ERROR)).isFalse();
+      assertThat(fine.at("/structuredContent/total").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void a_result_without_structured_content_breaks_a_declared_output_schema() {
+      MethodRegistry methods =
+          register(
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              tool("rawText").withOutputSchema(schema(CAPPED)));
+
+      JsonNode result = call(methods, "raw_text", "{}");
+
+      assertThat(result.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(result.at(TEXT).asString())
+          .isEqualTo("Tool result does not match its output schema");
+      assertThat(logs.list)
+          .filteredOn(event -> event.getLevel() == Level.WARN)
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.getFormattedMessage())
+                  .contains("Tool 'raw_text'")
+                  .contains("no structuredContent"));
     }
 
     @Test

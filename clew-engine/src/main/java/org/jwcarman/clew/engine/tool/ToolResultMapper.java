@@ -106,8 +106,10 @@ public final class ToolResultMapper {
   /**
    * Maps the value the tool named {@code toolName} returned, as {@link #map(Object)} does, then
    * checks a successful result's structured content against {@code outputSchema}: a result that
-   * breaks it becomes an {@code isError} result saying {@value #OUTPUT_MISMATCH}, and a warning
-   * names the tool. A null {@code outputSchema} (no schema, or validation off) checks nothing.
+   * breaks it, or has no structured content, becomes an {@code isError} result saying {@value
+   * #OUTPUT_MISMATCH}, and a warning names the tool. A null {@code outputSchema} (no schema, or
+   * validation off) checks nothing. A non-finite number in the structured content makes the result
+   * the generic tool error, and a warning names the tool and where the number is.
    */
   CallToolResult map(
       Object returnValue,
@@ -126,10 +128,17 @@ public final class ToolResultMapper {
           GENERIC_FAILURE);
       return error(GENERIC_FAILURE);
     }
-    if (outputSchema == null
-        || Boolean.TRUE.equals(result.isError())
-        || !(result.structuredContent() instanceof JsonNode structured)) {
+    if (outputSchema == null || Boolean.TRUE.equals(result.isError())) {
       return result;
+    }
+    if (!(result.structuredContent() instanceof JsonNode structured)) {
+      // A tool with an output schema must send structured results that conform to it.
+      LOG.warn(
+          "Tool '{}' returned a result with no structuredContent, although it has an output"
+              + " schema; the client was told \"{}\"",
+          toolName,
+          OUTPUT_MISMATCH);
+      return error(OUTPUT_MISMATCH);
     }
     List<SchemaViolation> violations = outputSchema.validate(structured);
     if (violations.isEmpty()) {

@@ -100,15 +100,24 @@ A tool returns:
 
 | Return | Sent as |
 |---|---|
-| `String` | One text block |
+| `String`, or any `CharSequence` | One text block |
 | A content block (`TextContent`, `ImageContent`, ...) | One block |
+| A collection, array or stream of content blocks | The blocks, in order, as `content` |
 | `CallToolResult` | As it is (a missing `resultType` becomes `complete`) |
 | `void`, or `null` where there is no output schema | Empty content |
-| Anything else (a record, a bean, a collection) | `structuredContent`, plus one text block holding the same JSON |
+| Anything else (a record, a bean, a collection, a number) | `structuredContent`, plus one text block holding the same JSON |
+
+A `Stream` (an `IntStream`, `LongStream` or `DoubleStream` too), an `Iterator` or an `Iterable`
+that is not a collection is drained into a list first, and sent as that list would be, with the
+same schema; a stream is always closed, even when reading an element fails (which is the tool's
+failure). A tool declared to return `Object` sends a non-empty collection whose elements are all
+content blocks as `content`, too; a tool with an output schema never does.
 
 A structured result advertises an `outputSchema`, so it must not return `null`: a `null` is logged
-and reported as "Tool execution failed". Build content and results with the static factories of
-`clew-model`, not the record constructors, which grow when the spec adds fields:
+and reported as "Tool execution failed", as is a result holding NaN or an infinity, which JSON
+cannot carry, and a collection of content blocks holding a `null`. Build content and results with
+the static factories of `clew-model`, not the record constructors, which grow when the spec adds
+fields:
 
 ```java
 CallToolResult.of(TextContent.of("Done"), ImageContent.of(base64, "image/png"));
@@ -237,6 +246,23 @@ its `x-mcp-header` values must match the `@ClewParam(header)` values, or startup
 property's `type` must suit its parameter's Java type. Other property types are not cross-checked,
 so keep them in line with the Java types yourself. Supply a schema here too when a custom
 serializer or deserializer changes a type's JSON shape: the generated one cannot see it.
+
+### Your own output schema
+
+When the generated output schema cannot describe what a tool sends (a custom serializer changes a
+type's JSON shape, or the result needs keywords no Java type produces), supply it by hand:
+
+```java
+@ClewTool(description = "Summarises an order", outputSchema = "schemas/order-summary.json")
+```
+
+The resource is read as an input schema is, and startup fails, naming the tool, if it is missing,
+is not valid JSON or is not a JSON object. Its root may be of any `type`: `structuredContent` may
+be any JSON value. It replaces the generated schema for any return type with structured content,
+`CallToolResult` and `ToolResult` included; a tool that returns `void`, text or content blocks has
+no structured content to describe, so startup fails. The tool promises that every result conforms;
+with `clew.tools.validate-output` on, one that does not, or that has no `structuredContent`, becomes
+"Tool result does not match its output schema".
 
 ### Mirroring an argument into a header
 

@@ -24,6 +24,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -217,6 +218,11 @@ class ClewHandlerAotProcessorTest {
     public String array(@Schema(description = "The names") List<String> names) {
       return names.toString();
     }
+
+    @ClewTool(outputSchema = "schemas/output-total.json", description = "Total")
+    public Map<String, Integer> total() {
+      return Map.of("total", 1);
+    }
   }
 
   public static class Plain {
@@ -346,6 +352,7 @@ class ClewHandlerAotProcessorTest {
       assertThat(hints)
           .matches(RuntimeHintsPredicates.resource().forResource("schemas/register.json"))
           .matches(RuntimeHintsPredicates.resource().forResource("schemas/array.json"))
+          .matches(RuntimeHintsPredicates.resource().forResource("schemas/output-total.json"))
           .matches(RuntimeHintsPredicates.resource().forResource("schemas/partial.json").negate());
     }
   }

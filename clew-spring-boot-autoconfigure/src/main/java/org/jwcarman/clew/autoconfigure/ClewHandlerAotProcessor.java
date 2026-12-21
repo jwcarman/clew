@@ -56,7 +56,8 @@ import org.springframework.javapoet.CodeBlock;
  *   <li>binding hints ({@link BindingReflectionHintsRegistrar}) for each parameter type and the
  *       return type, resolved against the user class, so a handler inherited from {@code Base<T>}
  *       gets {@code T}'s binding. A {@link ClewContext} is not bound from JSON, so it gets none;
- *   <li>a resource hint for a {@code @ClewTool(inputSchema)} file;
+ *   <li>a resource hint for a {@code @ClewTool(inputSchema)} or {@code @ClewTool(outputSchema)}
+ *       file;
  *   <li>a type hint on each superclass and interface that declares a method the handler overrides
  *       or implements. Method security finds an annotation there through that type's declared
  *       methods, which a native image lists only for a registered type; without the hint the
@@ -136,9 +137,13 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
     }
     bind(hints, handler.getGenericReturnType(), userClass);
     ClewTool tool = handler.getAnnotation(ClewTool.class);
-    if (tool != null && !tool.inputSchema().isEmpty()) {
-      // The path as the scanner reads it: from the classpath root, without a leading slash.
-      hints.resources().registerPattern(new ClassPathResource(tool.inputSchema()).getPath());
+    if (tool != null) {
+      for (String schema : List.of(tool.inputSchema(), tool.outputSchema())) {
+        if (!schema.isEmpty()) {
+          // The path as the scanner reads it: from the classpath root, without a leading slash.
+          hints.resources().registerPattern(new ClassPathResource(schema).getPath());
+        }
+      }
     }
   }
 

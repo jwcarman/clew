@@ -349,11 +349,18 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     for (Found handler : annotated(found, ClewTool.class)) {
       ToolSignature signature =
           ToolSignature.of(handler.method(), handler.userClass(), annotationText);
-      String inputSchema = handler.method().getAnnotation(ClewTool.class).inputSchema();
+      ClewTool annotation = handler.method().getAnnotation(ClewTool.class);
+      String inputSchema = annotation.inputSchema();
+      String outputSchema = annotation.outputSchema();
       RegisteredTool tool =
           RegisteredTool.of(signature, schemas, handler.bean(), binding, !inputSchema.isEmpty());
-      RegisteredTool registered =
+      RegisteredTool withInput =
           inputSchema.isEmpty() ? tool : withInputSchema(tool, handler, inputSchema);
+      RegisteredTool registered =
+          outputSchema.isEmpty()
+              ? withInput
+              : withInput.withOutputSchema(
+                  schemaResource(withInput, handler, "output", outputSchema));
       ClewTask task = handler.method().getAnnotation(ClewTask.class);
       RegisteredTool withTask = task == null ? registered : registered.withTask(task);
       tools.register(withTask.withGate(access.gate(signature.handler(), handler.bean())));
@@ -367,9 +374,24 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
    * reads it.
    */
   private RegisteredTool withInputSchema(RegisteredTool tool, Found handler, String path) {
-    String subject =
-        "Tool '%s' declared by %s: its input schema resource '%s'"
-            .formatted(tool.signature().name(), handler.declaration(), path);
+    ObjectNode schema = schemaResource(tool, handler, "input", path);
+    try {
+      return tool.withInputSchema(schema);
+    } catch (IllegalStateException e) {
+      throw new IllegalStateException(
+          schemaSubject(tool, handler, "input", path) + " does not agree with the method", e);
+    }
+  }
+
+  /**
+   * Reads the {@code kind} ({@code input} or {@code output}) schema of {@code tool} from the
+   * classpath resource {@code path}, resolved with the bean class's class loader. The schema is
+   * user text, so the binding mapper reads it. An input schema's root must be {@code "type":
+   * "object"}, which {@link RegisteredTool#withInputSchema} checks; an output schema may be any
+   * JSON Schema, so only a JSON object is required here.
+   */
+  private ObjectNode schemaResource(RegisteredTool tool, Found handler, String kind, String path) {
+    String subject = schemaSubject(tool, handler, kind, path);
     ClassPathResource resource = new ClassPathResource(path, handler.userClass().getClassLoader());
     if (!resource.exists()) {
       throw new IllegalStateException(
@@ -387,13 +409,18 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
     if (!(schema instanceof ObjectNode object)) {
       throw new IllegalStateException(
-          subject + " must hold a JSON object whose root is \"type\": \"object\"");
+          subject
+              + (kind.equals("input")
+                  ? " must hold a JSON object whose root is \"type\": \"object\""
+                  : " must hold a JSON object, a JSON Schema"));
     }
-    try {
-      return tool.withInputSchema(object);
-    } catch (IllegalStateException e) {
-      throw new IllegalStateException(subject + " does not agree with the method", e);
-    }
+    return object;
+  }
+
+  private static String schemaSubject(
+      RegisteredTool tool, Found handler, String kind, String path) {
+    return "Tool '%s' declared by %s: its %s schema resource '%s'"
+        .formatted(tool.signature().name(), handler.declaration(), kind, path);
   }
 
   private void registerPrompts(List<Found> found) {

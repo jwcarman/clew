@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A tool may return a `Stream` (an `IntStream`, `LongStream` or `DoubleStream` too), an `Iterator`
   or an `Iterable` that is not a collection: clew drains it into a list, then maps it as a `List`
   would be, advertising the same schema. A stream is always closed, also when an element fails.
+- `@ClewTool(outputSchema = "schemas/x.json")` advertises a classpath resource as the tool's output
+  schema instead of the generated one, for any return type with structured content
+  (`CallToolResult` and `ToolResult` too); output validation checks results against it.
 
 ### Changed
 

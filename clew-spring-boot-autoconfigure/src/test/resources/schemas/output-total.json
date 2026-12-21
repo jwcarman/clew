@@ -1,0 +1,7 @@
+{
+  "type": "object",
+  "properties": {
+    "total": { "type": "integer", "maximum": 10 }
+  },
+  "required": ["total"]
+}

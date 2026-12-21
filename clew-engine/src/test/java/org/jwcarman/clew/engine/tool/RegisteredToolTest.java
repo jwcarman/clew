@@ -24,18 +24,27 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.ToolResult;
+import org.jwcarman.clew.model.content.ContentBlock;
+import org.jwcarman.clew.model.content.ImageContent;
+import org.jwcarman.clew.model.content.TextContent;
+import org.jwcarman.clew.model.tool.CallToolResult;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -139,7 +148,98 @@ class RegisteredToolTest {
     }
   }
 
+  record Sum(int total) {}
+
+  /** One tool per kind of declared result, for {@code withOutputSchema}. */
+  public static class OutputTools {
+    @ClewTool(description = "Sum")
+    public Sum sum() {
+      return new Sum(1);
+    }
+
+    @ClewTool(description = "Raw")
+    public CallToolResult raw() {
+      return CallToolResult.of();
+    }
+
+    @ClewTool(description = "Anything")
+    public Object anything() {
+      return null;
+    }
+
+    @ClewTool(description = "Typed")
+    public ToolResult<Sum> typed() {
+      return ToolResult.of(new Sum(1));
+    }
+
+    @ClewTool(description = "Nothing")
+    public void nothing() {
+      // returns nothing
+    }
+
+    @ClewTool(description = "Text")
+    public String text() {
+      return "";
+    }
+
+    @ClewTool(description = "Block")
+    public TextContent block() {
+      return TextContent.of("");
+    }
+
+    @ClewTool(description = "Blocks")
+    public List<ContentBlock> blocks() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Streamed blocks")
+    public Stream<ImageContent> streamedBlocks() {
+      return Stream.empty();
+    }
+  }
+
   private final ObjectMapper json = JsonMapper.builder().build();
+
+  private RegisteredTool outputTool(String method) {
+    Method m =
+        Arrays.stream(OutputTools.class.getMethods())
+            .filter(candidate -> candidate.getName().equals(method))
+            .findFirst()
+            .orElseThrow();
+    return RegisteredTool.of(
+        ToolSignature.of(m, OutputTools.class),
+        new ToolSchemaGenerator(json),
+        new OutputTools(),
+        json,
+        false);
+  }
+
+  @Nested
+  class Custom_output_schema {
+
+    private final ObjectNode schema =
+        (ObjectNode) json.readTree("{\"type\":\"array\",\"items\":{\"type\":\"integer\"}}");
+
+    @ParameterizedTest
+    @ValueSource(strings = {"sum", "raw", "anything", "typed"})
+    void it_replaces_the_generated_schema_of_a_result_with_structured_content(String method) {
+      RegisteredTool tool = outputTool(method).withOutputSchema(schema);
+
+      assertThat(tool.outputSchema()).isEqualTo(schema).isNotSameAs(schema);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"nothing", "text", "block", "blocks", "streamedBlocks"})
+    void it_is_refused_for_a_result_without_structured_content(String method) {
+      RegisteredTool tool = outputTool(method);
+
+      assertThatThrownBy(() -> tool.withOutputSchema(schema))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(OutputTools.class.getName() + "." + method)
+          .hasMessageContaining("outputSchema")
+          .hasMessageContaining("no structured content");
+    }
+  }
 
   @Nested
   class Creation {
