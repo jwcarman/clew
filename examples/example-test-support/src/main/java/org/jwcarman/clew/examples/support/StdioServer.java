@@ -35,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import org.awaitility.core.ConditionTimeoutException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -177,13 +178,14 @@ public final class StdioServer {
 
   /** Waits for the response with this {@code id}, whatever order the responses arrive in. */
   public JsonNode response(int id) {
-    await()
-        .atMost(DEADLINE)
-        .failFast("a pipe failed", () -> readFailure.get() != null)
-        .untilAsserted(() ->
-            assertThat(responses)
-                .as("a response to %d; stderr:%n%s", id, stderr())
-                .containsKey(id));
+    try {
+      await()
+          .atMost(DEADLINE)
+          .failFast("a pipe failed", () -> readFailure.get() != null)
+          .until(() -> responses.containsKey(id));
+    } catch (ConditionTimeoutException e) {
+      throw new AssertionError("no response to %d; stderr:%n%s".formatted(id, stderr()), e);
+    }
     return responses.get(id);
   }
 

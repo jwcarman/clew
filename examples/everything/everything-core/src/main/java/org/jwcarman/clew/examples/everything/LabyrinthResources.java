@@ -57,6 +57,11 @@ public class LabyrinthResources {
   }
 
   private static String describe(Room room) {
-    return "# %s\n\nExits: %s\n".formatted(room.name(), String.join(", ", room.exits()));
+    return """
+    # %s
+
+    Exits: %s
+    """
+        .formatted(room.name(), String.join(", ", room.exits()));
   }
 }

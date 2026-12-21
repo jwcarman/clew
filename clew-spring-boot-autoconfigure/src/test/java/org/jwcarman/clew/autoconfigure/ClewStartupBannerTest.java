@@ -531,9 +531,12 @@ class ClewStartupBannerTest {
 
       assertThat(banner)
           .contains(
-              "\n  tasks       2  export, import_\n"
-                  + "  task store  InMemoryTaskStore (not durable)\n"
-                  + "  replay ");
+              """
+
+                tasks       2  export, import_
+                task store  InMemoryTaskStore (not durable)
+                replay \
+              """);
     }
 
     @Test

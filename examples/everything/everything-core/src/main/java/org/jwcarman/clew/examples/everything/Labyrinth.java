@@ -35,23 +35,27 @@ public class Labyrinth {
       @Schema(description = "The room's name") String name,
       @Schema(description = "The ids of the rooms its exits lead to") List<String> exits) {}
 
+  private static final String ENTRANCE = "entrance";
+  private static final String HALL_OF_ECHOES = "hall-of-echoes";
+  private static final String GALLERY_OF_MASKS = "gallery-of-masks";
+  private static final String SUNKEN_STAIR = "sunken-stair";
+  private static final String WELL_OF_STARS = "well-of-stars";
+  private static final String BRONZE_DOOR = "bronze-door";
+  private static final String BULL_COURT = "bull-court";
+  private static final String MINOTAURS_DEN = "minotaurs-den";
+
   private static final List<Room> ROOMS =
       List.of(
-          new Room("entrance", "Entrance", List.of("hall-of-echoes")),
+          new Room(ENTRANCE, "Entrance", List.of(HALL_OF_ECHOES)),
           new Room(
-              "hall-of-echoes",
-              "Hall of Echoes",
-              List.of("entrance", "gallery-of-masks", "sunken-stair")),
+              HALL_OF_ECHOES, "Hall of Echoes", List.of(ENTRANCE, GALLERY_OF_MASKS, SUNKEN_STAIR)),
+          new Room(GALLERY_OF_MASKS, "Gallery of Masks", List.of(HALL_OF_ECHOES, BRONZE_DOOR)),
+          new Room(SUNKEN_STAIR, "Sunken Stair", List.of(HALL_OF_ECHOES, WELL_OF_STARS)),
+          new Room(WELL_OF_STARS, "Well of Stars", List.of(SUNKEN_STAIR, BRONZE_DOOR)),
           new Room(
-              "gallery-of-masks", "Gallery of Masks", List.of("hall-of-echoes", "bronze-door")),
-          new Room("sunken-stair", "Sunken Stair", List.of("hall-of-echoes", "well-of-stars")),
-          new Room("well-of-stars", "Well of Stars", List.of("sunken-stair", "bronze-door")),
-          new Room(
-              "bronze-door",
-              "Bronze Door",
-              List.of("gallery-of-masks", "well-of-stars", "bull-court")),
-          new Room("bull-court", "Bull Court", List.of("bronze-door", "minotaurs-den")),
-          new Room("minotaurs-den", "Minotaur's Den", List.of("bull-court")));
+              BRONZE_DOOR, "Bronze Door", List.of(GALLERY_OF_MASKS, WELL_OF_STARS, BULL_COURT)),
+          new Room(BULL_COURT, "Bull Court", List.of(BRONZE_DOOR, MINOTAURS_DEN)),
+          new Room(MINOTAURS_DEN, "Minotaur's Den", List.of(BULL_COURT)));
 
   private final String mapImage = readMapImage();
 

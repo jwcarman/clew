@@ -30,15 +30,12 @@ import org.springframework.context.annotation.ImportRuntimeHints;
  */
 @Configuration(proxyBeanMethods = false)
 @RegisterReflectionForBinding({Expedition.class, Snag.class})
-@ImportRuntimeHints(NativeHints.MapImage.class)
-public class NativeHints {
+@ImportRuntimeHints(NativeHints.class)
+public class NativeHints implements RuntimeHintsRegistrar {
 
   /** Puts {@code labyrinth/map.png} in the image. */
-  static class MapImage implements RuntimeHintsRegistrar {
-
-    @Override
-    public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
-      hints.resources().registerPattern("labyrinth/map.png");
-    }
+  @Override
+  public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+    hints.resources().registerPattern("labyrinth/map.png");
   }
 }
