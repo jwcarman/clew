@@ -675,6 +675,17 @@ public final class ToolSchemaGenerator {
   }
 
   /**
+   * Checks the tool's result type as {@link #outputSchema} does, without generating a schema: for a
+   * tool whose output schema the author supplies.
+   *
+   * @throws IllegalStateException if a {@code ToolResult}'s {@code T} is not structured data or not
+   *     a type a tool method may return
+   */
+  public void checkOutputType(ToolSignature sig) {
+    outputType(sig);
+  }
+
+  /**
    * The type a result's schema describes: a {@code ToolResult<T>} is described as its {@code T}; a
    * raw or wildcard {@code ToolResult} has none: it is described as {@code Object}, which gets no
    * schema.

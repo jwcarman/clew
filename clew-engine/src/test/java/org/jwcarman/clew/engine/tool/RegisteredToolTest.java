@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -150,6 +151,8 @@ class RegisteredToolTest {
 
   record Sum(int total) {}
 
+  record OddSum(@Nullable int total) {}
+
   /** One tool per kind of declared result, for {@code withOutputSchema}. */
   public static class OutputTools {
     @ClewTool(description = "Sum")
@@ -196,22 +199,43 @@ class RegisteredToolTest {
     public Stream<ImageContent> streamedBlocks() {
       return Stream.empty();
     }
+
+    @ClewTool(description = "Odd")
+    public OddSum odd() {
+      return new OddSum(1);
+    }
+
+    @ClewTool(description = "Doubled")
+    public ToolResult<ToolResult<Sum>> doubled() {
+      return null;
+    }
   }
 
   private final ObjectMapper json = JsonMapper.builder().build();
 
   private RegisteredTool outputTool(String method) {
+    return RegisteredTool.of(
+        outputSignature(method), new ToolSchemaGenerator(json), new OutputTools(), json, false);
+  }
+
+  private static ToolSignature outputSignature(String method) {
     Method m =
         Arrays.stream(OutputTools.class.getMethods())
             .filter(candidate -> candidate.getName().equals(method))
             .findFirst()
             .orElseThrow();
+    return ToolSignature.of(m, OutputTools.class);
+  }
+
+  /** Builds the tool as the scanner does for {@code @ClewTool(outputSchema)}. */
+  private RegisteredTool customOutputTool(String method) {
     return RegisteredTool.of(
-        ToolSignature.of(m, OutputTools.class),
+        outputSignature(method),
         new ToolSchemaGenerator(json),
         new OutputTools(),
         json,
-        false);
+        false,
+        true);
   }
 
   @Nested
@@ -226,6 +250,24 @@ class RegisteredToolTest {
       RegisteredTool tool = outputTool(method).withOutputSchema(schema);
 
       assertThat(tool.outputSchema()).isEqualTo(schema).isNotSameAs(schema);
+    }
+
+    @Test
+    void it_rescues_a_result_type_the_generator_refuses() {
+      assertThatThrownBy(() -> outputTool("odd"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("@Nullable");
+
+      RegisteredTool tool = customOutputTool("odd").withOutputSchema(schema);
+
+      assertThat(tool.outputSchema()).isEqualTo(schema);
+    }
+
+    @Test
+    void the_tool_result_rules_still_apply() {
+      assertThatThrownBy(() -> customOutputTool("doubled"))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("cannot hold another ToolResult");
     }
 
     @ParameterizedTest

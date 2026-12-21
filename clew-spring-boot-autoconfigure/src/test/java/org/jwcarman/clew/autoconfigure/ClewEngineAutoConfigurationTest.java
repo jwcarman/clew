@@ -35,6 +35,7 @@ import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -184,6 +185,17 @@ class ClewEngineAutoConfigurationTest {
     @ClewTool(outputSchema = "schemas/output-total.json", description = "Total")
     public Total total(@Schema(description = "The total") int total) {
       return new Total(total);
+    }
+  }
+
+  /** A total whose primitive component is marked nullable, which the schema generator refuses. */
+  public record OddTotal(@Nullable int total) {}
+
+  /** A tool whose result type the generator refuses, rescued by its own output schema. */
+  public static class OddTotalTool {
+    @ClewTool(outputSchema = "schemas/output-total.json", description = "Odd total")
+    public OddTotal oddTotal() {
+      return new OddTotal(1);
     }
   }
 
@@ -1480,6 +1492,21 @@ class ClewEngineAutoConfigurationTest {
             JsonNode broken = callTool(context, "total", "{\"total\":99}");
             assertThat(fine.at("/structuredContent/total").asInt()).isEqualTo(3);
             assertThat(broken.get("isError").asBoolean()).isTrue();
+          });
+    }
+
+    @Test
+    void an_output_schema_rescues_a_result_type_the_generator_refuses() {
+      runner
+          .withBean(OddTotalTool.class)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            JsonNode tool = call(context, "tools/list", "{}").get("tools").get(0);
+            assertThat(tool.get("outputSchema"))
+                .isEqualTo(
+                    JSON.readTree(
+                        new ClassPathResource("schemas/output-total.json")
+                            .getContentAsByteArray()));
           });
     }
 

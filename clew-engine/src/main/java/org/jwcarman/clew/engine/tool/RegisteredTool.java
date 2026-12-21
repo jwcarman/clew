@@ -69,13 +69,45 @@ public record RegisteredTool(
       Object bean,
       ObjectMapper binding,
       boolean customInputSchema) {
+    return of(signature, schemas, bean, binding, customInputSchema, false);
+  }
+
+  /**
+   * Builds a tool as {@link #of(ToolSignature, ToolSchemaGenerator, Object, ObjectMapper, boolean)}
+   * does, except that when {@code customOutputSchema} is true no output schema is generated: the
+   * author supplies one with {@link #withOutputSchema}, so a result type the generator cannot
+   * describe is accepted. The result type is still checked as for a generated schema (the {@code
+   * ToolResult} rules).
+   *
+   * @param customInputSchema true when the author owns the input schema, so record arguments are
+   *     not checked
+   * @param customOutputSchema true when the author owns the output schema, so none is generated
+   * @throws IllegalArgumentException if {@code bean} is not an instance of the signature's bean
+   *     class
+   * @throws IllegalStateException if a record argument has a component that {@code binding} does
+   *     not supply from the arguments, or the result type is one a tool may not return
+   */
+  public static RegisteredTool of(
+      ToolSignature signature,
+      ToolSchemaGenerator schemas,
+      Object bean,
+      ObjectMapper binding,
+      boolean customInputSchema,
+      boolean customOutputSchema) {
     if (!customInputSchema) {
       requireCanonicalRecords(signature, binding);
+    }
+    ObjectNode outputSchema;
+    if (customOutputSchema) {
+      schemas.checkOutputType(signature);
+      outputSchema = null;
+    } else {
+      outputSchema = schemas.outputSchema(signature).orElse(null);
     }
     return new RegisteredTool(
         signature,
         schemas.inputSchema(signature),
-        schemas.outputSchema(signature).orElse(null),
+        outputSchema,
         new HandlerInvoker(signature.handler(), bean, binding),
         null);
   }

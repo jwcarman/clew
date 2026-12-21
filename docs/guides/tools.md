@@ -252,7 +252,8 @@ serializer or deserializer changes a type's JSON shape: the generated one cannot
 ### Your own output schema
 
 When the generated output schema cannot describe what a tool sends (a custom serializer changes a
-type's JSON shape, or the result needs keywords no Java type produces), supply it by hand:
+type's JSON shape, the result needs keywords no Java type produces, or the generator refuses the
+type), supply it by hand; no schema is generated for that tool then:
 
 ```java
 @ClewTool(description = "Summarises an order", outputSchema = "schemas/order-summary.json")
