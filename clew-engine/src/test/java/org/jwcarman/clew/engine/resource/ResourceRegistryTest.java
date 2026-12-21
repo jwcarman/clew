@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -136,8 +137,12 @@ class ResourceRegistryTest {
   }
 
   private static StaticResource staticAt(String uri) {
+    return staticAt(uri, "static");
+  }
+
+  private static StaticResource staticAt(String uri, String name) {
     return new StaticResource(
-        new Resource(uri, "static", null, null, null, null, null, null, null),
+        new Resource(uri, name, null, null, null, null, null, null, null),
         () -> ReadResourceResult.of(TextResourceContents.of(uri, "static")),
         false);
   }
@@ -296,7 +301,10 @@ class ResourceRegistryTest {
       registry.register(template("anyFile"));
       registry.register(resource("readme"));
 
-      ResourceMatch match = registry.resolve("files://docs/readme", OPEN).orElseThrow();
+      ResourceMatch.Method match =
+          assertThat(registry.resolve("files://docs/readme", OPEN).orElseThrow())
+              .asInstanceOf(InstanceOfAssertFactories.type(ResourceMatch.Method.class))
+              .actual();
 
       assertThat(match.label()).isEqualTo("resource 'files://docs/readme'");
       assertThat(match.mimeType()).isEqualTo("text/plain");
@@ -308,7 +316,10 @@ class ResourceRegistryTest {
       registry.register(template("anyFile"));
       registry.register(template("doc"));
 
-      ResourceMatch match = registry.resolve("files://docs/guides/setup.md", OPEN).orElseThrow();
+      ResourceMatch.Method match =
+          assertThat(registry.resolve("files://docs/guides/setup.md", OPEN).orElseThrow())
+              .asInstanceOf(InstanceOfAssertFactories.type(ResourceMatch.Method.class))
+              .actual();
 
       assertThat(match.label()).isEqualTo("resource template 'files://docs/{+path}'");
       assertThat(match.mimeType()).isEqualTo("text/markdown");
@@ -402,7 +413,32 @@ class ResourceRegistryTest {
 
       assertThatThrownBy(() -> registry.register(again))
           .isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("Duplicate resource URI 'ui://x'");
+          .hasMessageContaining("Duplicate resource URI 'ui://x'")
+          .hasMessageContaining("static resource 'static' and static resource 'static'");
+    }
+
+    @Test
+    void the_duplicate_message_names_each_static_by_its_descriptor_name() {
+      registry.register(staticAt("ui://x", "first-view"));
+
+      var again = staticAt("ui://x", "second-view");
+
+      assertThatThrownBy(() -> registry.register(again))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("static resource 'first-view'")
+          .hasMessageContaining("static resource 'second-view'");
+    }
+
+    @Test
+    void resolve_returns_the_static_variant_for_a_static() {
+      StaticResource view = staticAt("ui://x");
+      registry.register(view);
+
+      ResourceMatch match = registry.resolve("ui://x", OPEN).orElseThrow();
+
+      assertThat(match).isEqualTo(new ResourceMatch.Static(view, "ui://x"));
+      assertThat(match.label()).isEqualTo("resource 'ui://x'");
+      assertThat(match.target()).isEqualTo("ui://x");
     }
 
     @Test
@@ -424,10 +460,10 @@ class ResourceRegistryTest {
       registry.register(staticAt("files://docs/readme"));
 
       assertThat(resolvedLabel("files://docs/readme")).isEqualTo("resource 'files://docs/readme'");
-      assertThat(registry.resolve("files://docs/readme", OPEN).orElseThrow().staticResource())
-          .isNotNull();
-      assertThat(registry.resolve("files://docs/other", OPEN).orElseThrow().staticResource())
-          .isNull();
+      assertThat(registry.resolve("files://docs/readme", OPEN).orElseThrow())
+          .isInstanceOf(ResourceMatch.Static.class);
+      assertThat(registry.resolve("files://docs/other", OPEN).orElseThrow())
+          .isInstanceOf(ResourceMatch.Method.class);
     }
 
     @Test

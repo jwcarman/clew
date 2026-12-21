@@ -77,6 +77,13 @@ class ResourceHandlersAppsTest {
       return List.of(BlobResourceContents.of("elsewhere://y", "AAEC"));
     }
 
+    @ClewResource(uri = "ui://many", description = "Several items")
+    public List<TextResourceContents> many() {
+      return List.of(
+          TextResourceContents.of("elsewhere://a", "<p>a</p>").withMimeType("text/plain"),
+          TextResourceContents.of("elsewhere://b", "<p>b</p>").withMimeType("text/plain"));
+    }
+
     @ClewResource(uri = "ui://secret", description = "Secret")
     public String secret() {
       return "<p>secret</p>";
@@ -123,6 +130,15 @@ class ResourceHandlersAppsTest {
           int call = supplierCalls.incrementAndGet();
           return ReadResourceResult.of(
               TextResourceContents.of(uri, "<p>call " + call + "</p>").withMimeType(APP_MIME));
+        },
+        reloads);
+  }
+
+  private static StaticResource failingStatic(String uri, boolean reloads) {
+    return new StaticResource(
+        new Resource(uri, "broken", null, null, APP_MIME, null, null, null, null),
+        () -> {
+          throw new IllegalArgumentException("no content today");
         },
         reloads);
   }
@@ -216,6 +232,32 @@ class ResourceHandlersAppsTest {
     }
 
     @Test
+    void a_non_reloading_static_that_cannot_be_built_fails_startup_naming_its_uri() {
+      var broken = List.of(failingStatic("ui://broken", false));
+      var none = AppViews.none();
+
+      assertThatThrownBy(() -> started(none, broken, List.of()))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Static resource 'ui://broken' could not be built at startup")
+          .hasMessageContaining("no content today")
+          .hasCauseInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void a_reloading_static_that_throws_on_read_is_a_protocol_failure_and_the_server_lives() {
+      MethodRegistry methods =
+          started(
+              AppViews.none(),
+              List.of(failingStatic("ui://broken", true), staticView("ui://weather", true)),
+              List.of());
+
+      assertThatThrownBy(() -> read(methods, "ui://broken", PLAIN_CLIENT))
+          .isInstanceOf(JsonRpcException.InternalError.class);
+      assertThat(read(methods, "ui://weather", PLAIN_CLIENT).at("/contents/0/text").asString())
+          .isEqualTo("<p>call 1</p>");
+    }
+
+    @Test
     void an_unregistered_ui_uri_is_not_found() {
       MethodRegistry methods =
           started(AppViews.none(), List.of(staticView("ui://weather", false)), List.of());
@@ -305,6 +347,20 @@ class ResourceHandlersAppsTest {
       assertThat(text.get("mimeType").asString()).isEqualTo(APP_MIME);
       assertThat(blob.get("uri").asString()).isEqualTo("ui://blob");
       assertThat(blob.get("mimeType").asString()).isEqualTo(APP_MIME);
+    }
+
+    @Test
+    void every_item_of_a_multi_item_view_is_forced_to_the_views_uri_and_mime_type() {
+      MethodRegistry methods =
+          started(views(AppListing.ALL), List.of(), List.of(view("many", false)));
+
+      JsonNode contents = read(methods, "ui://many", PLAIN_CLIENT).get("contents");
+
+      assertThat(contents).hasSize(2);
+      contents.forEach(item -> {
+        assertThat(item.get("uri").asString()).isEqualTo("ui://many");
+        assertThat(item.get("mimeType").asString()).isEqualTo(APP_MIME);
+      });
     }
 
     @Test

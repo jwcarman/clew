@@ -345,7 +345,7 @@ class ResourceSignatureTest {
       assertThatThrownBy(() -> ResourceSignature.of(m, Resources.class))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(subject("wrongTypeView"))
-          .hasMessageContaining("text/html")
+          .hasMessageContaining("'text/html'")
           .hasMessageContaining("text/html;profile=mcp-app");
     }
 

@@ -134,8 +134,8 @@ public final class CompletionRegistry {
   }
 
   /**
-   * Returns whether {@code ref} is a resource reference naming a registered static resource, which
-   * has no arguments to complete, that {@code caller} may read; to anyone else it is absent.
+   * Returns whether {@code ref} is a resource reference naming a registered non-template resource,
+   * which has no arguments to complete, that {@code caller} may read; to anyone else it is absent.
    */
   public boolean namesStaticResource(CompletionRef ref, ClewIdentity caller) {
     return !ref.isPrompt()

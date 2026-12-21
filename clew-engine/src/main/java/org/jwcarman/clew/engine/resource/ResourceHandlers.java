@@ -111,14 +111,11 @@ public final class ResourceHandlers {
     // request.
     JsonNode listResult = wire.valueToTree(listResourcesResult());
     JsonNode templatesResult = wire.valueToTree(listResourceTemplatesResult());
-    resources.statics().stream()
-        .filter(content -> !content.reloads())
-        .forEach(content ->
-            prebuilt.put(
-                content.uri(),
-                HandlerFailures.write(
-                    "resource '" + content.uri() + "'",
-                    () -> wire.valueToTree(content.read().get()))));
+    for (StaticResource content : resources.statics()) {
+      if (!content.reloads()) {
+        prebuilt.put(content.uri(), prebuild(content));
+      }
+    }
     boolean appsOnly = apps.listing() == AppListing.FILTERED;
     List<VisibleList.Entry> resourceEntries = new ArrayList<>();
     for (RegisteredResource resource : resources.resources()) {
@@ -139,6 +136,18 @@ public final class ResourceHandlers {
         "resources/templates/list",
         VisibleList.handler(templatesResult, "resourceTemplates", templateEntries));
     registry.register(READ_METHOD, this::read);
+  }
+
+  /** A non-reloading static's result, built once; a failure here is a startup failure. */
+  private JsonNode prebuild(StaticResource content) {
+    try {
+      return wire.valueToTree(content.read().get());
+    } catch (RuntimeException e) {
+      throw new IllegalStateException(
+          "Static resource '%s' could not be built at startup: %s"
+              .formatted(content.uri(), e.getMessage()),
+          e);
+    }
   }
 
   private ListResourcesResult listResourcesResult() {
@@ -209,13 +218,21 @@ public final class ResourceHandlers {
     visible
         .or(() -> resources.resolve(uri, _ -> true))
         .ifPresent(found -> replay.observations().targetNamed(found.target()));
-    if (visible.isPresent() && visible.get().staticResource() != null) {
-      return readStatic(visible.get().staticResource());
+    return switch (visible.orElseThrow(() -> notFound(READ_METHOD, uri))) {
+      case ResourceMatch.Static found -> readStatic(found.resource());
+      case ResourceMatch.Method found -> readMethod(found, uri, params, ctx, sink);
+    };
+  }
+
+  private JsonNode readMethod(
+      ResourceMatch.Method match,
+      String uri,
+      JsonNode params,
+      RequestContext ctx,
+      ResponseSink sink) {
+    if (!match.invoker().admits(ctx.identity())) {
+      throw notFound(READ_METHOD, uri);
     }
-    ResourceMatch match =
-        visible
-            .filter(found -> found.invoker().admits(ctx.identity()))
-            .orElseThrow(() -> notFound(READ_METHOD, uri));
     String label = match.label();
     ReplayRequest request = ReplayRequest.of(READ_METHOD, uri, wire.createObjectNode(), params);
     Round round = replay.begin(request, ctx, false);
@@ -230,7 +247,7 @@ public final class ResourceHandlers {
     return execute(match, uri, request, round, ctx, context);
   }
 
-  /** A static resource has no handler and no round: its result, shared or read afresh. */
+  /** A static has no handler and no round: its result, shared or read afresh. */
   private JsonNode readStatic(StaticResource content) {
     JsonNode shared = prebuilt.get(content.uri());
     if (shared != null) {
@@ -253,7 +270,7 @@ public final class ResourceHandlers {
    * ones.
    */
   private JsonNode execute(
-      ResourceMatch match,
+      ResourceMatch.Method match,
       String uri,
       ReplayRequest request,
       Round round,
@@ -288,8 +305,11 @@ public final class ResourceHandlers {
     return render(uri, value, match, label);
   }
 
-  /** A template's variables as the arguments object, each a string; null for a static resource. */
-  private static JsonNode variables(ResourceMatch match) {
+  /**
+   * A template's variables as the arguments object, each a string; null for a non-template
+   * resource.
+   */
+  private static JsonNode variables(ResourceMatch.Method match) {
     if (match.variables().isEmpty()) {
       return null;
     }
@@ -323,7 +343,7 @@ public final class ResourceHandlers {
         label, ProtocolError.invalidParams("Resource not found").withData(Map.of("uri", uri)));
   }
 
-  private JsonNode render(String uri, Object value, ResourceMatch match, String label) {
+  private JsonNode render(String uri, Object value, ResourceMatch.Method match, String label) {
     return HandlerFailures.write(
         label,
         () -> {

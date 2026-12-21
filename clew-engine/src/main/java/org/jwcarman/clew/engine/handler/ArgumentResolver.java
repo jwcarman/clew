@@ -81,7 +81,7 @@ final class ArgumentResolver implements ParameterResolver<Invocation> {
 
   /**
    * Returns a resolver for {@code parameters}, in method parameter order, that only injects the
-   * context: a handler that takes no arguments, such as a static resource.
+   * context: a handler that takes no arguments, such as a non-template resource.
    *
    * @throws IllegalArgumentException when binding a parameter that is not a context
    */
