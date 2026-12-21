@@ -8,6 +8,8 @@
   "scripts": {
     "build-host": "bash scripts/build-basic-host.sh",
     "pretest": "npm run build-host",
+    "install-browser": "playwright install --with-deps --only-shell chromium",
+    "e2e": "playwright test",
     "test": "playwright test"
   },
   "devDependencies": {

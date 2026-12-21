@@ -18,7 +18,7 @@ From the root of the repository, with a JDK 25 and Node:
 ./mvnw -pl examples/everything/everything-http -am package -DskipTests
 cd examples/everything/everything-e2e
 npm ci --ignore-scripts
-npx playwright install chromium
+npm run install-browser
 npm test
 ```
 

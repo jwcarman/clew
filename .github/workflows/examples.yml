@@ -238,7 +238,7 @@ jobs:
 
       - name: Install Chromium
         working-directory: ${{ env.E2E }}
-        run: npx playwright install --with-deps --only-shell chromium
+        run: npm run install-browser
 
       - name: Save the Playwright browser
         if: >-
@@ -252,7 +252,7 @@ jobs:
 
       - name: Test the map view in basic-host
         working-directory: ${{ env.E2E }}
-        run: npx playwright test
+        run: npm run e2e
 
       - name: Upload the Playwright report
         if: failure()
