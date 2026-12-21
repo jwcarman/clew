@@ -17,7 +17,7 @@ From the root of the repository, with a JDK 25 and Node:
 ```shell
 ./mvnw -pl examples/everything/everything-http -am package -DskipTests
 cd examples/everything/everything-e2e
-npm ci
+npm ci --ignore-scripts
 npx playwright install chromium
 npm test
 ```
@@ -25,6 +25,9 @@ npm test
 `npm test` first builds basic-host (`npm run build-host`), then starts clew everything on 8098
 with `--everything.cors.allowed-origins=http://localhost:8093`, basic-host on 8093 and its
 sandbox on 8095, runs the tests in Chromium, and stops both servers. The ports must be free.
+`--ignore-scripts` keeps the test's own dependencies from running install scripts; the
+basic-host build runs its own `npm ci` with scripts, since ext-apps needs them. A failed test is
+not retried, so a test that passes only on a second try fails the run.
 
 ## basic-host
 

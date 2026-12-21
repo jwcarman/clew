@@ -52,7 +52,8 @@ function serverJar(): string {
 export default defineConfig({
   testDir: "./tests",
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  // No retries: a test that passes only on a second try is a failure, not a flake to hide.
+  retries: 0,
   // The tests share one server and one host; each test has its own browser context.
   workers: 1,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",

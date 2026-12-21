@@ -202,7 +202,7 @@ jobs:
 
       - name: Install the test's dependencies
         working-directory: ${{ env.E2E }}
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       # The build script holds the pinned ext-apps commits, so its hash and the patch's key the
       # build. Saved from a push to the default branch only, as the Maven cache is.
