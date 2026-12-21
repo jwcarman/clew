@@ -17,6 +17,7 @@
 package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -25,7 +26,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Type;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.security.interfaces.RSAPublicKey;
@@ -38,6 +44,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewPrompt;
@@ -822,7 +829,34 @@ class ClewStartupBannerTest {
     @Test
     void is_the_build_version_from_clews_own_build_info() {
       assertThat(ClewStartupBanner.class.getResource(ClewStartupBanner.BUILD_INFO)).isNotNull();
-      assertThat(ClewStartupBanner.clewVersion()).matches("\\d+\\.\\d+\\.\\d+(-SNAPSHOT)?");
+      assertThat(ClewStartupBanner.CLEW_VERSION).matches("\\d+\\.\\d+\\.\\d+(-SNAPSHOT)?");
+    }
+
+    @Test
+    void is_the_build_version_of_a_build_info_file(@TempDir Path dir) throws IOException {
+      Path file = Files.writeString(dir.resolve("build-info.properties"), "build.version=9.8.7\n");
+
+      assertThat(ClewStartupBanner.version(file.toUri().toURL())).isEqualTo("9.8.7");
+    }
+
+    @Test
+    void is_dev_without_a_build_info_file() {
+      assertThat(ClewStartupBanner.version(null)).isEqualTo("dev");
+    }
+
+    @Test
+    void is_dev_when_the_build_info_has_no_version(@TempDir Path dir) throws IOException {
+      Path file = Files.writeString(dir.resolve("build-info.properties"), "build.name=x\n");
+
+      assertThat(ClewStartupBanner.version(file.toUri().toURL())).isEqualTo("dev");
+    }
+
+    @Test
+    void a_build_info_that_cannot_be_read_fails(@TempDir Path dir) throws IOException {
+      URL missing = dir.resolve("absent.properties").toUri().toURL();
+
+      assertThatThrownBy(() -> ClewStartupBanner.version(missing))
+          .isInstanceOf(UncheckedIOException.class);
     }
   }
 }

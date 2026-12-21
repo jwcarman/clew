@@ -20,6 +20,7 @@ import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -80,7 +81,7 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
   private static final String DEV_VERSION = "dev";
 
   /** clew's version, from its build-info. */
-  static final String CLEW_VERSION = clewVersion();
+  static final String CLEW_VERSION = version(ClewStartupBanner.class.getResource(BUILD_INFO));
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewStartupBanner.class);
 
@@ -275,12 +276,12 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
     return count + (count == 1 ? " key" : " keys") + " configured";
   }
 
-  /** The {@code build.version} of clew's build-info, or {@code dev} when there is none. */
-  static String clewVersion() {
-    try (InputStream in = ClewStartupBanner.class.getResourceAsStream(BUILD_INFO)) {
-      if (in == null) {
-        return DEV_VERSION;
-      }
+  /** The {@code build.version} of a build-info file, or {@code dev} when there is none. */
+  static String version(URL buildInfo) {
+    if (buildInfo == null) {
+      return DEV_VERSION;
+    }
+    try (InputStream in = buildInfo.openStream()) {
       Properties info = new Properties();
       info.load(in);
       return info.getProperty("build.version", DEV_VERSION);
