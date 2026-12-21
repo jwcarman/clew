@@ -44,6 +44,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
@@ -115,6 +116,12 @@ class ToolValidationTest {
     public Sum sum(@Schema(description = "The total") int total) {
       runs.incrementAndGet();
       return new Sum(total);
+    }
+
+    @ClewTool(description = "Typed sum")
+    public ToolResult<Sum> typedSum(@Schema(description = "The total") int total) {
+      runs.incrementAndGet();
+      return ToolResult.of(new Sum(total)).withText("Total " + total);
     }
 
     @ClewTool(description = "Scale")
@@ -502,6 +509,53 @@ class ToolValidationTest {
               assertThat(event.getFormattedMessage())
                   .contains("Tool 'sum'")
                   .contains("/total: must have a maximum value of 10"));
+    }
+
+    @Test
+    void a_tool_result_breaking_its_schema_is_an_error() {
+      RegisteredTool typed = tool("typedSum");
+      RegisteredTool capped =
+          new RegisteredTool(
+              typed.signature(),
+              typed.inputSchema(),
+              schema(
+                  """
+                  {"type": "object",
+                   "properties": {"total": {"type": "integer", "maximum": 10}},
+                   "required": ["total"]}
+                  """),
+              typed.invoker(),
+              null);
+      MethodRegistry methods =
+          register(
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              capped);
+
+      JsonNode broken = call(methods, "typed_sum", "{\"total\": 99}");
+      JsonNode fine = call(methods, "typed_sum", "{\"total\": 3}");
+
+      assertThat(broken.get(IS_ERROR).asBoolean()).isTrue();
+      assertThat(broken.at(TEXT).asString())
+          .isEqualTo("Tool result does not match its output schema");
+      assertThat(fine.has(IS_ERROR)).isFalse();
+      assertThat(fine.at(TEXT).asString()).isEqualTo("Total 3");
+      assertThat(fine.at("/structuredContent/total").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void a_tool_result_advertises_and_passes_its_generated_schema() {
+      RegisteredTool typed = tool("typedSum");
+      MethodRegistry methods =
+          register(
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              typed);
+
+      JsonNode result = call(methods, "typed_sum", "{\"total\": 99}");
+
+      assertThat(typed.outputSchema()).isEqualTo(tool("sum").outputSchema());
+      assertThat(result.has(IS_ERROR)).isFalse();
     }
 
     @Test

@@ -25,6 +25,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.content.AudioContent;
 import org.jwcarman.clew.model.content.ImageContent;
@@ -39,11 +40,55 @@ class ToolResultMapperTest {
 
   record Weather(String city, int tempC) {}
 
+  record Room(String id, List<String> exits) {}
+
   private final JsonMapper json = JsonMapper.builder().build();
   private final ToolResultMapper mapper = new ToolResultMapper(json);
 
   private JsonNode tree(Object value) {
     return json.valueToTree(value);
+  }
+
+  @Nested
+  class Typed_tool_result {
+
+    @Test
+    void tool_result_splits_text_and_structured_content() {
+      CallToolResult result =
+          mapper.map(ToolResult.of(new Room("a", List.of("b"))).withText("Room a."));
+
+      assertThat(result.content()).containsExactly(TextContent.of("Room a."));
+      assertThat(result.structuredContent().toString())
+          .isEqualTo("{\"id\":\"a\",\"exits\":[\"b\"]}");
+      assertThat(result.resultType()).isEqualTo(ResultType.COMPLETE);
+      assertThat(result.meta()).isNull();
+    }
+
+    @Test
+    void without_text_the_json_is_the_text() {
+      CallToolResult result = mapper.map(ToolResult.of(new Room("a", List.of("b"))));
+
+      assertThat(result.content())
+          .containsExactly(TextContent.of("{\"id\":\"a\",\"exits\":[\"b\"]}"));
+      assertThat(result.structuredContent().toString())
+          .isEqualTo("{\"id\":\"a\",\"exits\":[\"b\"]}");
+    }
+
+    @Test
+    void meta_is_written_through_the_binding_mapper() {
+      var snake =
+          new ToolResultMapper(
+              JsonMapper.builder()
+                  .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+                  .build());
+
+      CallToolResult result =
+          snake.map(
+              ToolResult.of(new Weather("Oslo", 3)).withMeta(Map.of("k", new Weather("x", 1))));
+
+      assertThat(tree(result.meta()).get("k").get("temp_c").asInt()).isEqualTo(1);
+      assertThat(tree(result.structuredContent()).get("temp_c").asInt()).isEqualTo(3);
+    }
   }
 
   @Nested

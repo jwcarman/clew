@@ -54,6 +54,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.Nullability;
@@ -647,19 +648,33 @@ public final class ToolSchemaGenerator {
    * raw {@code JsonNode}.
    */
   public Optional<ObjectNode> outputSchema(ToolSignature sig) {
-    if (!isStructured(sig.handler().resultType())) {
+    TypeRef<?> type = outputType(sig.handler().resultType());
+    if (!isStructured(type)) {
       return Optional.empty();
     }
     try {
-      return Optional.of(buildOutputSchema(sig));
+      return Optional.of(buildOutputSchema(type));
     } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
       throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
     }
   }
 
-  private ObjectNode buildOutputSchema(ToolSignature sig) {
+  private static final TypeRef<Object> OBJECT = TypeRef.of(Object.class);
+
+  /**
+   * The type a result's schema describes: a {@code ToolResult<T>} is described as its {@code T}; a
+   * raw or wildcard {@code ToolResult} has none, which {@link #isStructured} turns into no schema.
+   */
+  private static TypeRef<?> outputType(TypeRef<?> type) {
+    if (type.erasure() != ToolResult.class) {
+      return type;
+    }
+    return type.typeArgument(ToolResult.class, 0).filter(t -> !t.isWildcard()).orElse(OBJECT);
+  }
+
+  private ObjectNode buildOutputSchema(TypeRef<?> type) {
     SchemaBuilder builder = outputGenerator.buildMultipleSchemaDefinitions();
-    ObjectNode schema = builder.createSchemaReference(sig.handler().resultType().type());
+    ObjectNode schema = builder.createSchemaReference(type.type());
     ObjectNode defs = builder.collectDefinitions(DEFS);
     if (!defs.isEmpty()) {
       schema.set(DEFS, defs);

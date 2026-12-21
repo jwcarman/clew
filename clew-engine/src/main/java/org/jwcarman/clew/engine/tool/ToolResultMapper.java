@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.handler.internal.UserValues;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.internal.SchemaViolation;
@@ -40,9 +41,10 @@ import tools.jackson.databind.ObjectMapper;
  * {@code resultType} becomes {@code "complete"} (the spec requires it); a {@code String} becomes
  * one text block; a {@code ContentBlock} becomes a one-block list; {@code null} (a {@code void}
  * tool included) becomes empty content; anything else becomes {@code structuredContent} plus one
- * text block holding the same JSON. Every result clew builds has {@code resultType} {@code
- * "complete"}. A {@code null} from a tool that has an output schema never reaches this class: the
- * tools/call handler reports it as a tool failure.
+ * text block holding the same JSON; a {@link ToolResult} likewise, except that its text, when it
+ * has one, replaces the JSON text, and its {@code meta} becomes the result's {@code _meta}. Every
+ * result clew builds has {@code resultType} {@code "complete"}. A {@code null} from a tool that has
+ * an output schema never reaches this class: the tools/call handler reports it as a tool failure.
  *
  * <p>The user's values (a structured result, a {@link ToolError}'s details, and every {@code _meta}
  * value and the structured content of a returned {@code CallToolResult} or content block) are
@@ -125,6 +127,7 @@ public final class ToolResultMapper {
       case CallToolResult passthrough -> complete(passthrough);
       case String text -> CallToolResult.of(TextContent.of(text));
       case ContentBlock block -> CallToolResult.of(values.content(block));
+      case ToolResult<?> typed -> typed(typed);
       default -> structured(returnValue);
     };
   }
@@ -173,13 +176,21 @@ public final class ToolResultMapper {
   }
 
   private CallToolResult structured(Object value) {
+    return structured(value, null, null);
+  }
+
+  private CallToolResult typed(ToolResult<?> result) {
+    return structured(result.value(), result.text(), values.meta(result.meta()));
+  }
+
+  private CallToolResult structured(Object value, String text, Map<String, Object> meta) {
     JsonNode tree = binding.valueToTree(value);
     return new CallToolResult(
-        null,
+        meta,
         ResultType.COMPLETE,
         // The tree is already the value: its own JSON text, not a re-serialization that a mapper
         // feature such as root wrapping could change, is what the text block repeats.
-        List.of(TextContent.of(tree.toString())),
+        List.of(TextContent.of(text != null ? text : tree.toString())),
         tree,
         null);
   }

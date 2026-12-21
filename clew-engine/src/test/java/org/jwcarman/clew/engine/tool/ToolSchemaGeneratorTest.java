@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.model.content.ContentBlock;
 import org.jwcarman.clew.model.content.TextContent;
@@ -139,6 +140,36 @@ class ToolSchemaGeneratorTest {
 
     @ClewTool(description = "Weather")
     public Weather weather() {
+      return null;
+    }
+
+    @ClewTool(description = "Typed")
+    public ToolResult<Weather> typedWeather() {
+      return null;
+    }
+
+    @ClewTool(description = "Typed page")
+    public ToolResult<Page<Item>> typedPage() {
+      return null;
+    }
+
+    @ClewTool(description = "Page")
+    public Page<Item> plainPage() {
+      return null;
+    }
+
+    @ClewTool(description = "Wildcard typed")
+    public ToolResult<?> wildcardTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Object typed")
+    public ToolResult<Object> objectTyped() {
+      return null;
+    }
+
+    @ClewTool(description = "Text typed")
+    public ToolResult<String> textTyped() {
       return null;
     }
 
@@ -641,6 +672,19 @@ class ToolSchemaGeneratorTest {
       assertThat(generator.outputSchema(signature("textContent"))).isEmpty();
       assertThat(generator.outputSchema(signature("contentBlock"))).isEmpty();
       assertThat(generator.outputSchema(signature("callToolResult"))).isEmpty();
+    }
+
+    @Test
+    void tool_result_output_schema_is_its_type_arguments() {
+      assertThat(output("typedWeather")).isEqualTo(output("weather"));
+      assertThat(output("typedPage")).isEqualTo(output("plainPage"));
+    }
+
+    @Test
+    void wildcard_tool_result_has_no_output_schema() {
+      assertThat(generator.outputSchema(signature("wildcardTyped"))).isEmpty();
+      assertThat(generator.outputSchema(signature("objectTyped"))).isEmpty();
+      assertThat(generator.outputSchema(signature("textTyped"))).isEmpty();
     }
 
     @Test
