@@ -16,7 +16,8 @@
 
 /**
  * MCP Skills loaded from the classpath and the file system: {@link
- * org.jwcarman.clew.autoconfigure.skills.SkillFrontmatter} reads each {@code SKILL.md}'s YAML
- * frontmatter so that every host reads it alike.
+ * org.jwcarman.clew.autoconfigure.skills.SkillLocations} finds the skill folders under {@code
+ * clew.skills.locations}, and {@link org.jwcarman.clew.autoconfigure.skills.SkillFrontmatter} reads
+ * each {@code SKILL.md}'s YAML frontmatter so that every host reads it alike.
  */
 package org.jwcarman.clew.autoconfigure.skills;
