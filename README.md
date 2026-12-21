@@ -115,6 +115,28 @@ The server answers `tools/list` with `get_weather` and runs it on `tools/call`. 
 `./mvnw -pl clew-benchmarks -am -DskipTests -DskipITs package`, then run
 `java -jar clew-benchmarks/target/clew-benchmarks.jar`; it reports the average time per call.
 
+## What's in a name?
+
+A *clew* (pronounced "clue") is a ball of thread. In the Greek myth, King Minos kept the Minotaur
+in the Labyrinth on Crete, a maze built so that no one who went in could find the way out. When
+Theseus went in to face it, Minos's daughter Ariadne gave him a ball of thread. He tied one end at
+the entrance and unwound it as he went, and once the Minotaur was dead, he followed it back out.
+
+That is this library's design:
+
+| The myth | clew |
+|---|---|
+| The thread Theseus unwinds | The replay journal |
+| Each knot along it | A finished step, recorded as it completes |
+| Following the thread back | After a node is lost, another replays the journal and resumes the task at its first unfinished step |
+| Ariadne's ball, held outside the labyrinth | The shared task store (Redis or JDBC), which outlives any one node |
+
+Hence the tagline: always find your way back.
+
+The thread is also where the word *clue* comes from. A clew was what led you through a maze, so
+the word came to mean anything that leads you to the answer, and in time it took the spelling
+*clue*.
+
 ## Acknowledgements
 
 Mutation testing runs on [PIT](https://pitest.org) with [Arcmutate](https://www.arcmutate.com),

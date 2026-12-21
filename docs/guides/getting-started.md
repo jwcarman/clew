@@ -216,16 +216,3 @@ clew 0.1.0 · MCP 2026-07-28 · Streamable HTTP at /mcp
 ```
 
 Set `clew.banner.enabled=false` to silence it. Each handler registration also logs one DEBUG line.
-
-## What's in a name?
-
-A *clew* is a ball of thread, and the word is the source of *clue*. In the Greek myth, Ariadne gave
-Theseus a ball of thread before he went into the Labyrinth to face the Minotaur. He unwound it as
-he went, and followed it back out. That is the library's design:
-
-| The myth | clew |
-|---|---|
-| The thread Theseus unwinds | The replay journal |
-| Each knot along it | A finished step, recorded as it completes |
-| Following the thread back | After a node is lost, another replays the journal and resumes the task at its first unfinished step |
-| Ariadne's ball, held outside the labyrinth | The shared task store (Redis or JDBC), which outlives any one node |
