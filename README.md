@@ -33,6 +33,8 @@ change.
 
 **Documentation: [jwcarman.org/clew](https://jwcarman.org/clew/)**
 
+**Try it:** [clew in a minute](https://jwcarman.org/clew/try-clew/), every feature in one container.
+
 ## Quick start
 
 Import the BOM and add the starter:
@@ -86,10 +88,10 @@ The server answers `tools/list` with `get_weather` and runs it on `tools/call`. 
 | `clew-bom` | Bill of materials for version alignment |
 | `clew-api` | The user-facing contract: what a server author writes against |
 | `clew-model` | Protocol data model; public API: tools return its content types, built with its static factories |
-| `clew-engine` | Protocol engine (internal) |
-| `clew-http` | Streamable HTTP transport (internal) |
+| `clew-engine` | Protocol engine (internal); public API: the `TaskStore` SPI |
+| `clew-http` | Streamable HTTP transport (internal); public API: `ClewIdentityResolver` |
 | `clew-stdio` | stdio transport (internal) |
-| `clew-spring-boot-autoconfigure` | Spring Boot auto-configuration (internal) |
+| `clew-spring-boot-autoconfigure` | Spring Boot auto-configuration (internal); public API: `IdentityAuthentications`, `ClewAuditEvents` |
 | `clew-streamable-http-spring-boot-starter` | The one dependency to add for a server over HTTP; it brings Spring MVC on Tomcat |
 | `clew-stdio-spring-boot-starter` | The one dependency to add for a server a client launches over stdio |
 | `clew-task-redis` | Redis `TaskStore`; public API: `RedisTaskStore` |

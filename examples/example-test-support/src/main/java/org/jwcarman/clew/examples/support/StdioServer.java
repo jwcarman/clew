@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.jwcarman.clew.examples.stdio;
+package org.jwcarman.clew.examples.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -27,10 +27,8 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -43,17 +41,17 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.MissingNode;
 
 /**
- * The Trailhead server as a subprocess, the way an MCP client launches it: its pipes, and a thread
+ * An MCP server over stdio as a subprocess, the way a client launches it: its pipes, and a thread
  * for each of standard output and standard error. Responses are kept by {@code id}, because the
  * server runs requests concurrently and may answer them in any order.
  */
-final class StdioServer {
+public final class StdioServer {
 
-  static final JsonMapper JSON = JsonMapper.builder().build();
+  /** The mapper for the requests a test writes and the lines it reads. */
+  public static final JsonMapper JSON = JsonMapper.builder().build();
 
   private static final Duration DEADLINE = Duration.ofSeconds(60);
-
-  private static final String REPLAY_KEY = randomKey();
+  private static final Duration KILL_WAIT = Duration.ofSeconds(5);
 
   private final Process process;
   private final OutputStream stdin;
@@ -65,28 +63,39 @@ final class StdioServer {
   private final Thread stderrReader;
   private volatile boolean killed;
 
-  /** Runs the app from the test JVM's own classpath, so no jar has to be built first. */
-  static StdioServer onClasspath() {
-    return new StdioServer(
-        "-cp", System.getProperty("java.class.path"), TrailheadStdioApp.class.getName());
+  /**
+   * Runs {@code mainClass} from the test JVM's own classpath, so no jar has to be built first. The
+   * JVM flags are the ones the stdio docs give to every client.
+   *
+   * @param mainClass the application's main class
+   * @param env environment variables for the process, which may be empty
+   */
+  public static StdioServer onClasspath(Class<?> mainClass, Map<String, String> env) {
+    return command(
+        List.of(
+            Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+            "-Xlog:disable",
+            "-Xlog:all=warning:stderr",
+            "-cp",
+            System.getProperty("java.class.path"),
+            mainClass.getName()),
+        env);
   }
 
-  /** Runs a packaged jar, as the README's command does. */
-  static StdioServer ofJar(Path jar) {
-    return new StdioServer("-jar", jar.toString());
+  /**
+   * Runs any command line that serves MCP over its standard input and output, such as a native
+   * binary or {@code docker run -i --rm <image>}.
+   *
+   * @param command the program and its arguments
+   * @param env environment variables for the process, which may be empty
+   */
+  public static StdioServer command(List<String> command, Map<String, String> env) {
+    return new StdioServer(command, env);
   }
 
-  private StdioServer(String... launch) {
-    List<String> command = new ArrayList<>();
-    command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
-    // The JVM flags the README gives to every client.
-    command.add("-Xlog:disable");
-    command.add("-Xlog:all=warning:stderr");
-    command.addAll(List.of(launch));
+  private StdioServer(List<String> command, Map<String, String> env) {
     ProcessBuilder builder = new ProcessBuilder(command);
-    // CLEW_REPLAY_ACTIVEKEY is clew.replay.active-key: an environment variable stays out of the
-    // process list, and the key is random for each test JVM, so none is committed.
-    builder.environment().put("CLEW_REPLAY_ACTIVEKEY", REPLAY_KEY);
+    builder.environment().putAll(env);
     try {
       process = builder.start();
     } catch (IOException e) {
@@ -115,14 +124,8 @@ final class StdioServer {
         });
   }
 
-  private static String randomKey() {
-    byte[] key = new byte[32];
-    new SecureRandom().nextBytes(key);
-    return Base64.getEncoder().encodeToString(key);
-  }
-
   /** Parses a line of standard output; a line that is not JSON is the missing node. */
-  static JsonNode parse(String line) {
+  public static JsonNode parse(String line) {
     try {
       return JSON.readTree(line);
     } catch (JacksonException _) {
@@ -143,28 +146,28 @@ final class StdioServer {
     stderr.append(line).append('\n');
   }
 
-  synchronized List<String> stdout() {
+  public synchronized List<String> stdout() {
     return List.copyOf(stdout);
   }
 
-  synchronized String stderr() {
+  public synchronized String stderr() {
     return stderr.toString();
   }
 
-  boolean alive() {
+  public boolean alive() {
     return process.isAlive();
   }
 
-  void send(String line) {
+  public void send(String line) {
     try {
       stdin.write((line + "\n").getBytes(StandardCharsets.UTF_8));
       stdin.flush();
     } catch (IOException e) {
-      throw new UncheckedIOException(e);
+      throw new UncheckedIOException("the server is gone; stderr:\n" + stderr(), e);
     }
   }
 
-  void closeInput() {
+  public void closeInput() {
     try {
       stdin.close();
     } catch (IOException e) {
@@ -173,7 +176,7 @@ final class StdioServer {
   }
 
   /** Waits for the response with this {@code id}, whatever order the responses arrive in. */
-  JsonNode response(int id) {
+  public JsonNode response(int id) {
     await()
         .atMost(DEADLINE)
         .failFast("a pipe failed", () -> readFailure.get() != null)
@@ -185,14 +188,14 @@ final class StdioServer {
   }
 
   /** Returns the result of request {@code id}, which must not be an error. */
-  JsonNode result(int id) {
+  public JsonNode result(int id) {
     JsonNode response = response(id);
     assertThat(response.has("error")).as(response.toString()).isFalse();
     return response.path("result");
   }
 
   /** Waits for the process to exit and its output to be read; returns its exit code. */
-  int awaitExit() {
+  public int awaitExit() {
     try {
       assertThat(process.waitFor(DEADLINE.toMillis(), TimeUnit.MILLISECONDS))
           .as("the server exits; stderr:%n%s", stderr())
@@ -207,8 +210,20 @@ final class StdioServer {
     }
   }
 
-  void kill() {
+  /** Asks the process to stop, as a client or a terminal does: SIGTERM on Unix. */
+  public void terminate() {
+    process.destroy();
+  }
+
+  /** Stops the process and its descendants at once; for a test's cleanup. */
+  public void kill() {
     killed = true;
+    process.descendants().forEach(ProcessHandle::destroyForcibly);
     process.destroyForcibly();
+    try {
+      process.waitFor(KILL_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+    } catch (InterruptedException _) {
+      Thread.currentThread().interrupt();
+    }
   }
 }

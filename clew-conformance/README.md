@@ -49,7 +49,7 @@ To run the app on its own, for example to point one scenario at it:
 ```bash
 ./mvnw -q -pl clew-conformance -am package -DskipTests
 CLEW_REPLAY_ACTIVE_KEY=$(openssl rand -base64 32) \
-  java -jar clew-conformance/target/clew-conformance-0.1.0-SNAPSHOT.jar
+  java -jar clew-conformance/target/clew-conformance-*.jar
 npx @modelcontextprotocol/conformance@0.2.0 server \
   --url http://127.0.0.1:8081/mcp --spec-version 2026-07-28 --scenario tools-list
 ```
@@ -64,7 +64,7 @@ suite expects (`test_simple_text`, `test_image_content`, `test_audio_content`,
 `test_embedded_resource`, `test_multiple_content_types`, `test_error_handling`,
 `test_tool_with_progress`), as ordinary `@ClewTool` methods. `test_header_param` mirrors its
 `region` argument into the `Mcp-Param-Region` header with `@ClewParam(header = "Region")`, for
-the draft `http-custom-header-server-validation` scenario (SEP-2243). clew checks such headers by
+the `http-custom-header-server-validation` scenario (SEP-2243). clew checks such headers by
 the advertised schema type, and rejects an `Mcp-Param-*` header sent more than once on any message
 (request or notification), which is stricter than the spec.
 

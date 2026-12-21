@@ -25,6 +25,7 @@ docs_dir: docs
 exclude_docs: |
   superpowers/
   notes/
+  assets/logo/README.md
 
 validation:
   anchors: warn
@@ -72,12 +73,46 @@ markdown_extensions:
   - pymdownx.inlinehilite
   - pymdownx.superfences
 
+# Declaring plugins replaces MkDocs' default list, so search is named here too.
+plugins:
+  - search
+  # https://llmstxt.org: an index of the docs for coding agents at /llms.txt, every page in
+  # one file at /llms-full.txt, and a Markdown copy of each page beside its HTML.
+  - llmstxt:
+      full_output: llms-full.txt
+      markdown_description: |
+        Clew is a Spring Boot framework for building Model Context Protocol (MCP) servers, targeting
+        MCP 2026-07-28. Annotate a public bean method (`@ClewTool`, `@ClewPrompt`, `@ClewResource`,
+        `@ClewResourceTemplate`, `@ClewCompletion`), add a starter, and get a stateless MCP server
+        with journaled replay, elicitation and durable long-running tasks. Maven coordinates:
+        `org.jwcarman.clew` (import `clew-bom`). Clew is pre-1.0. The changelog says what each
+        version has: https://github.com/jwcarman/clew/blob/main/CHANGELOG.md.
+      sections:
+        Setup:
+          - try-clew.md: "every feature in one server, as a container, with client setup"
+          - guides/getting-started.md: "installation, a first tool, the two rules every handler follows, server identity and icons, the beans you may replace"
+          - configuration.md: "every `clew.*` property with its type and default"
+          - examples.md: "the runnable apps under `examples/`"
+        Handlers:
+          - guides/tools.md: "arguments, `@Schema` and `@ClewParam`, optional arguments, results, errors, hints, schemas, header mirroring, your own input schema, validation"
+          - guides/prompts.md: "arguments, results, `ClewPromptTemplates`, placeholders in annotations"
+          - guides/resources.md: "`@ClewResource`, `@ClewResourceTemplate`, return types, `null` for a missing resource, URI template rules"
+          - guides/completion.md: "`@ClewCompletion` targets, parameters, results"
+          - guides/elicitation.md: "`ctx.elicit`, `ElicitResult`, journaled steps and replay rules, `ElicitForm` choices and defaults"
+        Tasks and operations:
+          - guides/tasks.md: "`@ClewTask`, the task protocol, store selection, Redis, JDBC, limits, identity, several nodes, writing a `TaskStore`"
+          - guides/security.md: "OAuth2 resource server, own filter chain, the caller, Keycloak, method security and what startup refuses"
+          - guides/transports.md: "Streamable HTTP (headers, origin, timeout) and stdio (stdout guard, shutdown)"
+          - guides/native-image.md: "building, hints, what is fixed at build time, `native-acceptance.sh`"
+          - guides/observability.md: "observations, conventions, MDC, audit events"
+
 extra_css:
   - stylesheets/jwcarman.css
   - stylesheets/clew.css
 
 nav:
   - Home: index.md
+  - Try clew in a minute: try-clew.md
   - Guides:
       - Getting Started: guides/getting-started.md
       - Tools: guides/tools.md
@@ -93,5 +128,5 @@ nav:
       - Examples: examples.md
   - Configuration: configuration.md
   - Reference:
-      - API (Javadoc): https://javadoc.io/doc/org.jwcarman.clew/clew-api
+      - API (Javadoc): https://jwcarman.org/clew/api/latest/
       - Changelog: https://github.com/jwcarman/clew/blob/main/CHANGELOG.md

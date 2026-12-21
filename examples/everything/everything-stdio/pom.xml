@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Copyright © 2026 James Carman
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.jwcarman.clew</groupId>
+        <artifactId>example-everything</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>example-everything-stdio</artifactId>
+
+    <name>Clew Example: everything over stdio</name>
+    <description>clew everything served over stdio, for a client that launches it as a subprocess (not published)</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.jwcarman.clew</groupId>
+            <artifactId>example-everything-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jwcarman.clew</groupId>
+            <artifactId>clew-stdio-spring-boot-starter</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.jwcarman.clew</groupId>
+            <artifactId>example-test-support</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <!-- An executable jar, for java -jar. -->
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>analyze-dependencies</id>
+                        <configuration>
+                            <!-- clew-model comes through everything-core at compile scope because
+                                 the app needs it at runtime; only EverythingStdioIT names it
+                                 (ProtocolVersion). Declaring it test-scope would override that and
+                                 fail the app with NoClassDefFoundError. -->
+                            <ignoredNonTestScopedDependencies combine.children="append">
+                                <ignoredNonTestScopedDependency>org.jwcarman.clew:clew-model</ignoredNonTestScopedDependency>
+                            </ignoredNonTestScopedDependencies>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <!-- The classes, not the repackaged jar (whose classes sit under BOOT-INF), so
+                     EverythingStdioIT can launch the app from its own classpath. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <!-- The native stdio image (native-acceptance.sh's everything leg): Spring AOT, then a
+                 GraalVM native image named clew-everything-stdio, built in package so
+                 EverythingStdioIT runs against it in integration-test. No native-image flag is
+                 needed; one would go in META-INF/native-image/org.jwcarman.clew/
+                 example-everything-stdio/native-image.properties, not here, so the container
+                 build uses it too. -->
+            <id>native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <configuration>
+                            <!-- The container image (examples/everything/test-images.sh):
+                                 spring-boot:build-image with -DskipNativeBuild=true, so the
+                                 Paketo builder compiles the native image from the AOT-processed
+                                 jar and the host needs no GraalVM. The builder and run image are
+                                 pinned, and bumped together by hand (the builder's own default run
+                                 image is the unpinned, non-tiny ubuntu-resolute-run). -->
+                            <image>
+                                <name>ghcr.io/jwcarman/clew-everything-stdio:${everything.image.tag}</name>
+                                <builder>paketobuildpacks/ubuntu-resolute-builder:0.1.90</builder>
+                                <runImage>paketobuildpacks/ubuntu-resolute-run-tiny:0.0.66</runImage>
+                                <env>
+                                    <BP_NATIVE_IMAGE>true</BP_NATIVE_IMAGE>
+                                    <BP_JVM_VERSION>25</BP_JVM_VERSION>
+                                    <BP_OCI_SOURCE>https://github.com/jwcarman/clew</BP_OCI_SOURCE>
+                                    <BP_OCI_DESCRIPTION>clew everything: every MCP feature clew supports, served over stdio (docker run -i --rm)</BP_OCI_DESCRIPTION>
+                                </env>
+                            </image>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>process-aot</id>
+                                <goals>
+                                    <goal>process-aot</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <!-- -Pnative runs EverythingStdioIT against the image only: a run that
+                             fell back to the JVM would pass and prove nothing about native. -->
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <clew.everything.stdio.command>${project.build.directory}/clew-everything-stdio</clew.everything.stdio.command>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                        <configuration>
+                            <imageName>clew-everything-stdio</imageName>
+                            <!-- The classes, not the repackaged jar (whose classes sit under
+                                 BOOT-INF), as Spring Boot's own native profile does. -->
+                            <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <!-- The GraalVM reachability metadata, copied into the jar, so
+                                     the container build sees it as compile-no-fork does. -->
+                                <id>add-reachability-metadata</id>
+                                <goals>
+                                    <goal>add-reachability-metadata</goal>
+                                </goals>
+                            </execution>
+                            <execution>
+                                <id>build-native</id>
+                                <goals>
+                                    <goal>compile-no-fork</goal>
+                                </goals>
+                                <phase>package</phase>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

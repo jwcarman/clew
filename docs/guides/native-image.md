@@ -1,24 +1,47 @@
 # Native Image
 
-A clew application builds as a GraalVM native image, over HTTP and over stdio. CI builds four
-images every week and on demand (Liberica NIK 25), not on pull requests or pushes: the conformance
-app, against which the full MCP conformance suite runs; a secured app with OAuth2, method
-security, validation, prompts, tasks and Actuator, once on JDBC and once on Redis; and a stdio
-app, driven as a subprocess.
+A clew application builds as a GraalVM native image, over HTTP and over stdio. CI runs five legs
+every week and on demand (Liberica NIK 25), not on pull requests or pushes: the conformance app,
+against which the full MCP conformance suite runs; a secured app with OAuth2, method security,
+validation, prompts, tasks and Actuator, once on JDBC and once on Redis; a stdio app, driven as a
+subprocess; and clew everything, whose HTTP and stdio images run the same tests as its JVM build.
 
-Contributors run the same four legs with `./native-acceptance.sh`. It installs Liberica NIK 25 and
+Contributors run the same five legs with `./native-acceptance.sh`. It installs Liberica NIK 25 and
 Node.js LTS with [mise](https://mise.jdx.dev) (never touching your mise config), builds the images,
 runs each against its tests (the redis leg starts a `redis:8-alpine` container, which needs Docker)
-and prints a table of results, test counts, build times and binary sizes. Logs are in
+and prints a table of results, test counts, build times and binary sizes. On Linux, the
+`everything` leg then starts each of its two apps three times on the JVM (`java -jar`) and three
+times native, and prints a second table: the median startup (launch to the first
+`server/discover` reply over stdio, or the first 200 over HTTP) and the median peak RSS (`VmHWM`),
+for each. Elsewhere it skips the measurement and says so. Logs are in
 `target/native-acceptance/`. Its options:
 
 | Option | Does |
 |---|---|
-| `--leg <name>` | Runs only that leg; repeatable. The legs are `conformance`, `jdbc`, `redis` and `stdio`; all four run by default |
+| `--leg <name>` | Runs only that leg; repeatable. The legs are `conformance`, `jdbc`, `redis`, `stdio` and `everything`; all five run by default |
 | `--host <ssh-host>` | Runs the committed `HEAD` on another machine, over a git bundle and a throwaway clone that is deleted afterwards. The working tree must be clean, and the remote needs git, mise and, for the redis leg, Docker |
-| `--no-mise` | Uses the `native-image`, Java and `npx` already on the path instead of mise's toolchain, for CI runners that install GraalVM and Node.js themselves |
+| `--no-mise` | Uses the `native-image`, Java and `npx` already on the path instead of mise's toolchain, for CI runners that install GraalVM and Node.js themselves (only the conformance leg needs `npx`) |
 
-Set `CLEW_CONFORMANCE_PORT` or `CLEW_SMOKE_PORT` when the default ports are taken.
+Set `CLEW_CONFORMANCE_PORT`, `CLEW_SMOKE_PORT` or `CLEW_EVERYTHING_PORT` (default 8098) when the
+default ports are taken.
+
+**Container images.** clew everything also ships as two native container images,
+`ghcr.io/jwcarman/clew-everything` (HTTP, port 8080) and `ghcr.io/jwcarman/clew-everything-stdio`,
+built by `./mvnw -Pnative spring-boot:build-image` with Paketo's builder and its tiny run image,
+which runs as a non-root user. To build and test both on your own machine:
+
+```bash
+examples/everything/test-images.sh
+```
+
+It needs a JDK 25 and Docker, not GraalVM: the native image is compiled inside the builder. It
+builds both images tagged `local`, runs `EverythingHttpRemoteIT` against the HTTP container on
+port 8098 (`CLEW_EVERYTHING_PORT`) and `EverythingStdioIT` against `docker run -i --rm` of the
+stdio image, and fails if either runs no tests or leaves a container running. `--tag <tag>` picks
+another tag and `--skip-build` tests images already built. On an Apple silicon Mac the builder's
+native compile peaks at about 6 GB, so give Docker Desktop 8 GB of memory or more. The release
+workflow, `.github/workflows/everything.yml`, runs the same script on linux/amd64 and linux/arm64
+before it publishes either image.
 
 Build with Spring Boot's `native` profile. With `spring-boot-starter-parent` as the parent:
 
@@ -36,8 +59,8 @@ parameter and return types (schemas are still generated at startup, from those h
 reference scripts (so `spring.sql.init` finds them). Method security works through
 your `@EnableMethodSecurity` proxies, which Spring AOT builds, and Spring registers its own hints
 for `@bean` references in expressions. clew registers each superclass and interface that declares
-a handler method, so an annotation on the interface or superclass method a handler implements is
-found in an image as on the JVM
+a handler method, so a method-security annotation (`@PreAuthorize` and its siblings) on the
+interface or superclass method a handler implements is found in an image as on the JVM
 (on its class and as a meta-annotation, it needs nothing). What remains is yours:
 
 - **Types a handler names only in its body.** AOT sees a handler's signature, not its code.

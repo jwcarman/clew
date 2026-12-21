@@ -382,10 +382,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     be positive);
   - `clew.replay.max-journal-size`: the largest journal a round may build (default 64KB, must be
     positive, at most 2147483647 bytes).
-- A conformance app and script that run the official MCP conformance suite (0.2.0-alpha.10)
-  against clew on the JVM. Every scenario of its active suite passes and none is listed as an
-  expected failure (`expected-failures.yaml` is `server: []`); the draft and pending suites'
-  remaining gaps and their reasons are in the module's README.
+- A conformance app and script that run the official MCP conformance suite (0.2.0) against clew
+  on the JVM. Scenarios that need deprecated features (sampling, roots, logging) are listed in
+  `expected-failures.yaml` with their reasons; see the module's README.
 - A startup banner, logged once at INFO when the application has started (before its runners, so
   with or without a web server, and over stdio), as a single log event: a header line with the
   clew version, the MCP version and the transport (`Streamable HTTP at /mcp`, `stdio`, or
@@ -394,9 +393,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ten or fewer, their names in registration order, and a replay row (`ephemeral key`, or `N keys
   configured`; a key and its ID are never printed). The clew version is the jar's
   `Implementation-Version`, or `dev` when the jar carries none. A completion is named
-  `<prompt name or URI template>:<argument>`. A child context's started event does not log it
-  again. Set `clew.banner.enabled=false` to silence it. The ephemeral-key warning stays a
-  separate WARN.
+  `<prompt name or URI template>:<argument>`. Rows for the pluggable pieces follow: `task store`
+  with task tools (the store's class, `(not durable)` for the in-memory default), `identity`
+  over HTTP (`OAuth2 resource server (JWT)`, `Spring Security principal`, `anonymous (no Spring
+  Security)` or the application's resolver), `observation` (`on` only when an
+  `ObservationRegistry` with a handler is in play), and `prompt engine`, `tool registry`,
+  `translators` and `converter` only when the application replaced clew's bean. No row shows a
+  secret, key, issuer or URL. A child context's started event does not log it again. Set
+  `clew.banner.enabled=false` to silence it. The ephemeral-key warning stays a separate WARN.
 - Each handler registration logs one DEBUG line from the handler scanner, `Registered tool
   'get_weather' → com.example.Weather.weather` (likewise for a prompt, resource, resource template
   and completion), so a large server stays quiet by default.
@@ -795,8 +799,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `DOTALL` as `(?i:`, `(?m:` and `(?s:`; `UNIX_LINES`, `COMMENTS` or `CANON_EQ` fail startup
   naming the tool; a flag's modifier group is ES2025 syntax, which older ECMA engines (Node 22 and
   below) reject. A `@Schema(pattern)` stays unanchored, as OpenAPI means it. The annotations
-  are metadata only: no Bean Validation provider runs, `@NotNull` leaves `required` to clew, and
-  an application without the annotation jars gets the schemas it got before.
+  are metadata only: no Bean Validation provider runs, and `@NotNull` leaves `required` to clew.
+  Without Jakarta Validation on the classpath, only `@Schema` adds keywords.
   `@Schema(requiredMode)`, `nullable` and `required`, and `@JsonProperty(isRequired)` are refused
   at startup, naming the member: the Java type alone decides what is optional.
 - `Map<String, V>` schemas describe `V` under `additionalProperties`.
@@ -887,8 +891,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ClewIdentity` for task runs and stdio: anonymous, a synthetic `Jwt` converted by the
   application's `JwtAuthenticationConverter` (authorities from `clew.oauth2.identity-claims`), or a
   plain token.
-- Example apps under `examples/`: http, tasks, secured, stdio and observability, each with a
-  README and requests. observability shows clew's spans, metrics and logs on a Grafana dashboard.
+- Example apps under `examples/`: http, tasks, secured, stdio, observability and everything, each
+  with a README and requests. observability shows clew's spans, metrics and logs on a Grafana
+  dashboard. everything shows every clew feature in one server, over HTTP and stdio.
+- clew everything as two native multi-arch container images (linux/amd64 and linux/arm64),
+  `ghcr.io/jwcarman/clew-everything` (HTTP) and `ghcr.io/jwcarman/clew-everything-stdio`, built,
+  tested and published with build provenance after each release.
 - Micrometer observations in the engine, with no clew API: `mcp.server.operation.duration` per
   request (a SERVER span), `clew.task.round.duration` per task execution round and
   `clew.step.duration` per executed step, named and keyed by the OpenTelemetry MCP semantic
@@ -930,5 +938,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clew registers each superclass and interface that declares a handler method, so an
   inherited annotation is found for lists as on the JVM.
 - Under Spring AOT, the handler scan reads only the beans AOT marked as holding handlers.
-- A native CI workflow: the MCP conformance suite, a secured smoke app on JDBC and on Redis, and
-  the stdio subprocess tests, each against a native image, run weekly.
+- A native CI workflow: the MCP conformance suite, a secured smoke app on JDBC and on Redis, the
+  stdio subprocess tests, and clew everything over HTTP and stdio, each against a native image,
+  run weekly.

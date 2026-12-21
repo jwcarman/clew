@@ -17,15 +17,18 @@
 package org.jwcarman.clew.examples.stdio;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.jwcarman.clew.examples.stdio.StdioServer.JSON;
+import static org.jwcarman.clew.examples.support.StdioServer.JSON;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.examples.support.StdioServer;
+import org.jwcarman.clew.examples.support.TestKeys;
 
 /**
  * Runs the packaged jar exactly as the README's command does: the {@code -Xlog} flags, then {@code
@@ -36,7 +39,15 @@ class StdioJarIT {
 
   @Test
   void the_readme_command_writes_only_json_rpc_lines_to_stdout() throws IOException {
-    StdioServer server = StdioServer.ofJar(Path.of("target", "example-stdio.jar"));
+    StdioServer server =
+        StdioServer.command(
+            List.of(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-Xlog:disable",
+                "-Xlog:all=warning:stderr",
+                "-jar",
+                Path.of("target", "example-stdio.jar").toString()),
+            Map.of("CLEW_REPLAY_ACTIVEKEY", TestKeys.REPLAY_KEY));
     try {
       List<String> requests = Files.readAllLines(Path.of("requests.jsonl"));
       requests.forEach(server::send);

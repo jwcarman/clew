@@ -7,9 +7,11 @@ Maven coordinates: `org.jwcarman.clew` (import `clew-bom`, then add
 server a client launches over stdio). Pre-1.0 and nothing is released yet: the API may still change,
 so do not assume a type or annotation exists until the docs describe it. The rules an agent needs:
 
-- Target Java 25 and Spring Boot 4. `clew-api` and `clew-model` are the contract (semver); the
-  engine, HTTP, stdio and autoconfigure modules are internal. Model types live in packages by spec
-  area: `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task}`.
+- Target Java 25 and Spring Boot 4. `clew-api` and `clew-model` are the contract (semver).
+  Elsewhere only the types the guides name as public are stable (the store classes,
+  `ClewOAuth2Configurer`, `JwtIdentityResolver`, `TaskStore`, `TaskStoreContract`, the override
+  beans, `ClewAuditEvents`); the rest of the engine, HTTP, stdio and autoconfigure is internal.
+  Model types live in packages by spec area: `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task}`.
 - A handler is a public instance method on a singleton Spring bean; annotate the concrete method.
   The default name is the method name in snake_case (`getWeather` is `get_weather`).
 - Describe everything a model reads. A blank `description` on the annotation, or a missing
@@ -120,9 +122,10 @@ so do not assume a type or annotation exists until the docs describe it. The rul
 
 ## Setup
 
+- [Try clew in a minute](https://jwcarman.org/clew/try-clew/index.md): every feature in one server, as a container, with client setup
 - [Getting Started](https://jwcarman.org/clew/guides/getting-started/index.md): installation, a first tool, the two rules every handler follows, server identity and icons, the beans you may replace
 - [Configuration](https://jwcarman.org/clew/configuration/index.md): every `clew.*` property with its type and default
-- [Examples](https://jwcarman.org/clew/examples/index.md): five runnable apps under `examples/` (http, tasks, secured, stdio, observability)
+- [Examples](https://jwcarman.org/clew/examples/index.md): six runnable apps under `examples/` (http, tasks, secured, stdio, observability, everything)
 
 ## Handlers
 
@@ -143,3 +146,4 @@ so do not assume a type or annotation exists until the docs describe it. The rul
 ## Optional
 
 - [Changelog](https://github.com/jwcarman/clew/blob/main/CHANGELOG.md)
+- [Every page in one file](https://jwcarman.org/clew/llms-full.txt)

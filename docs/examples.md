@@ -1,9 +1,10 @@
 # Examples
 
-Five runnable apps under `examples/` in the repository. Each has its own README, a requests file to
-send by hand, and tests. They are built with the repo but not published. Build the clew modules an
-example needs once with `./mvnw install -DskipTests -pl examples/<name> -am`, then run it from its
-directory. The [guides](guides/getting-started.md) explain what each one shows.
+Six runnable apps under `examples/` in the repository. Each has its own README and tests, and all
+but everything have a requests file to send by hand. They are built with the repo but not
+published. Build the clew modules an example needs once with
+`./mvnw install -DskipTests -pl examples/<name> -am`, then run it from its directory. The
+[guides](guides/getting-started.md) explain what each one shows.
 
 | Example | Shows | Port | Needs |
 |---------|-------|------|-------|
@@ -12,6 +13,7 @@ directory. The [guides](guides/getting-started.md) explain what each one shows.
 | [secured](https://github.com/jwcarman/clew/tree/main/examples/secured) | OAuth2 resource server, Keycloak, `@PreAuthorize` | 8095 | Docker |
 | [stdio](https://github.com/jwcarman/clew/tree/main/examples/stdio) | A server a client launches as a subprocess | none | nothing |
 | [observability](https://github.com/jwcarman/clew/tree/main/examples/observability) | Spans, metrics and logs in Grafana (OTel semconv) | 8097 | Docker |
+| [everything](https://github.com/jwcarman/clew/tree/main/examples/everything) | Every feature, as a container | 8080 in the container | Docker |
 
 ## http
 
@@ -76,6 +78,18 @@ cd examples/observability
 
 Then open <http://localhost:3000> and the "clew MCP" dashboard. Requests: `requests.http`.
 
+## everything
+
+Every feature in one server, a labyrinth, as two native container images: one over Streamable HTTP
+and one over stdio. [Try clew in a minute](try-clew.md) shows how to run them from an MCP client
+and what to try.
+
+```shell
+docker run -p 127.0.0.1:8080:8080 ghcr.io/jwcarman/clew-everything
+```
+
+Its README says how to build and test the images yourself, and how to run the apps on the JVM.
+
 ## Ports
 
 | Port | Used by |
@@ -85,6 +99,7 @@ Then open <http://localhost:3000> and the "clew MCP" dashboard. Requests: `reque
 | 8095 | secured |
 | 8096 | Keycloak (secured) |
 | 8097 | observability |
+| 8098 | everything, on the JVM and in its tests |
 | 3000 | Grafana (observability) |
 | 6390 | Redis (tasks, `redis` profile) |
 | 5442 | PostgreSQL (tasks, `jdbc` profile) |

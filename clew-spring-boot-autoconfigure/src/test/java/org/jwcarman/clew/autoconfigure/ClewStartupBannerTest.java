@@ -20,29 +20,61 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.micrometer.observation.ObservationRegistry;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Type;
+import java.security.KeyPairGenerator;
+import java.security.NoSuchAlgorithmException;
+import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewPromptTemplate;
+import org.jwcarman.clew.api.ClewPromptTemplates;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfiguration;
+import org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.task.DurableStoreClasses;
+import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.handler.ExceptionTranslators;
+import org.jwcarman.clew.engine.handler.StringConverter;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.tool.ToolRegistry;
+import org.jwcarman.clew.http.ClewIdentityResolver;
+import org.jwcarman.clew.stdio.StdioSettings;
+import org.jwcarman.clew.stdio.StdioTransport;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.event.ApplicationStartedEvent;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewStartupBannerTest {
@@ -187,6 +219,59 @@ class ClewStartupBannerTest {
     }
   }
 
+  /** A prompt template engine of the application's own, which renders the text as it is. */
+  public static class VerbatimTemplates implements ClewPromptTemplates {
+    @Override
+    public ClewPromptTemplate compile(String text) {
+      return values -> text;
+    }
+
+    @Override
+    public ClewPromptTemplate load(String path) {
+      return values -> path;
+    }
+  }
+
+  /** The application's own resolver: everyone is the same caller. */
+  public static class FixedCallerResolver implements ClewIdentityResolver {
+    @Override
+    public ClewIdentity resolve(HttpServletRequest request) {
+      return new ClewIdentity(null, "fixed", Map.of());
+    }
+  }
+
+  /** The application's decoder, which trusts a key no test token is signed with. */
+  @Configuration(proxyBeanMethods = false)
+  static class Decoder {
+    @Bean
+    JwtDecoder jwtDecoder() throws NoSuchAlgorithmException {
+      KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+      generator.initialize(2048);
+      return NimbusJwtDecoder.withPublicKey((RSAPublicKey) generator.generateKeyPair().getPublic())
+          .build();
+    }
+  }
+
+  /**
+   * The stdio transport's bean under its own name, as {@code ClewStdioAutoConfiguration} defines
+   * it, on streams of its own: the auto-configuration would capture the real standard output.
+   */
+  @Configuration(proxyBeanMethods = false)
+  static class Stdio {
+    @Bean(name = ClewEngineAutoConfiguration.STDIO_TRANSPORT_BEAN, destroyMethod = "close")
+    StdioTransport clewStdioTransport(ClewEngine engine) {
+      return new StdioTransport(
+          engine,
+          JsonRpcCodec.wireMapper(),
+          new ByteArrayInputStream(new byte[0]),
+          new ByteArrayOutputStream(),
+          new StdioSettings(1024, Duration.ofSeconds(1)));
+    }
+  }
+
+  private static final String ISSUER = "https://issuer.example.com/realms/clew";
+  private static final String RESOURCE = "https://mcp.example.com/mcp";
+
   private static String key(int seed) {
     byte[] bytes = new byte[32];
     Arrays.fill(bytes, (byte) seed);
@@ -229,6 +314,28 @@ class ClewStartupBannerTest {
     return events.getFirst().getFormattedMessage();
   }
 
+  private WebApplicationContextRunner secured() {
+    return web.withConfiguration(
+        AutoConfigurations.of(
+            ServletWebSecurityAutoConfiguration.class,
+            DispatcherServletAutoConfiguration.class,
+            WebMvcAutoConfiguration.class));
+  }
+
+  private WebApplicationContextRunner oauth2() {
+    return secured()
+        .withConfiguration(AutoConfigurations.of(ClewOAuth2AutoConfiguration.class))
+        .withUserConfiguration(Decoder.class)
+        .withPropertyValues(
+            "clew.oauth2.resource=" + RESOURCE, "clew.oauth2.authorization-servers=" + ISSUER);
+  }
+
+  private static ObservationRegistry registryWithHandler() {
+    ObservationRegistry registry = ObservationRegistry.create();
+    registry.observationConfig().observationHandler(context -> true);
+    return registry;
+  }
+
   private ApplicationContextRunner everything() {
     return engine
         .withBean(Weather.class)
@@ -254,7 +361,8 @@ class ClewStartupBannerTest {
                 resources   1  app-config
                 templates   1  file
                 completions 2  greeting:name, files://{+path}:path
-                replay      ephemeral key\
+                replay      ephemeral key
+                observation off\
               """);
     }
 
@@ -276,7 +384,7 @@ class ClewStartupBannerTest {
 
       assertThat(banner)
           .contains("\n  tools       3  export, import_, ping\n")
-          .contains("\n  completions 0\n  tasks       2  export, import_\n  replay ");
+          .contains("\n  completions 0\n  tasks       2  export, import_\n  task store ");
     }
 
     @Test
@@ -411,6 +519,292 @@ class ClewStartupBannerTest {
       String banner = only(webBannerLogs(web.withPropertyValues("clew.http.path=/rpc")));
 
       assertThat(banner).contains("MCP 2026-07-28 · Streamable HTTP at /rpc");
+    }
+  }
+
+  @Nested
+  class Task_store {
+
+    @Test
+    void marks_the_in_memory_default_as_not_durable() {
+      String banner = only(bannerLogs(engine.withBean(Jobs.class)));
+
+      assertThat(banner)
+          .contains(
+              "\n  tasks       2  export, import_\n"
+                  + "  task store  InMemoryTaskStore (not durable)\n"
+                  + "  replay ");
+    }
+
+    @Test
+    void names_a_durable_store_without_the_mark() {
+      String banner =
+          only(
+              bannerLogs(
+                  engine
+                      .withClassLoader(new DurableStoreClasses(DurableStoreClasses.JDBC))
+                      .withConfiguration(
+                          AutoConfigurations.of(
+                              DataSourceAutoConfiguration.class,
+                              DataSourceInitializationAutoConfiguration.class,
+                              ClewJdbcTaskStoreAutoConfiguration.class))
+                      .withPropertyValues(
+                          "clew.tasks.store=jdbc",
+                          "spring.sql.init.schema-locations="
+                              + "classpath:org/jwcarman/clew/task/jdbc/schema-h2.sql")
+                      .withBean(Jobs.class)));
+
+      assertThat(banner).contains("\n  task store  JdbcTaskStore\n");
+    }
+
+    @Test
+    void is_absent_without_task_tools() {
+      String banner = only(bannerLogs(engine.withBean(Weather.class)));
+
+      assertThat(banner).doesNotContain("task store");
+    }
+  }
+
+  @Nested
+  class Identity {
+
+    @Test
+    void is_anonymous_over_http_without_spring_security() {
+      String banner = only(webBannerLogs(web));
+
+      assertThat(banner).contains("\n  identity    anonymous (no Spring Security)\n");
+    }
+
+    @Test
+    void is_the_spring_security_principal_with_a_security_filter_chain() {
+      String banner = only(webBannerLogs(secured()));
+
+      assertThat(banner).contains("\n  identity    Spring Security principal\n");
+    }
+
+    @Test
+    void is_the_oauth2_resource_server_with_clew_oauth2_and_never_shows_its_urls() {
+      String banner = only(webBannerLogs(oauth2()));
+
+      assertThat(banner)
+          .contains("\n  identity    OAuth2 resource server (JWT)\n")
+          .doesNotContain(ISSUER)
+          .doesNotContain(RESOURCE)
+          .doesNotContain("example.com");
+    }
+
+    @Test
+    void names_the_applications_own_resolver() {
+      String banner = only(webBannerLogs(oauth2().withBean("callers", FixedCallerResolver.class)));
+
+      assertThat(banner).contains("\n  identity    FixedCallerResolver (replaced)\n");
+    }
+
+    @Test
+    void names_the_interface_for_a_lambda_resolver() {
+      ClewIdentityResolver anyone = request -> ClewIdentity.ANONYMOUS;
+
+      String banner =
+          only(webBannerLogs(web.withBean("callers", ClewIdentityResolver.class, () -> anyone)));
+
+      assertThat(banner).contains("\n  identity    ClewIdentityResolver (replaced)\n");
+    }
+
+    @Test
+    void is_absent_without_the_http_transport() {
+      String banner = only(bannerLogs(engine));
+
+      assertThat(banner).doesNotContain("identity");
+    }
+
+    @Test
+    void is_absent_over_stdio() {
+      String banner = only(bannerLogs(engine.withUserConfiguration(Stdio.class)));
+
+      assertThat(banner).contains("· stdio\n").doesNotContain("identity");
+    }
+  }
+
+  @Nested
+  class Observation {
+
+    @Test
+    void is_off_without_a_registry() {
+      String banner = only(bannerLogs(engine));
+
+      assertThat(banner).endsWith("\n  observation off");
+    }
+
+    @Test
+    void is_off_with_a_registry_that_has_no_handler() {
+      String banner =
+          only(bannerLogs(engine.withBean(ObservationRegistry.class, ObservationRegistry::create)));
+
+      assertThat(banner).endsWith("\n  observation off");
+    }
+
+    @Test
+    void is_on_with_a_registry_that_has_a_handler() {
+      String banner =
+          only(
+              bannerLogs(
+                  engine.withBean(
+                      ObservationRegistry.class, ClewStartupBannerTest::registryWithHandler)));
+
+      assertThat(banner).endsWith("\n  observation on");
+    }
+  }
+
+  @Nested
+  class Replaced_beans {
+
+    @Test
+    void have_no_rows_while_clews_own_are_in_use() {
+      String banner = only(bannerLogs(everything()));
+
+      assertThat(banner)
+          .doesNotContain("replaced")
+          .doesNotContain("prompt engine")
+          .doesNotContain("tool registry")
+          .doesNotContain("translators")
+          .doesNotContain("converter");
+    }
+
+    @Test
+    void name_the_applications_prompt_engine() {
+      String banner = only(bannerLogs(engine.withBean("templates", VerbatimTemplates.class)));
+
+      assertThat(banner).endsWith("\n  prompt engine VerbatimTemplates (replaced)");
+    }
+
+    @Test
+    void name_each_replaced_piece_and_widen_the_labels_to_fit() {
+      StringConverter strings =
+          new StringConverter() {
+            @Override
+            public boolean canConvert(Type target) {
+              return false;
+            }
+
+            @Override
+            public Object convert(String value, Type target) {
+              return value;
+            }
+          };
+
+      String banner =
+          only(
+              bannerLogs(
+                  engine
+                      .withBean(Weather.class)
+                      .withBean("tools", ToolRegistry.class, ToolRegistry::new)
+                      .withBean(
+                          "translators",
+                          ExceptionTranslators.class,
+                          () -> new ExceptionTranslators(List.of()))
+                      .withBean("strings", StringConverter.class, () -> strings)));
+
+      assertThat(banner)
+          .isEqualTo(
+              """
+
+              clew dev · MCP 2026-07-28 · engine only
+                tools         1  get-weather
+                prompts       0
+                resources     0
+                templates     0
+                completions   0
+                replay        ephemeral key
+                observation   off
+                tool registry ToolRegistry (replaced)
+                translators   ExceptionTranslators (replaced)
+                converter     StringConverter (replaced)\
+              """);
+    }
+  }
+
+  @Nested
+  class Whole_banner {
+
+    @Test
+    void over_http_with_tasks_in_memory() {
+      String banner = only(webBannerLogs(web.withBean(Jobs.class)));
+
+      assertThat(banner)
+          .isEqualTo(
+              """
+
+              clew dev · MCP 2026-07-28 · Streamable HTTP at /mcp
+                tools       3  export, import_, ping
+                prompts     0
+                resources   0
+                templates   0
+                completions 0
+                tasks       2  export, import_
+                task store  InMemoryTaskStore (not durable)
+                replay      ephemeral key
+                identity    anonymous (no Spring Security)
+                observation off\
+              """);
+    }
+
+    @Test
+    void over_http_with_jdbc_tasks_and_oauth2() {
+      String banner =
+          only(
+              webBannerLogs(
+                  oauth2()
+                      .withClassLoader(new DurableStoreClasses(DurableStoreClasses.JDBC))
+                      .withConfiguration(
+                          AutoConfigurations.of(
+                              DataSourceAutoConfiguration.class,
+                              DataSourceInitializationAutoConfiguration.class,
+                              ClewJdbcTaskStoreAutoConfiguration.class))
+                      .withPropertyValues(
+                          "clew.tasks.store=jdbc",
+                          "spring.sql.init.schema-locations="
+                              + "classpath:org/jwcarman/clew/task/jdbc/schema-h2.sql",
+                          "clew.replay.active-key=" + key(7))
+                      .withBean(
+                          ObservationRegistry.class, ClewStartupBannerTest::registryWithHandler)
+                      .withBean(Jobs.class)));
+
+      assertThat(banner)
+          .isEqualTo(
+              """
+
+              clew dev · MCP 2026-07-28 · Streamable HTTP at /mcp
+                tools       3  export, import_, ping
+                prompts     0
+                resources   0
+                templates   0
+                completions 0
+                tasks       2  export, import_
+                task store  JdbcTaskStore
+                replay      1 key configured
+                identity    OAuth2 resource server (JWT)
+                observation on\
+              """);
+    }
+
+    @Test
+    void over_stdio() {
+      String banner =
+          only(bannerLogs(engine.withUserConfiguration(Stdio.class).withBean(Weather.class)));
+
+      assertThat(banner)
+          .isEqualTo(
+              """
+
+              clew dev · MCP 2026-07-28 · stdio
+                tools       1  get-weather
+                prompts     0
+                resources   0
+                templates   0
+                completions 0
+                replay      ephemeral key
+                observation off\
+              """);
     }
   }
 

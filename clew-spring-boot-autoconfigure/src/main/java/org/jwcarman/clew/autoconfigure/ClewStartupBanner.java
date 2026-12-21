@@ -16,28 +16,46 @@
 
 package org.jwcarman.clew.autoconfigure;
 
+import io.micrometer.observation.ObservationRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import org.jwcarman.clew.api.ClewPromptTemplates;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionSignature;
+import org.jwcarman.clew.engine.handler.ExceptionTranslators;
+import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.task.InMemoryTaskStore;
+import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolRegistry;
+import org.jwcarman.clew.http.ClewIdentityResolver;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.boot.context.event.ApplicationStartedEvent;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationListener;
+import org.springframework.util.ClassUtils;
 
 /**
  * Logs a one-shot summary of the server at INFO once the application has started: the clew version,
  * the MCP version and the transport on a header line, then the primitives that were registered,
  * with their names when there are few, the task tools if there are any, and how the replay key is
  * set. It is one log call, so lines from other threads cannot interleave with it.
+ *
+ * <p>Rows for the pluggable pieces follow: the {@code task store} (only with task tools: the
+ * store's class, marked not durable for the in-memory default), the {@code identity} resolver (only
+ * over HTTP: the OAuth2 resource server, the Spring Security principal, anonymous without Spring
+ * Security, or the application's own resolver), and {@code observation}, which is {@code on} only
+ * when an {@link ObservationRegistry} with handlers is in play, since Micrometer creates no
+ * observation otherwise. A row for the {@code prompt engine}, the {@code tool registry}, the {@code
+ * translators} or the {@code converter} appears only when the application has replaced clew's own
+ * bean, and names the replacement's class.
  *
  * <p>It listens for {@link ApplicationStartedEvent}, which every {@code SpringApplication}
  * publishes, with or without a web server, and ignores the event of another context, such as a
@@ -53,6 +71,16 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
   private static final int MAX_NAMES = 10;
 
   private static final String DEV_VERSION = "dev";
+
+  /** The bean names clew's own overridable beans have; another name means the user's. */
+  private static final String CLEW_PROMPT_TEMPLATES = "clewPromptTemplates";
+
+  private static final String CLEW_TOOL_REGISTRY = "clewToolRegistry";
+  private static final String CLEW_EXCEPTION_TRANSLATORS = "clewExceptionTranslators";
+  private static final String CLEW_STRING_CONVERTER = "clewStringConverter";
+
+  /** The filter chain bean that {@code @EnableWebSecurity} defines. */
+  private static final String SPRING_SECURITY_FILTER_CHAIN = "springSecurityFilterChain";
 
   private final ToolRegistry tools;
   private final PromptRegistry prompts;
@@ -86,8 +114,24 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
     }
   }
 
-  /** One row of the table under the header: a label, a count and the names, if any. */
-  private record Row(String label, int count, List<String> names) {}
+  /**
+   * One row of the table under the header: a label with a count and the names, if any, or a label
+   * with a text in place of the count.
+   */
+  private record Row(String label, int count, List<String> names, String text) {
+
+    Row(String label, int count, List<String> names) {
+      this(label, count, names, null);
+    }
+
+    static Row text(String label, String text) {
+      return new Row(label, 0, List.of(), text);
+    }
+
+    boolean counted() {
+      return text == null;
+    }
+  }
 
   private String banner() {
     List<Row> rows = new ArrayList<>();
@@ -100,24 +144,105 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
         tools.all().stream().filter(tool -> tool.taskOptions().isPresent()).toList();
     if (!taskTools.isEmpty()) {
       rows.add(row("tasks", taskTools, tool -> tool.signature().name()));
+      rows.add(Row.text("task store", taskStore()));
     }
-    String replay = "replay";
-    int labelWidth =
-        Math.max(replay.length(), rows.stream().mapToInt(r -> r.label().length()).max().orElse(0));
+    rows.add(Row.text("replay", replay()));
+    if (context.containsBeanDefinition(ClewEngineAutoConfiguration.HTTP_CONTROLLER_BEAN)) {
+      rows.add(Row.text("identity", HttpIdentity.describe(context)));
+    }
+    rows.add(Row.text("observation", observation()));
+    replaced(rows, "prompt engine", ClewPromptTemplates.class, CLEW_PROMPT_TEMPLATES);
+    replaced(rows, "tool registry", ToolRegistry.class, CLEW_TOOL_REGISTRY);
+    replaced(rows, "translators", ExceptionTranslators.class, CLEW_EXCEPTION_TRANSLATORS);
+    replaced(rows, "converter", StringConverter.class, CLEW_STRING_CONVERTER);
+    int labelWidth = rows.stream().mapToInt(r -> r.label().length()).max().orElse(0);
     int countWidth =
-        rows.stream().mapToInt(r -> Integer.toString(r.count()).length()).max().orElse(1);
+        rows.stream()
+            .filter(Row::counted)
+            .mapToInt(r -> Integer.toString(r.count()).length())
+            .max()
+            .orElse(1);
 
     List<String> lines = new ArrayList<>();
     lines.add(
         "clew %s · MCP %s · %s"
             .formatted(version(clewVersion()), ProtocolVersion.CURRENT, transport));
     for (Row row : rows) {
-      String line = "  %-" + labelWidth + "s %" + countWidth + "d";
-      String text = line.formatted(row.label(), row.count());
-      lines.add(row.names().isEmpty() ? text : text + "  " + String.join(", ", row.names()));
+      if (row.counted()) {
+        String line = "  %-" + labelWidth + "s %" + countWidth + "d";
+        String text = line.formatted(row.label(), row.count());
+        lines.add(row.names().isEmpty() ? text : text + "  " + String.join(", ", row.names()));
+      } else {
+        lines.add(("  %-" + labelWidth + "s %s").formatted(row.label(), row.text()));
+      }
     }
-    lines.add(("  %-" + labelWidth + "s %s").formatted(replay, replay()));
     return "\n" + String.join("\n", lines);
+  }
+
+  /** The task store's class, marked not durable when it is clew's in-memory default. */
+  private String taskStore() {
+    TaskStore store = context.getBeanProvider(TaskStore.class).getObject();
+    String name = nameOf(store, TaskStore.class);
+    return store instanceof InMemoryTaskStore ? name + " (not durable)" : name;
+  }
+
+  /**
+   * Whether observations are made: Micrometer skips every observation on a missing or no-op
+   * registry, and on one with no handler.
+   */
+  private String observation() {
+    ObservationRegistry registry = context.getBeanProvider(ObservationRegistry.class).getIfUnique();
+    return registry == null || registry.isNoop() ? "off" : "on";
+  }
+
+  /**
+   * Adds a row naming the application's bean of {@code type} when it has replaced clew's, which is
+   * the one bean of that type and is not named {@code clewBean}.
+   */
+  private void replaced(List<Row> rows, String label, Class<?> type, String clewBean) {
+    String[] names = context.getBeanNamesForType(type);
+    if (names.length == 1 && !names[0].equals(clewBean)) {
+      rows.add(Row.text(label, nameOf(context.getBean(names[0]), type) + " (replaced)"));
+    }
+  }
+
+  /**
+   * The simple name of a bean's class, seen through a Spring proxy, or of {@code type} when the
+   * class has no name of its own (a lambda or an anonymous class).
+   */
+  static String nameOf(Object bean, Class<?> type) {
+    Class<?> beanClass = ClassUtils.getUserClass(bean);
+    return beanClass.isHidden() || beanClass.isAnonymousClass()
+        ? type.getSimpleName()
+        : beanClass.getSimpleName();
+  }
+
+  /**
+   * The identity resolver over HTTP. Its own class, so that {@code clew-http}'s types are loaded
+   * only when the HTTP transport is there.
+   */
+  private static final class HttpIdentity {
+
+    /** The default resolver's bean, from {@code ClewHttpAutoConfiguration}. */
+    private static final String DEFAULT_RESOLVER = "clewIdentityResolver";
+
+    /** The JWT resolver's bean, from {@code ClewOAuth2AutoConfiguration}. */
+    private static final String OAUTH2_RESOLVER = "clewOAuth2IdentityResolver";
+
+    private HttpIdentity() {}
+
+    /** Describes the one resolver, which the HTTP controller requires. */
+    static String describe(ListableBeanFactory beans) {
+      String name = beans.getBeanNamesForType(ClewIdentityResolver.class)[0];
+      return switch (name) {
+        case OAUTH2_RESOLVER -> "OAuth2 resource server (JWT)";
+        case DEFAULT_RESOLVER ->
+            beans.containsBean(SPRING_SECURITY_FILTER_CHAIN)
+                ? "Spring Security principal"
+                : "anonymous (no Spring Security)";
+        default -> nameOf(beans.getBean(name), ClewIdentityResolver.class) + " (replaced)";
+      };
+    }
   }
 
   /**

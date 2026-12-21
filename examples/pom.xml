@@ -41,6 +41,7 @@
         <module>stdio</module>
         <module>secured</module>
         <module>observability</module>
+        <module>everything</module>
     </modules>
 
     <properties>

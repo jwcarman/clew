@@ -184,11 +184,6 @@ With Spring Security on the classpath, Spring's own annotations work on handlers
 annotations. Your application declares `@EnableMethodSecurity`, and Spring's proxy enforces the
 annotations when clew calls the handler.
 
-!!! warning "Upgrading from a snapshot"
-    Earlier snapshots enforced the annotations without a proxy. Add `@EnableMethodSecurity` with
-    the flags startup names. `@PreFilter`, `@PostFilter` and the post-checks on `@ClewTask` tools
-    now apply. Task runs, resumes and takeovers are checked again, with the rebuilt caller.
-
 ```java
 @Configuration
 @EnableMethodSecurity(securedEnabled = true)
@@ -308,3 +303,113 @@ SecurityFilterChain actuator(HttpSecurity http) {
       .build();
 }
 ```
+
+## Rate limiting
+
+clew has no rate limiter of its own. Put one in front of it, at the gateway or in Spring.
+
+**Every MCP method arrives at one path.** A client posts each JSON-RPC message to `/mcp`, so a rule
+on the path alone counts `tools/call`, `tools/list` and `tasks/get` as the same thing. To limit
+methods apart, key on the `Mcp-Method` header, and on `Mcp-Name` for one tool or prompt. A client
+sends `Mcp-Method` on every message and `Mcp-Name` on the methods that name a tool, prompt,
+resource or task (see [Transports](transports.md#streamable-http)), and clew rejects a request whose
+headers disagree with its body with HTTP 400 before anything runs, so a client cannot spend a
+cheap method's budget on an expensive call. `Mcp-Name` may arrive in its `=?base64?...?=` form; a
+rule that matches tool names must decode it or treat the encoded form as another name.
+
+### At the gateway
+
+A gateway or reverse proxy (nginx, Envoy, a cloud API gateway) can limit per client IP, per token
+or per method before a request reaches the JVM. In nginx, for example, every address gets 20
+requests a second, and 2 a second of them may be `tools/call`:
+
+```nginx
+map $http_mcp_method $mcp_tool_call {
+    tools/call $binary_remote_addr;
+    default    "";
+}
+limit_req_zone $binary_remote_addr zone=mcp:10m rate=20r/s;
+limit_req_zone $mcp_tool_call zone=mcp_tools:10m rate=2r/s;
+
+server {
+    location = /mcp {
+        limit_req zone=mcp burst=40 nodelay;
+        limit_req zone=mcp_tools burst=5 nodelay;
+        limit_req_status 429;
+        proxy_pass http://clew;
+    }
+}
+```
+
+A request with an empty key is not counted, so the second zone sees only `tools/call`. To limit per
+caller rather than per address, use a gateway that validates the JWT and keys on its `sub` claim
+(Envoy's JWT filter and most cloud gateways can). Keying on the raw `Authorization` header also
+works, but resets whenever the client refreshes its token.
+
+### In Spring
+
+A servlet filter on the MCP path (`clew.http.path`) does the same inside the application. Register it with Spring
+Boot's `FilterRegistrationBean`: its default order runs it after Spring Security's filter chain, so
+the caller is already authenticated. Key on the caller the way clew does, through the
+`ClewIdentityResolver` bean (see [The caller](#the-caller)); `ClewIdentity.key()` is the issuer and
+subject, and is null for an anonymous caller, who falls back to the address. This one uses
+[Bucket4j](https://bucket4j.com) (`com.bucket4j:bucket4j_jdk17-core`) and Caffeine to forget idle
+callers:
+
+```java
+class McpRateLimitFilter extends OncePerRequestFilter {
+
+  private final ClewIdentityResolver identities;
+  private final Cache<String, Bucket> buckets =
+      Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(10)).build();
+
+  McpRateLimitFilter(ClewIdentityResolver identities) {
+    this.identities = identities;
+  }
+
+  @Override
+  protected void doFilterInternal(
+      HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+      throws ServletException, IOException {
+    ClewIdentity caller = identities.resolve(request);
+    String who = caller.isAnonymous() ? request.getRemoteAddr() : caller.key();
+    boolean toolCall = "tools/call".equals(request.getHeader("Mcp-Method"));
+    Bucket bucket = buckets.get(who + (toolCall ? " tools/call" : ""), key -> newBucket(toolCall));
+    if (bucket.tryConsume(1)) {
+      chain.doFilter(request, response);
+    } else {
+      response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+    }
+  }
+
+  private static Bucket newBucket(boolean toolCall) {
+    int perMinute = toolCall ? 60 : 600;
+    return Bucket.builder()
+        .addLimit(limit -> limit.capacity(perMinute).refillGreedy(perMinute, Duration.ofMinutes(1)))
+        .build();
+  }
+}
+
+@Bean
+FilterRegistrationBean<McpRateLimitFilter> mcpRateLimit(ClewIdentityResolver identities) {
+  FilterRegistrationBean<McpRateLimitFilter> registration =
+      new FilterRegistrationBean<>(new McpRateLimitFilter(identities));
+  registration.addUrlPatterns("/mcp", "/mcp/*");
+  return registration;
+}
+```
+
+- **The buckets are per node.** Several nodes each allow the full rate. For one limit across the
+  cluster, use the gateway, or Bucket4j's Redis or JDBC backends.
+- **Behind a proxy, `getRemoteAddr()` is the proxy** until Boot honours the forwarded headers (see
+  [Client address](observability.md#client-address)).
+- **Don't read the body in the filter.** clew's controller reads the request's own input stream,
+  so a filter that has consumed it leaves the controller an empty body, which fails with 400.
+  Spring's `ContentCachingRequestWrapper` does not help: it keeps what the controller reads, it
+  does not replay what the filter read. The `Mcp-Method` and `Mcp-Name` headers already carry what
+  a limit needs.
+
+### stdio
+
+Over stdio there is nothing to limit: the client launched the server as its own subprocess, and is
+its only caller.
