@@ -16,7 +16,6 @@
 
 package org.jwcarman.clew.examples.support;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import java.io.BufferedReader;
@@ -192,19 +191,23 @@ public final class StdioServer {
   /** Returns the result of request {@code id}, which must not be an error. */
   public JsonNode result(int id) {
     JsonNode response = response(id);
-    assertThat(response.has("error")).as(response.toString()).isFalse();
+    if (response.has("error")) {
+      throw new AssertionError("request %d failed: %s".formatted(id, response));
+    }
     return response.path("result");
   }
 
   /** Waits for the process to exit and its output to be read; returns its exit code. */
   public int awaitExit() {
     try {
-      assertThat(process.waitFor(DEADLINE.toMillis(), TimeUnit.MILLISECONDS))
-          .as("the server exits; stderr:%n%s", stderr())
-          .isTrue();
+      if (!process.waitFor(DEADLINE.toMillis(), TimeUnit.MILLISECONDS)) {
+        throw new AssertionError("the server did not exit; stderr:%n%s".formatted(stderr()));
+      }
       stdoutReader.join(DEADLINE);
       stderrReader.join(DEADLINE);
-      assertThat(readFailure.get()).as("a pipe read failed").isNull();
+      if (readFailure.get() != null) {
+        throw new AssertionError("a pipe read failed", readFailure.get());
+      }
       return process.exitValue();
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
