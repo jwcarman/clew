@@ -9,10 +9,11 @@ subprocess; and clew everything, whose HTTP and stdio images run the same tests 
 Contributors run the same five legs with `./native-acceptance.sh`. It installs Liberica NIK 25 and
 Node.js LTS with [mise](https://mise.jdx.dev) (never touching your mise config), builds the images,
 runs each against its tests (the redis leg starts a `redis:8-alpine` container, which needs Docker)
-and prints a table of results, test counts, build times and binary sizes. The `everything` leg
-then starts each of its two apps three times on the JVM (`java -jar`) and three times native, and
-prints a second table: the median startup (launch to the first `server/discover` reply over
-stdio, or the first 200 over HTTP) and the median peak RSS, for each. Logs are in
+and prints a table of results, test counts, build times and binary sizes. On Linux, the
+`everything` leg then starts each of its two apps three times on the JVM (`java -jar`) and three
+times native, and prints a second table: the median startup (launch to the first
+`server/discover` reply over stdio, or the first 200 over HTTP) and the median peak RSS (`VmHWM`),
+for each. Elsewhere it skips the measurement and says so. Logs are in
 `target/native-acceptance/`. Its options:
 
 | Option | Does |

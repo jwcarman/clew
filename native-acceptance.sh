@@ -39,7 +39,7 @@
 #                  needed only for the conformance leg.
 #
 # Needs mise (the toolchain is Liberica NIK 25 and Node.js LTS, installed by mise but never written
-# into any mise config), curl, openssl, perl, and, for the redis leg, a running Docker daemon.
+# into any mise config), curl, openssl, and, for the redis leg, a running Docker daemon.
 # Network access is needed the first time. One log per leg lands in target/native-acceptance/. Set
 # CLEW_CONFORMANCE_PORT (default 8081), CLEW_SMOKE_PORT (default 8092) or CLEW_EVERYTHING_PORT
 # (default 8098) when those ports are taken.
@@ -180,7 +180,6 @@ if [[ "${USE_MISE}" == true && -z "${CLEW_NATIVE_ACCEPTANCE_IN_MISE:-}" ]]; then
   command -v mise >/dev/null 2>&1 || missing+=("mise (https://mise.jdx.dev)")
   command -v curl >/dev/null 2>&1 || missing+=("curl")
   command -v openssl >/dev/null 2>&1 || missing+=("openssl")
-  command -v perl >/dev/null 2>&1 || missing+=("perl")
   if has_leg redis; then
     if ! command -v docker >/dev/null 2>&1; then
       missing+=("docker (the redis leg starts ${REDIS_IMAGE})")
@@ -203,7 +202,7 @@ if has_leg conformance; then
   command -v npx >/dev/null 2>&1 || die "npx is not on the path (the conformance leg needs Node.js)"
 fi
 if [[ "${USE_MISE}" == false ]]; then
-  for tool in curl openssl perl; do
+  for tool in curl openssl; do
     command -v "${tool}" >/dev/null 2>&1 || die "${tool} is required"
   done
   if has_leg redis && ! docker info >/dev/null 2>&1; then
@@ -372,7 +371,7 @@ leg_stdio() {
 }
 
 # ---------------------------------------------------------------------------------------------
-# The everything leg: two images, their tests, then JVM-vs-native startup and peak RSS.
+# The everything leg: two images, their tests, then (on Linux) JVM-vs-native startup and peak RSS.
 # ---------------------------------------------------------------------------------------------
 EVERYTHING_HTTP="examples/everything/everything-http"
 EVERYTHING_STDIO="examples/everything/everything-stdio"
@@ -396,14 +395,10 @@ PERF_NATIVE_STARTUP=()
 PERF_JVM_RSS=()
 PERF_NATIVE_RSS=()
 
-# Milliseconds since the epoch: bash 5's clock if there is one, else perl's (macOS ships bash 3.2).
+# Milliseconds since the epoch, from bash 5's clock (measurements run only on Linux).
 now_ms() {
-  if [[ -n "${EPOCHREALTIME:-}" ]]; then
-    local micros="${EPOCHREALTIME/[.,]/}"
-    echo $((micros / 1000))
-  else
-    perl -MTime::HiRes=time -e 'printf "%d\n", time() * 1000'
-  fi
+  local micros="${EPOCHREALTIME/[.,]/}"
+  echo $((micros / 1000))
 }
 
 # Prints the HTTP status of a server/discover request, or 000 if nothing answered.
@@ -444,56 +439,32 @@ await_exit() {
   wait "${pid}" 2>/dev/null || true
 }
 
-# Sends SIGTERM to the process, or with "timed", to the child /usr/bin/time runs; then await_exit.
+# Sends SIGTERM to the process, then await_exit.
 stop_process() {
-  local pid="$1" target="$1"
-  if [[ "${2:-}" == timed ]]; then
-    target="$(pgrep -P "${pid}" || true)"
-  fi
-  [[ -z "${target}" ]] || kill "${target}" 2>/dev/null || true
-  await_exit "${pid}"
+  kill "$1" 2>/dev/null || true
+  await_exit "$1"
 }
 
-# "timed" on macOS, where a measured process runs under /usr/bin/time -l; empty elsewhere.
-timed() {
-  if on_macos; then
-    echo timed
-  fi
-}
-
-# Peak RSS in KiB: from /proc while the process runs (Linux), or from /usr/bin/time -l's report
-# in the file after it exits (macOS, where it is in bytes).
-peak_rss_proc() {
+# Peak RSS in KiB, from /proc while the process runs.
+peak_rss() {
   awk '/^VmHWM:/ { print $2 }' "/proc/$1/status" 2>/dev/null || true
-}
-peak_rss_time() {
-  awk '/maximum resident set size/ { printf "%d\n", $1 / 1024 }' "$1"
-}
-
-on_macos() {
-  [[ "$(uname -s)" == Darwin ]]
 }
 
 # Starts a stdio server, sends server/discover, and sets MEASURED to "<startup ms> <peak RSS KiB>":
-# launch to the reply, and the peak over the run (it exits when its standard input closes). The
-# measure functions set globals rather than print, so they run in this shell, and the cleanup trap
-# sees MEASURE_PID.
+# launch to the reply, and the peak read right after it. The measure functions set globals rather
+# than print, so they run in this shell, and the cleanup trap sees MEASURE_PID.
 measure_stdio() {
   local dir start end line rss="" status=0
   dir="$(mktemp -d)"
   mkfifo "${dir}/in" "${dir}/out"
   start="$(now_ms)"
-  if on_macos; then
-    /usr/bin/time -l "$@" <"${dir}/in" >"${dir}/out" 2>"${dir}/err" &
-  else
-    "$@" <"${dir}/in" >"${dir}/out" 2>"${dir}/err" &
-  fi
+  "$@" <"${dir}/in" >"${dir}/out" 2>"${dir}/err" &
   MEASURE_PID=$!
   exec 7>"${dir}/in" 8<"${dir}/out"
   printf '%s\n' "${DISCOVER_REQUEST}" >&7
   if read -r -t "${READY_TIMEOUT_SECONDS}" line <&8 && [[ "${line}" == *'"result"'* ]]; then
     end="$(now_ms)"
-    on_macos || rss="$(peak_rss_proc "${MEASURE_PID}")"
+    rss="$(peak_rss "${MEASURE_PID}")"
   else
     echo "No server/discover reply from: $*" >&2
     status=1
@@ -503,10 +474,9 @@ measure_stdio() {
   if [[ ${status} -eq 0 ]]; then
     await_exit "${MEASURE_PID}" || status=1
   else
-    stop_process "${MEASURE_PID}" "$(timed)" || true
+    stop_process "${MEASURE_PID}" || true
   fi
   MEASURE_PID=""
-  on_macos && rss="$(peak_rss_time "${dir}/err")"
   cat "${dir}/err" >&2
   rm -rf "${dir}"
   [[ ${status} -eq 0 && -n "${rss}" ]] || return 1
@@ -514,26 +484,22 @@ measure_stdio() {
 }
 
 # Starts an HTTP server on EVERYTHING_PORT and sets MEASURED to "<startup ms> <peak RSS KiB>":
-# launch to the first 200 on server/discover, and the peak until it is stopped with SIGTERM.
+# launch to the first 200 on server/discover, and the peak read right after it. Then it is stopped
+# with SIGTERM.
 measure_http() {
   local dir start end rss="" status=0
   dir="$(mktemp -d)"
   start="$(now_ms)"
-  if on_macos; then
-    /usr/bin/time -l "$@" --server.port="${EVERYTHING_PORT}" --server.address=127.0.0.1 >"${dir}/log" 2>&1 &
-  else
-    "$@" --server.port="${EVERYTHING_PORT}" --server.address=127.0.0.1 >"${dir}/log" 2>&1 &
-  fi
+  "$@" --server.port="${EVERYTHING_PORT}" --server.address=127.0.0.1 >"${dir}/log" 2>&1 &
   MEASURE_PID=$!
   if await_discover "${MEASURE_PID}"; then
     end="$(now_ms)"
-    on_macos || rss="$(peak_rss_proc "${MEASURE_PID}")"
+    rss="$(peak_rss "${MEASURE_PID}")"
   else
     status=1
   fi
-  stop_process "${MEASURE_PID}" "$(timed)" || status=1
+  stop_process "${MEASURE_PID}" || status=1
   MEASURE_PID=""
-  on_macos && rss="$(peak_rss_time "${dir}/log")"
   cat "${dir}/log" >&2
   rm -rf "${dir}"
   [[ ${status} -eq 0 && -n "${rss}" ]] || return 1
@@ -658,6 +624,11 @@ leg_everything() {
   # JVM against native, after the tests: the executable jars come from the same builds.
   http_jars=("${ROOT}/${EVERYTHING_HTTP}"/target/example-everything-http-*.jar)
   stdio_jars=("${ROOT}/${EVERYTHING_STDIO}"/target/example-everything-stdio-*.jar)
+  # Linux only: startup comes from EPOCHREALTIME (bash 5) and peak RSS from /proc.
+  if [[ "$(uname -s)" != Linux ]]; then
+    echo "== everything: measurements are Linux only; skipped on $(uname -s)"
+    return 0
+  fi
   echo "== everything: measuring JVM against native (${MEASURE_RUNS} runs each)"
   measure_app http http "${http_jars[0]}" "${http_binary}"
   measure_app stdio stdio "${stdio_jars[0]}" "${stdio_binary}"
