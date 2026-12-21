@@ -69,6 +69,7 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -740,7 +741,7 @@ class ToolSchemaRoundTripTest {
             new HandlerFailures(none, json, json),
             json,
             TestReplays.replay(json),
-            new ToolHandlers.Options(null, true))
+            new ToolHandlers.Options(null, true, AppViews.none()))
         .registerWith(methods);
     call = methods.find("tools/call").orElseThrow();
   }

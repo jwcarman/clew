@@ -25,7 +25,6 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
-import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -96,15 +95,19 @@ public final class ResourceHandlers {
     // request.
     JsonNode listResult = wire.valueToTree(listResourcesResult());
     JsonNode templatesResult = wire.valueToTree(listResourceTemplatesResult());
-    List<HandlerInvoker> resourceInvokers =
-        resources.resources().stream().map(RegisteredResource::invoker).toList();
-    List<HandlerInvoker> templateInvokers =
-        resources.templates().stream().map(RegisteredResourceTemplate::invoker).toList();
+    List<VisibleList.Entry> resourceEntries =
+        resources.resources().stream()
+            .map(resource -> VisibleList.Entry.of(resource.invoker()))
+            .toList();
+    List<VisibleList.Entry> templateEntries =
+        resources.templates().stream()
+            .map(template -> VisibleList.Entry.of(template.invoker()))
+            .toList();
     registry.register(
-        "resources/list", VisibleList.handler(listResult, "resources", resourceInvokers));
+        "resources/list", VisibleList.handler(listResult, "resources", resourceEntries));
     registry.register(
         "resources/templates/list",
-        VisibleList.handler(templatesResult, "resourceTemplates", templateInvokers));
+        VisibleList.handler(templatesResult, "resourceTemplates", templateEntries));
     registry.register(READ_METHOD, this::read);
   }
 

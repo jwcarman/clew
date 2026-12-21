@@ -48,6 +48,7 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -200,7 +201,8 @@ class ToolValidationTest {
   }
 
   private MethodRegistry register(RegisteredTool... tools) {
-    return register(new ToolResultMapper(json), new ToolHandlers.Options(null, true), tools);
+    return register(
+        new ToolResultMapper(json), new ToolHandlers.Options(null, true, AppViews.none()), tools);
   }
 
   private JsonNode call(MethodRegistry methods, String name, String arguments) {
@@ -361,7 +363,7 @@ class ToolValidationTest {
       MethodRegistry methods =
           register(
               new ToolResultMapper(json),
-              new ToolHandlers.Options(null, false),
+              new ToolHandlers.Options(null, false, AppViews.none()),
               tool("order").withInputSchema(schema(ORDER_SCHEMA)));
 
       JsonNode result =
@@ -451,7 +453,7 @@ class ToolValidationTest {
               null);
 
       ToolResultMapper mapper = new ToolResultMapper(json, true);
-      ToolHandlers.Options options = new ToolHandlers.Options(null, true);
+      ToolHandlers.Options options = new ToolHandlers.Options(null, true, AppViews.none());
 
       assertThatThrownBy(() -> register(mapper, options, broken))
           .isInstanceOf(IllegalStateException.class)
@@ -483,7 +485,9 @@ class ToolValidationTest {
     void output_validation_flags_a_mismatched_result() {
       MethodRegistry methods =
           register(
-              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), capped());
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 
@@ -504,7 +508,9 @@ class ToolValidationTest {
     void a_matching_result_passes_output_validation() {
       MethodRegistry methods =
           register(
-              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), capped());
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 3}");
 
@@ -516,7 +522,9 @@ class ToolValidationTest {
     void a_generated_output_schema_passes_its_own_result() {
       MethodRegistry methods =
           register(
-              new ToolResultMapper(json, true), new ToolHandlers.Options(null, true), tool("sum"));
+              new ToolResultMapper(json, true),
+              new ToolHandlers.Options(null, true, AppViews.none()),
+              tool("sum"));
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 
@@ -526,7 +534,8 @@ class ToolValidationTest {
     @Test
     void output_validation_is_off_by_default() {
       ToolResultMapper mapper = new ToolResultMapper(json);
-      MethodRegistry methods = register(mapper, new ToolHandlers.Options(null, true), capped());
+      MethodRegistry methods =
+          register(mapper, new ToolHandlers.Options(null, true, AppViews.none()), capped());
 
       JsonNode result = call(methods, "sum", "{\"total\": 99}");
 

@@ -59,6 +59,7 @@ import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.access.RecordingGate;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -338,7 +339,8 @@ class ToolHandlersTaskTest {
             new HandlerFailures(none, json, json),
             json,
             replay,
-            new ToolHandlers.Options(new ToolHandlers.Tasks(store, runner, settings, clock), true));
+            new ToolHandlers.Options(
+                new ToolHandlers.Tasks(store, runner, settings, clock), true, AppViews.none()));
     handlers.registerWith(methods);
   }
 
@@ -921,7 +923,7 @@ class ToolHandlersTaskTest {
               json,
               new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
               new ToolHandlers.Options(
-                  new ToolHandlers.Tasks(store, runner, settings, clock), true));
+                  new ToolHandlers.Tasks(store, runner, settings, clock), true, AppViews.none()));
       gatedHandlers.registerWith(registered);
       return gatedHandlers;
     }

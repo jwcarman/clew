@@ -34,6 +34,7 @@ import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.engine.access.HandlerAccess;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.completion.CompletionHandlers;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionResultMapper;
@@ -261,7 +262,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
             failures,
             wire,
             replay,
-            new ToolHandlers.Options(tasks, validateInput));
+            new ToolHandlers.Options(tasks, validateInput, AppViews.none()));
     toolHandlers.registerWith(methods);
     if (tasks != null) {
       new TaskHandlers(

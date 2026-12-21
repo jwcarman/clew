@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.List;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.access.HandlerAccess;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -90,7 +91,7 @@ final class Fixtures {
             new HandlerFailures(translators, WIRE, APP),
             WIRE,
             replay,
-            new ToolHandlers.Options(null, true))
+            new ToolHandlers.Options(null, true, AppViews.none()))
         .registerWith(methods);
     return new ClewEngine(methods, WIRE.valueToTree(SERVER_INFO), ClewObservations.NOOP);
   }

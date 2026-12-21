@@ -56,6 +56,7 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.access.HandlerGate;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.completion.CompletionHandlers;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionResultMapper;
@@ -433,7 +434,8 @@ final class ObservedServer {
             failures,
             json,
             replay,
-            new ToolHandlers.Options(new ToolHandlers.Tasks(store, runner, settings, clock), true));
+            new ToolHandlers.Options(
+                new ToolHandlers.Tasks(store, runner, settings, clock), true, AppViews.none()));
     tools.registerWith(methods);
     PromptRegistry prompts = new PromptRegistry();
     Prompts promptBean = new Prompts();

@@ -31,6 +31,7 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -207,7 +208,7 @@ final class TestEngines {
             new HandlerFailures(translators, JSON, JSON),
             JSON,
             REPLAY,
-            new ToolHandlers.Options(null, true))
+            new ToolHandlers.Options(null, true, AppViews.none()))
         .registerWith(methods);
     methods.register(
         "test/notify",

@@ -21,6 +21,8 @@ import java.math.BigInteger;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,6 +31,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import org.jwcarman.clew.api.AppVisibility;
 import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTask;
@@ -39,12 +42,14 @@ import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.apps.AppLink;
+import org.jwcarman.clew.engine.apps.AppListing;
+import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerFailures.Translation;
-import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
@@ -109,6 +114,7 @@ public final class ToolHandlers {
   private final Replay replay;
   private final Tasks tasks;
   private final boolean validateInput;
+  private final AppViews apps;
   private final TaskResults taskResults;
   private final Map<String, List<HeaderArgument>> headerArguments = new ConcurrentHashMap<>();
   private final Map<String, SchemaValidator> inputValidators = new ConcurrentHashMap<>();
@@ -142,8 +148,16 @@ public final class ToolHandlers {
    * @param tasks what runs task tools as tasks; null when no tool is a task tool
    * @param validateInput whether each call's arguments are checked against the tool's advertised
    *     input schema before they are bound
+   * @param apps the views tools link to: the URI each is served under, and whom the listing shows
+   *     app-only tools to
    */
-  public record Options(Tasks tasks, boolean validateInput) {}
+  public record Options(Tasks tasks, boolean validateInput, AppViews apps) {
+
+    /** Requires the views; {@link AppViews#none()} is a server with none. */
+    public Options {
+      Objects.requireNonNull(apps, "apps");
+    }
+  }
 
   /**
    * Creates handlers over the registry that translate tool exceptions with {@code translators} and
@@ -168,6 +182,7 @@ public final class ToolHandlers {
     this.replay = Objects.requireNonNull(replay, "replay");
     this.tasks = options.tasks();
     this.validateInput = options.validateInput();
+    this.apps = options.apps();
     this.taskResults = new TaskResults(wire);
   }
 
@@ -202,8 +217,8 @@ public final class ToolHandlers {
     // One node is handed to every tools/list request. Nothing downstream mutates a result node (the
     // codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
     JsonNode listResult = wire.valueToTree(listToolsResult());
-    List<HandlerInvoker> invokers = tools.all().stream().map(RegisteredTool::invoker).toList();
-    registry.register("tools/list", VisibleList.handler(listResult, "tools", invokers));
+    List<VisibleList.Entry> entries = tools.all().stream().map(this::listEntry).toList();
+    registry.register("tools/list", VisibleList.handler(listResult, "tools", entries));
     registry.register("tools/call", this::call);
   }
 
@@ -254,6 +269,38 @@ public final class ToolHandlers {
         null, ResultType.COMPLETE, 0L, CacheScope.PRIVATE, descriptors, null);
   }
 
+  /**
+   * The tool's place in the listing: held to its gate, and, when the listing is filtered, shown
+   * only to a client that renders views if the model never sees it.
+   */
+  private VisibleList.Entry listEntry(RegisteredTool tool) {
+    AppLink link = tool.signature().app();
+    return new VisibleList.Entry(
+        tool.invoker(), link != null && link.appOnly() && apps.listing() == AppListing.FILTERED);
+  }
+
+  /**
+   * The tool's {@code _meta}: {@code ui.resourceUri} of the view it links to, as that view is
+   * served, and {@code ui.visibility} when it is not the default. Null when the tool links to no
+   * view.
+   */
+  private Map<String, Object> meta(AppLink link) {
+    if (link == null) {
+      return null;
+    }
+    Map<String, Object> ui = new LinkedHashMap<>();
+    ui.put("resourceUri", apps.servedUri(link.uri()));
+    if (!link.defaultVisibility()) {
+      ui.put(
+          "visibility",
+          Arrays.stream(AppVisibility.values())
+              .filter(link.visibility()::contains)
+              .map(AppVisibility::wireName)
+              .toList());
+    }
+    return Map.of("ui", ui);
+  }
+
   private Tool descriptor(RegisteredTool tool) {
     ToolSignature sig = tool.signature();
     return new Tool(
@@ -264,7 +311,7 @@ public final class ToolHandlers {
         schema(tool.outputSchema()),
         sig.annotations(),
         sig.icons().isEmpty() ? null : sig.icons(),
-        null);
+        meta(sig.app()));
   }
 
   private Map<String, Object> schema(ObjectNode node) {

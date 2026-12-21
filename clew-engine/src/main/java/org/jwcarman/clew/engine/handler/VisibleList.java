@@ -16,7 +16,10 @@
 package org.jwcarman.clew.engine.handler;
 
 import java.util.List;
+import java.util.Objects;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.apps.AppsExtension;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import tools.jackson.databind.JsonNode;
@@ -36,36 +39,70 @@ public final class VisibleList {
   private VisibleList() {}
 
   /**
-   * Returns the handler of a list method. It refuses a request that carries a cursor, since clew
-   * never issues one, and answers with {@code prebuilt} as it is when every handler is visible to
-   * all, so every caller may see every entry. Otherwise it answers with a result like {@code
-   * prebuilt} whose {@code field} array holds only the descriptors the caller may use, in registry
-   * order, each descriptor node the one in {@code prebuilt}.
+   * One descriptor of a list: the handler that decides who may use it, if any, and whether only a
+   * client that renders views is shown it.
    *
-   * @param prebuilt the list result built at startup, one descriptor per handler in {@code
-   *     invokers}
+   * @param invoker the descriptor's handler, or null when every caller may see it
+   * @param appsOnly whether the descriptor is listed only to a client that supports MCP Apps
+   */
+  public record Entry(HandlerInvoker invoker, boolean appsOnly) {
+
+    /** Returns the entry of a handler that every client may see, if its gate lets the caller. */
+    public static Entry of(HandlerInvoker invoker) {
+      return new Entry(Objects.requireNonNull(invoker, "invoker"), false);
+    }
+
+    /**
+     * Returns an entry with no handler: every caller may see it, except, when {@code appsOnly}, a
+     * client that does not support MCP Apps.
+     */
+    public static Entry open(boolean appsOnly) {
+      return new Entry(null, appsOnly);
+    }
+
+    private boolean visibleToAll() {
+      return !appsOnly && (invoker == null || invoker.gate().visibleToAll());
+    }
+
+    private boolean visibleTo(ClewIdentity caller, boolean rendersViews) {
+      return (rendersViews || !appsOnly) && (invoker == null || invoker.permits(caller));
+    }
+  }
+
+  /**
+   * Returns the handler of a list method. It refuses a request that carries a cursor, since clew
+   * never issues one, and answers with {@code prebuilt} as it is when every entry is visible to
+   * all: no entry is apps-only and every handler is visible to all. Otherwise it answers with a
+   * result like {@code prebuilt} whose {@code field} array holds only the descriptors the caller
+   * may see, in registry order, each descriptor node the one in {@code prebuilt}. An entry is seen
+   * when its handler, if any, permits the caller and, for an apps-only entry, the request's client
+   * capabilities support MCP Apps; a request with no {@code _meta} supports none.
+   *
+   * @param prebuilt the list result built at startup, one descriptor per entry
    * @param field the name of the result's array of descriptors
-   * @param invokers each descriptor's handler, in the order of the descriptors
+   * @param entries each descriptor's entry, in the order of the descriptors
    * @throws JsonRpcException.InvalidParams "Invalid cursor", from the handler, if the request has a
    *     {@code cursor} member
    */
-  public static MethodHandler handler(
-      JsonNode prebuilt, String field, List<HandlerInvoker> invokers) {
-    boolean allVisible = invokers.stream().allMatch(invoker -> invoker.gate().visibleToAll());
+  public static MethodHandler handler(JsonNode prebuilt, String field, List<Entry> entries) {
+    boolean allVisible = entries.stream().allMatch(Entry::visibleToAll);
     return (params, ctx, sink) -> {
       if (params != null && params.has(CURSOR)) {
         throw new JsonRpcException.InvalidParams("Invalid cursor");
       }
-      return allVisible ? prebuilt : visibleTo(prebuilt, field, invokers, ctx.identity());
+      return allVisible ? prebuilt : visibleTo(prebuilt, field, entries, ctx);
     };
   }
 
   private static JsonNode visibleTo(
-      JsonNode prebuilt, String field, List<HandlerInvoker> invokers, ClewIdentity caller) {
+      JsonNode prebuilt, String field, List<Entry> entries, RequestContext ctx) {
     JsonNode descriptors = prebuilt.get(field);
+    ClewIdentity caller = ctx.identity();
+    boolean rendersViews =
+        ctx.meta() != null && AppsExtension.supports(ctx.meta().clientCapabilities());
     ArrayNode visible = JsonNodeFactory.instance.arrayNode();
-    for (int i = 0; i < invokers.size(); i++) {
-      if (invokers.get(i).permits(caller)) {
+    for (int i = 0; i < entries.size(); i++) {
+      if (entries.get(i).visibleTo(caller, rendersViews)) {
         visible.add(descriptors.get(i));
       }
     }
