@@ -21,15 +21,13 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolException;
-import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.api.ToolError;
-import org.jwcarman.clew.examples.everything.Labyrinth.Room;
-import org.jwcarman.clew.model.content.ImageContent;
-import org.jwcarman.clew.model.content.TextContent;
-import org.jwcarman.clew.model.tool.CallToolResult;
 import org.springframework.stereotype.Component;
 
-/** The labyrinth's quick tools: each answers at once. */
+/**
+ * The labyrinth's quick tools: each answers at once. The tools that draw the map view are in {@link
+ * LabyrinthMapTools}.
+ */
 @Component
 public class LabyrinthTools {
 
@@ -38,12 +36,6 @@ public class LabyrinthTools {
 
   private static final int METRES_PER_CORRIDOR = 30;
 
-  private final Labyrinth labyrinth;
-
-  public LabyrinthTools(Labyrinth labyrinth) {
-    this.labyrinth = labyrinth;
-  }
-
   /** Typed arguments: the input schema, its bounds included, is generated from the signature. */
   @ClewTool(description = "Measures how much thread a walk of some corridors takes")
   public String measureThread(
@@ -51,24 +43,6 @@ public class LabyrinthTools {
           int corridors) {
     return "%d corridors take %d metres of thread."
         .formatted(corridors, corridors * METRES_PER_CORRIDOR);
-  }
-
-  /** Structured output: a record result is sent as structuredContent, with an output schema. */
-  @ClewTool(description = "Describes a room and its exits", readOnly = Hint.TRUE)
-  public Room describeRoom(
-      @Schema(description = "A room id, as listed in labyrinth://map") String room) {
-    return labyrinth
-        .find(room)
-        .orElseThrow(
-            () -> new ClewToolException("No such room. Read labyrinth://map for the ids."));
-  }
-
-  /** Mixed content: one result carries a text block and an image. */
-  @ClewTool(description = "Shows the map of the labyrinth", readOnly = Hint.TRUE)
-  public CallToolResult showMap() {
-    return CallToolResult.of(
-        TextContent.of("The labyrinth, with Ariadne's thread in red."),
-        ImageContent.of(labyrinth.mapImage(), "image/png"));
   }
 
   /** A tool error the model can act on: a message, a code and details it can read. */

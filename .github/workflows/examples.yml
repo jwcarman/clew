@@ -83,6 +83,14 @@ jobs:
       - name: Build the examples and run their container ITs
         run: ./mvnw -B -ntp -Pci verify -f examples/pom.xml -Dexamples.skipITs=false
 
+      # The map view of clew everything is committed, built, so no other build needs Node. This
+      # rebuilds it with the frontend profile's pinned Node and locked dependencies, and fails when
+      # the rebuilt file differs from the committed one.
+      - name: Check the committed map view is up to date
+        run: |
+          ./mvnw -B -ntp -pl examples/everything/everything-core -am -Pfrontend generate-resources
+          git diff --exit-code -- examples/everything/everything-core/src/main/resources/ui
+
       # The release images job (everything.yml) restores this cache and never saves one, so it
       # fetches here what only that job uses: versions:set, clean, and the native profile's AOT
       # build of the two apps. Then a release needs nothing from Maven Central, which throttles.

@@ -46,6 +46,7 @@ class EverythingStdioIT {
 
   private static final String COMMAND_PROPERTY = "clew.everything.stdio.command";
   private static final String META = "io.modelcontextprotocol/";
+  private static final String MAP_VIEW = "ui://labyrinth/map";
   private static final Set<String> TERMINAL = Set.of("completed", "failed", "cancelled");
   private static final Duration TASK_DEADLINE = Duration.ofSeconds(60);
   private static final Duration SHUTDOWN_GRACE = Duration.ofSeconds(10);
@@ -65,7 +66,7 @@ class EverythingStdioIT {
   class Tools {
 
     @Test
-    void lists_the_same_six_tools_as_http() {
+    void lists_the_same_seven_tools_as_http() {
       launch();
 
       int id = send("tools/list", JSON.createObjectNode());
@@ -77,6 +78,7 @@ class EverythingStdioIT {
               "measure_thread",
               "describe_room",
               "show_map",
+              "enter_room",
               "pull_the_thread",
               "walk_the_labyrinth",
               "plan_expedition");
@@ -106,6 +108,25 @@ class EverythingStdioIT {
       JsonNode task = awaitTask(created.path("taskId").asString());
       assertThat(task.path("status").asString()).as(task.toString()).isEqualTo("completed");
       assertThat(task.at("/result/structuredContent/notes")).hasSize(3);
+    }
+  }
+
+  @Nested
+  class Views {
+
+    @Test
+    void reads_the_labyrinth_map_view_from_the_classpath() {
+      launch();
+
+      JsonNode contents =
+          server
+              .result(send("resources/read", JSON.createObjectNode().put("uri", MAP_VIEW)))
+              .at("/contents/0");
+
+      assertThat(contents.path("mimeType").asString())
+          .as(contents.toString())
+          .isEqualTo("text/html;profile=mcp-app");
+      assertThat(contents.path("text").asString()).startsWithIgnoringCase("<!doctype html>");
     }
   }
 

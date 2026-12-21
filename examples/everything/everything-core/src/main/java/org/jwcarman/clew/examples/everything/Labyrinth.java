@@ -35,6 +35,11 @@ public class Labyrinth {
       @Schema(description = "The room's name") String name,
       @Schema(description = "The ids of the rooms its exits lead to") List<String> exits) {}
 
+  /** What the map view draws: every room, and the one to highlight, if any. */
+  public record MapView(
+      @Schema(description = "Every room of the labyrinth") List<Room> rooms,
+      @Schema(description = "The id of the room to highlight, or null for none") String current) {}
+
   private static final String ENTRANCE = "entrance";
   private static final String HALL_OF_ECHOES = "hall-of-echoes";
   private static final String GALLERY_OF_MASKS = "gallery-of-masks";
@@ -65,6 +70,32 @@ public class Labyrinth {
 
   public Optional<Room> find(String id) {
     return ROOMS.stream().filter(room -> room.id().equals(id)).findFirst();
+  }
+
+  /** The whole labyrinth for the map view, with no room highlighted. */
+  public MapView view() {
+    return new MapView(ROOMS, null);
+  }
+
+  /** The whole labyrinth for the map view, with {@code room} highlighted. */
+  public MapView view(Room room) {
+    return new MapView(ROOMS, room.id());
+  }
+
+  /**
+   * One sentence about {@code room} and its exits, such as {@code The Sunken Stair has exits to
+   * hall-of-echoes and well-of-stars.}
+   */
+  public String describe(Room room) {
+    List<String> exits = room.exits();
+    String listed =
+        exits.size() == 1
+            ? "an exit to " + exits.getFirst()
+            : "exits to "
+                + String.join(", ", exits.subList(0, exits.size() - 1))
+                + " and "
+                + exits.getLast();
+    return "The %s has %s.".formatted(room.name(), listed);
   }
 
   /** The ids of the rooms whose id starts with {@code prefix}, for completion. */

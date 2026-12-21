@@ -17,6 +17,7 @@
 package org.jwcarman.clew.examples.everything;
 
 import org.jwcarman.clew.examples.everything.ExpeditionTools.Expedition;
+import org.jwcarman.clew.examples.everything.Labyrinth.MapView;
 import org.jwcarman.clew.examples.everything.LabyrinthTools.Snag;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
@@ -26,10 +27,11 @@ import org.springframework.context.annotation.ImportRuntimeHints;
 
 /**
  * What a native image needs that AOT cannot see: the types handlers name only in their bodies (the
- * elicited form and the error details; every step result is a {@code String}), and the map PNG.
+ * elicited form, the error details and the map view {@code show_map} builds; every step result is a
+ * {@code String}), and the map PNG.
  */
 @Configuration(proxyBeanMethods = false)
-@RegisterReflectionForBinding({Expedition.class, Snag.class})
+@RegisterReflectionForBinding({Expedition.class, Snag.class, MapView.class})
 @ImportRuntimeHints(NativeHints.class)
 public class NativeHints implements RuntimeHintsRegistrar {
 

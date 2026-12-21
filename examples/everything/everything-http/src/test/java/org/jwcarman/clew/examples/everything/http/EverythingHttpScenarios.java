@@ -49,6 +49,12 @@ abstract class EverythingHttpScenarios {
   private static final String IS_ERROR = "isError";
   private static final String PLAN_EXPEDITION = "plan_expedition";
   private static final String EXPEDITION = "expedition";
+  private static final String MAP_VIEW = "ui://labyrinth/map";
+  private static final String APP_MIME_TYPE = "text/html;profile=mcp-app";
+  private static final String APPS_EXTENSION = "io.modelcontextprotocol/ui";
+  private static final String DESCRIBE_ROOM = "describe_room";
+  private static final String SHOW_MAP = "show_map";
+  private static final String ENTER_ROOM = "enter_room";
 
   private McpTestClient client;
 
@@ -64,7 +70,7 @@ abstract class EverythingHttpScenarios {
   class ToolsList {
 
     @Test
-    void tools_list_names_all_six_tools_with_input_schemas() {
+    void tools_list_names_all_seven_tools_with_input_schemas() {
       JsonNode tools =
           client.send("tools/list", null, JSON.createObjectNode()).result().path("tools");
 
@@ -73,8 +79,9 @@ abstract class EverythingHttpScenarios {
       assertThat(names)
           .containsExactlyInAnyOrder(
               "measure_thread",
-              "describe_room",
-              "show_map",
+              DESCRIBE_ROOM,
+              SHOW_MAP,
+              ENTER_ROOM,
               "pull_the_thread",
               "walk_the_labyrinth",
               "plan_expedition");
@@ -124,24 +131,26 @@ abstract class EverythingHttpScenarios {
   class DescribeRoom {
 
     @Test
-    void describe_room_returns_structured_content_matching_its_output_schema() {
-      JsonNode result = client.callTool("describe_room", Map.of("room", "bronze-door")).result();
+    void describe_room_gives_the_model_a_sentence_and_the_view_the_room_highlighted() {
+      JsonNode result = client.callTool(DESCRIBE_ROOM, Map.of("room", "bronze-door")).result();
 
       assertThat(result.path(IS_ERROR).asBoolean()).as(result.toString()).isFalse();
-      JsonNode room = result.path("structuredContent");
-      assertThat(room.path("name").asString()).isEqualTo("Bronze Door");
-      assertThat(strings(room.path("exits")))
-          .containsExactly("gallery-of-masks", "well-of-stars", "bull-court");
-      JsonNode schema = tool("describe_room").path("outputSchema");
-      assertThat(strings(schema.path("required"))).containsExactlyInAnyOrder("id", "name", "exits");
-      assertThat(room.propertyNames())
-          .containsExactlyInAnyOrderElementsOf(schema.path("properties").propertyNames());
-      assertThat(tool("describe_room").at("/annotations/readOnlyHint").asBoolean()).isTrue();
+      assertThat(result.path("content")).hasSize(1);
+      assertThat(text(result))
+          .isEqualTo(
+              "The Bronze Door has exits to gallery-of-masks, well-of-stars and bull-court.");
+      JsonNode view = result.path("structuredContent");
+      assertThat(view.path("current").asString()).isEqualTo("bronze-door");
+      assertThat(view.path("rooms")).hasSize(8);
+      JsonNode schema = tool(DESCRIBE_ROOM).path("outputSchema");
+      assertThat(schema.path("properties").propertyNames())
+          .containsExactlyInAnyOrder("rooms", "current");
+      assertThat(tool(DESCRIBE_ROOM).at("/annotations/readOnlyHint").asBoolean()).isTrue();
     }
 
     @Test
     void describe_room_with_an_unknown_room_is_a_tool_error() {
-      JsonNode result = client.callTool("describe_room", Map.of("room", "nowhere")).result();
+      JsonNode result = client.callTool(DESCRIBE_ROOM, Map.of("room", "nowhere")).result();
 
       assertThat(result.path(IS_ERROR).asBoolean()).as(result.toString()).isTrue();
       assertThat(text(result)).contains("labyrinth://map");
@@ -152,15 +161,87 @@ abstract class EverythingHttpScenarios {
   class ShowMap {
 
     @Test
-    void show_map_returns_text_and_an_image() {
-      JsonNode content = client.callTool("show_map", Map.of()).result().path("content");
+    void show_map_gives_the_model_a_sentence_and_an_image_and_the_view_the_rooms() {
+      JsonNode result = client.withApps().callTool(SHOW_MAP, Map.of()).result();
+      JsonNode content = result.path("content");
 
-      assertThat(content).hasSize(2);
+      assertThat(content).as(result.toString()).hasSize(2);
       assertThat(content.at("/0/type").asString()).isEqualTo("text");
+      assertThat(content.at("/0/text").asString()).isEqualTo("The labyrinth has 8 rooms.");
       assertThat(content.at("/1/type").asString()).isEqualTo("image");
       assertThat(content.at("/1/mimeType").asString()).isEqualTo("image/png");
       byte[] png = Base64.getDecoder().decode(content.at("/1/data").asString());
       assertThat(png).startsWith(0x89, 'P', 'N', 'G');
+      assertThat(result.at("/structuredContent/rooms")).hasSize(8);
+      assertThat(result.at("/structuredContent/rooms/0/exits")).isNotEmpty();
+      assertThat(tool(SHOW_MAP).has("outputSchema")).isFalse();
+    }
+
+    /** MCP Apps degrade gracefully: the same result goes to every client, view or not. */
+    @Test
+    void a_plain_client_gets_the_same_show_map_result_as_a_ui_client() {
+      JsonNode plain = client.callTool(SHOW_MAP, Map.of()).result();
+      JsonNode ui = client.withApps().callTool(SHOW_MAP, Map.of()).result();
+
+      assertThat(plain.path("content")).isEqualTo(ui.path("content"));
+      assertThat(plain.path("structuredContent")).isEqualTo(ui.path("structuredContent"));
+    }
+  }
+
+  @Nested
+  class LabyrinthMapView {
+
+    @Test
+    void a_ui_client_sees_the_map_view_and_enter_room() {
+      McpTestClient ui = client.withApps();
+
+      JsonNode enterRoom = tool(ui, ENTER_ROOM);
+      assertThat(enterRoom.at("/_meta/ui/resourceUri").asString()).isEqualTo(MAP_VIEW);
+      assertThat(strings(enterRoom.at("/_meta/ui/visibility"))).containsExactly("app");
+      for (String linked : List.of(DESCRIBE_ROOM, SHOW_MAP)) {
+        JsonNode link = tool(ui, linked).at("/_meta/ui");
+        assertThat(link.path("resourceUri").asString()).as(linked).isEqualTo(MAP_VIEW);
+        assertThat(link.has("visibility")).as(linked).isFalse();
+      }
+      JsonNode view = resource(ui, MAP_VIEW);
+      assertThat(view.path("mimeType").asString()).isEqualTo(APP_MIME_TYPE);
+      JsonNode contents = ui.readResource(MAP_VIEW).result().at("/contents/0");
+      assertThat(contents.path("mimeType").asString()).isEqualTo(APP_MIME_TYPE);
+      assertThat(contents.path("text").asString()).startsWithIgnoringCase("<!doctype html>");
+    }
+
+    @Test
+    void a_plain_client_lists_enter_room() {
+      assertThat(tool(client, ENTER_ROOM).at("/_meta/ui/visibility/0").asString()).isEqualTo("app");
+    }
+
+    @Test
+    void discover_carries_the_apps_extension() {
+      JsonNode result = client.discover().result();
+
+      assertThat(
+              strings(result.at("/capabilities/extensions").path(APPS_EXTENSION).path("mimeTypes")))
+          .as(result.toString())
+          .containsExactly(APP_MIME_TYPE);
+    }
+
+    @Test
+    void enter_room_moves_the_view_to_the_room() {
+      JsonNode result =
+          client.withApps().callTool(ENTER_ROOM, Map.of("room", "well-of-stars")).result();
+
+      assertThat(result.path(IS_ERROR).asBoolean()).as(result.toString()).isFalse();
+      assertThat(result.at("/structuredContent/current").asString()).isEqualTo("well-of-stars");
+      assertThat(result.at("/structuredContent/rooms")).hasSize(8);
+      assertThat(text(result))
+          .isEqualTo("The Well of Stars has exits to sunken-stair and bronze-door.");
+    }
+
+    @Test
+    void enter_room_with_an_unknown_room_is_a_tool_error() {
+      JsonNode result = client.withApps().callTool(ENTER_ROOM, Map.of("room", "nowhere")).result();
+
+      assertThat(result.path(IS_ERROR).asBoolean()).as(result.toString()).isTrue();
     }
   }
 
@@ -378,13 +459,26 @@ abstract class EverythingHttpScenarios {
   }
 
   private JsonNode tool(String name) {
-    for (JsonNode tool :
-        client.send("tools/list", null, JSON.createObjectNode()).result().path("tools")) {
-      if (name.equals(tool.path("name").asString())) {
-        return tool;
+    return tool(client, name);
+  }
+
+  private static JsonNode tool(McpTestClient lister, String name) {
+    return listed(lister, "tools/list", "tools", "name", name);
+  }
+
+  private static JsonNode resource(McpTestClient lister, String uri) {
+    return listed(lister, "resources/list", "resources", "uri", uri);
+  }
+
+  /** The entry of a list result whose {@code key} is {@code value}. */
+  private static JsonNode listed(
+      McpTestClient lister, String method, String list, String key, String value) {
+    for (JsonNode entry : lister.send(method, null, JSON.createObjectNode()).result().path(list)) {
+      if (value.equals(entry.path(key).asString())) {
+        return entry;
       }
     }
-    throw new AssertionError("No tool named " + name);
+    throw new AssertionError("No " + method + " entry with " + key + " " + value);
   }
 
   private static ObjectNode taskParams(String taskId) {
