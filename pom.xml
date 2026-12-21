@@ -79,7 +79,7 @@
         <specular.version>0.6.0</specular.version>
         <jsonschema-generator.version>5.0.0</jsonschema-generator.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
-        <swagger-annotations.version>2.2.52</swagger-annotations.version>
+        <swagger-annotations.version>3.0.0</swagger-annotations.version>
 
         <!-- Ahead of the Spring Boot BOM (2.2.4) on purpose: 3.x is built on Testcontainers 2.0.5. -->
         <testcontainers-redis.version>3.0.1</testcontainers-redis.version>
