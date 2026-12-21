@@ -22,11 +22,13 @@ clew speaks MCP 2026-07-28 and nothing older, so the client must speak it too:
 | Client | Works |
 |--------|-------|
 | [Claude Code](#claude-code) | Yes |
-| [MCP Inspector](#mcp-inspector) 2.7 or later | Yes, with the Modern protocol era |
+| [MCP Inspector](#mcp-inspector) | Yes, with the Modern protocol era |
 | Claude Desktop | Once it supports 2026-07-28 |
 | VS Code | Once it supports 2026-07-28 |
 
-Checked with Claude Code 2.1.352 and MCP Inspector 2.20.0 in December 2026.
+Checked with Claude Code 2.1.352 and MCP Inspector 2.20.0 in December 2026. The Inspector's
+`--protocol-era modern` option arrived in 2.7.0, per its release notes, so releases from 2.7.0 on
+may work too; only 2.20.0 was tested.
 
 ## Claude Code
 
@@ -44,16 +46,19 @@ stops it.
 Over HTTP, start the server, then add it:
 
 ```bash
-docker run -p 8080:8080 ghcr.io/jwcarman/clew-everything
+docker run -p 127.0.0.1:8080:8080 ghcr.io/jwcarman/clew-everything
 claude mcp add --transport http clew-everything http://localhost:8080/mcp
 ```
+
+`127.0.0.1:` publishes the port on this machine's loopback interface only, so nothing else on
+your network can reach the server, which has no authentication.
 
 ## MCP Inspector
 
 Start the HTTP server as above, then open the Inspector on it:
 
 ```bash
-docker run -p 8080:8080 ghcr.io/jwcarman/clew-everything
+docker run -p 127.0.0.1:8080:8080 ghcr.io/jwcarman/clew-everything
 npx @modelcontextprotocol/inspector --server-url http://localhost:8080/mcp --protocol-era modern
 ```
 
@@ -62,6 +67,10 @@ Switch the server on in the page that opens; it shows "MCP 2026-07-28" once conn
 can also pick Modern under the server's Protocol Era setting.
 
 ## Another host
+
+To reach the server from another host, drop the `127.0.0.1:` so Docker publishes the port on
+every interface. Anyone who can reach that port can then use the server, which has no
+authentication.
 
 By default the HTTP server accepts requests with no `Origin` header or a loopback one, which is
 what a client on the same machine sends. When a browser on another origin calls it, list that
@@ -99,8 +108,9 @@ tool hidden by method security needs a real identity, so it is in
 
 ## JVM or native
 
-The images are native, compiled with GraalVM. The same apps on the JVM, measured on an x86_64
-Linux machine by the `everything` leg of `./native-acceptance.sh` (the median of 3 runs):
+The images are native, compiled with GraalVM. The same apps on the JVM against the native
+binaries, outside a container, measured on an x86_64 Linux machine by the `everything` leg of
+`./native-acceptance.sh` (the median of 3 runs):
 
 | App | JVM startup | Native startup | JVM memory | Native memory |
 |-----|-------------|----------------|------------|---------------|
@@ -114,6 +124,6 @@ over HTTP, which is polled about every 20 ms. Memory is the peak resident set si
 
 ## How much code is this?
 
-The five handler classes are 168 lines of Java, Javadoc included, not counting the license header,
+The five handler classes are 169 lines of Java, Javadoc included, not counting the license header,
 imports and blank lines. The room data and the native-image hints add 65 more. Read them in
 [everything-core](https://github.com/jwcarman/clew/tree/main/examples/everything/everything-core/src/main/java/org/jwcarman/clew/examples/everything).

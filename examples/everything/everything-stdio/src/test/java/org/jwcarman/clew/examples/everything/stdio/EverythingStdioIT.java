@@ -93,7 +93,6 @@ class EverythingStdioIT {
       assertThat(created.path("resultType").asString()).as(created.toString()).isEqualTo("task");
       JsonNode task = awaitTask(created.path("taskId").asString());
       assertThat(task.path("status").asString()).as(task.toString()).isEqualTo("completed");
-      assertThat(task.at("/result/structuredContent/corridors").asInt()).isEqualTo(3);
       assertThat(task.at("/result/structuredContent/notes")).hasSize(3);
     }
   }

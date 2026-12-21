@@ -44,7 +44,8 @@ public class LabyrinthPrompts {
             .find(room)
             .orElseThrow(
                 () -> new ClewProtocolException(ProtocolError.invalidParams("Unknown room")));
-    return "I am lost in the %s with %s. Plan our escape: follow Ariadne's thread back to the entrance."
+    return ("I am lost in the %s with %s. "
+            + "Plan our escape: follow Ariadne's thread back to the entrance.")
         .formatted(lost.name(), companion.orElse("Theseus"));
   }
 }

@@ -75,6 +75,24 @@
                 </executions>
             </plugin>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>analyze-dependencies</id>
+                        <configuration>
+                            <!-- clew-model comes through everything-core at compile scope because
+                                 the app needs it at runtime; only EverythingStdioIT names it
+                                 (ProtocolVersion). Declaring it test-scope would override that and
+                                 fail the app with NoClassDefFoundError. -->
+                            <ignoredNonTestScopedDependencies combine.children="append">
+                                <ignoredNonTestScopedDependency>org.jwcarman.clew:clew-model</ignoredNonTestScopedDependency>
+                            </ignoredNonTestScopedDependencies>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <!-- The classes, not the repackaged jar (whose classes sit under BOOT-INF), so
                      EverythingStdioIT can launch the app from its own classpath. -->
                 <groupId>org.apache.maven.plugins</groupId>

@@ -1,9 +1,10 @@
 # Examples
 
 Six runnable apps under `examples/` in the repository. Each has its own README and tests, and all
-but everything have a requests file to send by hand. They are built with the repo but not published. Build the clew modules an
-example needs once with `./mvnw install -DskipTests -pl examples/<name> -am`, then run it from its
-directory. The [guides](guides/getting-started.md) explain what each one shows.
+but everything have a requests file to send by hand. They are built with the repo but not
+published. Build the clew modules an example needs once with
+`./mvnw install -DskipTests -pl examples/<name> -am`, then run it from its directory. The
+[guides](guides/getting-started.md) explain what each one shows.
 
 | Example | Shows | Port | Needs |
 |---------|-------|------|-------|
@@ -84,7 +85,7 @@ and one over stdio. [Try clew in a minute](try-clew.md) shows how to run them fr
 and what to try.
 
 ```shell
-docker run -p 8080:8080 ghcr.io/jwcarman/clew-everything
+docker run -p 127.0.0.1:8080:8080 ghcr.io/jwcarman/clew-everything
 ```
 
 Its README says how to build and test the images yourself, and how to run the apps on the JVM.

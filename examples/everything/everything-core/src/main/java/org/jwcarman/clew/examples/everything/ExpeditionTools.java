@@ -36,7 +36,7 @@ import org.springframework.stereotype.Component;
 public class ExpeditionTools {
 
   /** A finished walk: one note for each corridor. */
-  public record Walk(int corridors, List<String> notes) {}
+  public record Walk(List<String> notes) {}
 
   /** The form {@code plan_expedition} asks the user to fill in. */
   public record Expedition(
@@ -66,7 +66,7 @@ public class ExpeditionTools {
       notes.add(ctx.step("corridor-" + n, String.class, () -> walk(corridor)));
       ctx.progress(Progress.of(n).withTotal(corridors).withMessage("Corridor " + n));
     }
-    return new Walk(corridors, notes);
+    return new Walk(notes);
   }
 
   /** Elicitation: a form from a record, with its room choices and a default set at run time. */

@@ -43,9 +43,12 @@ of memory for Docker on an Apple silicon Mac.
 
 ## Tests
 
-`EverythingHttpTest` runs with `./mvnw -Pci verify`. `EverythingHttpRemoteIT` and
-`EverythingStdioIT` test a server that is already built: `test-images.sh` runs them against the
-images, and `./native-acceptance.sh --leg everything` against the native binaries.
+`EverythingHttpTest` runs with `./mvnw -Pci verify`. `EverythingStdioIT` runs with
+`-Dexamples.skipITs=false`: with no `clew.everything.stdio.command` set it launches the app from
+the test classpath, which is how the examples workflow runs it on every push.
+`EverythingHttpRemoteIT` tests an HTTP server that is already running, at
+`clew.everything.http.url`. `test-images.sh` runs both ITs against the images, and
+`./native-acceptance.sh --leg everything` against the native binaries.
 
 Tasks are kept in memory, so they don't survive a restart; [examples/tasks](../tasks) shows the
 durable stores.

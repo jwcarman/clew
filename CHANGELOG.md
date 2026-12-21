@@ -891,8 +891,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ClewIdentity` for task runs and stdio: anonymous, a synthetic `Jwt` converted by the
   application's `JwtAuthenticationConverter` (authorities from `clew.oauth2.identity-claims`), or a
   plain token.
-- Example apps under `examples/`: http, tasks, secured, stdio and observability, each with a
-  README and requests. observability shows clew's spans, metrics and logs on a Grafana dashboard.
+- Example apps under `examples/`: http, tasks, secured, stdio, observability and everything, each
+  with a README and requests. observability shows clew's spans, metrics and logs on a Grafana
+  dashboard. everything shows every clew feature in one server, over HTTP and stdio.
+- clew everything as two native multi-arch container images (linux/amd64 and linux/arm64),
+  `ghcr.io/jwcarman/clew-everything` (HTTP) and `ghcr.io/jwcarman/clew-everything-stdio`, built,
+  tested and published with build provenance after each release.
 - Micrometer observations in the engine, with no clew API: `mcp.server.operation.duration` per
   request (a SERVER span), `clew.task.round.duration` per task execution round and
   `clew.step.duration` per executed step, named and keyed by the OpenTelemetry MCP semantic
@@ -934,5 +938,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clew registers each superclass and interface that declares a handler method, so an
   inherited annotation is found for lists as on the JVM.
 - Under Spring AOT, the handler scan reads only the beans AOT marked as holding handlers.
-- A native CI workflow: the MCP conformance suite, a secured smoke app on JDBC and on Redis, and
-  the stdio subprocess tests, each against a native image, run weekly.
+- A native CI workflow: the MCP conformance suite, a secured smoke app on JDBC and on Redis, the
+  stdio subprocess tests, and clew everything over HTTP and stdio, each against a native image,
+  run weekly.
