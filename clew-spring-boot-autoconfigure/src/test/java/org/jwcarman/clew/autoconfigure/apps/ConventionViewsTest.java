@@ -281,7 +281,8 @@ class ConventionViewsTest {
           new ConventionViews(apps(), loader()).register(tools(new PlainTool()), resources);
 
       assertThat(resources.statics()).isEmpty();
-      assertThat(views.isEmpty()).isTrue();
+      assertThat(views.meta(WEATHER)).isEmpty();
+      assertThat(views.servedUri(WEATHER)).isEqualTo(WEATHER);
     }
 
     @Test
