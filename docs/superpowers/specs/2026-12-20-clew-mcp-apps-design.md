@@ -227,7 +227,8 @@ check.
 `clew.apps.listing` decides the listings: `filtered` leaves app-only tools (`visibility` without
 `MODEL`) out of `tools/list`, and views out of `resources/list`, for a client that does not support
 apps; `all` lists everything to everyone. **The default is set by spike S0**: `filtered` only if
-both target hosts declare the extension on their `tools/list` requests. A host that hid nothing
+both target hosts declare the extension on their `tools/list` requests. *(Note 2026-12-21: S0 set
+`all`; basic-host declares no extension. See 2026-12-21-clew-mcp-apps-spikes.md.)* A host that hid nothing
 from itself must not be denied its own view's tools: if clew hid an app-only tool from such a host,
 the host would reject the view's calls to it.
 
@@ -246,7 +247,8 @@ With `clew.apps.versioned-uris=true`, the engine registers each view under its U
 hash (`ui://labyrinth/map?v=3f2a9c1e`, exact form the builder's call) and writes that URI in every
 linked tool's `_meta.ui.resourceUri`. `@ClewApp` and configuration keep naming the plain URI. Only
 an in-engine design can do this. **Default set by spike S0** from how the two hosts cache. Off while
-reloading (§6.2).
+reloading (§6.2). *(Note 2026-12-21: S0 set `false`; basic-host re-read the view. The form is
+`?v=<12 hex>`. See 2026-12-21-clew-mcp-apps-spikes.md.)*
 
 ### 5.7 Tool results for views
 
@@ -344,6 +346,10 @@ What it shows:
   reads the task's status under the task's access rule; if not, the walk tool returns a walk ID in a
   normal result and starts the task, or the animation replays the finished journal (James picks).
   Until S1 says otherwise, the guide advises against `required` task tools called by a view.
+
+*(Note 2026-12-21: S0 and S1 ran against basic-host only; Claude could not connect (legacy
+`initialize`). The walk view and `enter_room` were dropped; the shipped showcase is `show_map`,
+`describe_room` and the app-only `unwind_thread`. See 2026-12-21-clew-mcp-apps-spikes.md.)*
 
 The text fallback (`supportsApps()` false) keeps today's behaviour for Claude Code and the other
 CLI clients, and the existing ITs.

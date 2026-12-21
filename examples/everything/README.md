@@ -1,13 +1,13 @@
 # Example: everything
 
 Every clew feature in one server, a labyrinth to explore: typed arguments, structured output, an
-image, a tool error, a task, elicitation, a resource, a template, a prompt and completions. It is
+MCP Apps view, a tool error, a task, elicitation, a resource, a template, a prompt and completions. It is
 the server behind [Try clew in a minute](https://jwcarman.org/clew/try-clew/), which says how to
 run the published images from an MCP client and what to try.
 
 | Module | What it is |
 |--------|------------|
-| `everything-core` | The handlers, the same for both transports |
+| `everything-core` | The handlers, the same for both transports, and the map view (`src/main/frontend`) |
 | `everything-http` | The Streamable HTTP app; port 8098 on the JVM, 8080 in its image |
 | `everything-stdio` | The stdio app, launched by a client |
 | `everything-e2e` | Playwright tests of the map view in basic-host (Node, not Maven) |
