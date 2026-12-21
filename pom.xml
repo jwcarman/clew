@@ -75,6 +75,7 @@
         <pitest.version>1.30.2</pitest.version>
 
         <spring-boot.version>4.2.1</spring-boot.version>
+        <templating-maven-plugin.version>3.2.1</templating-maven-plugin.version>
         <methodical.version>0.14.0</methodical.version>
         <specular.version>0.6.0</specular.version>
         <jsonschema-generator.version>5.0.0</jsonschema-generator.version>

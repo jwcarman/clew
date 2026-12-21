@@ -355,7 +355,7 @@ class ClewStartupBannerTest {
           .isEqualTo(
               """
 
-              clew dev · MCP 2026-07-28 · engine only
+              clew %s · MCP 2026-07-28 · engine only
                 tools       3  get-weather, search, convert
                 prompts     1  greeting
                 resources   1  app-config
@@ -363,7 +363,8 @@ class ClewStartupBannerTest {
                 completions 2  greeting:name, files://{+path}:path
                 replay      ephemeral key
                 observation off\
-              """);
+              """
+                  .formatted(ClewVersion.VERSION));
     }
 
     @Test
@@ -711,7 +712,7 @@ class ClewStartupBannerTest {
           .isEqualTo(
               """
 
-              clew dev · MCP 2026-07-28 · engine only
+              clew %s · MCP 2026-07-28 · engine only
                 tools         1  get-weather
                 prompts       0
                 resources     0
@@ -722,7 +723,8 @@ class ClewStartupBannerTest {
                 tool registry ToolRegistry (replaced)
                 translators   ExceptionTranslators (replaced)
                 converter     StringConverter (replaced)\
-              """);
+              """
+                  .formatted(ClewVersion.VERSION));
     }
   }
 
@@ -737,7 +739,7 @@ class ClewStartupBannerTest {
           .isEqualTo(
               """
 
-              clew dev · MCP 2026-07-28 · Streamable HTTP at /mcp
+              clew %s · MCP 2026-07-28 · Streamable HTTP at /mcp
                 tools       3  export, import_, ping
                 prompts     0
                 resources   0
@@ -748,7 +750,8 @@ class ClewStartupBannerTest {
                 replay      ephemeral key
                 identity    anonymous (no Spring Security)
                 observation off\
-              """);
+              """
+                  .formatted(ClewVersion.VERSION));
     }
 
     @Test
@@ -776,7 +779,7 @@ class ClewStartupBannerTest {
           .isEqualTo(
               """
 
-              clew dev · MCP 2026-07-28 · Streamable HTTP at /mcp
+              clew %s · MCP 2026-07-28 · Streamable HTTP at /mcp
                 tools       3  export, import_, ping
                 prompts     0
                 resources   0
@@ -787,7 +790,8 @@ class ClewStartupBannerTest {
                 replay      1 key configured
                 identity    OAuth2 resource server (JWT)
                 observation on\
-              """);
+              """
+                  .formatted(ClewVersion.VERSION));
     }
 
     @Test
@@ -799,7 +803,7 @@ class ClewStartupBannerTest {
           .isEqualTo(
               """
 
-              clew dev · MCP 2026-07-28 · stdio
+              clew %s · MCP 2026-07-28 · stdio
                 tools       1  get-weather
                 prompts     0
                 resources   0
@@ -807,7 +811,8 @@ class ClewStartupBannerTest {
                 completions 0
                 replay      ephemeral key
                 observation off\
-              """);
+              """
+                  .formatted(ClewVersion.VERSION));
     }
   }
 
@@ -815,13 +820,8 @@ class ClewStartupBannerTest {
   class Version {
 
     @Test
-    void is_dev_when_the_jar_has_no_implementation_version() {
-      assertThat(ClewStartupBanner.version(null)).isEqualTo("dev");
-    }
-
-    @Test
-    void is_the_implementation_version_of_the_jar() {
-      assertThat(ClewStartupBanner.version("1.2.3")).isEqualTo("1.2.3");
+    void is_the_built_project_version() {
+      assertThat(ClewVersion.VERSION).matches("\\d+\\.\\d+\\.\\d+(-SNAPSHOT)?");
     }
   }
 }
