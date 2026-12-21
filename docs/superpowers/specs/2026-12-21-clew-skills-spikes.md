@@ -74,3 +74,30 @@ Startup and RSS, everything leg (median of 3 runs; the conformance leg does not 
 Not needed. In a native image the runtime walk finds both the default location
 (`classpath*:skills/`) and the everything example's `classpath*:labyrinth-skills/`.
 `META-INF/clew/skills.idx` was not built.
+
+# Spike S2: Skills hosts
+
+`examples/skills` (commit 77a11db5) ran from its jar on port 8094. The host connected with
+`--url http://127.0.0.1:8094/mcp`.
+
+| Host | Reaches the server over 2026-07-28 (no `initialize`) | Calls `skills/list` | Sees `directoryRead` | Loads `SKILL.md` | Reads `reference/permits.md` | Verifies digest and size |
+|------|------|------|------|------|------|------|
+| fast-agent 0.11.2 (MCP Python SDK 2.4.0) | Yes (`--mcp-protocol modern`) | Yes | Yes | Yes | Yes | Yes, no complaint |
+
+How it was run: `uvx --from fast-agent-mcp fast-agent go --url ... --mcp-protocol modern --model
+passthrough --no-shell`. No language model was involved: the `passthrough` model calls fast-agent's
+`read_mcp_skill` tool directly (`***CALL_TOOL read_mcp_skill {...}`).
+
+- **Listing.** fast-agent lists `trip-planning` under the server with `directory_read="true"` and
+  `manifest="static"`, and shows the description from the frontmatter.
+- **Loading.** `read_mcp_skill` with the SKILL.md URI returns the skill with revision
+  `sha256:7b3e2e00…` and names `reference/permits.md` as its one companion file.
+  `read_mcp_skill` with `path="reference/permits.md"` returns that file with `mime_type="text/markdown"`.
+- **Verification.** fast-agent's `read_mcp_skill` checks each read against the manifest: byte length
+  against `size`, SHA-256 against `digest`, and the SKILL.md frontmatter. Both reads passed.
+- **What clew got wrong:** nothing. No bug task.
+
+Not covered:
+- **Installing the skill.** fast-agent's `/skills add` puts a skill into its managed skills folder.
+  It is an interactive command, which `-m` does not run, so it was not tried.
+- **Other hosts.** Claude Code and MCPJam Inspector are not covered here.
