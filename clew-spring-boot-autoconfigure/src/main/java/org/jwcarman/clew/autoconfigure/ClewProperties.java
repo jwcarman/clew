@@ -58,11 +58,14 @@ public record ClewProperties(
    * from {@code classpath:ui/<path>.html}, where {@code <path>} is its URI after {@code ui://}.
    *
    * @param listing which clients {@code tools/list} shows the tools only a view calls: {@code all},
-   *     the default, lists every tool to every client; {@code filtered} lists them only to a client
-   *     that declares the {@code io.modelcontextprotocol/ui} extension, and lists views only to it
+   *     the default, lists every tool to every client, because a host that renders views need not
+   *     declare the {@code io.modelcontextprotocol/ui} extension; {@code filtered} lists them only
+   *     to a client that declares it, and lists views only to it, and suits deployments whose hosts
+   *     all do
    * @param versionedUris whether each file view is served under its URI plus {@code ?v=} and the
    *     first 12 hex digits of the SHA-256 of its content, so a host never shows a stale copy;
-   *     {@code false} by default, and off while reloading. Method views are never versioned
+   *     {@code false} by default, because hosts re-read a view on reload, and off while reloading.
+   *     Method views are never versioned
    * @param ttl how long a host may cache a file view's content, one hour by default; zero while
    *     reloading
    * @param reload whether a file view is read again on every {@code resources/read}, for
