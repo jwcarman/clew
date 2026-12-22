@@ -18,16 +18,21 @@ package org.jwcarman.clew.engine.event;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -104,6 +109,10 @@ class EventCatalogTest {
   @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")
   @JsonTypeName("point")
   record Point(String label) {}
+
+  @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind", visible = true)
+  @JsonTypeName("node")
+  record Node(String kind, List<Node> inner) {}
 
   static final class NotARecord {}
 
@@ -535,7 +544,11 @@ class EventCatalogTest {
           only(event(IncidentOpened.class, "incident_opened", IncidentSubscription.class))
               .inputSchema();
 
-      assertThat(schema).isEqualTo(schemas.argumentSchema(IncidentSubscription.class));
+      assertThat(schema)
+          .isEqualTo(
+              schemas
+                  .argumentSchema(IncidentSubscription.class)
+                  .put("additionalProperties", false));
       assertThat(schema.path("type").asString()).isEqualTo("object");
       assertThat(schema.at("/properties/team/description").asString())
           .isEqualTo("Only this team's incidents");
@@ -545,7 +558,9 @@ class EventCatalogTest {
     @Test
     void no_input_gives_an_empty_object_schema() {
       assertThat(only(event(OrderShipped.class, "order_shipped", Void.class)).inputSchema())
-          .isEqualTo(json.readTree("{\"type\": \"object\", \"properties\": {}}"));
+          .isEqualTo(
+              json.readTree(
+                  "{\"type\": \"object\", \"properties\": {}, \"additionalProperties\": false}"));
     }
 
     @Test
@@ -565,11 +580,11 @@ class EventCatalogTest {
         assertThat(schema.has("$ref")).isFalse();
         assertThat(schema.path("type").asString()).isEqualTo("object");
         SchemaValidator validator = SchemaValidator.compile(schema);
-        assertThat(validator.validate(shape("shape", "\"a\"")))
+        assertThat(validator.validate(drawn(record, "shape", "\"a\"")))
             .hasSize(record == Shape.class ? 0 : 1);
-        assertThat(validator.validate(shape("point", "\"a\"")))
+        assertThat(validator.validate(drawn(record, "point", "\"a\"")))
             .hasSize(record == Point.class ? 0 : 1);
-        assertThat(validator.validate(shape(type.declaration().name(), "1"))).hasSize(2);
+        assertThat(validator.validate(drawn(record, type.declaration().name(), "1"))).hasSize(2);
       }
     }
 
@@ -580,9 +595,9 @@ class EventCatalogTest {
           record, name, null, "It happened", record, HOUR, POLL, null, null, predicate, null, null);
     }
 
-    private JsonNode shape(String kind, String label) {
-      return json.readTree(
-          "{\"kind\": \"%s\", \"label\": %s, \"inner\": []}".formatted(kind, label));
+    private JsonNode drawn(Class<?> record, String kind, String label) {
+      String inner = record == Shape.class ? ", \"inner\": []" : "";
+      return json.readTree("{\"kind\": \"%s\", \"label\": %s%s}".formatted(kind, label, inner));
     }
 
     private void assertRecursiveObject(ObjectNode schema) {
@@ -643,6 +658,124 @@ class EventCatalogTest {
     @Test
     void with_a_source_no_auto_filter_and_no_matching_checks() {
       assertThat(only(served(ByOwner.class, null, null, new OwnerSource())).autoFilter()).isNull();
+    }
+  }
+
+  @Nested
+  class Closed_input_schemas {
+
+    record Subscription(@JsonAlias("squad") Optional<String> team) {}
+
+    @Schema(additionalProperties = Schema.AdditionalPropertiesValue.TRUE)
+    record DeclaredOpen(Optional<String> team) {}
+
+    record Discarding(Optional<String> team) {
+      @JsonAnySetter
+      void other(String name, Object value) {}
+    }
+
+    record Collecting(Optional<String> team, @JsonAnySetter Map<String, Object> others) {}
+
+    private List<?> violations(Class<?> input, String arguments) {
+      ClewEventPredicate<Object, Object> predicate = (event, subscription, ctx) -> true;
+      ObjectNode schema = only(served(input, null, predicate, null)).inputSchema();
+      return SchemaValidator.compile(schema).validate(json.readTree(arguments));
+    }
+
+    @Test
+    void the_advertised_name_is_valid() {
+      assertThat(violations(Subscription.class, "{\"team\": \"search\"}")).isEmpty();
+      assertThat(violations(Subscription.class, "{}")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"taem", "Team", "squad"})
+    void a_misspelled_name_another_case_and_an_alias_are_invalid(String name) {
+      assertThat(violations(Subscription.class, "{\"%s\": \"search\"}".formatted(name))).hasSize(1);
+    }
+
+    @Test
+    void an_argument_for_an_event_without_input_is_invalid() {
+      assertThat(violations(Void.class, "{}")).isEmpty();
+      assertThat(violations(Void.class, "{\"team\": \"search\"}")).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(classes = {DeclaredOpen.class, Discarding.class})
+    void a_record_that_would_lose_the_other_names_is_closed_all_the_same(Class<?> input) {
+      assertThat(violations(input, "{\"Team\": \"search\"}")).hasSize(1);
+    }
+
+    @Test
+    void a_component_that_collects_the_other_names_keeps_the_schema_open() {
+      String arguments = "{\"others\": {}, \"region\": \"eu\"}";
+
+      assertThat(violations(Collecting.class, arguments)).isEmpty();
+      assertThat(json.readValue(arguments, Collecting.class).others())
+          .containsEntry("region", "eu");
+    }
+
+    @Test
+    void a_type_id_that_is_also_a_component_is_required_once() {
+      ObjectNode schema = only(served(Node.class, null, null, new RawSource<>())).inputSchema();
+
+      assertThat(schema.path("required").valueStream().map(JsonNode::asString))
+          .containsExactlyInAnyOrder("kind", "inner");
+    }
+
+    @Test
+    void recursive_and_polymorphic_inputs_are_closed_at_the_root() {
+      String point = "{\"kind\": \"point\", \"label\": \"a\"%s}";
+      String shape = "{\"kind\": \"shape\", \"label\": \"a\", \"inner\": []%s}";
+      String comment = "{\"text\": \"a\", \"replies\": []%s}";
+
+      assertClosed(Point.class, point);
+      assertClosed(Shape.class, shape);
+      assertClosed(Comment.class, comment);
+    }
+
+    private void assertClosed(Class<?> input, String arguments) {
+      assertThat(violations(input, arguments.formatted(""))).isEmpty();
+      assertThat(violations(input, arguments.formatted(", \"other\": 1"))).hasSize(1);
+    }
+  }
+
+  @Nested
+  class Input_components_missing_from_the_schema {
+
+    record Hidden(@Schema(hidden = true) String team) {}
+
+    record Unwrapped(@JsonUnwrapped Optional<String> team) {}
+
+    record Ignored(Optional<String> team, @JsonIgnore String note) {}
+
+    @ParameterizedTest
+    @ValueSource(classes = {Hidden.class, Unwrapped.class})
+    void are_refused_whatever_filters_the_event(Class<?> input) {
+      ClewEventPredicate<Object, Object> predicate = (event, subscription, ctx) -> true;
+      String message =
+          ("Event '%s': input component 'team' of %s has no property in the input schema, so a"
+              + " client cannot know about it; remove the annotation that hides it, such as"
+              + " @Schema(hidden = true) or @JsonUnwrapped, or add @JsonIgnore if it is not an"
+              + " argument");
+
+      assertRefused(
+          message.formatted("incident_opened", input.getName()),
+          event(IncidentOpened.class, "incident_opened", input));
+      assertRefused(
+          message.formatted("order_shipped", input.getName()),
+          served(input, null, predicate, null));
+      assertRefused(
+          message.formatted("order_shipped", input.getName()),
+          served(input, null, null, new RawSource<>()));
+    }
+
+    @Test
+    void are_accepted_when_the_mapper_ignores_them_too() {
+      EventType type = only(event(IncidentOpened.class, "incident_opened", Ignored.class));
+
+      assertThat(type.inputSchema().path("properties").propertyNames()).containsExactly("team");
+      assertThat(type.autoFilter()).isNotNull();
     }
   }
 

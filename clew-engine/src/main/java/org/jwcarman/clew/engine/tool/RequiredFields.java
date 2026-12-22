@@ -87,12 +87,12 @@ final class RequiredFields {
     refuseOptionalityAnnotation(field);
     Class<?> type = ToolSchemaGenerator.describedType(field);
     Introspected bean = introspected(type);
-    List<Annotated> members = bean.members(field.getDeclaredName());
+    List<Annotated> members = bean.members(field);
     refuseJsonOptionality(field, members);
     if (isOptionalType(field)) {
       return false;
     }
-    if (nullable(field.getRawMember(), members)) {
+    if (nullable(field, members)) {
       if (field.getType().getErasedType().isPrimitive()) {
         throw new Refused(
             ("%s is a primitive but carries @Nullable; a primitive can never be null, so remove"
@@ -112,7 +112,7 @@ final class RequiredFields {
   boolean isNullable(FieldScope field) {
     refuseOptionalityAnnotation(field);
     Introspected bean = introspected(ToolSchemaGenerator.describedType(field));
-    List<Annotated> members = bean.members(field.getDeclaredName());
+    List<Annotated> members = bean.members(field);
     refuseJsonOptionality(field, members);
     if (isOptionalType(field)) {
       return true;
@@ -120,16 +120,7 @@ final class RequiredFields {
     if (field.getType().getErasedType().isPrimitive()) {
       return false;
     }
-    return nullable(field.getRawMember(), members);
-  }
-
-  /**
-   * Whether an argument of {@code type} may leave out what {@code field} holds, or send it as null:
-   * the rule by which {@link #isRequired} leaves a field the mapper reads out of {@code required}.
-   */
-  boolean isOptional(Class<?> type, Field field) {
-    return Nullability.isOptional(field.getType())
-        || nullable(field, introspected(type).members(field.getName()));
+    return nullable(field, members);
   }
 
   /**
@@ -214,8 +205,8 @@ final class RequiredFields {
   }
 
   /** Whether any member, or the raw field's type-use annotations, carries a {@code @Nullable}. */
-  private static boolean nullable(Field field, List<Annotated> members) {
-    return Nullability.isNullable(field.getAnnotatedType())
+  private static boolean nullable(FieldScope field, List<Annotated> members) {
+    return Nullability.isNullable(field.getRawMember().getAnnotatedType())
         || members.stream().anyMatch(RequiredFields::nullable);
   }
 
@@ -258,7 +249,7 @@ final class RequiredFields {
     // Then the property type's config override: both the base and the property type are the
     // property's, as PropertyBuilder passes them.
     inclusion = config.getDefaultInclusion(propertyType, propertyType, inclusion);
-    for (BeanPropertyDefinition definition : bean.definitions(field.getDeclaredName())) {
+    for (BeanPropertyDefinition definition : bean.definitions(field)) {
       // A property the mapper cannot write (a lone setter) has no member to carry an inclusion.
       if (definition.couldSerialize()) {
         inclusion = inclusion.withOverrides(definition.findInclusion());
@@ -280,8 +271,8 @@ final class RequiredFields {
       Map<String, List<BeanPropertyDefinition>> properties,
       Map<String, AnnotatedField> fields) {
 
-    List<BeanPropertyDefinition> definitions(String fieldName) {
-      return properties.getOrDefault(fieldName, List.of());
+    List<BeanPropertyDefinition> definitions(FieldScope field) {
+      return properties.getOrDefault(field.getDeclaredName(), List.of());
     }
 
     /**
@@ -289,15 +280,15 @@ final class RequiredFields {
      * creator parameters, then the class's own field. Jackson leaves a field out of the properties
      * when an accessor stands in for it, but its annotations, mixins included, still count.
      */
-    List<Annotated> members(String fieldName) {
+    List<Annotated> members(FieldScope field) {
       List<Annotated> members = new ArrayList<>();
-      for (BeanPropertyDefinition definition : definitions(fieldName)) {
+      for (BeanPropertyDefinition definition : definitions(field)) {
         members.add(definition.getField());
         members.add(definition.getGetter());
         members.add(definition.getSetter());
         definition.getConstructorParameters().forEachRemaining(members::add);
       }
-      members.add(fields.get(fieldName));
+      members.add(fields.get(field.getDeclaredName()));
       members.removeIf(Objects::isNull);
       return members;
     }

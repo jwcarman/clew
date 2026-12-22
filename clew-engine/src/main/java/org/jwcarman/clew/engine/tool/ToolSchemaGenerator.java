@@ -28,9 +28,8 @@ import com.github.victools.jsonschema.generator.SchemaVersion;
 import com.github.victools.jsonschema.module.jackson.JacksonOption;
 import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
+import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.math.BigInteger;
 import java.net.URI;
@@ -242,9 +241,6 @@ public final class ToolSchemaGenerator {
 
   private final ObjectMapper mapper;
 
-  /** Decides which fields of an argument are required. */
-  private final RequiredFields requiredOnRead;
-
   /** Resolves the placeholders in {@code @Schema} titles and descriptions. */
   private final AnnotationText text;
 
@@ -288,7 +284,6 @@ public final class ToolSchemaGenerator {
   public ToolSchemaGenerator(ObjectMapper binding, AnnotationText text) {
     this.mapper = binding;
     this.text = text;
-    this.requiredOnRead = new RequiredFields(binding, false);
     Function<FieldScope, String> readName =
         field ->
             readNames
@@ -306,9 +301,11 @@ public final class ToolSchemaGenerator {
                     describedType(field), t -> BindingIntrospection.droppedOnRead(binding, t))
                 .contains(field.getDeclaredName());
     this.inputGenerator =
-        generator(binding, text, readName, droppedOnReading, requiredOnRead, true);
+        generator(
+            binding, text, readName, droppedOnReading, new RequiredFields(binding, false), true);
     this.argumentGenerator =
-        generator(binding, text, readName, droppedOnReading, requiredOnRead, false);
+        generator(
+            binding, text, readName, droppedOnReading, new RequiredFields(binding, false), false);
     this.outputGenerator =
         generator(
             binding,
@@ -648,20 +645,33 @@ public final class ToolSchemaGenerator {
   }
 
   /**
-   * Returns the components of the record {@code type} that {@link #argumentSchema} has a property
-   * for, by component name and in component order, each with whether the schema lists it as {@code
-   * required}. A component the binding mapper ignores when reading is left out.
+   * Returns the property name the binding mapper reads each component of the record {@code type}
+   * by, by component name and in component order. It is the name of the component's property in
+   * {@link #argumentSchema}, which has none for a component that an annotation hides from the
+   * schema only. A component the mapper ignores when reading is left out.
    */
-  public Map<String, Boolean> argumentComponents(Class<?> type) {
+  public Map<String, String> argumentNames(Class<?> type) {
     Set<String> dropped = BindingIntrospection.droppedOnRead(mapper, type);
-    Map<String, Boolean> components = new LinkedHashMap<>();
-    for (Field field : type.getDeclaredFields()) {
-      // A record's only instance fields are its components.
-      if (!Modifier.isStatic(field.getModifiers()) && !dropped.contains(field.getName())) {
-        components.put(field.getName(), !requiredOnRead.isOptional(type, field));
+    Map<String, String> read =
+        names(
+            BindingIntrospection.forDeserialization(mapper, type),
+            BeanPropertyDefinition::couldDeserialize);
+    Map<String, String> names = new LinkedHashMap<>();
+    for (RecordComponent component : type.getRecordComponents()) {
+      String name = component.getName();
+      if (!dropped.contains(name)) {
+        names.put(name, read.getOrDefault(name, name));
       }
     }
-    return components;
+    return names;
+  }
+
+  /**
+   * Returns whether a component of the record {@code type} collects the names no other component
+   * has: whether the binding mapper fills it as a {@code @JsonAnySetter}.
+   */
+  public boolean collectsOtherNames(Class<?> type) {
+    return BindingIntrospection.collectsOtherNames(mapper, type);
   }
 
   /**

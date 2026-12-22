@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import tools.jackson.databind.BeanDescription;
+import tools.jackson.databind.DeserializationConfig;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.cfg.MapperConfig;
@@ -124,6 +125,20 @@ public final class BindingIntrospection {
       }
     }
     return Set.copyOf(kept);
+  }
+
+  /**
+   * Whether a creator parameter of {@code type} is a {@code @JsonAnySetter}, which {@code binding}
+   * fills with the properties that have no parameter of their own. A {@code @JsonAnySetter} method
+   * does not count: a record has nowhere to keep what it is given.
+   */
+  public static boolean collectsOtherNames(ObjectMapper binding, Class<?> type) {
+    DeserializationConfig config = binding.deserializationConfig();
+    return creatorProperties(binding, type).values().stream()
+        .map(BeanPropertyDefinition::getConstructorParameter)
+        .anyMatch(parameter ->
+            Boolean.TRUE.equals(
+                config.getAnnotationIntrospector().hasAnySetter(config, parameter)));
   }
 
   private static boolean readsName(BeanPropertyDefinition read, String name) {

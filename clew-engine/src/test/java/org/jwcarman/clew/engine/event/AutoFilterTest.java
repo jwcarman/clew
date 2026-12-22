@@ -26,6 +26,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
@@ -40,8 +42,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class AutoFilterTest {
@@ -94,7 +98,13 @@ class AutoFilterTest {
   private final ToolSchemaGenerator schemas = new ToolSchemaGenerator(json);
 
   private AutoFilter filter(Class<?> payload, Class<?> input) {
-    return AutoFilter.of(payload, input, schemas, "Event 'thing'").orElseThrow();
+    return filter(schemas, payload, input).orElseThrow();
+  }
+
+  private static Optional<AutoFilter> filter(
+      ToolSchemaGenerator generator, Class<?> payload, Class<?> input) {
+    return AutoFilter.of(
+        payload, input, generator.argumentSchema(input), generator, "Event 'thing'");
   }
 
   private AutoFilter filter(Class<?> input) {
@@ -110,7 +120,7 @@ class AutoFilterTest {
 
     @Test
     void no_input_has_no_filter() {
-      assertThat(AutoFilter.of(Payload.class, Void.class, schemas, "Event 'thing'")).isEmpty();
+      assertThat(filter(schemas, Payload.class, Void.class)).isEmpty();
     }
 
     @Test
@@ -241,36 +251,41 @@ class AutoFilterTest {
       String team();
     }
 
-    private void assertAgrees(ToolSchemaGenerator generator, Object input, boolean required) {
-      assertThat(generator.argumentSchema(input.getClass()).path("required").size())
-          .isEqualTo(required ? 1 : 0);
-      AutoFilter filter =
-          AutoFilter.of(Payload.class, input.getClass(), generator, "Event 'thing'").orElseThrow();
+    /** The schema has only {@code team}, by its name there, and requires it or not. */
+    private void assertAgrees(
+        ToolSchemaGenerator generator, Object input, String name, boolean required) {
+      ObjectNode schema = generator.argumentSchema(input.getClass());
+
+      assertThat(generator.argumentNames(input.getClass())).isEqualTo(Map.of("team", name));
+      assertThat(schema.path("properties").propertyNames()).containsExactly(name);
+      assertThat(schema.path("required").valueStream().map(JsonNode::asString))
+          .isEqualTo(required ? List.of(name) : List.of());
+      AutoFilter filter = filter(generator, Payload.class, input.getClass()).orElseThrow();
       assertThat(filter.matches(EVENT, input)).isEqualTo(!required);
     }
 
     @Test
     void plain_component_is_required() {
-      assertAgrees(schemas, new ByTeam(null), true);
+      assertAgrees(schemas, new ByTeam(null), "team", true);
     }
 
     @Test
     void nullable_component_is_optional() {
-      assertAgrees(schemas, new ByNullableTeam(null), false);
-      assertAgrees(schemas, new ByTypeUseNullableTeam(null), false);
+      assertAgrees(schemas, new ByNullableTeam(null), "team", false);
+      assertAgrees(schemas, new ByTypeUseNullableTeam(null), "team", false);
     }
 
     @Test
     void nullable_on_the_accessor_or_creator_parameter_is_optional() {
-      assertAgrees(schemas, new NullableAccessor(null), false);
-      assertAgrees(schemas, new NullableCreator(null), false);
+      assertAgrees(schemas, new NullableAccessor(null), "team", false);
+      assertAgrees(schemas, new NullableCreator(null), "team", false);
     }
 
     @Test
     void nullable_on_a_mixin_is_optional() {
       JsonMapper mapper = JsonMapper.builder().addMixIn(ByTeam.class, NullableMixin.class).build();
 
-      assertAgrees(new ToolSchemaGenerator(mapper), new ByTeam(null), false);
+      assertAgrees(new ToolSchemaGenerator(mapper), new ByTeam(null), "team", false);
     }
 
     @Test
@@ -280,7 +295,7 @@ class AutoFilterTest {
               .propertyNamingStrategy(PropertyNamingStrategies.UPPER_CAMEL_CASE)
               .build();
 
-      assertAgrees(new ToolSchemaGenerator(mapper), new ByTeam(null), true);
+      assertAgrees(new ToolSchemaGenerator(mapper), new ByTeam(null), "Team", true);
     }
 
     record Ignoring(String team, @JsonIgnore String note) {}
@@ -475,8 +490,7 @@ class AutoFilterTest {
     private void assertRoundTripMatches(
         JsonMapper mapper, Record payload, String arguments, Class<?> input) {
       AutoFilter filter =
-          AutoFilter.of(payload.getClass(), input, new ToolSchemaGenerator(mapper), "Event 'thing'")
-              .orElseThrow();
+          filter(new ToolSchemaGenerator(mapper), payload.getClass(), input).orElseThrow();
       String others = arguments.replace("payments", "search");
 
       assertThat(filter.matches(roundTrip(mapper, payload), mapper.readValue(arguments, input)))

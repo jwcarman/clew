@@ -123,8 +123,18 @@ public @interface ClewEvent {
    * application's {@code JsonMapper} does not write that payload component and read it back, since
    * clew compares the payload as stored. A {@link ClewEventPredicate} lifts all three limits.
    *
+   * <p>Under an inclusion that leaves empty values out, such as {@code NON_EMPTY}, an occurrence's
+   * empty string is stored as no value, so a client that sends {@code ""} never matches it.
+   *
+   * <p>Clew refuses an argument the schema does not name, a misspelled one included, since ignoring
+   * it would send the client more than it asked for. That also refuses a {@code @JsonAlias}, which
+   * the schema does not show. Only a record with a {@code @JsonAnySetter} component, which collects
+   * the other names, takes them.
+   *
    * <p>Startup also fails, whatever filters the event, if the record has a {@code @JsonCreator}
-   * that leaves a component out, since what the client sent for it would be lost.
+   * that leaves a component out, since what the client sent for it would be lost, or a component
+   * the schema leaves out, as under {@code @Schema(hidden = true)} or {@code @JsonUnwrapped}, since
+   * no client could know to send it.
    */
   Class<?> input() default Void.class;
 

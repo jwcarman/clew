@@ -38,6 +38,7 @@ import org.jwcarman.clew.engine.handler.HeaderSafe;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.specular.TypeRef;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -50,6 +51,8 @@ public final class EventCatalog {
   private static final String REF = "$ref";
   private static final String TYPE = "type";
   private static final String OBJECT = "object";
+  private static final String PROPERTIES = "properties";
+  private static final String ADDITIONAL_PROPERTIES = "additionalProperties";
 
   private final Map<String, EventType> byName;
   private final List<EventType> ordered;
@@ -68,10 +71,10 @@ public final class EventCatalog {
    * @throws IllegalStateException naming the first problem: a payload or input that is not a
    *     record, or that has no object schema; a name that is taken or cannot travel in the {@code
    *     Mcp-Name} header; a retention shorter than two poll intervals, or set on an event with a
-   *     source; an input whose creator leaves a component out, or, with neither a predicate nor a
-   *     source, one that cannot be compared with the payload; a predicate beside a source; a bean
-   *     for another subscription type; or an access bean {@code access} refuses, or a lambda of
-   *     another interface
+   *     source; an input whose creator leaves a component out or whose schema does, or, with
+   *     neither a predicate nor a source, one that cannot be compared with the payload; a predicate
+   *     beside a source; a bean for another subscription type; or an access bean {@code access}
+   *     refuses, or a lambda of another interface
    */
   public static EventCatalog of(
       List<EventDeclaration> declarations, ToolSchemaGenerator schemas, HandlerAccess access) {
@@ -119,11 +122,12 @@ public final class EventCatalog {
       schemas.requireEveryComponent(
           declaration.inputType(), "Event '%s': input".formatted(declaration.name()));
     }
+    ObjectNode inputSchema = inputSchema(subject, declaration, schemas);
     return new EventType(
         declaration,
-        inputSchema(subject, declaration.inputType(), schemas),
+        inputSchema,
         objectSchema(subject, "payload", declaration.payloadType(), schemas::resultSchema),
-        autoFilter(declaration, schemas),
+        autoFilter(declaration, inputSchema, schemas),
         gate(subject, declaration, access));
   }
 
@@ -214,27 +218,58 @@ public final class EventCatalog {
   }
 
   /** The equality filter, or null when a predicate or source decides, or there is no input. */
-  private static AutoFilter autoFilter(EventDeclaration declaration, ToolSchemaGenerator schemas) {
+  private static AutoFilter autoFilter(
+      EventDeclaration declaration, ObjectNode inputSchema, ToolSchemaGenerator schemas) {
     if (declaration.predicate() != null || declaration.source() != null) {
       return null;
     }
     return AutoFilter.of(
             declaration.payloadType(),
             declaration.inputType(),
+            inputSchema,
             schemas,
             "Event '%s'".formatted(declaration.name()))
         .orElse(null);
   }
 
-  /** An event with no input gets the schema of a tool with no arguments. */
+  /**
+   * The schema of a subscriber's arguments. Unlike a tool's it is closed: the mapper would drop a
+   * misspelled name, and without that filter the subscriber would get events it did not ask for. It
+   * stays open only when a component of the input collects the other names.
+   */
   private static ObjectNode inputSchema(
-      String subject, Class<?> inputType, ToolSchemaGenerator schemas) {
+      String subject, EventDeclaration declaration, ToolSchemaGenerator schemas) {
+    Class<?> inputType = declaration.inputType();
     if (inputType == Void.class) {
       ObjectNode empty = JsonNodeFactory.instance.objectNode().put(TYPE, OBJECT);
-      empty.putObject("properties");
-      return empty;
+      empty.putObject(PROPERTIES);
+      return empty.put(ADDITIONAL_PROPERTIES, false);
     }
-    return objectSchema(subject, "input", inputType, schemas::argumentSchema);
+    ObjectNode schema = objectSchema(subject, "input", inputType, schemas::argumentSchema);
+    requireAdvertised(declaration, schema, schemas);
+    return schemas.collectsOtherNames(inputType)
+        ? schema
+        : schema.put(ADDITIONAL_PROPERTIES, false);
+  }
+
+  /**
+   * Refuses an input component that the mapper reads but the schema does not have: no client can
+   * know to send it, so it would filter every occurrence out, or none.
+   */
+  private static void requireAdvertised(
+      EventDeclaration declaration, ObjectNode schema, ToolSchemaGenerator schemas) {
+    schemas
+        .argumentNames(declaration.inputType())
+        .forEach((component, name) -> {
+          if (!schema.path(PROPERTIES).has(name)) {
+            throw new IllegalStateException(
+                ("Event '%s': input component '%s' of %s has no property in the input schema, so a"
+                        + " client cannot know about it; remove the annotation that hides it, such as"
+                        + " @Schema(hidden = true) or @JsonUnwrapped, or add @JsonIgnore if it is not"
+                        + " an argument")
+                    .formatted(declaration.name(), component, declaration.inputType().getName()));
+          }
+        });
   }
 
   /**
@@ -264,24 +299,35 @@ public final class EventCatalog {
   /**
    * Returns {@code schema} with no {@code $ref} at its root. A record that refers to itself is only
    * a reference into the schema's own {@code $defs}: its definition is copied to the root, and
-   * stays under {@code $defs} for the references inside. A reference beside other keywords, as a
-   * polymorphic record ({@code @JsonTypeInfo}) gets, moves into {@code allOf}, which means the
-   * same.
+   * stays under {@code $defs} for the references inside. A polymorphic record
+   * ({@code @JsonTypeInfo}) has its type id beside the reference: the two are merged, so that the
+   * root names every property.
    */
   private static ObjectNode withoutRootReference(ObjectNode schema) {
-    JsonNode reference = schema.path(REF);
-    if (reference.isMissingNode()) {
-      return schema;
-    }
-    schema.remove(REF);
-    if (schema.has(TYPE)) {
-      schema.withArrayProperty("allOf").addObject().set(REF, reference);
+    JsonNode reference = schema.remove(REF);
+    if (reference == null) {
       return schema;
     }
     if (schema.at(reference.asString().substring(1)) instanceof ObjectNode definition) {
-      schema.setAll(definition.deepCopy());
+      definition
+          .deepCopy()
+          .properties()
+          .forEach(keyword -> merge(schema, keyword.getKey(), keyword.getValue()));
     }
     return withoutRootReference(schema);
+  }
+
+  /** Adds a keyword's value to the root, whose own properties and other keywords win. */
+  private static void merge(ObjectNode schema, String keyword, JsonNode value) {
+    JsonNode present = schema.get(keyword);
+    if (present == null) {
+      schema.set(keyword, value);
+    } else if (present instanceof ObjectNode own && value instanceof ObjectNode added) {
+      added.properties().forEach(entry -> own.putIfAbsent(entry.getKey(), entry.getValue()));
+    } else if (present instanceof ArrayNode own && value instanceof ArrayNode added) {
+      // The type id may also be a component, and names in required must be unique.
+      added.valueStream().filter(name -> !own.values().contains(name)).toList().forEach(own::add);
+    }
   }
 
   /**

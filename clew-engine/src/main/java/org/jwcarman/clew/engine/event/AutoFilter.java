@@ -15,6 +15,8 @@
  */
 package org.jwcarman.clew.engine.event;
 
+import static java.util.stream.Collectors.toSet;
+
 import java.lang.invoke.MethodType;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -31,6 +33,8 @@ import java.util.Set;
 import java.util.UUID;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.specular.TypeRef;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Clew's own filter, for an event with neither a predicate nor a source: an occurrence reaches a
@@ -77,8 +81,10 @@ public final class AutoFilter {
    *
    * @param payloadType the event's payload record
    * @param inputType the event's input record, or {@code Void.class} for none
-   * @param schemas made the input's schema, and says which components it requires and which payload
-   *     components the binding mapper keeps
+   * @param inputSchema the input's schema, whose {@code required} says which components always
+   *     filter; it has a property for every component the binding mapper reads
+   * @param schemas made the schema, and says how the binding mapper names the input's components
+   *     and which payload components it keeps
    * @param subject names the event, to start a message with
    * @return the filter, or empty for an event with no input
    * @throws IllegalStateException if an input component has a type that equality is not safe for,
@@ -86,20 +92,27 @@ public final class AutoFilter {
    *     read back
    */
   static Optional<AutoFilter> of(
-      Class<?> payloadType, Class<?> inputType, ToolSchemaGenerator schemas, String subject) {
+      Class<?> payloadType,
+      Class<?> inputType,
+      ObjectNode inputSchema,
+      ToolSchemaGenerator schemas,
+      String subject) {
     if (inputType == Void.class) {
       return Optional.empty();
     }
-    Map<String, Boolean> required = schemas.argumentComponents(inputType);
+    Map<String, String> names = schemas.argumentNames(inputType);
+    Set<String> required =
+        inputSchema.path("required").valueStream().map(JsonNode::asString).collect(toSet());
     Set<String> stored = schemas.writtenAndReadBack(payloadType);
     List<Comparison> comparisons = new ArrayList<>();
     for (RecordComponent input : inputType.getRecordComponents()) {
-      if (required.containsKey(input.getName())) {
+      String name = names.get(input.getName());
+      if (name != null) {
         requireComparable(input, subject);
         RecordComponent payload = payloadComponent(payloadType, input, subject);
         requireStored(payload, stored, subject);
         comparisons.add(
-            new Comparison(accessor(input), accessor(payload), required.get(input.getName())));
+            new Comparison(accessor(input), accessor(payload), required.contains(name)));
       }
     }
     return Optional.of(new AutoFilter(comparisons));
