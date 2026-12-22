@@ -67,8 +67,9 @@ import tools.jackson.databind.node.JsonNodeFactory;
 class ReplayConfigurationTest {
 
   private static final String EPHEMERAL_WARNING =
-      "No clew.encryption.active-key is configured; using an ephemeral key. Requests waiting for input"
-          + " will not survive a restart or work across nodes. Set clew.encryption.active-key"
+      "No encryption key is configured; using an ephemeral key. Requests waiting for input"
+          + " will not survive a restart or work across nodes. Configure an encryption key,"
+          + " usually with clew.encryption.active-key"
           + " (generate one with openssl rand -base64 32).";
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final RequestContext CTX =

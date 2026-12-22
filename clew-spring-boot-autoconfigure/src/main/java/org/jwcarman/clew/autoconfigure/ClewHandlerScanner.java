@@ -364,9 +364,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private void warnIfEphemeralKey(List<Found> found) {
     if (encryptionKeys.isEphemeral() && anyTakesInteractiveContext(found)) {
       LOG.warn(
-          "No clew.encryption.active-key is configured; using an ephemeral key. Requests waiting for"
-              + " input will not survive a restart or work across nodes. Set"
-              + " clew.encryption.active-key (generate one with openssl rand -base64 32).");
+          "No encryption key is configured; using an ephemeral key. Requests waiting for input will"
+              + " not survive a restart or work across nodes. Configure an encryption key, usually"
+              + " with clew.encryption.active-key (generate one with openssl rand -base64 32).");
     }
   }
 

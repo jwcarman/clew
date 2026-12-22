@@ -253,14 +253,19 @@ public class ClewEngineAutoConfiguration {
   /**
    * The keys that seal {@code requestState} tokens and event cursors: the configured ones, or an
    * ephemeral key when neither an active key nor a previous key is set. A blank active key, or
-   * previous keys without an active key, fail startup. An application's own {@link EncryptionKeys}
-   * bean replaces them, and then the properties are not read.
+   * previous keys without an active key, fail startup; so does an active key given as a list, which
+   * does not bind. An application's own {@link EncryptionKeys} bean replaces them, and then the
+   * properties are not read.
    */
   @Bean
   @ConditionalOnMissingBean
-  EncryptionKeys clewEncryptionKeys(ClewProperties properties) {
+  EncryptionKeys clewEncryptionKeys(ClewProperties properties, Environment environment) {
     ClewProperties.Encryption encryption = properties.encryption();
     if (encryption.activeKey() == null && encryption.previousKeys().isEmpty()) {
+      if (isSet(environment, "clew.encryption.active-key")) {
+        throw new IllegalStateException(
+            "clew.encryption.active-key: must be one key, not a list or a map");
+      }
       return EncryptionKeys.ephemeral();
     }
     try {
@@ -277,16 +282,24 @@ public class ClewEngineAutoConfiguration {
    */
   private static void rejectRenamedKeys(Environment environment) {
     for (String key : List.of("active-key", "previous-keys")) {
-      ConfigurationPropertyName old = ConfigurationPropertyName.of("clew.replay." + key);
-      for (ConfigurationPropertySource source : ConfigurationPropertySources.get(environment)) {
-        if (source.getConfigurationProperty(old) != null
-            || source.containsDescendantOf(old) == ConfigurationPropertyState.PRESENT) {
-          throw new IllegalStateException(
-              "%s is now clew.encryption.%s, and the old name is not read; rename it"
-                  .formatted(old, key));
-        }
+      if (isSet(environment, "clew.replay." + key)) {
+        throw new IllegalStateException(
+            "clew.replay.%s is now clew.encryption.%s, and the old name is not read; rename it"
+                .formatted(key, key));
       }
     }
+  }
+
+  /** Whether a property, or anything below it, is set in any relaxed form. */
+  private static boolean isSet(Environment environment, String property) {
+    ConfigurationPropertyName name = ConfigurationPropertyName.of(property);
+    for (ConfigurationPropertySource source : ConfigurationPropertySources.get(environment)) {
+      if (source.getConfigurationProperty(name) != null
+          || source.containsDescendantOf(name) == ConfigurationPropertyState.PRESENT) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -318,6 +331,7 @@ public class ClewEngineAutoConfiguration {
       ObjectProvider<JsonMapper> applicationMapper,
       Environment environment,
       ClewObservations observations) {
+    // Here, not where the keys are made: an application's own keys replace that bean.
     rejectRenamedKeys(environment);
     ClewProperties.Replay replay = properties.replay();
     ReplaySettings settings =

@@ -160,7 +160,7 @@ public class ClewEventsAutoConfiguration {
     if (keys.isEphemeral() && !(store instanceof InMemoryEventStore)) {
       LOG.warn(
           "Event cursors are sealed with a per-process key: a restart turns every cursor into a"
-              + " gap. Set clew.encryption.active-key.");
+              + " gap. Configure an encryption key, usually with clew.encryption.active-key.");
     }
     ClewProperties.Events events = properties.events();
     EventSettings settings =

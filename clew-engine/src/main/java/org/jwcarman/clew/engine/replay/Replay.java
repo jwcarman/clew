@@ -351,9 +351,9 @@ public final class Replay {
       if (LOG.isWarnEnabled()) {
         LOG.warn(
             "requestState was issued under a key this node does not have; nodes may hold"
-                + " different keys, or this node restarted with an ephemeral key; configure"
-                + " clew.encryption.active-key. Key ID: {} ({} more unknown-key tokens since the last"
-                + " warning)",
+                + " different keys, or this node restarted with an ephemeral key; configure an"
+                + " encryption key, usually with clew.encryption.active-key. Key ID: {} ({} more"
+                + " unknown-key tokens since the last warning)",
             InvalidToken.hex(keyId),
             heldBack);
       }

@@ -567,7 +567,7 @@ class ClewEventsAutoConfigurationTest {
           .extracting(ILoggingEvent::getFormattedMessage)
           .containsExactly(
               "Event cursors are sealed with a per-process key: a restart turns every cursor into"
-                  + " a gap. Set clew.encryption.active-key.");
+                  + " a gap. Configure an encryption key, usually with clew.encryption.active-key.");
       assertThat(warnings(application)).isEmpty();
       assertThat(
               warnings(

@@ -90,8 +90,8 @@ class ReplayTest {
   private static final String PRINCIPAL = "principal-7f3a";
   private static final String UNKNOWN_KEY_WARNING =
       "requestState was issued under a key this node does not have; nodes may hold different"
-          + " keys, or this node restarted with an ephemeral key; configure"
-          + " clew.encryption.active-key. Key ID: ";
+          + " keys, or this node restarted with an ephemeral key; configure an"
+          + " encryption key, usually with clew.encryption.active-key. Key ID: ";
 
   record Name(String name) {}
 

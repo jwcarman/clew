@@ -6,8 +6,8 @@ IDE completes them from the configuration metadata the autoconfigure module ship
 breaks its rule fails startup, naming the property.
 
 Clew's transports, task store and OAuth2 resource server are configured by these properties alone;
-the encryption keys can also come from [a bean](guides/elicitation.md#the-encryption-key). A duration is written as Spring Boot writes one (`30s`, `5m`, `PT1H`) and a
-size as `4MB`.
+the encryption keys can also come from [a bean](guides/elicitation.md#the-encryption-key). A
+duration is written as Spring Boot writes one (`30s`, `5m`, `PT1H`) and a size as `4MB`.
 
 ## Server
 
@@ -55,7 +55,7 @@ The secret keys that seal what clew hands to clients: `requestState` tokens and 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
 | `clew.encryption.active-key` | `String` | none | Secret: the key that seals what clew hands to clients, requestState tokens and event cursors. Keep it in a secret manager or an environment variable, never in version control. Standard base64 of exactly 32 bytes (openssl rand -base64 32). When it and clew.encryption.previous-keys are both unset, an ephemeral key is generated at startup (a blank key fails startup): tokens then open only in this process, so requests waiting for input and event cursors do not survive a restart or work across nodes. Configure one for more than one node, or for restarts that must not strand them. An application's own EncryptionKeys bean replaces both properties. |
-| `clew.encryption.previous-keys` | `List<String>` | none | Secret: keys that still open the requestState tokens and event cursors sealed before a rotation, in the same format as the active key; they need an active key. Keep them where the active key is kept, never in version control. Keep an old key here for one clew.replay.token-ttl or, with events on, the longest event retention if that is longer. Never put a leaked key here: remove it at once. |
+| `clew.encryption.previous-keys` | `List<String>` | none | Secret: keys that still open the requestState tokens and event cursors sealed before a rotation, in the same format as the active key; they need an active key. Keep them where the active key is kept, never in version control. Counted from when every server has the new active key, keep an old key for one clew.replay.token-ttl, or for the longest event retention if that is longer; with events from an application's own source, for as long as a client may go between polls. Without it a paused tool call cannot be resumed, and an event cursor starts again from now, truncated. Never put a leaked key here: remove it at once. |
 
 ## Replay
 

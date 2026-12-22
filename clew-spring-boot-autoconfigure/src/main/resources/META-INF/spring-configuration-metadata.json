@@ -210,7 +210,7 @@
     {
       "name": "clew.encryption.previous-keys",
       "type": "java.util.List<java.lang.String>",
-      "description": "Secret: keys that still open the requestState tokens and event cursors sealed before a rotation, in the same format as the active key; they need an active key. Keep them where the active key is kept, never in version control. Keep an old key here for one clew.replay.token-ttl or, with events on, the longest event retention if that is longer. Never put a leaked key here: remove it at once.",
+      "description": "Secret: keys that still open the requestState tokens and event cursors sealed before a rotation, in the same format as the active key; they need an active key. Keep them where the active key is kept, never in version control. Counted from when every server has the new active key, keep an old key for one clew.replay.token-ttl, or for the longest event retention if that is longer; with events from an application's own source, for as long as a client may go between polls. Without it a paused tool call cannot be resumed, and an event cursor starts again from now, truncated. Never put a leaked key here: remove it at once.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Encryption"
     },
     {

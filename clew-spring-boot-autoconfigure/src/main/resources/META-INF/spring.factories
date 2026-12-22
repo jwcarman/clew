@@ -1,2 +1,4 @@
 org.springframework.boot.EnvironmentPostProcessor=\
 org.jwcarman.clew.autoconfigure.stdio.StdioOutputGuard
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+org.jwcarman.clew.autoconfigure.EncryptionBindFailureAnalyzer

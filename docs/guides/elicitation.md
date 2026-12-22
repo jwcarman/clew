@@ -88,13 +88,24 @@ several servers a rotation takes two rollouts, so that no server meets a token i
 1. add the new key to `previous-keys` on every server;
 2. make the new key active on every server, and move the old one to `previous-keys`.
 
-Remove the old key once nothing it sealed is still wanted: after one `clew.replay.token-ttl` or,
-with events on, after the longest event retention if that is longer. A very busy server rotates
-before a key has sealed about 4 billion tokens, the safe limit of AES-GCM with random nonces.
+Then keep the old key for a while, counted from when every server has the new active key: for one
+`clew.replay.token-ttl`, or for the longest event retention if that is longer. With events from an
+application's own source, keep it for as long as a client may go between polls. If it is removed too
+early, a paused tool call cannot be resumed, and an event cursor starts again from now, truncated.
 
-**After a leak,** put a new key in place and remove the old one at once. Do not move it to
-`previous-keys`: whoever has it could go on forging tokens. Requests waiting for input fail, and
-clients must start their event cursors again.
+When you remove a key from an indexed list, renumber the rest: a gap in the indexes fails startup.
+As environment variables, write `CLEW_ENCRYPTION_PREVIOUSKEYS_0`, `_1` and so on. With
+`PREVIOUS_KEYS` instead, Spring Boot does not notice a gap and ignores every key after it.
+
+A very busy deployment rotates before a key has sealed about 4 billion tokens, the safe limit of
+AES-GCM with random nonces. The limit is per key, so count every server that shares it; every
+`events/poll` seals a cursor.
+
+**After a leak,** put a new key in place and remove the old one at once, and do not roll it out
+slowly: a server accepts the old key until it restarts without it. Do not move the old key to
+`previous-keys`: whoever has it could go on forging tokens. Requests waiting for input fail, and at
+its next poll a client's event cursor starts again from now, truncated, so it misses the events in
+between.
 
 **Supplying it as a bean.** An `EncryptionKeys` bean replaces clew's, and then neither property is
 read. Use one when the key comes from somewhere properties do not reach, such as a key service that

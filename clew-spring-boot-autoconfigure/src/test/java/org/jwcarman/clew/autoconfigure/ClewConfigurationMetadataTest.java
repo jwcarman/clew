@@ -170,7 +170,7 @@ class ClewConfigurationMetadataTest {
           .contains("requestState", "event cursors", "version control", "ephemeral");
       assertThat(properties.get("clew.encryption.previous-keys").get("description").asString())
           .startsWith("Secret: ")
-          .contains("leaked");
+          .contains("every server has the new active key", "between polls", "leaked");
     }
 
     @Test
