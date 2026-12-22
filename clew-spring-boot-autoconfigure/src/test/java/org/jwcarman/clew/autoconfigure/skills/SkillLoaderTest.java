@@ -21,7 +21,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,6 +42,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.jwcarman.clew.autoconfigure.LogCapture;
 import org.jwcarman.clew.engine.skill.SkillCatalog;
 import org.jwcarman.clew.model.skill.Skill;
+import org.springframework.core.io.AbstractResource;
+import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -48,10 +54,69 @@ class SkillLoaderTest {
 
   private static final Duration TTL = Duration.ofMinutes(5);
 
+  private static final String ROOT = "https://example.test/x/";
+
   private final PathMatchingResourcePatternResolver resolver =
       new PathMatchingResourcePatternResolver();
 
   @TempDir Path dir;
+
+  /** A file whose content names how many times it has been read. */
+  private static final class ChangingResource extends AbstractResource {
+
+    private final String url;
+    private final String name;
+    private int reads;
+
+    private ChangingResource(String url, String name) {
+      this.url = url;
+      this.name = name;
+    }
+
+    int reads() {
+      return reads;
+    }
+
+    @Override
+    public boolean exists() {
+      return true;
+    }
+
+    @Override
+    public URL getURL() throws IOException {
+      return URI.create(url).toURL();
+    }
+
+    @Override
+    public String getDescription() {
+      return url;
+    }
+
+    @Override
+    public InputStream getInputStream() {
+      reads++;
+      String skillMd =
+          "---\nname: " + name + "\ndescription: Read " + reads + " of " + name + ".\n---\n";
+      return new ByteArrayInputStream(skillMd.getBytes(StandardCharsets.UTF_8));
+    }
+  }
+
+  /** Resolves a location to one root, and the root's {@code **} to the given files. */
+  private static final class ListingResolver extends PathMatchingResourcePatternResolver {
+
+    private final Resource root;
+    private final Resource[] files;
+
+    private ListingResolver(Resource root, Resource... files) {
+      this.root = root;
+      this.files = files;
+    }
+
+    @Override
+    public Resource[] getResources(String locationPattern) {
+      return locationPattern.endsWith("**") ? files : new Resource[] {root};
+    }
+  }
 
   /**
    * Loads with the package's logs captured (so the finder's warnings stay off the console), keeping
@@ -112,6 +177,22 @@ class SkillLoaderTest {
               "Skill 'labyrinth-guide/expedition-planning' from "
                   + root
                   + "labyrinth-guide/expedition-planning/");
+    }
+
+    @Test
+    void a_nested_skill_md_is_read_once_and_parsed_from_the_bytes_the_outer_skill_serves() {
+      var outer = new ChangingResource(ROOT + "outer/SKILL.md", "outer");
+      var inner = new ChangingResource(ROOT + "outer/inner/SKILL.md", "inner");
+      var listing = new ListingResolver(new ChangingResource(ROOT, "root"), outer, inner);
+
+      SkillCatalog catalog =
+          load(
+              new SkillLoader(List.of("classpath:x/"), TTL, listing, List.of()), new ArrayList<>());
+
+      assertThat(inner.reads()).isEqualTo(1);
+      assertThat(outer.reads()).isEqualTo(1);
+      assertThat(catalog.get("skill://outer/inner/SKILL.md").orElseThrow().frontmatter())
+          .containsEntry("description", "Read 1 of inner.");
     }
 
     @Test

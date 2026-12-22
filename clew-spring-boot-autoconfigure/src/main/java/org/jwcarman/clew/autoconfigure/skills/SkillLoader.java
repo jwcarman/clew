@@ -25,6 +25,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.jwcarman.clew.autoconfigure.skills.FoundSkill.Entry;
@@ -38,8 +39,9 @@ import org.springframework.core.io.support.ResourcePatternResolver;
 
 /**
  * Loads the skills under {@code clew.skills.locations} into a {@link SkillCatalog}: finds each
- * skill folder, reads every file's bytes once, parses each {@code SKILL.md}'s frontmatter from
- * those bytes, and hands the same bytes to the catalog, which checks the skill rules.
+ * skill folder, reads every file's bytes once (a nested skill's files too), parses each {@code
+ * SKILL.md}'s frontmatter from those bytes, and hands the same bytes to the catalog, which checks
+ * the skill rules.
  */
 public final class SkillLoader {
 
@@ -70,8 +72,11 @@ public final class SkillLoader {
    */
   public SkillCatalog load() {
     List<SkillSource> sources = new ArrayList<>();
+    // A nested skill's files are also its outer skill's: each is read once, by URL, so the bytes a
+    // nested skill's frontmatter is parsed from are the bytes the outer skill serves.
+    Map<String, byte[]> contents = new HashMap<>();
     for (FoundSkill skill : finder.find(locations)) {
-      sources.add(read(skill));
+      sources.add(read(skill, contents));
     }
     SkillCatalog catalog = SkillCatalog.of(sources, ttl);
     // Logged once the catalog has checked every path, so no author's file name reaches the log.
@@ -79,7 +84,7 @@ public final class SkillLoader {
     return catalog;
   }
 
-  private static SkillSource read(FoundSkill skill) {
+  private static SkillSource read(FoundSkill skill, Map<String, byte[]> contents) {
     if (skill.path().isEmpty()) {
       throw new IllegalStateException(
           skill.origin() + " holds SKILL.md at its root; put the skill in a folder named after it");
@@ -88,7 +93,8 @@ public final class SkillLoader {
     List<SkillFile> files = new ArrayList<>();
     Map<String, Object> frontmatter = Map.of();
     for (Entry entry : skill.files()) {
-      byte[] content = bytesOf(entry.resource());
+      byte[] content =
+          contents.computeIfAbsent(skill.origin() + entry.path(), url -> bytesOf(entry.resource()));
       if (entry.path().equals(SKILL_MD)) {
         frontmatter = SkillFrontmatter.parse(decode(content, skillMdFile), skillMdFile);
       }
