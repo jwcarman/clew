@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.event;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.event.ClewEventContext;
@@ -30,6 +31,7 @@ import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.internal.SchemaViolation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.event.EventDescriptor;
 import org.jwcarman.clew.model.event.ListEventsResult;
@@ -56,6 +58,7 @@ public final class EventHandlers {
   private final ObjectMapper wire;
   private final ObjectMapper binding;
   private final HandlerFailures failures;
+  private final ClewObservations observations;
   private final Map<String, SchemaValidator> validators;
 
   /** The poll as the application's beans see it. */
@@ -71,6 +74,7 @@ public final class EventHandlers {
    * @param wire clew's own mapper, which writes the results
    * @param binding the application's mapper, which reads the arguments into an event's input
    * @param failures answers for an access bean that throws
+   * @param observations gets the name of the event each poll is for
    * @throws IllegalStateException naming the event, if the validator rejects its input schema
    */
   public EventHandlers(
@@ -79,7 +83,8 @@ public final class EventHandlers {
       SourcedPoll sourced,
       ObjectMapper wire,
       ObjectMapper binding,
-      HandlerFailures failures) {
+      HandlerFailures failures,
+      ClewObservations observations) {
     this.events = Objects.requireNonNull(events, "events");
     this.hosted = Objects.requireNonNull(hosted, "hosted");
     this.sourced = Objects.requireNonNull(sourced, "sourced");
@@ -87,6 +92,7 @@ public final class EventHandlers {
     this.binding = Objects.requireNonNull(binding, "binding");
     this.failures =
         Objects.requireNonNull(failures, "failures").forEvents().withoutExceptionMessages();
+    this.observations = Objects.requireNonNull(observations, "observations");
     this.validators =
         events.all().stream()
             .collect(
@@ -148,11 +154,13 @@ public final class EventHandlers {
 
   private JsonNode poll(JsonNode params, RequestContext ctx, ResponseSink sink) {
     PollEventsParams request = PollParams.read(params);
+    // The request is observed by the event it names, whether or not its caller may poll it.
+    Optional<EventType> named = events.find(request.name());
+    named.ifPresent(found -> observations.targetNamed(found.declaration().name()));
     // An event hidden from the caller is as absent as an unknown one, and answers before any check
     // of the arguments could tell them apart.
     EventType event =
-        events
-            .find(request.name())
+        named
             .filter(found -> found.gate().admits(ctx.identity()))
             .orElseThrow(EventHandlers::notFound);
     EventDeclaration declaration = event.declaration();

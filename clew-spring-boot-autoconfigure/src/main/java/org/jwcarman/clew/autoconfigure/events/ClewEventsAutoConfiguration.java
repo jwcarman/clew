@@ -30,6 +30,7 @@ import org.jwcarman.clew.engine.event.InMemoryEventStore;
 import org.jwcarman.clew.engine.event.SourcedPoll;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -39,7 +40,9 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingClass;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
@@ -47,7 +50,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Serves the application's {@code @ClewEvent} records when {@code clew.events.enabled} is true.
- * Otherwise it defines no bean, and nothing looks for the records.
+ * Otherwise it defines no bean, and nothing looks for the records; {@link
+ * ClewEventsOffAutoConfiguration} then warns of each one published.
  *
  * <p>The handler scanner asks for the catalog once all singletons exist, and registers the handlers
  * if it has an event. The catalog and what is built from it are lazy, so that nothing gets the
@@ -65,6 +69,9 @@ public class ClewEventsAutoConfiguration {
   private static final Logger LOG = LoggerFactory.getLogger(ClewEventsAutoConfiguration.class);
 
   private static final String MEMORY = "memory";
+
+  private static final String TRANSACTIONS =
+      "org.springframework.transaction.support.TransactionSynchronizationManager";
 
   /** Where published events are kept: in memory, unless the application has its own store. */
   @Bean
@@ -110,6 +117,34 @@ public class ClewEventsAutoConfiguration {
     return new EventAppender(catalog, store, binding(applicationMapper), clock(applicationClock));
   }
 
+  /**
+   * Stores what the application publishes, at once: there is no {@code spring-tx}. The class is
+   * named, not looked for at run time, so that a native image decides it at build time.
+   */
+  @Bean
+  @ConditionalOnMissingClass(TRANSACTIONS)
+  ClewEventBridge clewEventBridge(ObjectProvider<EventAppender> appender) {
+    return new ClewEventBridge(appender, EventWriter.AT_ONCE);
+  }
+
+  /** Stores what the application publishes when the publisher's transaction, if any, commits. */
+  @Bean
+  @ConditionalOnClass(name = TRANSACTIONS)
+  ClewEventBridge clewTransactionalEventBridge(
+      ObjectProvider<EventAppender> appender, ObjectProvider<EventStore> store) {
+    return new ClewEventBridge(appender, new TransactionalEventWriter(store));
+  }
+
+  @Bean
+  EventTrimmer clewEventTrimmer(
+      ObjectProvider<EventCatalog> catalog,
+      EventStore store,
+      ClewProperties properties,
+      ObjectProvider<Clock> applicationClock) {
+    return new EventTrimmer(
+        catalog, store, clock(applicationClock), properties.events().trimInterval());
+  }
+
   /** The {@code events/list} and {@code events/poll} methods; asked for only with an event. */
   @Bean
   @Lazy
@@ -120,6 +155,7 @@ public class ClewEventsAutoConfiguration {
       ReplayKeys keys,
       ClewProperties properties,
       HandlerFailures failures,
+      ClewObservations observations,
       ObjectProvider<JsonMapper> applicationMapper,
       ObjectProvider<Clock> applicationClock) {
     if (keys.isEphemeral() && !(store instanceof InMemoryEventStore)) {
@@ -134,11 +170,12 @@ public class ClewEventsAutoConfiguration {
     Clock clock = clock(applicationClock);
     return new EventHandlers(
         catalog,
-        new HostedPoll(store, cursors, settings, binding, clock, failures),
-        new SourcedPoll(cursors, settings, binding, clock, failures),
+        new HostedPoll(store, cursors, settings, binding, clock, failures, observations),
+        new SourcedPoll(cursors, settings, binding, clock, failures, observations),
         JsonRpcCodec.wireMapper(),
         binding,
-        failures);
+        failures,
+        observations);
   }
 
   /** The application's mapper and clock, chosen as the engine's auto-configuration does. */

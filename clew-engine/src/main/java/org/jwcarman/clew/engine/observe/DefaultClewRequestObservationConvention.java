@@ -36,8 +36,8 @@ import org.jwcarman.clew.model.server.ProtocolVersion;
  * conventions have it: a resource read carries no tool, prompt or operation key, and a success no
  * error key. Every value comes from what is registered, never from what the client sent, so a
  * client cannot add a series; even the protocol version is {@link ProtocolVersion#CURRENT} or
- * {@value #OTHER}. The request ID, resource URI and task ID are high-cardinality keys, for spans
- * only.
+ * {@value #OTHER}. The request ID, resource URI, task ID and the counts of an event poll are
+ * high-cardinality keys, for spans only.
  *
  * <p>To rename or rekey it, declare a {@code GlobalObservationConvention} of {@link
  * ClewRequestObservationContext}, usually extending this class.
@@ -104,6 +104,18 @@ public class DefaultClewRequestObservationConvention
   /** {@code clew.task.id}: the short ID of a task the request changed, high cardinality. */
   public static final String TASK_ID = "clew.task.id";
 
+  /** {@code clew.event.name}: the registered event of an {@code events/poll}, else absent. */
+  public static final String EVENT_NAME = "clew.event.name";
+
+  /** {@code clew.event.served}: how many events a poll gave its client, high cardinality. */
+  public static final String EVENT_SERVED = "clew.event.served";
+
+  /**
+   * {@code clew.event.skipped}: how many stored events a poll passed over because they no longer
+   * read, high cardinality.
+   */
+  public static final String EVENT_SKIPPED = "clew.event.skipped";
+
   /** The method of a request whose method is not registered. */
   public static final String OTHER = "_OTHER";
 
@@ -112,6 +124,7 @@ public class DefaultClewRequestObservationConvention
 
   static final String TOOLS_CALL = "tools/call";
   static final String PROMPTS_GET = "prompts/get";
+  static final String EVENTS_POLL = "events/poll";
   static final String COMPLETION_COMPLETE = "completion/complete";
 
   /**
@@ -124,6 +137,7 @@ public class DefaultClewRequestObservationConvention
           TOOL_NAME,
           PROMPT_NAME,
           OPERATION_NAME,
+          EVENT_NAME,
           ERROR_TYPE,
           STATUS_CODE,
           PROTOCOL_VERSION,
@@ -173,6 +187,8 @@ public class DefaultClewRequestObservationConvention
       values = values.and(KeyValue.of(TOOL_NAME, target), EXECUTE);
     } else if (isPromptMethod(method) && target != null) {
       values = values.and(PROMPT_NAME, target);
+    } else if (EVENTS_POLL.equals(method) && target != null) {
+      values = values.and(EVENT_NAME, target);
     }
     KeyValue error = errorType(context);
     if (error != null) {
@@ -206,6 +222,12 @@ public class DefaultClewRequestObservationConvention
     }
     if (context.getShortTaskId() != null) {
       values = values.and(TASK_ID, context.getShortTaskId());
+    }
+    if (context.getEventsServed() != null) {
+      values =
+          values.and(
+              EVENT_SERVED, context.getEventsServed().toString(),
+              EVENT_SKIPPED, context.getEventsSkipped().toString());
     }
     return values;
   }

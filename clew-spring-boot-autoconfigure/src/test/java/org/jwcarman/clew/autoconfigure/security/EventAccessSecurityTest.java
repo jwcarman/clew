@@ -74,6 +74,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -337,11 +338,13 @@ class EventAccessSecurityTest {
     methods = new MethodRegistry();
     new EventHandlers(
             catalog,
-            new HostedPoll(store, cursors, settings, binding, clock, failures),
-            new SourcedPoll(cursors, settings, binding, clock, failures),
+            new HostedPoll(
+                store, cursors, settings, binding, clock, failures, ClewObservations.NOOP),
+            new SourcedPoll(cursors, settings, binding, clock, failures, ClewObservations.NOOP),
             wire,
             binding,
-            failures)
+            failures,
+            ClewObservations.NOOP)
         .registerWith(methods);
   }
 

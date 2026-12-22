@@ -24,6 +24,7 @@ import org.jwcarman.clew.api.event.ClewEventContext;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.event.EventOccurrence;
 import org.jwcarman.clew.model.event.PollEventsParams;
@@ -60,6 +61,7 @@ public final class HostedPoll {
   private final EventData data;
   private final Clock clock;
   private final HandlerFailures failures;
+  private final ClewObservations observations;
 
   /** Where a poll stopped, and what it found until then. */
   private record Page(
@@ -74,6 +76,7 @@ public final class HostedPoll {
    * @param binding the application's mapper, which reads the stored payloads and writes the data
    * @param clock gives the time {@code maxAgeMs} counts back from
    * @param failures answers for a predicate or a payload record that throws
+   * @param observations gets each poll's counts of served and skipped events
    */
   public HostedPoll(
       EventStore store,
@@ -81,7 +84,8 @@ public final class HostedPoll {
       EventSettings settings,
       ObjectMapper binding,
       Clock clock,
-      HandlerFailures failures) {
+      HandlerFailures failures,
+      ClewObservations observations) {
     this.store = Objects.requireNonNull(store, "store");
     this.cursors = Objects.requireNonNull(cursors, "cursors");
     this.settings = Objects.requireNonNull(settings, "settings");
@@ -89,6 +93,7 @@ public final class HostedPoll {
     this.clock = Objects.requireNonNull(clock, "clock");
     this.failures =
         Objects.requireNonNull(failures, "failures").forEvents().withoutExceptionMessages();
+    this.observations = Objects.requireNonNull(observations, "observations");
     this.data = new EventData(binding, this.failures);
   }
 
@@ -115,6 +120,7 @@ public final class HostedPoll {
           subscriber.skipped,
           event.declaration().payloadType().getName());
     }
+    observations.eventsPolled(page.events().size(), subscriber.skipped);
     return new PollEventsResult(
         null,
         ResultType.COMPLETE,

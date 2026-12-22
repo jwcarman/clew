@@ -320,6 +320,12 @@
             <artifactId>spring-jdbc</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- Optional: published events follow the caller's transaction when it is present. -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
@@ -467,6 +473,7 @@
                         <configuration>
                             <excludes>
                                 <exclude>**/ClewWithoutHttpTest.java</exclude>
+                                <exclude>**/ClewWithoutTransactionsTest.java</exclude>
                             </excludes>
                         </configuration>
                     </execution>
@@ -494,11 +501,25 @@
                             </classpathDependencyExcludes>
                         </configuration>
                     </execution>
+                    <!-- Events without spring-tx on the classpath at all. "test" rather than an
+                         include, so that -Dtest cannot run another class on this classpath. -->
+                    <execution>
+                        <id>without-transactions</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <test>ClewWithoutTransactionsTest</test>
+                            <classpathDependencyExcludes>
+                                <classpathDependencyExclude>org.springframework:spring-tx</classpathDependencyExclude>
+                            </classpathDependencyExcludes>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>
                 <!-- ClewWithoutHttpTest asserts that clew-http is absent, which holds only in the
-                     without-http execution. Tests are this module's own: in a reactor run the
+                     without-http execution, and ClewWithoutTransactionsTest likewise. Tests are this module's own: in a reactor run the
                      other modules' classes are on the path, and PIT would try each as a test
                      class, loading engine classes whose optional Swagger types are absent here. -->
                 <groupId>org.pitest</groupId>
@@ -509,6 +530,7 @@
                     </targetTests>
                     <excludedTestClasses>
                         <excludedTestClass>org.jwcarman.clew.autoconfigure.ClewWithoutHttpTest</excludedTestClass>
+                        <excludedTestClass>org.jwcarman.clew.autoconfigure.events.ClewWithoutTransactionsTest</excludedTestClass>
                     </excludedTestClasses>
                 </configuration>
             </plugin>

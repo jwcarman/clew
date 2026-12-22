@@ -27,6 +27,7 @@ import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.micrometer.observation.ObservationRegistry;
 import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -71,6 +72,8 @@ import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.observe.ClewObservations;
+import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -168,6 +171,9 @@ class SourcedPollTest {
   private final Logger logger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew.engine");
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
 
+  private final ObservationRegistry registry = ObservationRegistry.create();
+  private final ClewObservations observations = new ClewObservations(registry);
+
   private JsonMapper binding = JsonMapper.builder().build();
   private List<ClewExceptionTranslator<?>> translators = List.of();
   private MethodRegistry methods;
@@ -219,10 +225,18 @@ class SourcedPollTest {
         new HandlerFailures(new ExceptionTranslators(translators), wire, binding);
     HostedPoll hosted =
         new HostedPoll(
-            new InMemoryEventStore(clock, 10), cursors, settings, binding, clock, failures);
-    SourcedPoll sourced = new SourcedPoll(cursors, settings, binding, clock, failures);
+            new InMemoryEventStore(clock, 10),
+            cursors,
+            settings,
+            binding,
+            clock,
+            failures,
+            observations);
+    SourcedPoll sourced =
+        new SourcedPoll(cursors, settings, binding, clock, failures, observations);
     methods = new MethodRegistry();
-    new EventHandlers(catalog, hosted, sourced, wire, binding, failures).registerWith(methods);
+    new EventHandlers(catalog, hosted, sourced, wire, binding, failures, observations)
+        .registerWith(methods);
   }
 
   /** Serves the same event as one clew stores. */
@@ -604,6 +618,31 @@ class SourcedPollTest {
 
   @Nested
   class The_result {
+
+    @Test
+    void the_observation_carries_the_served_count_and_none_skipped() {
+      servePage(ClewEventPage.of(orders(2), 9L));
+      String cursor = start();
+      registry.observationConfig().observationHandler(context -> true);
+      ClewRequestObservationContext request =
+          new ClewRequestObservationContext(
+              null,
+              new ClewRequestObservationContext.Subject("events/poll", null),
+              "7",
+              null,
+              ALICE,
+              ClewRequestObservationContext.TCP);
+
+      observations
+          .request(request)
+          .observe(() -> {
+            poll(cursor);
+          });
+
+      assertThat(request.getTarget()).isEqualTo(ORDER);
+      assertThat(request.getEventsServed()).isEqualTo(2);
+      assertThat(request.getEventsSkipped()).isZero();
+    }
 
     @Test
     void a_page_is_written_as_the_extension_says() {

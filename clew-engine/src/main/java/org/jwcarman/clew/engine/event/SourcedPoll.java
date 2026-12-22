@@ -29,6 +29,7 @@ import org.jwcarman.clew.api.event.ClewEventReadContext;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.event.EventOccurrence;
 import org.jwcarman.clew.model.event.PollEventsParams;
@@ -61,6 +62,7 @@ public final class SourcedPoll {
   private final EventData data;
   private final Clock clock;
   private final HandlerFailures failures;
+  private final ClewObservations observations;
 
   /** The poll as the source sees it. */
   private record ReadContext(ClewIdentity identity, int maxEvents, Optional<Instant> notBefore)
@@ -75,18 +77,21 @@ public final class SourcedPoll {
    *     data
    * @param clock gives the time {@code maxAgeMs} counts back from
    * @param failures answers for a source or a payload record that throws
+   * @param observations gets each poll's count of served events; a source's are never skipped
    */
   public SourcedPoll(
       EventCursors cursors,
       EventSettings settings,
       ObjectMapper binding,
       Clock clock,
-      HandlerFailures failures) {
+      HandlerFailures failures,
+      ClewObservations observations) {
     this.cursors = Objects.requireNonNull(cursors, "cursors");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.binding = Objects.requireNonNull(binding, "binding");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.failures = Objects.requireNonNull(failures, "failures").forEvents();
+    this.observations = Objects.requireNonNull(observations, "observations");
     this.data = new EventData(binding, this.failures);
   }
 
@@ -192,6 +197,7 @@ public final class SourcedPoll {
 
     private PollEventsResult result(
         List<EventOccurrence> events, String cursor, boolean truncated, boolean hasMore) {
+      observations.eventsPolled(events.size(), 0);
       return new PollEventsResult(
           null,
           ResultType.COMPLETE,

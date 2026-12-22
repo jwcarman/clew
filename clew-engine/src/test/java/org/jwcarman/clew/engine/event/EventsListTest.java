@@ -41,6 +41,7 @@ import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -141,9 +142,17 @@ class EventsListTest {
     EventSettings settings = new EventSettings(100, 1000, 10_000);
     HostedPoll hosted =
         new HostedPoll(
-            new InMemoryEventStore(clock, 1), cursors, settings, binding, clock, failures);
-    SourcedPoll sourced = new SourcedPoll(cursors, settings, binding, clock, failures);
-    new EventHandlers(catalog, hosted, sourced, wire, binding, failures).registerWith(methods);
+            new InMemoryEventStore(clock, 1),
+            cursors,
+            settings,
+            binding,
+            clock,
+            failures,
+            ClewObservations.NOOP);
+    SourcedPoll sourced =
+        new SourcedPoll(cursors, settings, binding, clock, failures, ClewObservations.NOOP);
+    new EventHandlers(catalog, hosted, sourced, wire, binding, failures, ClewObservations.NOOP)
+        .registerWith(methods);
   }
 
   private String list(MethodHandler handler, ClewIdentity caller) {

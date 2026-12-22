@@ -26,6 +26,9 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.micrometer.common.KeyValue;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
@@ -43,6 +46,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -74,6 +78,8 @@ import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.observe.ClewObservations;
+import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
 import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
@@ -210,6 +216,9 @@ class HostedPollTest {
   private final Logger logger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew.engine");
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
 
+  private final ObservationRegistry registry = ObservationRegistry.create();
+  private final ClewObservations observations = new ClewObservations(registry);
+
   private JsonMapper binding = JsonMapper.builder().build();
   private WatchedStore store = new WatchedStore(new InMemoryEventStore(clock, 10_000));
   private EventSettings settings = new EventSettings(100, 1000, 10_000);
@@ -268,9 +277,12 @@ class HostedPollTest {
         new HandlerFailures(new ExceptionTranslators(translators), wire, binding);
     appender = new EventAppender(catalog, store, binding, clock);
     methods = new MethodRegistry();
-    HostedPoll hosted = new HostedPoll(store, cursors, settings, binding, clock, failures);
-    SourcedPoll sourced = new SourcedPoll(cursors, settings, binding, clock, failures);
-    new EventHandlers(catalog, hosted, sourced, wire, binding, failures).registerWith(methods);
+    HostedPoll hosted =
+        new HostedPoll(store, cursors, settings, binding, clock, failures, observations);
+    SourcedPoll sourced =
+        new SourcedPoll(cursors, settings, binding, clock, failures, observations);
+    new EventHandlers(catalog, hosted, sourced, wire, binding, failures, observations)
+        .registerWith(methods);
   }
 
   /** Serves the incident event, filtered by team, and the order event, which has no input. */
@@ -389,6 +401,60 @@ class HostedPollTest {
 
   private String allMessages() {
     return String.join("\n", logs.list.stream().map(ILoggingEvent::getFormattedMessage).toList());
+  }
+
+  @Nested
+  class Observed {
+
+    private static final String NAME_KEY = "clew.event.name";
+    private static final String SERVED_KEY = "clew.event.served";
+    private static final String SKIPPED_KEY = "clew.event.skipped";
+
+    /** Polls as the engine does, under the request's observation, and returns what it carries. */
+    private Map<String, String> observed(String params) {
+      registry.observationConfig().observationHandler(context -> true);
+      ClewRequestObservationContext request =
+          new ClewRequestObservationContext(
+              null,
+              new ClewRequestObservationContext.Subject("events/poll", null),
+              "7",
+              null,
+              ALICE,
+              ClewRequestObservationContext.TCP);
+      Observation observation = observations.request(request);
+      observation.start();
+      try (Observation.Scope _ = observation.openScope()) {
+        poll(ALICE, params);
+      } catch (JsonRpcException e) {
+        assertNotFound(e);
+      } finally {
+        observation.stop();
+      }
+      return request.getAllKeyValues().stream()
+          .collect(Collectors.toMap(KeyValue::getKey, KeyValue::getValue));
+    }
+
+    @Test
+    void poll_observation_carries_served_and_skipped_counts() {
+      serveBoth();
+      String cursor = startOrders();
+      publishOrders(1, 2);
+      store(ORDER, "e-3", "[]");
+
+      assertThat(observed(params(ORDER, "null", cursor, "")))
+          .containsEntry(NAME_KEY, ORDER)
+          .containsEntry(SERVED_KEY, "2")
+          .containsEntry(SKIPPED_KEY, "1");
+    }
+
+    @Test
+    void an_unknown_name_is_no_attribute() {
+      serveBoth();
+
+      assertThat(observed(params("made_up", "null", null, "")))
+          .doesNotContainKeys(NAME_KEY, SERVED_KEY, SKIPPED_KEY)
+          .doesNotContainValue("made_up");
+    }
   }
 
   @Nested

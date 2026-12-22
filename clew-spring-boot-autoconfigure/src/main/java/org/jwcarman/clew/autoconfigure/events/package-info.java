@@ -18,6 +18,7 @@
  * {@code @ClewEvent} records, {@link org.jwcarman.clew.autoconfigure.events.EventBeanResolver}
  * matches the application's access, predicate and source beans to them by their generic types, and
  * {@link org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfiguration} wires them when {@code
- * clew.events.enabled} is true.
+ * clew.events.enabled} is true. What the application publishes reaches the store through {@code
+ * ClewEventBridge}, and {@code EventTrimmer} drops what is older than its retention.
  */
 package org.jwcarman.clew.autoconfigure.events;
