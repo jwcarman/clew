@@ -422,7 +422,7 @@
     {
       "name": "clew.skills.locations",
       "type": "java.util.List<java.lang.String>",
-      "description": "The Spring resource locations whose folders hold the skills; a skill is any folder holding SKILL.md, and its path is the folder's path below the location. A classpath: or classpath*: location whose path is skills/ serves only the application's own skills, those in a filesystem directory or in the boot jar's BOOT-INF/classes, never those inside another jar; every other location is taken whole, jars included. In a native image, classpath locations are fixed at build time; file: locations are read at startup.",
+      "description": "The Spring resource locations whose folders hold the skills, each starting with classpath*:, classpath: or file:; a skill is any folder holding SKILL.md, and its path is the folder's path below the location. A classpath: or classpath*: location whose path is skills/ serves only the application's own skills, those in a filesystem directory, in the boot jar's BOOT-INF/classes or a war's WEB-INF/classes, or in the jar holding the application's main class, never those inside another jar; every other location is taken whole, jars included. In a native image, classpath locations are fixed at build time; file: locations are read at startup.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Skills",
       "defaultValue": [
         "classpath*:skills/"

@@ -70,7 +70,7 @@ class SkillLoaderTest {
   }
 
   private SkillLoader loader(String... locations) {
-    return new SkillLoader(List.of(locations), TTL, resolver);
+    return new SkillLoader(List.of(locations), TTL, resolver, List.of());
   }
 
   private static void write(Path file, byte[] content) throws IOException {

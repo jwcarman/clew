@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure.skills;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemLoopException;
 import java.nio.file.FileVisitOption;
@@ -32,20 +33,25 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.jwcarman.clew.autoconfigure.skills.FoundSkill.Entry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ListableBeanFactory;
+import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.io.support.ResourcePatternResolver;
+import org.springframework.util.ClassUtils;
 import org.springframework.util.ResourceUtils;
 import org.springframework.util.StringUtils;
 
@@ -54,8 +60,9 @@ import org.springframework.util.StringUtils;
  *
  * <p>A skill is a folder holding a file listed as exactly {@code SKILL.md}; its files are every
  * file below it. Dot-prefixed files and folders are skipped while walking, symbolic links are
- * followed, and a link loop fails. The default location, in any spelling, serves only the
- * application's own skills: roots inside a dependency jar are ignored with a warning.
+ * followed, and a link loop or a link to nothing fails. The default location, in any spelling,
+ * serves only the application's own skills: roots inside a dependency jar are ignored with a
+ * warning.
  */
 public final class SkillLocations {
 
@@ -73,13 +80,56 @@ public final class SkillLocations {
 
   private static final String CLASSPATH_ALL = ResourceLoader.CLASSPATH_ALL_URL_PREFIX;
 
-  /** A root inside the boot jar's own classes, in either jar URL form. */
-  private static final Pattern BOOT_CLASSES = Pattern.compile("jar:[^!]*!/?BOOT-INF/classes[/!].*");
+  /** A root inside an executable jar's or war's own classes, in either jar URL form. */
+  private static final Pattern OWN_CLASSES =
+      Pattern.compile("jar:[^!]*!/?(BOOT|WEB)-INF/classes[/!].*");
 
   private final ResourcePatternResolver resolver;
 
-  public SkillLocations(ResourcePatternResolver resolver) {
+  /** The classpath roots the application's classes were loaded from, spelled as URLs. */
+  private final List<String> applicationRoots;
+
+  /**
+   * Creates a finder over a resolver's classpath.
+   *
+   * @param resolver resolves the locations and lists their files
+   * @param applicationClasses the application's main classes, as {@link #applicationClasses} finds
+   *     them; the jar holding one counts as the application's own under the default location
+   */
+  public SkillLocations(ResourcePatternResolver resolver, List<Class<?>> applicationClasses) {
     this.resolver = resolver;
+    this.applicationRoots = applicationClasses.stream().flatMap(SkillLocations::rootOf).toList();
+  }
+
+  /**
+   * The classes of the {@code @SpringBootConfiguration} beans: the application's main class, which
+   * {@code @SpringBootApplication} marks. Bean definitions are read without initialising a {@code
+   * FactoryBean}, since this runs while the context is still being built.
+   */
+  public static List<Class<?>> applicationClasses(ListableBeanFactory beans) {
+    return Arrays.stream(beans.getBeanDefinitionNames())
+        .filter(
+            name -> beans.findAnnotationOnBean(name, SpringBootConfiguration.class, false) != null)
+        .map(name -> beans.getType(name, false))
+        .filter(Objects::nonNull)
+        .<Class<?>>map(ClassUtils::getUserClass)
+        .toList();
+  }
+
+  /**
+   * The classpath root a class was loaded from, as the URL of its class file less the file's path:
+   * {@code jar:file:/app/app.jar!/} for a plain jar. A native image has no class files, so there is
+   * none; its roots are {@code resource:} ones, which are the application's anyway.
+   */
+  private static Stream<String> rootOf(Class<?> type) {
+    String classFile =
+        ClassUtils.convertClassNameToResourcePath(type.getName()) + ClassUtils.CLASS_FILE_SUFFIX;
+    URL url = type.getResource("/" + classFile);
+    if (url == null) {
+      return Stream.empty();
+    }
+    String spelled = url.toString();
+    return Stream.of(spelled.substring(0, spelled.length() - classFile.length()));
   }
 
   /**
@@ -104,13 +154,15 @@ public final class SkillLocations {
   }
 
   /**
-   * Whether a root belongs to the application itself: a directory, the boot jar's {@code
-   * BOOT-INF/classes} or a native image's resources. Any other jar root is a dependency's.
+   * Whether a root belongs to the application itself: a directory, an executable jar's {@code
+   * BOOT-INF/classes} or war's {@code WEB-INF/classes}, the jar holding the application's main
+   * class, or a native image's resources. Any other jar root is a dependency's.
    */
-  public static boolean isApplicationRoot(String rootUrl) {
+  public boolean isApplicationRoot(String rootUrl) {
     return rootUrl.startsWith(ResourceUtils.FILE_URL_PREFIX)
         || rootUrl.startsWith("resource:")
-        || BOOT_CLASSES.matcher(rootUrl).matches();
+        || OWN_CLASSES.matcher(rootUrl).matches()
+        || applicationRoots.stream().anyMatch(rootUrl::startsWith);
   }
 
   /** Finds the skills under every location, in order. */
@@ -123,6 +175,12 @@ public final class SkillLocations {
   }
 
   private List<FoundSkill> find(String location) {
+    if (prefixOf(location).isEmpty() && !ResourceUtils.isUrl(location)) {
+      throw new IllegalStateException(
+          "clew.skills.locations: '"
+              + location
+              + "' has no prefix; start it with classpath*:, classpath: or file:");
+    }
     String normalised = normalise(location);
     String prefix = prefixOf(normalised);
     String classpathRoot = isClasspath(prefix) ? normalised.substring(prefix.length()) : null;
@@ -159,9 +217,9 @@ public final class SkillLocations {
   private static void warnIgnored(String rootUrl) {
     if (LOG.isWarnEnabled()) {
       LOG.warn(
-          "Ignoring the skills in {}: clew serves only the application's own skills from {};"
-              + " to serve a library's skills, list a location naming its folder in"
-              + " clew.skills.locations",
+          "Ignoring the skills in {}: the default location {} serves only the application's own"
+              + " skills; to serve a library's skills, move them out of skills/ into a folder of"
+              + " the library's own and list that folder in clew.skills.locations",
           jarOf(rootUrl),
           DEFAULT);
     }
@@ -204,9 +262,19 @@ public final class SkillLocations {
 
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-              if (!isHidden(file)) {
-                files.put(relative(dir, file), new FileSystemResource(file));
+              if (isHidden(file)) {
+                return FileVisitResult.CONTINUE;
               }
+              // Links are followed, so a link's own attributes mean its target does not exist.
+              if (attrs.isSymbolicLink()) {
+                throw new IllegalStateException(
+                    "clew.skills.locations: '"
+                        + location
+                        + "' has a symbolic link at "
+                        + file
+                        + " whose target does not exist; fix the link or remove it");
+              }
+              files.put(relative(dir, file), new FileSystemResource(file));
               return FileVisitResult.CONTINUE;
             }
 

@@ -61,11 +61,13 @@ public record ClewProperties(
    * path is the folder's path below the location.
    *
    * @param locations the Spring resource locations whose folders hold the skills, {@code
-   *     classpath*:skills/} by default. A {@code classpath:} or {@code classpath*:} location whose
-   *     path is {@code skills/} serves only the application's own skills: those in a filesystem
-   *     directory or in the boot jar's {@code BOOT-INF/classes}, never those inside another jar.
-   *     Every other location is taken whole, jars included. In a native image, classpath locations
-   *     are fixed at build time; {@code file:} locations are read at startup
+   *     classpath*:skills/} by default, each starting with {@code classpath*:}, {@code classpath:}
+   *     or {@code file:}. A {@code classpath:} or {@code classpath*:} location whose path is {@code
+   *     skills/} serves only the application's own skills: those in a filesystem directory, in the
+   *     boot jar's {@code BOOT-INF/classes} or a war's {@code WEB-INF/classes}, or in the jar
+   *     holding the application's main class, never those inside another jar. Every other location
+   *     is taken whole, jars included. In a native image, classpath locations are fixed at build
+   *     time; {@code file:} locations are read at startup
    * @param ttl how long a client may cache a skill result or a skill file, five minutes by default;
    *     0 or more, and 0 in development keeps hosts from caching between restarts
    */

@@ -28,6 +28,7 @@ import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewPromptTemplates;
 import org.jwcarman.clew.autoconfigure.apps.ConventionViews;
 import org.jwcarman.clew.autoconfigure.skills.SkillLoader;
+import org.jwcarman.clew.autoconfigure.skills.SkillLocations;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
@@ -73,7 +74,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ResourceLoader;
-import org.springframework.core.io.support.ResourcePatternUtils;
 import org.springframework.scheduling.concurrent.SimpleAsyncTaskScheduler;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.json.JsonMapper;
@@ -468,11 +468,12 @@ public class ClewEngineAutoConfiguration {
    * cannot be served fails startup.
    */
   @Bean
-  SkillCatalog clewSkills(ClewProperties properties, ResourceLoader resourceLoader) {
+  SkillCatalog clewSkills(ClewProperties properties, ApplicationContext context) {
     return new SkillLoader(
             properties.skills().locations(),
             properties.skills().ttl(),
-            ResourcePatternUtils.getResourcePatternResolver(resourceLoader))
+            context,
+            SkillLocations.applicationClasses(context))
         .load();
   }
 

@@ -130,7 +130,9 @@ file's URI or of an unknown URI is. A `cursor` is -32602, `Invalid cursor`.
 ## Files and MIME types
 
 - **Skipped:** every file and folder whose name starts with `.` (`.DS_Store`, `.git`). Symbolic
-  links are followed, and a link loop fails startup.
+  links are followed, and a link loop or a link whose target does not exist fails startup. A link
+  is served as its target, wherever that is: a link to `/etc/hosts` inside a skill folder serves
+  `/etc/hosts`, so link only to what you mean to publish.
 - **Text or binary:** a file that is valid UTF-8 is served as text, byte for byte, its byte order
   mark and line endings kept; any other file as a base64 blob. The digest and size are over the raw
   bytes either way.
@@ -283,6 +285,9 @@ clew:
       - file:/opt/skills/
 ```
 
+- **Every location starts with `classpath*:`, `classpath:` or `file:`.** A location with no prefix,
+  such as `/opt/skills`, fails startup: Spring would resolve it against the application's resource
+  loader, not the file system.
 - **Normalised before use:** a missing trailing `/` is added, and a leading `/` after `classpath:`
   or `classpath*:` is dropped, so `classpath*:/skills` is `classpath*:skills/`.
 - **A location that does not exist fails startup** (the default may be absent):
@@ -301,11 +306,18 @@ clew:
 ### The jar rule
 
 The default location serves only the application's own skills. For a `classpath:` or
-`classpath*:` location whose normalised path is `skills/`, clew serves a folder that is a
-directory (`target/classes`, `build/resources/main`, `src/test/resources` in tests, an IDE's output
-folder) or inside the boot jar's `BOOT-INF/classes`, and ignores a `skills/` folder inside any other
-jar, logging a warning that names the jar. So a library cannot add skills to an application by
-being on its classpath. Every other location is taken whole, jars included.
+`classpath*:` location whose normalised path is `skills/`, clew serves a folder that is:
+
+- a directory (`target/classes`, `build/resources/main`, `src/test/resources` in tests, an IDE's
+  output folder);
+- inside the boot jar's `BOOT-INF/classes` or an executable war's `WEB-INF/classes`;
+- inside the jar holding the application's main class (the class with `@SpringBootApplication`):
+  the extracted layout of `java -Djarmode=tools -jar app.jar extract`, run as
+  `java -jar app/app.jar`, or a shaded jar.
+
+It ignores a `skills/` folder inside any other jar, logging a warning that names the jar. So a
+library cannot add skills to an application by being on its classpath. Every other location is
+taken whole, jars included.
 
 **A library's skills belong in a folder of their own**, which the library documents and the
 application lists, such as `classpath*:acme-billing-skills/`. Don't rely on `skills/` in a library:

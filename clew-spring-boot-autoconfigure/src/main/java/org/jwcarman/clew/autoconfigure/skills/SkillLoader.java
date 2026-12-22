@@ -53,10 +53,14 @@ public final class SkillLoader {
 
   private final SkillLocations finder;
 
-  public SkillLoader(List<String> locations, Duration ttl, ResourcePatternResolver resolver) {
+  public SkillLoader(
+      List<String> locations,
+      Duration ttl,
+      ResourcePatternResolver resolver,
+      List<Class<?>> applicationClasses) {
     this.locations = List.copyOf(locations);
     this.ttl = ttl;
-    this.finder = new SkillLocations(resolver);
+    this.finder = new SkillLocations(resolver, applicationClasses);
   }
 
   /**

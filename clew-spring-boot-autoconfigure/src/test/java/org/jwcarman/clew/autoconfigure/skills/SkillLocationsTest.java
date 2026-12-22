@@ -55,6 +55,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.autoconfigure.skills.FoundSkill.Entry;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -69,7 +71,7 @@ class SkillLocationsTest {
   private final PathMatchingResourcePatternResolver resolver =
       new PathMatchingResourcePatternResolver();
 
-  private final SkillLocations locations = new SkillLocations(resolver);
+  private final SkillLocations locations = new SkillLocations(resolver, List.of());
 
   private final Logger logger = (Logger) LoggerFactory.getLogger(SkillLocations.class);
 
@@ -155,13 +157,24 @@ class SkillLocationsTest {
       "file:/opt/skills/, true",
       "jar:nested:/app.jar/!BOOT-INF/classes/!/skills/, true",
       "jar:file:/app.jar!/BOOT-INF/classes!/skills/, true",
+      "jar:nested:/app.war/!WEB-INF/classes/!/skills/, true",
+      "jar:file:/app.war!/WEB-INF/classes!/skills/, true",
       "resource:/skills/, true",
       "jar:nested:/app.jar/!BOOT-INF/lib/acme.jar!/skills/, false",
+      "jar:nested:/app.war/!WEB-INF/lib/acme.jar!/skills/, false",
       "jar:file:/m2/acme.jar!/skills/, false"
     })
-    void are_directories_the_boot_jars_classes_and_native_resources(
+    void are_directories_the_boot_jar_and_war_classes_and_native_resources(
         String rootUrl, boolean application) {
-      assertThat(SkillLocations.isApplicationRoot(rootUrl)).isEqualTo(application);
+      assertThat(locations.isApplicationRoot(rootUrl)).isEqualTo(application);
+    }
+
+    @Test
+    void the_application_classes_are_the_spring_boot_configuration_beans() {
+      try (var context = new AnnotationConfigApplicationContext(Application.class, Other.class)) {
+        assertThat(SkillLocations.applicationClasses(context.getBeanFactory()))
+            .containsExactly(Application.class);
+      }
     }
   }
 
@@ -286,6 +299,34 @@ class SkillLocationsTest {
     }
 
     @Test
+    void a_dangling_symlink_fails() throws IOException {
+      write(dir.resolve("weather/SKILL.md"), SKILL);
+      Path link = dir.resolve("weather/forecast.md");
+      Files.createSymbolicLink(link, dir.resolve("absent.md"));
+      var location = location(dir);
+      var list = List.of(location);
+
+      assertThatThrownBy(() -> locations.find(list))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "clew.skills.locations: '"
+                  + location
+                  + "' has a symbolic link at "
+                  + link
+                  + " whose target does not exist; fix the link or remove it");
+    }
+
+    @Test
+    void a_dot_named_dangling_symlink_is_skipped() throws IOException {
+      write(dir.resolve("weather/SKILL.md"), SKILL);
+      Files.createSymbolicLink(dir.resolve("weather/.gone"), dir.resolve("absent.md"));
+
+      var skills = locations.find(List.of(location(dir)));
+
+      assertThat(entryPaths(skills.getFirst())).containsExactly("SKILL.md");
+    }
+
+    @Test
     void a_dot_named_link_loop_is_skipped_with_the_rest_of_the_dot_entries() throws IOException {
       write(dir.resolve("weather/SKILL.md"), SKILL);
       Files.createSymbolicLink(dir.resolve("weather/.loop"), dir.resolve("weather"));
@@ -392,7 +433,65 @@ class SkillLocationsTest {
 
     private <T> T withJar(LocationsCall<T> call) throws IOException {
       try (URLClassLoader loader = new URLClassLoader(new URL[] {jar.toUri().toURL()}, null)) {
-        return call.apply(new SkillLocations(new PathMatchingResourcePatternResolver(loader)));
+        return call.apply(
+            new SkillLocations(new PathMatchingResourcePatternResolver(loader), List.of()));
+      }
+    }
+
+    /**
+     * A plain jar holding the application class at its root beside {@code skills/}: the extracted
+     * layout ({@code java -Djarmode=tools -jar app.jar extract}) or a shaded jar.
+     */
+    private Path applicationJar() throws IOException {
+      Path app = dir.resolve("app.jar");
+      String classFile = Application.class.getName().replace('.', '/') + ".class";
+      try (InputStream in = Application.class.getResourceAsStream("/" + classFile);
+          OutputStream out = Files.newOutputStream(app);
+          JarOutputStream entries = new JarOutputStream(out)) {
+        entries.putNextEntry(new JarEntry(classFile));
+        in.transferTo(entries);
+        entries.closeEntry();
+        for (String name : List.of("skills/", "skills/weather/", "skills/weather/SKILL.md")) {
+          entries.putNextEntry(new JarEntry(name));
+          if (!name.endsWith("/")) {
+            entries.write(SKILL.getBytes(StandardCharsets.UTF_8));
+          }
+          entries.closeEntry();
+        }
+      }
+      return app;
+    }
+
+    @Test
+    void the_jar_holding_the_application_class_is_served_under_the_default_location()
+        throws IOException, ClassNotFoundException {
+      URL[] urls = {applicationJar().toUri().toURL(), jar.toUri().toURL()};
+      try (URLClassLoader loader = new URLClassLoader(urls, null)) {
+        Class<?> application = loader.loadClass(Application.class.getName());
+        var found =
+            new SkillLocations(
+                new PathMatchingResourcePatternResolver(loader), List.of(application));
+
+        var skills = found.find(List.of("classpath*:skills/"));
+
+        assertThat(paths(skills)).containsExactly("weather");
+        assertThat(skills.getFirst().origin()).startsWith("jar:" + urls[0] + "!/skills/");
+        assertThat(warnings())
+            .singleElement()
+            .asString()
+            .startsWith("Ignoring the skills in " + jar.toUri().toURL() + ":");
+      }
+    }
+
+    @Test
+    void an_application_class_from_a_directory_leaves_every_jar_a_dependency() throws IOException {
+      try (URLClassLoader loader = new URLClassLoader(new URL[] {jar.toUri().toURL()}, null)) {
+        var found =
+            new SkillLocations(
+                new PathMatchingResourcePatternResolver(loader), List.of(Application.class));
+
+        assertThat(found.find(List.of("classpath*:skills/"))).isEmpty();
+        assertThat(warnings()).singleElement().asString().startsWith("Ignoring the skills in ");
       }
     }
 
@@ -413,9 +512,9 @@ class SkillLocationsTest {
           .containsExactly(
               "Ignoring the skills in "
                   + jar.toUri().toURL()
-                  + ": clew serves only the application's own skills from classpath*:skills/;"
-                  + " to serve a library's skills, list a location naming its folder in"
-                  + " clew.skills.locations");
+                  + ": the default location classpath*:skills/ serves only the application's own"
+                  + " skills; to serve a library's skills, move them out of skills/ into a folder"
+                  + " of the library's own and list that folder in clew.skills.locations");
     }
 
     @Test
@@ -462,7 +561,7 @@ class SkillLocationsTest {
       }
       try (FileSystem resources = FileSystems.newFileSystem(zip)) {
         String rootUrl = resources.getPath("/skills").toUri() + "/";
-        var found = new SkillLocations(new PathListingResolver(resources, rootUrl));
+        var found = new SkillLocations(new PathListingResolver(resources, rootUrl), List.of());
 
         var skills = found.find(List.of(rootUrl));
 
@@ -481,16 +580,17 @@ class SkillLocationsTest {
     @Test
     void a_default_root_that_is_not_a_jar_is_ignored_naming_its_url() {
       var root = new ForeignRoot("https://example.test/skills/");
-      var found = new SkillLocations(new FixedResolver(root));
+      var found = new SkillLocations(new FixedResolver(root), List.of());
 
       var skills = found.find(List.of("classpath*:skills/"));
 
       assertThat(skills).isEmpty();
       assertThat(warnings())
           .containsExactly(
-              "Ignoring the skills in https://example.test/skills/: clew serves only the"
-                  + " application's own skills from classpath*:skills/; to serve a library's skills,"
-                  + " list a location naming its folder in clew.skills.locations");
+              "Ignoring the skills in https://example.test/skills/: the default location"
+                  + " classpath*:skills/ serves only the application's own skills; to serve a"
+                  + " library's skills, move them out of skills/ into a folder of the library's own"
+                  + " and list that folder in clew.skills.locations");
     }
   }
 
@@ -560,6 +660,13 @@ class SkillLocationsTest {
     }
   }
 
+  /** The application's main class, as {@code @SpringBootApplication} marks one. */
+  @SpringBootConfiguration
+  static class Application {}
+
+  /** A configuration that is not the application's. */
+  static class Other {}
+
   @FunctionalInterface
   private interface LocationsCall<T> {
     T apply(SkillLocations locations) throws IOException;
@@ -581,6 +688,19 @@ class SkillLocationsTest {
                   + "' does not exist; create it or remove it from the list");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/opt/skills/", "skills"})
+    void a_location_without_a_prefix_fails(String location) {
+      var list = List.of(location);
+
+      assertThatThrownBy(() -> locations.find(list))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "clew.skills.locations: '"
+                  + location
+                  + "' has no prefix; start it with classpath*:, classpath: or file:");
+    }
+
     @Test
     void a_missing_classpath_location_fails_naming_directory_entries() {
       var list = List.of("classpath*:skill-fixtures/absent/");
@@ -597,7 +717,8 @@ class SkillLocationsTest {
     @ValueSource(strings = {"classpath*:skills/", "classpath:/skills"})
     void the_missing_default_is_silent(String location) throws IOException {
       try (URLClassLoader loader = new URLClassLoader(new URL[0], null)) {
-        var isolated = new SkillLocations(new PathMatchingResourcePatternResolver(loader));
+        var isolated =
+            new SkillLocations(new PathMatchingResourcePatternResolver(loader), List.of());
 
         assertThat(isolated.find(List.of(location))).isEmpty();
       }

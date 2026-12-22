@@ -62,7 +62,8 @@ final class ClewSkillsAotProcessor implements BeanFactoryInitializationAotProces
             .toList();
     List<String> paths =
         new SkillLocations(
-                new PathMatchingResourcePatternResolver(beanFactory.getBeanClassLoader()))
+                new PathMatchingResourcePatternResolver(beanFactory.getBeanClassLoader()),
+                SkillLocations.applicationClasses(beanFactory))
             .find(classpathLocations).stream()
                 .map(FoundSkill::files)
                 .flatMap(List::stream)
