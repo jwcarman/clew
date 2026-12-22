@@ -1,0 +1,168 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.model.event;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.model.ResultType;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class EventWireTest {
+
+  private static final JsonMapper WIRE = JsonMapper.builder().build();
+
+  private static ObjectNode json(String text) {
+    return (ObjectNode) WIRE.readTree(text);
+  }
+
+  @Nested
+  class Serialization {
+
+    @Test
+    void poll_result_always_writes_cursor_and_flags() {
+      var result =
+          new PollEventsResult(null, ResultType.COMPLETE, List.of(), null, false, false, 30_000L);
+      assertThat(WIRE.writeValueAsString(result))
+          .isEqualTo(
+              "{\"resultType\":\"complete\",\"events\":[],\"cursor\":null,\"truncated\":false,"
+                  + "\"hasMore\":false,\"nextPollMs\":30000}");
+    }
+
+    @Test
+    void poll_result_writes_its_occurrences_cursor_and_meta() {
+      var occurrence =
+          new EventOccurrence(
+              "PD-7781",
+              "incident.opened",
+              "2026-12-22T10:15:30Z",
+              json("{\"severity\":\"high\"}"),
+              Map.of("k", "v"));
+      var result =
+          new PollEventsResult(
+              Map.of("m", 1), ResultType.COMPLETE, List.of(occurrence), "c1", true, true, 1_000L);
+      assertThat(WIRE.writeValueAsString(result))
+          .isEqualTo(
+              "{\"_meta\":{\"m\":1},\"resultType\":\"complete\",\"events\":[{\"eventId\":"
+                  + "\"PD-7781\",\"name\":\"incident.opened\",\"timestamp\":"
+                  + "\"2026-12-22T10:15:30Z\",\"data\":{\"severity\":\"high\"},"
+                  + "\"_meta\":{\"k\":\"v\"}}],\"cursor\":\"c1\",\"truncated\":true,"
+                  + "\"hasMore\":true,\"nextPollMs\":1000}");
+    }
+
+    @Test
+    void occurrence_writes_a_big_decimal_unchanged() {
+      var amount = new BigDecimal("12345678901234567890.123456789");
+      var data = WIRE.createObjectNode().put("amount", amount);
+      var occurrence =
+          new EventOccurrence("e1", "payment.settled", "2026-12-22T10:15:30Z", data, null);
+      assertThat(WIRE.writeValueAsString(occurrence))
+          .isEqualTo(
+              "{\"eventId\":\"e1\",\"name\":\"payment.settled\",\"timestamp\":"
+                  + "\"2026-12-22T10:15:30Z\",\"data\":{\"amount\":"
+                  + "12345678901234567890.123456789}}");
+    }
+
+    @Test
+    void descriptor_writes_delivery_and_both_schemas() {
+      var descriptor =
+          new EventDescriptor(
+              "incident.opened",
+              "Incident opened",
+              "An incident was opened",
+              List.of("poll"),
+              json("{\"type\":\"object\",\"properties\":{\"severity\":{\"type\":\"string\"}}}"),
+              json("{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}}}"),
+              Map.of("k", "v"));
+      assertThat(WIRE.writeValueAsString(descriptor))
+          .isEqualTo(
+              "{\"name\":\"incident.opened\",\"title\":\"Incident opened\",\"description\":"
+                  + "\"An incident was opened\",\"delivery\":[\"poll\"],\"inputSchema\":"
+                  + "{\"type\":\"object\",\"properties\":{\"severity\":{\"type\":\"string\"}}},"
+                  + "\"payloadSchema\":{\"type\":\"object\",\"properties\":{\"id\":"
+                  + "{\"type\":\"string\"}}},\"_meta\":{\"k\":\"v\"}}");
+    }
+
+    @Test
+    void list_result_omits_absent_optional_members() {
+      var descriptor =
+          new EventDescriptor("a", null, "An a", List.of("poll"), json("{}"), json("{}"), null);
+      var result = new ListEventsResult(null, ResultType.COMPLETE, List.of(descriptor), null);
+      assertThat(WIRE.writeValueAsString(result))
+          .isEqualTo(
+              "{\"resultType\":\"complete\",\"events\":[{\"name\":\"a\",\"description\":\"An a\","
+                  + "\"delivery\":[\"poll\"],\"inputSchema\":{},\"payloadSchema\":{}}]}");
+    }
+
+    @Test
+    void list_result_writes_a_cursor_when_present() {
+      var result = new ListEventsResult(null, ResultType.COMPLETE, List.of(), "next");
+      assertThat(WIRE.writeValueAsString(result))
+          .isEqualTo("{\"resultType\":\"complete\",\"events\":[],\"nextCursor\":\"next\"}");
+    }
+  }
+
+  @Nested
+  class Deserialization {
+
+    @Test
+    void poll_params_read_absent_cursor_as_null() {
+      var params = WIRE.readValue("{\"name\":\"incident.opened\"}", PollEventsParams.class);
+      assertThat(params.cursor()).isNull();
+      assertThat(params)
+          .isEqualTo(new PollEventsParams("incident.opened", null, null, null, null, null));
+    }
+
+    @Test
+    void poll_params_read_an_explicit_null_as_absent() {
+      var params =
+          WIRE.readValue(
+              "{\"name\":\"incident.opened\",\"arguments\":null,\"cursor\":null,"
+                  + "\"maxAgeMs\":null,\"maxEvents\":null}",
+              PollEventsParams.class);
+      assertThat(params.arguments()).isNull();
+      assertThat(params)
+          .isEqualTo(new PollEventsParams("incident.opened", null, null, null, null, null));
+    }
+
+    @Test
+    void poll_params_read_every_member() {
+      var params =
+          WIRE.readValue(
+              "{\"name\":\"incident.opened\",\"arguments\":{\"severity\":\"high\"},"
+                  + "\"cursor\":\"c1\",\"maxAgeMs\":60000,\"maxEvents\":10,"
+                  + "\"_meta\":{\"k\":\"v\"}}",
+              PollEventsParams.class);
+      assertThat(params)
+          .isEqualTo(
+              new PollEventsParams(
+                  "incident.opened",
+                  json("{\"severity\":\"high\"}"),
+                  "c1",
+                  60_000L,
+                  10,
+                  Map.of("k", "v")));
+    }
+  }
+}
