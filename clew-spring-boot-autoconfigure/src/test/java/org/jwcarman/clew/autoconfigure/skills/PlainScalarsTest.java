@@ -78,6 +78,26 @@ class PlainScalarsTest {
 
     @ParameterizedTest
     @ValueSource(
+        strings = {
+          "1_0e3", "1_0E3", "-1_0e-3", "1_e5", "0_1e5", "1__.e5", "1_0.5", "._5", "._", "-._",
+          "+._5e3", "._5E-3", ".5_"
+        })
+    void a_string_in_the_core_schema_that_classic_snakeyaml_reads_as_a_float_is_ambiguous(
+        String plain) {
+      assertThat(PlainScalars.isAmbiguous(plain)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "1.2.3", "0.1.0", "-foo", ".hidden", "._x", "1e", "1_0e", "1.5e", "1_0e3x", "._5e", "e5"
+        })
+    void a_string_no_reading_takes_for_a_number_is_not_ambiguous(String plain) {
+      assertThat(PlainScalars.isAmbiguous(plain)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
         strings = {"12", "0", "1.5", "-0.25", "1.5e+3", "1.5E-3", "2.5e-7", "plain text", "true"})
     void a_scalar_every_reading_agrees_on_is_not_ambiguous(String plain) {
       assertThat(PlainScalars.isAmbiguous(plain)).isFalse();

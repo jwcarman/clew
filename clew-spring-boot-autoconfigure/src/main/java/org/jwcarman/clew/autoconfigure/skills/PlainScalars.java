@@ -98,6 +98,17 @@ final class PlainScalars {
           SIGNED_POINT,
           SEXAGESIMAL);
 
+  /**
+   * Classic SnakeYAML's float (its {@code Resolver.FLOAT}) that starts with a digit: a '.', an
+   * exponent or both, with '_' anywhere before them.
+   */
+  private static final Pattern SNAKEYAML_DIGIT_FLOAT =
+      Pattern.compile("[-+]?+\\d[\\d_]*+(?:\\.[\\d_]*+(?:[eE][-+]?+\\d++)?+|[eE][-+]?+\\d++)");
+
+  /** Classic SnakeYAML's float (its {@code Resolver.FLOAT}) that starts with '.'. */
+  private static final Pattern SNAKEYAML_POINT_FLOAT =
+      Pattern.compile("[-+]?+\\.[\\d_]++(?:[eE][-+]?+\\d++)?+");
+
   private static final Pattern NOT_FINITE =
       Pattern.compile("[-+]?+\\.(?:inf|Inf|INF)|\\.(?:nan|NaN|NAN)");
 
@@ -146,7 +157,18 @@ final class PlainScalars {
   static boolean isAmbiguous(String plain) {
     return YAML_11_WORDS.contains(plain)
         || YAML_11_NUMBERS.stream().anyMatch(pattern -> pattern.matcher(plain).matches())
-        || isAmbiguousExponent(plain);
+        || isAmbiguousExponent(plain)
+        || isSnakeYamlOnlyFloat(plain);
+  }
+
+  /**
+   * Whether classic SnakeYAML, which reads YAML 1.1, reads {@code plain} as a float where the core
+   * schema reads a string: {@code 1_0e3} or {@code ._5}, say.
+   */
+  private static boolean isSnakeYamlOnlyFloat(String plain) {
+    return (SNAKEYAML_DIGIT_FLOAT.matcher(plain).matches()
+            || SNAKEYAML_POINT_FLOAT.matcher(plain).matches())
+        && resolve(plain) instanceof String;
   }
 
   /**

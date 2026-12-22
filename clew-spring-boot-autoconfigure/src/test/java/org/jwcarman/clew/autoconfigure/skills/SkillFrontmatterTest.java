@@ -105,6 +105,12 @@ class SkillFrontmatterTest {
           "1._",
           "1.0_0e+3",
           "1_0.5e+3",
+          "1_0e3",
+          "1_e5",
+          "._5",
+          "._",
+          "+._5e3",
+          "1_0.5",
           "="
         })
     void a_scalar_yaml_1_1_and_1_2_read_differently_fails_saying_to_quote_it(String raw) {
@@ -176,6 +182,12 @@ class SkillFrontmatterTest {
       assertThatThrownBy(() -> SkillFrontmatter.parse(skillMd, F))
           .isInstanceOf(IllegalStateException.class)
           .hasMessage(F + ": line 3: key '~' is read differently by YAML hosts; quote it");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.2.3", "0.1.0", "-foo", ".hidden", "._x", "1e", "1_0e", "1.5e"})
+    void a_scalar_no_host_reads_as_a_number_is_a_string(String raw) {
+      assertThat(valueOf(raw)).isEqualTo(raw);
     }
 
     @Test
