@@ -68,7 +68,7 @@ public final class InMemoryEventStore implements EventStore {
     if (limit < 1) {
       throw new IllegalArgumentException("limit must be at least 1, not " + limit);
     }
-    return log(name).read(parse(after), notBefore, limit);
+    return log(name).read(after, notBefore, limit);
   }
 
   @Override
@@ -82,18 +82,6 @@ public final class InMemoryEventStore implements EventStore {
 
   private String format(long number) {
     return prefix + number;
-  }
-
-  /** The number of a position, or -1, which no log has, if this store did not make it. */
-  private long parse(String position) {
-    if (!position.startsWith(prefix)) {
-      return -1;
-    }
-    try {
-      return Long.parseLong(position.substring(prefix.length()));
-    } catch (NumberFormatException _) {
-      return -1;
-    }
   }
 
   /** The events of one name. Their numbers have no gaps, so they follow from the index. */
@@ -136,7 +124,8 @@ public final class InMemoryEventStore implements EventStore {
       }
     }
 
-    EventRead read(long after, Instant notBefore, int limit) {
+    EventRead read(String position, Instant notBefore, int limit) {
+      long after = parse(position);
       lock.lock();
       try {
         int size = events.size();
@@ -155,6 +144,18 @@ public final class InMemoryEventStore implements EventStore {
             end == size);
       } finally {
         lock.unlock();
+      }
+    }
+
+    /** The number of a position, or -1, which no log has, if this store did not make it. */
+    private long parse(String position) {
+      if (!position.startsWith(prefix)) {
+        return -1;
+      }
+      try {
+        return Long.parseLong(position.substring(prefix.length()));
+      } catch (NumberFormatException _) {
+        return -1;
       }
     }
 

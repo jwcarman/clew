@@ -77,14 +77,14 @@ final class ClewEventsAotProcessor implements BeanFactoryInitializationAotProces
     }
     return (generationContext, code) -> {
       ReflectionHints hints = generationContext.getRuntimeHints().reflection();
-      record(events, code);
+      registerTypes(events, code);
       events.forEach(event -> registerEvent(hints, event));
       BEAN_KINDS.forEach(kind -> registerBeans(hints, beanFactory, kind));
     };
   }
 
   /** Generates the registration of the types by name, since a type may be private. */
-  private static void record(List<Class<?>> events, BeanFactoryInitializationCode code) {
+  private static void registerTypes(List<Class<?>> events, BeanFactoryInitializationCode code) {
     CodeBlock names =
         events.stream()
             .map(event -> CodeBlock.of("$S", event.getName()))

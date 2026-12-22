@@ -19,6 +19,7 @@ package org.jwcarman.clew.examples.events;
 import static org.springframework.security.config.Customizer.withDefaults;
 
 import org.jwcarman.clew.api.event.ClewEventAccess;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -37,9 +38,6 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 public class SecurityConfig {
-
-  // A demo password, committed on purpose: it protects nothing. Never use one like it.
-  private static final String PASSWORD = "{noop}local-only";
 
   @Bean
   SecurityFilterChain mcpSecurity(HttpSecurity http) {
@@ -62,12 +60,14 @@ public class SecurityConfig {
 
   /** Alice and Bob are on call; Carol is not. {@link Teams} says which team each is on. */
   @Bean
-  UserDetailsService users() {
+  UserDetailsService users(@Value("${demo.password}") String password) {
     return new InMemoryUserDetailsManager(
-        user("alice", "ONCALL"), user("bob", "ONCALL"), user("carol", "STAFF"));
+        user("alice", password, "ONCALL"),
+        user("bob", password, "ONCALL"),
+        user("carol", password, "STAFF"));
   }
 
-  private static UserDetails user(String name, String role) {
-    return User.withUsername(name).password(PASSWORD).roles(role).build();
+  private static UserDetails user(String name, String password, String role) {
+    return User.withUsername(name).password("{noop}" + password).roles(role).build();
   }
 }

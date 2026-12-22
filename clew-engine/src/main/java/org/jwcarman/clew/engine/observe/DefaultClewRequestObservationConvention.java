@@ -183,12 +183,8 @@ public class DefaultClewRequestObservationConvention
     String method = context.getMethod();
     String target = context.getTarget();
     KeyValues values = KeyValues.of(KeyValue.of(METHOD_NAME, method == null ? OTHER : method));
-    if (TOOLS_CALL.equals(method) && target != null) {
-      values = values.and(KeyValue.of(TOOL_NAME, target), EXECUTE);
-    } else if (isPromptMethod(method) && target != null) {
-      values = values.and(PROMPT_NAME, target);
-    } else if (EVENTS_POLL.equals(method) && target != null) {
-      values = values.and(EVENT_NAME, target);
+    if (method != null && target != null) {
+      values = values.and(targetValues(method, target));
     }
     KeyValue error = errorType(context);
     if (error != null) {
@@ -239,6 +235,16 @@ public class DefaultClewRequestObservationConvention
   private static String namedTarget(ClewRequestObservationContext context) {
     String method = context.getMethod();
     return TOOLS_CALL.equals(method) || isPromptMethod(method) ? context.getTarget() : null;
+  }
+
+  /** What names the target of a request, by its method. */
+  private static KeyValues targetValues(String method, String target) {
+    return switch (method) {
+      case TOOLS_CALL -> KeyValues.of(KeyValue.of(TOOL_NAME, target), EXECUTE);
+      case PROMPTS_GET, COMPLETION_COMPLETE -> KeyValues.of(PROMPT_NAME, target);
+      case EVENTS_POLL -> KeyValues.of(EVENT_NAME, target);
+      default -> KeyValues.empty();
+    };
   }
 
   /** Whether the method names a prompt: getting one, or completing an argument of one. */
