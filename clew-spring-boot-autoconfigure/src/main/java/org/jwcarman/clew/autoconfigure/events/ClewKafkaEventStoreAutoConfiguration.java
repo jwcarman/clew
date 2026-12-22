@@ -49,7 +49,7 @@ import org.springframework.context.annotation.Configuration;
  *
  * <p>The store's clients are its own: they are made from {@code spring.kafka.*}, but the
  * application's Kafka beans are neither used nor replaced. The topics must exist: clew never
- * creates one, and startup fails naming the first that is missing or does not fit.
+ * creates one, and startup fails naming each that is missing or does not fit.
  */
 @AutoConfiguration(
     after = ClewJdbcEventStoreAutoConfiguration.class,

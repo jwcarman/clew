@@ -164,7 +164,8 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
    *
    * <p>This waits until every in-sync replica has every event, or Kafka gives up. With a broker
    * that does not answer, that takes as long as the producer's {@code max.block.ms} and {@code
-   * delivery.timeout.ms} allow.
+   * delivery.timeout.ms} allow. A publisher in a transaction keeps its database connection
+   * meanwhile.
    */
   @Override
   public void append(List<NewEvent> events) {

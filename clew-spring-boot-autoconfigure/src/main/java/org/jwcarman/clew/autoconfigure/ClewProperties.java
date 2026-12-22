@@ -97,7 +97,7 @@ public record ClewProperties(
    * is not positive fails startup.
    *
    * @param enabled whether clew serves events; {@code false} by default, because the extension it
-   *     implements is a draft
+   *     implements is itself a beta
    * @param store which store keeps the published events: {@code memory}, {@code redis}, {@code
    *     jdbc} or {@code kafka}. When unset, Redis if {@code clew-event-redis} is on the classpath,
    *     else JDBC if {@code clew-event-jdbc} is, else Kafka if {@code clew-event-kafka} is, else

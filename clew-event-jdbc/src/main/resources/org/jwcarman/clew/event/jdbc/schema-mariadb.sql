@@ -9,7 +9,9 @@
 -- clew_event_counter has one row per event name: the position of its newest event and that
 -- event's append time. An append updates the row, and so locks it until its transaction ends.
 -- Never delete a row or lower its position: clients would miss the events that then reuse
--- positions.
+-- positions. After restoring a backup, raise every counter before the application starts, or
+-- clients miss new events and are not told:
+--   UPDATE clew_event_counter SET position = position + 1000000;
 --
 -- Times are epoch milliseconds, and data holds the event's JSON text, never a JSON type, so that
 -- it comes back exactly. The index clew_event_appended_at serves the trim and reads by age.

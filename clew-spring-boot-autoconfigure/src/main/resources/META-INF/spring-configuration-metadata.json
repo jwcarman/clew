@@ -468,7 +468,7 @@
     {
       "name": "clew.events.enabled",
       "type": "boolean",
-      "description": "Beta: whether clew serves the application's @ClewEvent records to clients that poll. Off by default, because the extension it implements is a draft.",
+      "description": "Beta: whether clew serves the application's @ClewEvent records to clients that poll. Off by default, because the extension it implements is itself a beta.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
       "defaultValue": false
     },

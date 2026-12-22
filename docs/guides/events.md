@@ -142,8 +142,9 @@ store:
   change it reports are both kept or both lost. If the write fails, the transaction fails.
 - **The other stores** write it just after the commit. If that fails, the change is kept and **the
   event is lost**. `publishEvent` returned long ago, so clew can only log it, once per event:
-  `Event 'incident_opened' (id ...) was not stored: ...`, at ERROR. If the process ends between the
-  commit and the write, nothing is logged.
+  `Event 'incident_opened' (id ...) may not be stored: ...`, at ERROR. After a timeout the store may
+  have it all the same, so look before you publish it again. If the process ends between the commit
+  and the write, nothing is logged.
 
 Outside a transaction every store writes the event at once, and `publishEvent` throws what the
 store throws.
@@ -436,15 +437,20 @@ prefix `clew_` in the script and set `clew.events.jdbc.table-prefix`, which may 
   each with a connection of the pool. MySQL and MariaDB give up after 50 seconds by default and H2
   after one or two; **PostgreSQL waits without limit**, so set one:
   `spring.datasource.hikari.connection-init-sql=SET lock_timeout = '10s'`. A publisher that gives
-  up has its transaction fail.
+  up has its transaction fail. How long the transaction ran before the write does not matter.
+  Publishers of different events do not wait for each other.
 - **The transaction must belong to the store's `DataSource`.** `JdbcTransactionManager` and
   `JpaTransactionManager` both work. With two data sources, mark the one to use and its transaction
   manager `@Primary`. An event published in a transaction of another manager is committed on its
-  own, before that transaction.
+  own, before that transaction. If the store itself has the wrong manager, startup fails, except on a
+  pool with auto-commit off: there every event is lost, and nothing says so.
 - **On PostgreSQL, repeatable read and serializable** refuse a transaction that publishes an event
   another one has published since it began. Try it again, as with any serialization failure.
 - **Do not use read uncommitted**, on any database: clients could miss events.
 - **Never delete a row of `clew_event_counter`** or lower its position: clients would miss events.
+- **After restoring a backup, raise every counter before the application starts**, or clients miss
+  new events and are not told:
+  `UPDATE clew_event_counter SET position = position + 1000000`.
 
 ### Redis
 
@@ -458,6 +464,15 @@ Redis can lose events that clew has stored, and a client is not always told:
   whole stream.
 - Turn persistence on, or a restart of Redis loses the events.
 - A failover to a replica that is behind loses the newest events.
+
+**Set a timeout.** While Redis does not answer, a publisher waits after its commit and keeps its
+database connection, for 60 seconds by default. A few of them use up the connection pool, and then
+nothing else reaches the database. With this one they wait two seconds; it holds for every Redis
+command of the application:
+
+```properties
+spring.data.redis.timeout=2s
+```
 
 Do not trim the streams yourself (`XTRIM`, or `XADD` with `MAXLEN`): clients would not be told of
 the gap.
@@ -488,9 +503,17 @@ NewTopic incidentOpenedTopic() {
   serve a topic of your own, write a [source](#events-you-already-keep).
 - **`cleanup.policy` must be `delete`.**
 - **When Kafka is down, publishing is slow.** The publisher waits after its commit, about 40
-  seconds at most, before the event is given up and logged. To change that, set `max.block.ms`, and
-  `request.timeout.ms` and `delivery.timeout.ms` together, under
-  `spring.kafka.producer.properties`.
+  seconds at most, before the event is given up and logged, and keeps its database connection
+  meanwhile. A few of them use up the connection pool, and then nothing else reaches the database.
+  An application that publishes often should wait less, here about five seconds. Set the last two
+  together:
+
+    ```properties
+    spring.kafka.producer.properties.max.block.ms=2000
+    spring.kafka.producer.properties.request.timeout.ms=2000
+    spring.kafka.producer.properties.delivery.timeout.ms=5000
+    ```
+
 - **clew makes its own Kafka clients** from `spring.kafka.*`. Your `KafkaTemplate` and consumer
   factory customizers do not apply to them.
 
@@ -542,6 +565,7 @@ one team's events, split the event by its name rather than raise the limit.
 | -32020 | what is wrong | Over HTTP, the `Mcp-Method` or `Mcp-Name` header is missing or does not match the body |
 | -32023 | `Event not found` | There is no such event, or it is hidden from the caller |
 | -32024 | `Forbidden` | An access bean, a predicate or a source refused the caller |
+| -32026 | `Unsupported` | The client asked for push or webhook delivery; `data` names it |
 | -32603 | `Internal error` | A bean threw something else, or the store failed; the log has the cause |
 
 ## Changing an event's record
@@ -552,6 +576,10 @@ events stored before.
 
 Do not rename, retype or remove a component, or remove an enum constant. With a source, the same
 goes for the position's type.
+
+clew removes old events only of the names it knows. After you rename or remove an event, delete the
+old one's: its rows in `clew_event`, but not its row in `clew_event_counter`, or its Redis stream or
+Kafka topic.
 
 **A stored event that no longer reads is skipped, and the client is not told**: `truncated` stays
 false. The server logs a warning,
@@ -567,7 +595,7 @@ Kafka. Better, publish ids and let a tool, with its own access check, give the d
 
 ## Not supported yet
 
-- **Push and webhook delivery** (`events/stream`, `events/subscribe`). `events/list` offers `poll`
-  only.
+- **Push and webhook delivery** (`events/stream`, `events/subscribe`, `events/unsubscribe`).
+  `events/list` offers `poll` only.
 - **Telling a client that the list of events changed.** The list is fixed at startup.
 - **Event arguments in `Mcp-Param-*` headers**, as [tools](tools.md) have.

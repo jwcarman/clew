@@ -42,6 +42,8 @@ import org.springframework.data.redis.core.script.RedisScript;
  *
  * <p>An event is stored at once and never joins the caller's transaction. clew's bridge appends
  * after the transaction has committed, so an event is lost, and logged, if Redis fails just then.
+ * The publisher waits for that and keeps its database connection meanwhile, for as long as the
+ * client's command timeout: 60 seconds by default, unless {@code spring.data.redis.timeout} is set.
  *
  * <p><strong>Redis can lose events.</strong>
  *
@@ -51,6 +53,8 @@ import org.springframework.data.redis.core.script.RedisScript;
  *   <li>An eviction policy that may evict keys without an expiry ({@code allkeys-*}) can drop a
  *       whole stream. Use {@code noeviction} or a {@code volatile-*} policy: the streams never
  *       expire.
+ *   <li>Only clew may trim the streams. Redis does not record what {@code XTRIM}, or {@code XADD}
+ *       with {@code MAXLEN}, drops, so no client is told of it.
  * </ul>
  *
  * <p>A client is told that it missed events only if its position is then past the head, and it goes
@@ -248,8 +252,7 @@ public final class RedisEventStore implements EventStore {
   /**
    * {@inheritDoc}
    *
-   * <p>One script drops them all, and Redis serves nothing else meanwhile: about 50 milliseconds
-   * for a million events.
+   * <p>One script drops them all, and Redis serves nothing else meanwhile.
    */
   @Override
   public void trim(String name, Instant appendedBefore) {

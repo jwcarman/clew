@@ -198,9 +198,9 @@ call that writes runs in a transaction of its own, so a task created inside an a
 transaction is kept even if that transaction rolls back. A read, such as each `tasks/get` poll, is
 one `SELECT` outside any transaction; inside a caller's transaction it runs in one of its own. The
 `DataSource` must therefore be able to hand out a second connection to a thread that already holds
-one. Under JTA, give the store a `DataSource` that is not XA: an XA pool enlists every connection
-in the caller's transaction. Expired rows are deleted after a task is created, at most once a
-minute.
+one. Under JTA, give the store a `DataSource` that is not XA, in a `JdbcTaskStore` bean of your own:
+an XA pool enlists every connection in the caller's transaction. Expired rows are deleted after a
+task is created, at most once a minute.
 
 ## Limits
 

@@ -77,6 +77,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <p>On MySQL and MariaDB, if the first append ever of an event name rolls back, publishers that
  * wait for it can fail with a deadlock; they can try again.
  *
+ * <p>After restoring a backup, raise every counter before the application starts: {@code UPDATE
+ * clew_event_counter SET position = position + 1000000}. New events else take positions that
+ * clients have read past, and the clients miss them and are not told.
+ *
  * <p>Reads and trims never take part in the caller's transaction: a read inside one sees what is
  * committed, and nothing that the transaction itself has appended. They need a second connection
  * then, as does an append on a thread whose transaction has ended.
@@ -197,8 +201,9 @@ public final class JdbcEventStore implements EventStore {
    * and be lost.
    *
    * <p>What the transaction has yet to write is flushed first, so that the counters are its last
-   * locks: else two publishers could each hold what the other waits for. The counters are locked in
-   * the order in which their names first appear in the list.
+   * locks: else two publishers could each hold what the other waits for. That also writes changes
+   * that JPA's {@code FlushMode.MANUAL} holds back. The counters are locked in the order in which
+   * their names first appear in the list.
    */
   @Override
   public void append(List<NewEvent> events) {
