@@ -35,7 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ctx.identity().claims().getString("email")`, an `Optional`, empty when the claim is absent or of
   another kind; `getBoolean`, `getLong` and `getDouble` are alike, and `getStrings` returns a list.
   A `ClewIdentityResolver` that builds an identity passes `ClewClaims.of(map)` or
-  `ClewClaims.NONE`.
+  `ClewClaims.NONE`. Change your own SpEL too: `claims()['tier']` still parses and fails only when
+  evaluated; write `claims().getString('tier').orElse('')`.
 
 ## [0.3.0] - 2026-12-22
 

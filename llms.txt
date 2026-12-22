@@ -108,9 +108,11 @@ not assume a type or annotation exists until the docs describe it. The rules an 
 - `ClewIdentity(issuer, subject, claims)` holds its claims as `ClewClaims`: each is a `String`,
   `Boolean`, `Long`, `Double` or `List<String>`. Read one with `getString`, `getBoolean`, `getLong`
   or `getDouble`, which return an `Optional`, or `getStrings`, which returns a list (a single string
-  is a list of one). An absent claim, or one of another kind, reads as empty; an access check treats
-  empty as "no". `ClewClaims.of(map)` makes them (`ClewClaims.NONE` for none) and rejects any other
-  value. A task keeps the creator's identity as a snapshot in the store in plain text.
+  is a list of one). An absent claim, or one of another kind, reads as empty (`names()` tells them
+  apart); an access check must refuse the caller when a claim it needs is empty. An empty list
+  passes `containsAll` and `allMatch`: look for the required value with `contains`, or refuse an
+  empty list first. `ClewClaims.of(map)` makes claims (`ClewClaims.NONE` for none) and rejects any
+  other value. A task keeps the creator's identity as a snapshot in the store in plain text.
 - Method security: with Spring Security on the classpath, declare `@EnableMethodSecurity` (with
   `securedEnabled` or `jsr250Enabled` for those families); its proxy enforces `@PreAuthorize`,
   `@PostAuthorize`, `@PreFilter`, `@PostFilter`, `@Secured`, JSR-250 and

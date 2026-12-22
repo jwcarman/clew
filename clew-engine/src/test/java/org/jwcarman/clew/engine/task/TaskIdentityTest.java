@@ -185,8 +185,7 @@ class TaskIdentityTest {
       assertThat(claims.getBoolean("flag")).contains(false);
       assertThat(claims.getString("name")).contains("b");
       assertThat(claims.getStrings("tags")).containsExactly("x", "y");
-      assertThat(claims.names()).contains("none");
-      assertThat(claims.getStrings("none")).isEmpty();
+      assertThat(claims.asMap()).containsEntry("none", List.of());
       assertThat(claims.getDouble("whole")).contains(2.0);
     }
 

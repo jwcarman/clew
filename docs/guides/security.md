@@ -144,7 +144,7 @@ public String whoami(ClewToolContext ctx) {
 ```
 
 `claims()` is a `ClewClaims`, read by kind. A claim that is absent, or of another kind, reads as
-empty; it never throws. In an access check, treat empty as "no".
+empty; it never throws. `names()` tells an absent claim from one of another kind.
 
 | Getter | Returns |
 | --- | --- |
@@ -153,6 +153,16 @@ empty; it never throws. In an access check, treat empty as "no".
 | `getLong(name)` | `Optional<Long>` |
 | `getDouble(name)` | `Optional<Double>` |
 | `getStrings(name)` | `List<String>`; a single string is a list of one, since `aud` may be either |
+
+In an access check, refuse the caller when a claim the check needs is empty. An empty list passes
+`containsAll` and `allMatch`, so look for the value you require with `contains`, or refuse an empty
+list first:
+
+```java
+if (!ctx.identity().claims().getStrings("groups").contains("rangers")) {
+  throw new ClewToolException("Rangers only");
+}
+```
 
 A claim is copied when it has one of these kinds: `String`, `Boolean`, `Long`, `Double`,
 `List<String>`. An `Instant` such as `exp`, `iat` or `nbf` becomes its epoch second as a `Long`.

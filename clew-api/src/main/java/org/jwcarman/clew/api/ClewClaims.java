@@ -35,7 +35,8 @@ import java.util.TreeSet;
  * handler sees the same claims whether it runs on the request or as a task on another node.
  *
  * <p>A getter never fails on a mismatch: a claim that is absent, or of another kind, reads as
- * empty. An access check should treat empty as "no".
+ * empty; {@link #names()} tells the two apart. An access check must refuse the caller when a claim
+ * it needs is empty.
  *
  * <p>Two instances are equal when they hold the same claims. {@link #toString()} shows the claims'
  * names only, never their values, so that logging claims cannot leak what they hold.
@@ -164,6 +165,9 @@ public final class ClewClaims {
    * Returns a claim that is a list of strings. A single string reads as a list of one, since a
    * token's {@code aud}, for one, may be either; it is never split, so a space-separated {@code
    * scope} is one string.
+   *
+   * <p>An empty list passes {@code containsAll} and {@code allMatch}, so an access check looks for
+   * the value it requires with {@code contains}, or refuses an empty list first.
    *
    * @param name the claim's name
    * @return the strings, immutable; empty when the claim is absent or of another kind
