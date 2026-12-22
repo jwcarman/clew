@@ -45,10 +45,10 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
@@ -147,7 +147,7 @@ class ClewTracingTest {
   public static class Surveyor {
     @ClewTool(description = "Survey")
     @ClewTask
-    public String survey(ClewContext ctx) {
+    public String survey(ClewToolContext ctx) {
       LoggerFactory.getLogger(Surveyor.class).warn("surveying");
       String first = ctx.step("forecast", String.class, () -> "rain");
       return first + ctx.step("tides", String.class, () -> "high");

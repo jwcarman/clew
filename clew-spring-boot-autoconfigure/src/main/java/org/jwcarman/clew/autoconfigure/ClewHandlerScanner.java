@@ -30,7 +30,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewApp;
 import org.jwcarman.clew.api.ClewCompletion;
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewInteractiveContext;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -66,6 +66,9 @@ import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.resource.ResourceResultMapper;
 import org.jwcarman.clew.engine.resource.ResourceSignature;
 import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
+import org.jwcarman.clew.engine.skill.SkillCatalog;
+import org.jwcarman.clew.engine.skill.SkillHandlers;
+import org.jwcarman.clew.engine.skill.SkillsExtension;
 import org.jwcarman.clew.engine.task.wire.TaskHandlers;
 import org.jwcarman.clew.engine.task.wire.TasksExtension;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
@@ -100,9 +103,10 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code @ClewResourceTemplate} and {@code @ClewCompletion}) of every singleton bean in one pass
  * once all singletons exist, then registers, in order: the tools, the prompts, the resources, the
  * resource templates, the views the tools link to that no method declares (loaded by {@link
- * ConventionViews}), the completers (which are checked against the prompts and templates), their
- * JSON-RPC handlers, and {@code server/discover}. A primitive with no entry registers no method and
- * is not advertised.
+ * ConventionViews}), the skill files (unlisted resources from the {@link SkillCatalog} bean), the
+ * completers (which are checked against the prompts and templates), their JSON-RPC handlers, the
+ * Skills methods, and {@code server/discover}. A primitive with no entry registers no method and is
+ * not advertised; the same goes for skills.
  *
  * <p>This runs in {@link SmartInitializingSingleton#afterSingletonsInstantiated()}, which is the
  * end of context refresh's singleton phase, so it completes before the embedded web server starts
@@ -266,6 +270,10 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     registerResources(found);
     registerResourceTemplates(found);
     AppViews apps = views.register(tools, resources);
+    // After the method resources, so a method at a skill file's URI is named first in the clash.
+    SkillCatalog skills =
+        beanFactory.getBeanProvider(SkillCatalog.class).getIfAvailable(SkillCatalog::none);
+    skills.registerFiles(resources);
     registerCompletions(found);
     warnIfEphemeralKey(found);
     boolean anyTasks = tools.all().stream().anyMatch(tool -> tool.taskOptions().isPresent());
@@ -294,6 +302,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
         .registerWith(methods);
     new ResourceHandlers(resources, new ResourceResultMapper(binding), failures, wire, replay, apps)
         .registerWith(methods);
+    new SkillHandlers(skills, wire).registerWith(methods);
     new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
     // Capabilities are computed after registration: they depend on which primitives have entries.
@@ -303,6 +312,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
     if (anyViews()) {
       extensions.put(AppsExtension.ID, Map.of("mimeTypes", List.of(AppsExtension.MIME_TYPE)));
+    }
+    if (!skills.isEmpty()) {
+      extensions.put(SkillsExtension.ID, SkillsExtension.settings());
     }
     new DiscoverHandler(
             identity.serverInfo(),
@@ -328,12 +340,13 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   /**
-   * Warns once when the replay key is ephemeral and some handler takes a {@link ClewContext}, the
-   * only way a request can wait for input. It is logged here, once every handler is known and
-   * registered, because only the scanner can tell which signatures take a context.
+   * Warns once when the replay key is ephemeral and some handler takes a {@link
+   * ClewInteractiveContext}, the only way a request can wait for input. It is logged here, once
+   * every handler is known and registered, because only the scanner can tell which signatures take
+   * a context.
    */
   private void warnIfEphemeralKey(List<Found> found) {
-    if (replayKeys.isEphemeral() && anyTakesContext(found)) {
+    if (replayKeys.isEphemeral() && anyTakesInteractiveContext(found)) {
       LOG.warn(
           "No clew.replay.active-key is configured; using an ephemeral key. Requests waiting for"
               + " input will not survive a restart or work across nodes. Set"
@@ -341,11 +354,11 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
   }
 
-  private static boolean anyTakesContext(List<Found> found) {
+  private static boolean anyTakesInteractiveContext(List<Found> found) {
     return found.stream()
         .anyMatch(handler ->
             Arrays.stream(handler.method().getParameterTypes())
-                .anyMatch(ClewContext.class::isAssignableFrom));
+                .anyMatch(ClewInteractiveContext.class::isAssignableFrom));
   }
 
   private void registerTools(List<Found> found) {

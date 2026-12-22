@@ -29,8 +29,8 @@ public class DocResources {
 - `name` is the method name in snake_case when left empty. `title` adds a human-readable one.
 - `description` is required: blank fails startup.
 - `mimeType` is the MIME type of the contents, such as `text/plain`; empty means none.
-- A resource has no arguments: the method declares no parameter, or only a `ClewContext`. Any
-  other parameter fails startup, naming it.
+- A resource has no arguments: the method declares no parameter, or only a
+  `ClewResourceContext`. Any other parameter fails startup, naming it.
 
 ## What a resource returns
 
@@ -89,7 +89,7 @@ variable (use `@ClewResource`), and two templates that differ only in their vari
 
 **Parameters.** Each variable binds the parameter of the same name (`@ClewParam(name = "...")`
 renames one), and the parameters must be exactly the template's variables, plus an optional
-`ClewContext`. Describe each with `@Schema(description = "...")`: it is required. The value
+`ClewResourceContext`. Describe each with `@Schema(description = "...")`: it is required. The value
 arrives as a string and is converted as a [prompt argument](prompts.md#arguments) is. A value
 that fails to convert fails the request with invalid params naming the variable.
 

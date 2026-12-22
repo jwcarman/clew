@@ -11,7 +11,7 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   Elsewhere only the types the guides name as public are stable (the store classes,
   `ClewOAuth2Configurer`, `JwtIdentityResolver`, `TaskStore`, `TaskStoreContract`, the override
   beans, `ClewAuditEvents`); the rest of the engine, HTTP, stdio and autoconfigure is internal.
-  Model types live in packages by spec area: `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task,apps}`.
+  Model types live in packages by spec area: `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task,apps,skill}`.
 - A handler is a public instance method on a singleton Spring bean; annotate the concrete method.
   The default name is the method name in snake_case (`getWeather` is `get_weather`).
 - Describe everything a model reads. A blank `description` on the annotation, or a missing
@@ -34,6 +34,16 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   `ui/labyrinth/map.html`). `@ClewApp(value = "ui://x", visibility = AppVisibility.APP)` makes an
   app-only tool. View metadata is configuration: `clew.apps.views.[<path>].csp.*`, `.permissions`,
   `.prefers-border`, `.domain`, and `clew.apps.defaults.*`. A missing file fails startup.
+- Skills (SEP-2640, ext-skills v0.1.0): every folder holding a `SKILL.md` under
+  `src/main/resources/skills/` is served, no annotation (`skill://<path>/<file>`, `skills/list`,
+  `skills/get`, `resources/directory/read`). Frontmatter `name` equals the folder name; an unquoted
+  value YAML hosts could read differently (`yes`, `010`, `1e3`, `TRUE`, a date) fails startup, so
+  quote it; `allowed-tools` is one space-separated string. `clew.skills.locations` (default
+  `classpath*:skills/`, which ignores dependency jars; list a library's own folder to opt in, and
+  setting it replaces the default) and `clew.skills.ttl` (`5m`; `0` in a `dev` profile). Skill
+  files are not in `resources/list`; anything confidential belongs behind tools. The
+  `org.jwcarman.clew.model.skill` types mirror ext-skills v0.1.0; `Skill.resources` will change
+  shape when dynamic skills (`"resources": "dynamic"`) are supported.
 - Fail a tool visibly with `throw new ClewToolException("message")`, or
   `new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND").withDetails(info))`. Any
   other exception reaches the model only as "Tool execution failed" unless a
@@ -41,13 +51,18 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   `ClewProtocolException(ProtocolError.invalidParams("..."))`.
 - A resource or resource template returns `null` for a missing resource (clew sends "Resource not
   found" with the URI); never throw for it. A resource method has no parameters (or a
-  `ClewContext`); a template's parameters are exactly its `{name}` / `{+name}` variables.
+  `ClewResourceContext`); a template's parameters are exactly its `{name}` / `{+name}` variables.
 - Prompt arguments, template variables and completer arguments arrive as strings and are converted
   by Spring's conversion service. A completer's parameters other than the completed argument must
   be `Optional` or `@Nullable`.
-- Declare a `ClewContext` parameter (never an argument) for `ctx.progress(Progress.of(50)
-  .withTotal(100))`, `ctx.identity()`, `ctx.isCancelled()`, `ctx.step`, `ctx.stepWithKey` and
-  `ctx.elicit`. Use it only on the handler's own thread; never implement it.
+- Declare a context parameter (never an argument) of the handler's own type: `ClewToolContext`
+  (`@ClewTool`), `ClewPromptContext`, `ClewResourceContext` (`@ClewResource`,
+  `@ClewResourceTemplate`) or `ClewCompletionContext`. All give `ctx.identity()`; all but
+  the completion context add `ctx.progress(Progress.of(50).withTotal(100))`, `ctx.isCancelled()`,
+  `ctx.step`, `ctx.stepWithKey` and `ctx.elicit`; `supportsApps()` is on `ClewToolContext` only.
+  Declaring another kind's context type, or the base `ClewRequestContext` or
+  `ClewInteractiveContext`, fails startup. Use it only on the handler's own thread; never
+  implement it.
 - A handler that steps or elicits replays from the top on every round. Keep code between journaled
   calls deterministic. A step can run twice after a crash: use `ctx.stepWithKey("book", T.class,
   key -> book(key.value()))` and pass the key downstream as an idempotency key. A step name or
@@ -124,15 +139,16 @@ not assume a type or annotation exists until the docs describe it. The rules an 
 - Native image: build with Spring Boot's `native` profile. clew registers hints for handlers and
   their signature types; types a handler names only in its body (elicited, step-result or
   error-data types) need `@RegisterReflectionForBinding`. Conditions (`clew.tasks.store`, the
-  transport, profiles) are fixed when the image is built. `./native-acceptance.sh` takes `--leg`,
-  `--host` and `--no-mise`.
+  transport, profiles) are fixed when the image is built, and so are classpath skill locations
+  (`file:` ones are read at startup). `./native-acceptance.sh` takes `--leg`, `--host` and
+  `--no-mise`.
 
 ## Setup
 
 - [Try clew in a minute](https://jwcarman.org/clew/try-clew/index.md): every feature in one server, as a container, with client setup
 - [Getting Started](https://jwcarman.org/clew/guides/getting-started/index.md): installation, a first tool, the two rules every handler follows, server identity and icons, the beans you may replace
 - [Configuration](https://jwcarman.org/clew/configuration/index.md): every `clew.*` property with its type and default
-- [Examples](https://jwcarman.org/clew/examples/index.md): six runnable apps under `examples/` (http, tasks, secured, stdio, observability, everything)
+- [Examples](https://jwcarman.org/clew/examples/index.md): eight runnable apps under `examples/` (http, tasks, secured, stdio, observability, apps, skills, everything)
 
 ## Handlers
 
@@ -140,6 +156,7 @@ not assume a type or annotation exists until the docs describe it. The rules an 
 - [Prompts](https://jwcarman.org/clew/guides/prompts/index.md): arguments, results, `ClewPromptTemplates`, placeholders in annotations
 - [Resources and Templates](https://jwcarman.org/clew/guides/resources/index.md): `@ClewResource`, `@ClewResourceTemplate`, return types, `null` for a missing resource, URI template rules
 - [Apps](https://jwcarman.org/clew/guides/apps/index.md): MCP Apps views: `@ClewApp`, the `ui/` convention, visibility, `ToolResult`, `clew.apps.*` metadata, listing, versioned URIs, hosts, size, building a view
+- [Skills](https://jwcarman.org/clew/guides/skills/index.md): MCP Skills: `skills/` folders, nested skills, frontmatter rules and quoting, limits, `clew.skills.*` locations and the jar rule, caching, the dev loop, instructions, hosts, native
 - [Completion](https://jwcarman.org/clew/guides/completion/index.md): `@ClewCompletion` targets, parameters, results
 - [Elicitation](https://jwcarman.org/clew/guides/elicitation/index.md): `ctx.elicit`, `ElicitResult`, journaled steps and replay rules, `ElicitForm` choices and defaults
 

@@ -43,10 +43,10 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.model.server.ProtocolVersion;
@@ -178,14 +178,14 @@ class KeycloakIT {
   public static class Tools {
 
     @ClewTool(description = "Says who called it")
-    public Caller whoami(ClewContext ctx) {
+    public Caller whoami(ClewToolContext ctx) {
       ClewIdentity identity = ctx.identity();
       return new Caller(identity.issuer(), identity.subject(), identity.claims());
     }
 
     @ClewTool(description = "Remembers who called it, as a task")
     @ClewTask
-    public String remember(ClewContext ctx) {
+    public String remember(ClewToolContext ctx) {
       String subject = ctx.identity().subject();
       return ctx.step("remember", String.class, () -> "Remembered " + subject);
     }

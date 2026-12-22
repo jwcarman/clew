@@ -33,7 +33,7 @@ import java.lang.annotation.Target;
  *
  * <p><strong>Arguments.</strong> Each parameter is a prompt argument, named by the parameter (or
  * {@link ClewParam#name()}) and described by its Swagger {@code @Schema(description)}; a {@link
- * ClewContext} parameter is not. Prompt arguments arrive as strings and are converted to the
+ * ClewPromptContext} parameter is not. Prompt arguments arrive as strings and are converted to the
  * parameter's type: {@code String}, a primitive or its wrapper, an enum (by constant name), {@code
  * UUID}, {@code URI}, {@code BigInteger}, {@code BigDecimal}, a {@code java.time} value type
  * (ISO-8601) or an {@code Optional} of one. Under Spring Boot the conversion is Spring's ({@code

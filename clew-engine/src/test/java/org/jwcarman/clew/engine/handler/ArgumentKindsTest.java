@@ -168,7 +168,8 @@ class ArgumentKindsTest {
         String name, String value, String kind) {
       HandlerInvoker invoker =
           new HandlerInvoker(
-              HandlerMethod.of(method(Handlers.class, name), Handlers.class, "Handler method"),
+              HandlerMethod.of(
+                  method(Handlers.class, name), Handlers.class, "Handler method", HandlerKind.TOOL),
               new Handlers(),
               mapper);
       JsonNode arguments = json("{\"value\":" + value + "}");
@@ -182,7 +183,11 @@ class ArgumentKindsTest {
     void a_type_with_no_obvious_kind_names_none() {
       HandlerInvoker invoker =
           new HandlerInvoker(
-              HandlerMethod.of(method(Handlers.class, "day"), Handlers.class, "Handler method"),
+              HandlerMethod.of(
+                  method(Handlers.class, "day"),
+                  Handlers.class,
+                  "Handler method",
+                  HandlerKind.TOOL),
               new Handlers(),
               mapper);
       JsonNode arguments = json("{\"value\":{\"x\":1}}");
@@ -214,7 +219,10 @@ class ArgumentKindsTest {
       HandlerInvoker invoker =
           new HandlerInvoker(
               HandlerMethod.of(
-                  method(StringHandlers.class, "maybe"), StringHandlers.class, "Handler method"),
+                  method(StringHandlers.class, "maybe"),
+                  StringHandlers.class,
+                  "Handler method",
+                  HandlerKind.TOOL),
               new StringHandlers(),
               new Nulling());
 

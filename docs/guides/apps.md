@@ -155,7 +155,7 @@ yours to fill.
 The everything example's map view works this way: `show_map` sends the model a text map of every
 room and the view the rooms to draw, and the same result goes to every client.
 
-For the rare tool that must behave differently when the client renders views, `ClewContext` has
+For the rare tool that must behave differently when the client renders views, `ClewToolContext` has
 `supportsApps()`. It is true when the request's client capabilities declare
 `extensions["io.modelcontextprotocol/ui"]` as an object whose `mimeTypes` holds
 `text/html;profile=mcp-app`; any other shape counts as false. Inside a [task](tasks.md) it answers
@@ -337,8 +337,10 @@ server:
 - **A browser host** calls the server from a page on another origin, so the server must answer
   CORS, and an origin that is not loopback must be in `clew.http.allowed-origins`. See
   [Browser hosts](transports.md#browser-hosts).
-- **Claude** cannot connect to a clew server today: its custom connectors open with the older
-  `initialize` handshake, and clew speaks MCP 2026-07-28 only.
+- **Claude's custom connectors** (claude.ai, Claude Desktop) cannot connect to a clew server today:
+  they open with the older `initialize` handshake, and clew speaks MCP 2026-07-28 only. Claude Code
+  does connect (checked with Claude Code 2.1.352 in December 2026), but shows no views, so it reads
+  each tool's text.
 - **Testing a view in a real host:** the everything example's
   [everything-e2e](https://github.com/jwcarman/clew/tree/main/examples/everything/everything-e2e)
   drives basic-host with Playwright against clew everything, calling the tools and clicking the

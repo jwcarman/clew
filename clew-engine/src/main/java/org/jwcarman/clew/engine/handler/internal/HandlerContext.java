@@ -19,8 +19,12 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewCompletionContext;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.api.ClewInteractiveContext;
+import org.jwcarman.clew.api.ClewPromptContext;
+import org.jwcarman.clew.api.ClewResourceContext;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ElicitForm;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.Progress;
@@ -37,7 +41,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * The {@link ClewContext} of one request, bound to the thread that creates it: the handler's own.
+ * The context of one request, bound to the thread that creates it: the handler's own. It is every
+ * handler kind's context type, and each kind passes it as its own.
  *
  * <p>{@link #progress} sends {@code notifications/progress} through the request's sink when the
  * request carried a {@code progressToken}, and does nothing otherwise. A value not greater than the
@@ -54,7 +59,8 @@ import tools.jackson.databind.ObjectMapper;
  * #isCancelled} and {@link #identity}, which reads an immutable value, throws {@link
  * IllegalStateException} on any other thread.
  */
-public final class HandlerContext implements ClewContext {
+public final class HandlerContext
+    implements ClewToolContext, ClewPromptContext, ClewResourceContext, ClewCompletionContext {
 
   private static final Logger LOG = LoggerFactory.getLogger(HandlerContext.class);
   private static final String PROGRESS = "notifications/progress";
@@ -172,7 +178,7 @@ public final class HandlerContext implements ClewContext {
 
   @Override
   public boolean supportsApps() {
-    requireOwner("supportsApps");
+    requireOwner(ClewToolContext.class, "supportsApps");
     return AppsExtension.supports(round.clientCapabilities());
   }
 
@@ -223,9 +229,13 @@ public final class HandlerContext implements ClewContext {
   }
 
   private void requireOwner(String method) {
+    requireOwner(ClewInteractiveContext.class, method);
+  }
+
+  private void requireOwner(Class<?> declaring, String method) {
     if (Thread.currentThread() != owner) {
       throw new IllegalStateException(
-          "ClewContext." + method + " must be called on the handler's own thread");
+          declaring.getSimpleName() + "." + method + " must be called on the handler's own thread");
     }
   }
 }

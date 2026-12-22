@@ -42,6 +42,8 @@
         <module>secured</module>
         <module>observability</module>
         <module>everything</module>
+        <module>skills</module>
+        <module>apps</module>
     </modules>
 
     <properties>
@@ -116,6 +118,8 @@
                                 <exclude>**/everything-e2e/ext-apps/**</exclude>
                                 <exclude>**/everything-e2e/test-results/**</exclude>
                                 <exclude>**/everything-e2e/playwright-report/**</exclude>
+                                <exclude>**/apps/e2e/test-results/**</exclude>
+                                <exclude>**/apps/e2e/playwright-report/**</exclude>
                             </excludes>
                         </licenseSet>
                     </licenseSets>

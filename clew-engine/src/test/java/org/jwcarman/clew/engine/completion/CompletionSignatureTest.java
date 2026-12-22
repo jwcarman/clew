@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewCompletion;
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewCompletionContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -45,7 +45,7 @@ class CompletionSignatureTest {
 
   public static class Completers {
     @ClewCompletion(prompt = "greeting", argument = "name")
-    public List<String> names(String name, ClewContext context, Optional<String> tone) {
+    public List<String> names(String name, ClewCompletionContext context, Optional<String> tone) {
       return List.of(name + tone + context);
     }
 

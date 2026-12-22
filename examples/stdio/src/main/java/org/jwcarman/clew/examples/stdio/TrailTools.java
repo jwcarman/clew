@@ -18,8 +18,8 @@ package org.jwcarman.clew.examples.stdio;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.Hint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,7 +60,7 @@ public class TrailTools {
    * declines, {@code orElseThrow} ends the call with a tool error that says so.
    */
   @ClewTool(description = "Asks the hiker for the details of a permit")
-  public String requestPermit(ClewContext ctx) {
+  public String requestPermit(ClewToolContext ctx) {
     LOG.info("request_permit: asking the hiker");
     PermitRequest request =
         ctx.elicit("permit", "Where would you like to hike?", PermitRequest.class).orElseThrow();

@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Objects;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.engine.handler.AnnotationText;
+import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.StringConverter;
@@ -56,8 +57,8 @@ public record CompletionSignature(CompletionRef ref, String argument, HandlerMet
    * @throws IllegalStateException if {@link HandlerMethod#of} rejects the method; if the annotation
    *     sets both or neither of {@code prompt} and {@code resourceTemplate}, or an empty {@code
    *     argument}; if {@code converter} cannot convert a parameter's type; if a parameter other
-   *     than the completed argument and a {@code ClewContext} is required or primitive; or if the
-   *     return type is neither {@code List<String>} nor {@code CompleteResult}
+   *     than the completed argument and a {@code ClewCompletionContext} is required or primitive;
+   *     or if the return type is neither {@code List<String>} nor {@code CompleteResult}
    */
   public static CompletionSignature of(
       Method method, Class<?> beanClass, StringConverter converter) {
@@ -78,7 +79,8 @@ public record CompletionSignature(CompletionRef ref, String argument, HandlerMet
       throw new IllegalArgumentException(
           "Method %s is not annotated with @ClewCompletion".formatted(method));
     }
-    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, text);
+    HandlerMethod handler =
+        HandlerMethod.of(method, beanClass, LABEL, HandlerKind.COMPLETION, text);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
     CompletionRef ref = ref(subject, annotation);
     if (annotation.argument().isEmpty()) {
@@ -97,9 +99,10 @@ public record CompletionSignature(CompletionRef ref, String argument, HandlerMet
   }
 
   /**
-   * Every parameter but the completed argument and a {@code ClewContext} receives a value from
-   * {@code context.arguments}, which clients need not send, so it must be optional. A primitive
-   * cannot be: its absent value (0 or false) could not be told from a value the client sent.
+   * Every parameter but the completed argument and a {@code ClewCompletionContext} receives a value
+   * from {@code context.arguments}, which clients need not send, so it must be optional. A
+   * primitive cannot be: its absent value (0 or false) could not be told from a value the client
+   * sent.
    */
   private static void requireOptionalContext(
       String subject, String argument, HandlerMethod handler) {
@@ -109,15 +112,15 @@ public record CompletionSignature(CompletionRef ref, String argument, HandlerMet
       }
       if (parameter.type().erasure().isPrimitive()) {
         throw new IllegalStateException(
-            ("%s has the primitive context parameter '%s', whose absent value could not be told"
-                    + " from one the client sent; declare it Optional or @Nullable (on the boxed"
+            ("%s has the primitive parameter '%s', read from context.arguments, whose absent value"
+                    + " could not be told from one the client sent; declare it Optional or @Nullable (on the boxed"
                     + " type); clients need not send context.arguments")
                 .formatted(subject, parameter.name()));
       }
       if (parameter.required()) {
         throw new IllegalStateException(
-            ("%s has the required context parameter '%s'; declare it Optional or @Nullable;"
-                    + " clients need not send context.arguments")
+            ("%s has the required parameter '%s', read from context.arguments; declare it Optional or"
+                    + " @Nullable; clients need not send context.arguments")
                 .formatted(subject, parameter.name()));
       }
     }

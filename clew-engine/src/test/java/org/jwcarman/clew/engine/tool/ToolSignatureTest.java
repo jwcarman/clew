@@ -30,10 +30,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.AppVisibility;
 import org.jwcarman.clew.api.ClewApp;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.engine.apps.AppLink;
 import org.jwcarman.clew.engine.handler.AnnotationText;
@@ -72,7 +72,8 @@ class ToolSignatureTest {
     }
 
     @ClewTool(description = "Plans a hike")
-    public String planHike(@Schema(description = "A trail id") String trailId, ClewContext ctx) {
+    public String planHike(
+        @Schema(description = "A trail id") String trailId, ClewToolContext ctx) {
       return trailId;
     }
 

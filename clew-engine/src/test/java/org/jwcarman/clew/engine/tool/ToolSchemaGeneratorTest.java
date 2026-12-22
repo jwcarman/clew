@@ -46,9 +46,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.model.content.ContentBlock;
@@ -244,6 +244,21 @@ class ToolSchemaGeneratorTest {
       return Stream.empty();
     }
 
+    @ClewTool(description = "Wildcard stream")
+    public Stream<?> wildcardStream() {
+      return Stream.empty();
+    }
+
+    @ClewTool(description = "Super list")
+    public List<? super Item> superList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Object list")
+    public List<Object> objectList() {
+      return List.of();
+    }
+
     @ClewTool(description = "Ints")
     public IntStream ints() {
       return IntStream.empty();
@@ -390,7 +405,7 @@ class ToolSchemaGeneratorTest {
     }
 
     @ClewTool(description = "With context")
-    public String withContext(@Schema(description = "The city") String city, ClewContext ctx) {
+    public String withContext(@Schema(description = "The city") String city, ClewToolContext ctx) {
       return city;
     }
 
@@ -910,6 +925,8 @@ class ToolSchemaGeneratorTest {
       "itemIterator,itemList",
       "boundedStream,itemList",
       "streamTyped,itemList",
+      "wildcardStream,objectList",
+      "superList,objectList",
       "ints,integerList",
       "longs,longList",
       "doubles,doubleList"

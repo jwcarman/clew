@@ -21,9 +21,9 @@ import jakarta.annotation.security.RolesAllowed;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PostFilter;
@@ -63,7 +63,7 @@ public class SmokeGuardedTools {
   /** Checked against the value it returns. */
   @PostAuthorize("returnObject == authentication.name")
   @ClewTool(description = "Returns the caller's subject")
-  public String whoami(ClewContext ctx) {
+  public String whoami(ClewToolContext ctx) {
     return ctx.identity().subject();
   }
 
@@ -97,7 +97,7 @@ public class SmokeGuardedTools {
   @ClewTask
   @PreAuthorize("hasAuthority('PERM_smoke:write')")
   @ClewTool(description = "Seals the note, as a task")
-  public String seal(ClewContext ctx) {
+  public String seal(ClewToolContext ctx) {
     return ctx.step("seal", String.class, SmokeGuardedTools::sealedAs);
   }
 

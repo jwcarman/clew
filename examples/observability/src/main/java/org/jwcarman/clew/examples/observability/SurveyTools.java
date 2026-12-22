@@ -20,10 +20,10 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import java.util.ArrayList;
 import java.util.List;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.examples.observability.Trails.Trail;
 import org.slf4j.Logger;
@@ -52,7 +52,7 @@ public class SurveyTools {
       @Schema(description = "A trail id, such as heron-marsh") String trailId,
       @Schema(description = "How many checkpoints to walk, 1 to 10") @Positive @Max(10)
           int checkpoints,
-      ClewContext ctx) {
+      ClewToolContext ctx) {
     List<String> notes = new ArrayList<>();
     for (int n = 1; n <= checkpoints; n++) {
       int checkpoint = n;

@@ -19,6 +19,7 @@ package org.jwcarman.clew.engine.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
@@ -34,7 +35,9 @@ import com.networknt.schema.SpecificationVersion;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serial;
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Arrays;
@@ -59,11 +62,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
@@ -107,6 +110,9 @@ import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import tools.jackson.databind.node.DecimalNode;
+import tools.jackson.databind.node.DoubleNode;
+import tools.jackson.databind.node.FloatNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -186,18 +192,18 @@ class ToolHandlersTest {
     volatile boolean diverge;
 
     @ClewTool(description = "Ask")
-    public String ask(ClewContext ctx) {
+    public String ask(ClewToolContext ctx) {
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
     }
 
     @ClewTool(description = "Lookup then ask")
-    public String lookupThenAsk(ClewContext ctx) {
+    public String lookupThenAsk(ClewToolContext ctx) {
       String id = ctx.step("lookup", String.class, () -> "id-" + lookups.incrementAndGet());
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class)) + " " + id;
     }
 
     @ClewTool(description = "Swallowing")
-    public String swallowing(ClewContext ctx) {
+    public String swallowing(ClewToolContext ctx) {
       try {
         return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
       } catch (RuntimeException _) {
@@ -206,7 +212,7 @@ class ToolHandlersTest {
     }
 
     @ClewTool(description = "Tolerant")
-    public String tolerant(ClewContext ctx) {
+    public String tolerant(ClewToolContext ctx) {
       try {
         return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
       } catch (RuntimeException _) {
@@ -215,7 +221,7 @@ class ToolHandlersTest {
     }
 
     @ClewTool(description = "Divergent")
-    public String divergent(ClewContext ctx) {
+    public String divergent(ClewToolContext ctx) {
       try {
         ctx.step(diverge ? "other" : "lookup", String.class, () -> "x");
         return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
@@ -229,19 +235,19 @@ class ToolHandlersTest {
 
     @ClewTool(description = "Untyped")
     public String untyped(
-        @Schema(description = "The values") Map<String, Object> values, ClewContext ctx) {
+        @Schema(description = "The values") Map<String, Object> values, ClewToolContext ctx) {
       untypedValues.add(values);
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
     }
 
     @ClewTool(description = "Insisting")
-    public String insisting(ClewContext ctx) {
+    public String insisting(ClewToolContext ctx) {
       return "Hello "
           + ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow().name();
     }
 
     @ClewTool(description = "Progress then ask")
-    public String progressThenAsk(ClewContext ctx) {
+    public String progressThenAsk(ClewToolContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
     }
@@ -433,7 +439,7 @@ class ToolHandlersTest {
 
     /** Reports two progress steps, then whether it saw a cancellation. */
     @ClewTool(description = "Steps")
-    public String steps(ClewContext ctx) {
+    public String steps(ClewToolContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       ctx.progress(Progress.of(2).withTotal(2).withMessage("done"));
       return ctx.isCancelled() ? "cancelled" : "finished";
@@ -547,10 +553,12 @@ class ToolHandlersTest {
   }
 
   private void send(String method, String params, RequestContext ctx) {
+    send(method, json.readTree(params), ctx);
+  }
+
+  private void send(String method, JsonNode params, RequestContext ctx) {
     engine.handle(
-        new JsonRpcRequest(json.getNodeFactory().numberNode(7), method, json.readTree(params)),
-        ctx,
-        sink);
+        new JsonRpcRequest(json.getNodeFactory().numberNode(7), method, params), ctx, sink);
   }
 
   private void call(String params) {
@@ -1424,6 +1432,63 @@ class ToolHandlersTest {
       route(
           "{\"region\":\"r\",\"priority\":1e400,\"query\":\"q\"}",
           Map.of("region", "r", "priority", "1"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    private void routeWithPriority(BigDecimal priority) {
+      routeWithPriority(priority, "1");
+    }
+
+    private void routeWithPriority(BigDecimal priority, String header) {
+      routeWithPriority(DecimalNode.valueOf(priority), header);
+    }
+
+    private void routeWithPriority(JsonNode priority, String header) {
+      ObjectNode arguments = json.createObjectNode();
+      arguments.put("region", "r");
+      arguments.set("priority", priority);
+      arguments.put("query", "q");
+      ObjectNode params = json.createObjectNode();
+      params.put("name", "route");
+      params.set("arguments", arguments);
+      send("tools/call", params, CTX.withParamHeaders(Map.of("region", "r", "priority", header)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN})
+    void a_non_finite_double_is_a_header_mismatch_not_a_crash(double value) {
+      routeWithPriority(DoubleNode.valueOf(value), "0");
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @ParameterizedTest
+    @ValueSource(floats = {Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NaN})
+    void a_non_finite_float_is_a_header_mismatch_not_a_crash(float value) {
+      routeWithPriority(FloatNode.valueOf(value), "0");
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void a_huge_decimal_body_value_is_a_header_mismatch_not_a_crash() {
+      routeWithPriority(new BigDecimal("1e400"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void a_zero_with_a_large_exponent_matches_a_zero_header() {
+      routeWithPriority(new BigDecimal("0E+100"), "0");
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("r 0 null q");
+    }
+
+    @Test
+    void a_huge_exponent_returns_promptly() {
+      assertTimeoutPreemptively(
+          Duration.ofSeconds(1), () -> routeWithPriority(new BigDecimal("1e100000000")));
 
       assertHeaderMismatch("Priority");
     }

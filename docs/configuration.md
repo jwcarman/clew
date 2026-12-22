@@ -120,6 +120,15 @@ MCP Apps views. See [Apps](guides/apps.md).
 | `clew.apps.views.[<path>].prefers-border` | `Boolean` | none | Whether the view prefers the host to draw a border around it. |
 | `clew.apps.defaults.*` | | none | The same fields as a view's, but title and description, for every view. A view's own value replaces the default for its field; lists are not merged. |
 
+## Skills
+
+Agent Skills served from folders. See [Skills](guides/skills.md).
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.skills.locations` | `List<String>` | `classpath*:skills/` | The Spring resource locations whose folders hold the skills, each starting with classpath*:, classpath: or file:; a skill is any folder holding SKILL.md, and its path is the folder's path below the location. A classpath: or classpath*: location whose path is skills/ serves only the application's own skills, those in a filesystem directory, in the boot jar's BOOT-INF/classes or a war's WEB-INF/classes, or in the jar holding the application's main class, never those inside another jar; every other location is taken whole, jars included. In a native image, classpath locations are fixed at build time; file: locations are read at startup. |
+| `clew.skills.ttl` | `Duration` | `5m` | How long a client may cache a skill result or a skill file; 0 or more, and 0 in development keeps hosts from caching between restarts. A negative value fails startup. |
+
 ## Observability
 
 What clew's observations record. See [Observability](guides/observability.md#client-address).
@@ -135,6 +144,11 @@ The startup banner.
 | Property | Type | Default | Meaning |
 |---|---|---|---|
 | `clew.banner.enabled` | `boolean` | `true` | Whether to log the startup banner when the application has started. |
+
+With [MCP Apps](guides/apps.md) views, the banner has an `apps` row naming them by path; with
+[skills](guides/skills.md), a `skills` row naming them by path, such as
+`skills 2  labyrinth-guide, labyrinth-guide/expedition-planning`. See
+[At startup](guides/getting-started.md#at-startup) for the other rows.
 
 ## OAuth2 resource server
 

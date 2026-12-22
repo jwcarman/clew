@@ -304,6 +304,19 @@ class ConventionViewsTest {
     }
 
     @Test
+    void a_convention_views_configured_metadata_is_not_in_app_views_meta() {
+      write(WEATHER_FILE, DOCTYPE);
+      ResourceRegistry resources = resources();
+
+      AppViews views =
+          new ConventionViews(apps("clew.apps.views.[weather].prefers-border=true"), loader())
+              .register(tools(new WeatherTool()), resources);
+
+      assertThat(only(resources).uri()).isEqualTo(WEATHER);
+      assertThat(views.meta(WEATHER)).isEmpty();
+    }
+
+    @Test
     void title_and_description_are_absent_unless_configured() {
       write(WEATHER_FILE, DOCTYPE);
       ResourceRegistry resources = resources();

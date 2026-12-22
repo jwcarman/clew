@@ -17,9 +17,9 @@
 package org.jwcarman.clew.conformance;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.model.content.AudioContent;
@@ -101,7 +101,7 @@ public class ConformanceTools {
    * a {@code progressToken} in the request, {@code progress} does nothing and the tool just waits.
    */
   @ClewTool(name = "test_tool_with_progress", description = "Reports progress in three steps")
-  public String toolWithProgress(ClewContext ctx) throws InterruptedException {
+  public String toolWithProgress(ClewToolContext ctx) throws InterruptedException {
     ctx.progress(Progress.of(0).withTotal(PROGRESS_TOTAL));
     Thread.sleep(PROGRESS_STEP_MILLIS);
     ctx.progress(Progress.of(50).withTotal(PROGRESS_TOTAL));

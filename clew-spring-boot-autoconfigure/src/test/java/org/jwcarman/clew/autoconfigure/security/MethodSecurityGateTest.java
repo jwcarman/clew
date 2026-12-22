@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.access.HandlerGate;
+import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -102,7 +103,8 @@ class MethodSecurityGateTest {
 
   private HandlerGate fragileGate() {
     Method fragile = ReflectionUtils.findMethod(Handlers.class, "fragile");
-    HandlerMethod handler = HandlerMethod.of(fragile, Handlers.class, "Tool method");
+    HandlerMethod handler =
+        HandlerMethod.of(fragile, Handlers.class, "Tool method", HandlerKind.TOOL);
     return new MethodSecurityHandlerAccess(context, new PlainIdentityAuthentications())
         .gate(handler, context.getBean(Handlers.class));
   }

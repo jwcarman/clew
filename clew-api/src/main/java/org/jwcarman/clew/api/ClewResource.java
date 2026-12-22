@@ -36,7 +36,7 @@ import java.lang.annotation.Target;
  * Two resources at the same URI fail startup naming both beans.
  *
  * <p><strong>Parameters.</strong> A resource has no arguments: the method declares no parameter, or
- * only a {@link ClewContext}. Any other parameter fails startup naming it.
+ * only a {@link ClewResourceContext}. Any other parameter fails startup naming it.
  *
  * <p><strong>Results.</strong> The method returns a {@code String} (text contents), a {@code
  * byte[]} (sent base64-encoded as blob contents), any {@code ResourceContents}, a {@code List} of

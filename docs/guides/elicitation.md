@@ -1,9 +1,9 @@
 # Elicitation
 
 A handler can ask the user a question in the middle of a call. `ctx.elicit(...)` turns a record
-into a form the client shows, and returns what the user answered. It works in `tools/call`,
-`prompts/get` and `resources/read`; in any other method, such as `completion/complete`, it throws
-`IllegalStateException`.
+into a form the client shows, and returns what the user answered. It is available in tools, prompts
+and resources, whose contexts have `elicit`; the other handlers' contexts do not (see
+[handler contexts](getting-started.md#handler-contexts)).
 
 ```java
 public record Confirm(
@@ -11,7 +11,7 @@ public record Confirm(
 
 @ClewTool(description = "Books a hotel in a city")
 public String bookHotel(
-    @Schema(description = "The city to book in") String city, ClewContext ctx) {
+    @Schema(description = "The city to book in") String city, ClewToolContext ctx) {
   Quote quote = ctx.step("quote", Quote.class, () -> pricing.quote(city));
   ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();
   return ctx.stepWithKey("book", String.class, key -> bookings.book(quote, key.value()));
@@ -72,7 +72,9 @@ downstream idempotency keys need a [task](tasks.md). The journal is capped by
 **Replay keys.** `clew.replay.active-key` is the key that seals the token: standard base64 of
 exactly 32 bytes (`openssl rand -base64 32`). With no key configured, an ephemeral one is
 generated at startup, so requests waiting for input do not survive a restart or work across nodes,
-and a handler that takes a `ClewContext` logs a warning. Configure a key for more than one node.
+and a tool, prompt or resource that takes its context (see
+[the handler contexts](getting-started.md#handler-contexts)) logs a warning. Configure a key for
+more than one node.
 To rotate it, make the new key active and keep the old one in `clew.replay.previous-keys` for one
 `token-ttl`.
 

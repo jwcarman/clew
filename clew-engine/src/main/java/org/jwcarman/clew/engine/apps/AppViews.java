@@ -22,8 +22,9 @@ import org.jwcarman.clew.model.apps.AppViewMeta;
 
 /**
  * What the handlers need to know about the views: whom the listing shows app-only tools to, the URI
- * each view is served under, and each view's resolved metadata. A view is keyed by its plain URI,
- * the one a tool links to.
+ * each view is served under, and each method view's resolved metadata. A view is keyed by its plain
+ * URI, the one a tool links to. Only method views have metadata here; a convention view carries its
+ * own on its descriptor and content.
  */
 public final class AppViews {
 
@@ -39,7 +40,7 @@ public final class AppViews {
    * @param listing whom the listing shows app-only tools to
    * @param servedUris each plain view URI mapped to the URI it is served under: itself unless
    *     versioned
-   * @param meta each plain view URI mapped to its resolved metadata
+   * @param meta each method view's plain URI mapped to its resolved metadata
    */
   public AppViews(
       AppListing listing, Map<String, String> servedUris, Map<String, AppViewMeta> meta) {
@@ -69,9 +70,11 @@ public final class AppViews {
   }
 
   /**
-   * Returns the view's resolved metadata.
+   * Returns a method view's resolved metadata. A convention view has none here: it carries its own
+   * on its descriptor and content.
    *
    * @param plainUri the view's plain URI
+   * @return the metadata, or empty for a convention view or a URI that is not a method view
    */
   public Optional<AppViewMeta> meta(String plainUri) {
     return Optional.ofNullable(meta.get(plainUri));

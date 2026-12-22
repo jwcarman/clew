@@ -41,11 +41,11 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
@@ -123,21 +123,21 @@ class ToolHandlersTaskTest {
 
     @ClewTool(description = "Reports whether the client renders apps")
     @ClewTask
-    public String reportsApps(ClewContext ctx) {
+    public String reportsApps(ClewToolContext ctx) {
       appsSupport.add(ctx.supportsApps());
       return "reported";
     }
 
     @ClewTool(description = "Slow")
     @ClewTask
-    public String slow(ClewContext ctx) {
+    public String slow(ClewToolContext ctx) {
       int run = ctx.step("work", Integer.class, work::incrementAndGet);
       return "done " + run;
     }
 
     @ClewTool(description = "Ask then work")
     @ClewTask
-    public String askThenWork(ClewContext ctx) {
+    public String askThenWork(ClewToolContext ctx) {
       ElicitResult<Name> answer = ctx.elicit("user_name", "What is your name?", Name.class);
       String name = answer instanceof Accepted<Name> accepted ? accepted.value().name() : "nobody";
       return ctx.step("work", String.class, () -> "Hello " + name + " " + work.incrementAndGet());
@@ -145,7 +145,7 @@ class ToolHandlersTaskTest {
 
     @ClewTool(description = "Who am i")
     @ClewTask
-    public String whoAmI(ClewContext ctx) {
+    public String whoAmI(ClewToolContext ctx) {
       String before = ctx.identity() + " " + ctx.identity().claims();
       ctx.step("work", Integer.class, work::incrementAndGet);
       return before + " then " + ctx.identity() + " " + ctx.identity().claims();
@@ -153,7 +153,7 @@ class ToolHandlersTaskTest {
 
     @ClewTool(description = "Quick")
     @ClewTask
-    public String quick(ClewContext ctx) {
+    public String quick(ClewToolContext ctx) {
       return "quick " + ctx.isCancelled();
     }
 
@@ -166,14 +166,14 @@ class ToolHandlersTaskTest {
 
     @ClewTool(description = "Mandatory")
     @ClewTask(required = true)
-    public String mandatory(ClewContext ctx) {
+    public String mandatory(ClewToolContext ctx) {
       mandatoryRuns.incrementAndGet();
       return ctx.step("work", String.class, () -> "mandatory");
     }
 
     @ClewTool(description = "Work then ask")
     @ClewTask
-    public String workThenAsk(ClewContext ctx) {
+    public String workThenAsk(ClewToolContext ctx) {
       String id = ctx.step("work", String.class, () -> "id-" + work.incrementAndGet());
       ElicitResult<Name> answer = ctx.elicit("user_name", "What is your name?", Name.class);
       return id + " " + (answer instanceof Accepted<Name> accepted ? accepted.value().name() : "");
@@ -181,28 +181,28 @@ class ToolHandlersTaskTest {
 
     @ClewTool(description = "Failing")
     @ClewTask
-    public String failing(ClewContext ctx) {
+    public String failing(ClewToolContext ctx) {
       ctx.step("work", Integer.class, work::incrementAndGet);
       throw new ClewToolException("The order is gone");
     }
 
     @ClewTool(description = "Refusing")
     @ClewTask
-    public String refusing(ClewContext ctx) {
+    public String refusing(ClewToolContext ctx) {
       ctx.step("work", Integer.class, work::incrementAndGet);
       throw new ClewProtocolException(ProtocolError.invalidParams("No such city"));
     }
 
     @ClewTool(description = "Exploding")
     @ClewTask
-    public String exploding(ClewContext ctx) {
+    public String exploding(ClewToolContext ctx) {
       ctx.step("work", Integer.class, work::incrementAndGet);
       throw new IllegalStateException("the vault is on fire");
     }
 
     @ClewTool(description = "Ask then keyed")
     @ClewTask
-    public String askThenKeyed(ClewContext ctx) {
+    public String askThenKeyed(ClewToolContext ctx) {
       ctx.elicit("user_name", "What is your name?", Name.class);
       return ctx.stepWithKey(
           "keyed",
@@ -215,13 +215,13 @@ class ToolHandlersTaskTest {
 
     @ClewTool(description = "Forecast")
     @ClewTask
-    public Forecast forecast(ClewContext ctx) {
+    public Forecast forecast(ClewToolContext ctx) {
       return new Forecast("Oslo", ctx.step("work", Integer.class, () -> 21));
     }
 
     @ClewTool(description = "Typed forecast")
     @ClewTask
-    public ToolResult<Forecast> typedForecast(ClewContext ctx) {
+    public ToolResult<Forecast> typedForecast(ClewToolContext ctx) {
       Forecast forecast = new Forecast("Oslo", ctx.step("work", Integer.class, () -> 21));
       return ToolResult.of(forecast)
           .withText("Mild in Oslo")
@@ -229,13 +229,13 @@ class ToolHandlersTaskTest {
     }
 
     @ClewTool(description = "Plain")
-    public String plain(ClewContext ctx) {
+    public String plain(ClewToolContext ctx) {
       return ctx.step("work", String.class, () -> "plain " + work.incrementAndGet());
     }
 
     @ClewTool(description = "Swallowing")
     @ClewTask
-    public String swallowing(ClewContext ctx) {
+    public String swallowing(ClewToolContext ctx) {
       try {
         return ctx.step("work", String.class, () -> "worked " + work.incrementAndGet());
       } catch (Exception _) {

@@ -1,6 +1,6 @@
 # Examples
 
-Six runnable apps under `examples/` in the repository. Each has its own README and tests, and all
+Eight runnable apps under `examples/` in the repository. Each has its own README and tests, and all
 but everything have a requests file to send by hand. They are built with the repo but not
 published. Build the clew modules an example needs once with
 `./mvnw install -DskipTests -pl examples/<name> -am`, then run it from its directory. The
@@ -13,6 +13,8 @@ published. Build the clew modules an example needs once with
 | [secured](https://github.com/jwcarman/clew/tree/main/examples/secured) | OAuth2 resource server, Keycloak, `@PreAuthorize` | 8095 | Docker |
 | [stdio](https://github.com/jwcarman/clew/tree/main/examples/stdio) | A server a client launches as a subprocess | none | nothing |
 | [observability](https://github.com/jwcarman/clew/tree/main/examples/observability) | Spans, metrics and logs in Grafana (OTel semconv) | 8097 | Docker |
+| [apps](https://github.com/jwcarman/clew/tree/main/examples/apps) | An MCP Apps view: a trail card with an app-only tool | 8099 | nothing (Node.js to rebuild the view) |
+| [skills](https://github.com/jwcarman/clew/tree/main/examples/skills) | A skill from `skills/`, pointed at by the server's instructions | 8100 | nothing |
 | [everything](https://github.com/jwcarman/clew/tree/main/examples/everything) | Every feature, as a container | 8080 in the container | Docker |
 
 ## http
@@ -78,6 +80,35 @@ cd examples/observability
 
 Then open <http://localhost:3000> and the "clew MCP" dashboard. Requests: `requests.http`.
 
+## apps
+
+Trailhead trail cards: `show_trail` links to an [MCP Apps](guides/apps.md) view, `ui://trail`,
+that draws a trail's distance, climb and elevation profile; the view calls the app-only
+`compare_trails` to overlay a second trail. Every other client reads a one-line summary. The README
+shows how to open the card in basic-host.
+
+```shell
+cd examples/apps
+../../mvnw spring-boot:run
+```
+
+Requests: `requests.http`.
+
+## skills
+
+Trailhead trip planning: one [skill](guides/skills.md), `trip-planning`, served from the app's
+own `src/main/resources/skills/` with no configuration, and a `find_trails` tool it tells the agent
+how to use. The server's instructions point at `skill://trip-planning/SKILL.md`. DevTools is an
+optional dependency, so a skill edit restarts the app; run it with `clew.skills.ttl=0` while you
+write one:
+
+```shell
+cd examples/skills
+../../mvnw spring-boot:run -Dspring-boot.run.arguments=--clew.skills.ttl=0
+```
+
+Requests: `requests.http`.
+
 ## everything
 
 Every feature in one server, a labyrinth, as two native container images: one over Streamable HTTP
@@ -89,6 +120,10 @@ docker run -p 127.0.0.1:8080:8080 ghcr.io/jwcarman/clew-everything
 ```
 
 Its README says how to build and test the images yourself, and how to run the apps on the JVM.
+Its skill, the labyrinth guide, lives in the shared `everything-core` library under
+`labyrinth-skills/`, and each app opts in with
+`clew.skills.locations=classpath*:labyrinth-skills/`: the [jar rule](guides/skills.md#the-jar-rule)
+in practice.
 
 ## Ports
 
@@ -100,6 +135,8 @@ Its README says how to build and test the images yourself, and how to run the ap
 | 8096 | Keycloak (secured) |
 | 8097 | observability |
 | 8098 | everything, on the JVM and in its tests |
+| 8099 | apps |
+| 8100 | skills |
 | 3000 | Grafana (observability) |
 | 6390 | Redis (tasks, `redis` profile) |
 | 5442 | PostgreSQL (tasks, `jdbc` profile) |

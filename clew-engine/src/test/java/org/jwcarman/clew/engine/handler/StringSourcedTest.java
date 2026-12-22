@@ -26,8 +26,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewPromptContext;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class StringSourcedTest {
@@ -40,7 +40,8 @@ class StringSourcedTest {
   record Person(String name) {}
 
   static class Handlers {
-    public String scalars(String name, int count, Optional<Color> color, UUID id, ClewContext ctx) {
+    public String scalars(
+        String name, int count, Optional<Color> color, UUID id, ClewPromptContext ctx) {
       return name + count + color + id + ctx;
     }
 
@@ -72,7 +73,7 @@ class StringSourcedTest {
             .filter(m -> m.getName().equals(name))
             .findFirst()
             .orElseThrow();
-    return HandlerMethod.of(method, Handlers.class, "Prompt method");
+    return HandlerMethod.of(method, Handlers.class, "Prompt method", HandlerKind.PROMPT);
   }
 
   @Test

@@ -45,6 +45,8 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewApp;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewIdentity;
@@ -426,17 +428,60 @@ class ClewStartupBannerTest {
     }
 
     @Test
-    void has_no_apps_row_without_views() {
-      String banner = only(bannerLogs(engine.withBean(Weather.class)));
+    void skills_row_names_the_skill_paths() {
+      String banner =
+          only(
+              bannerLogs(
+                  engine.withPropertyValues(
+                      "clew.skills.locations=classpath*:skill-fixtures/nested/")));
+
+      assertThat(banner)
+          .contains(
+              """
+
+                templates   0
+                skills      2  labyrinth-guide, labyrinth-guide/expedition-planning
+                completions 0
+              """);
+    }
+
+    @Test
+    void the_skills_row_follows_the_apps_row() {
+      String banner =
+          only(
+              bannerLogs(
+                  engine
+                      .withBean(Views.class)
+                      .withPropertyValues(
+                          "clew.skills.locations=classpath*:skill-fixtures/nested/")));
+
+      assertThat(banner)
+          .contains(
+              """
+
+                apps        2  labyrinth/map, weather
+                skills      2  labyrinth-guide, labyrinth-guide/expedition-planning
+                completions 0
+              """);
+    }
+
+    @Test
+    void no_apps_row_for_skills_alone() {
+      String banner =
+          only(
+              bannerLogs(
+                  engine.withPropertyValues(
+                      "clew.skills.locations=classpath*:skill-fixtures/nested/")));
 
       assertThat(banner).doesNotContain("apps");
     }
 
-    @Test
-    void has_no_tasks_row_without_task_tools() {
+    @ParameterizedTest
+    @ValueSource(strings = {"skills", "apps", "tasks"})
+    void has_no_row_for_what_a_plain_tool_server_lacks(String row) {
       String banner = only(bannerLogs(engine.withBean(Weather.class)));
 
-      assertThat(banner).doesNotContain("tasks");
+      assertThat(banner).doesNotContain(row);
     }
 
     @Test

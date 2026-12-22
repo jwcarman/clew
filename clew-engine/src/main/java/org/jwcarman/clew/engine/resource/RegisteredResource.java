@@ -35,7 +35,7 @@ public record RegisteredResource(ResourceSignature signature, HandlerInvoker inv
 
   /**
    * Builds a resource whose invoker derives from {@code signature}. A resource takes no arguments,
-   * so its invoker binds nothing but a {@code ClewContext}.
+   * so its invoker binds nothing but a {@code ClewResourceContext}.
    *
    * @throws IllegalArgumentException if {@code bean} is not an instance of the signature's bean
    *     class

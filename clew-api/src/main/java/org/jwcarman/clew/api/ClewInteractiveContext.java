@@ -21,14 +21,15 @@ import java.util.function.Supplier;
 import org.jwcarman.specular.TypeRef;
 
 /**
- * The running request, as a handler sees it: declare a parameter of this type on any handler method
- * and clew passes it in. It is never an argument and never appears in a schema. Declare it plainly:
- * a {@code ClewContext} parameter with {@code @ClewParam}, or one wrapped in another type (such as
- * {@code Optional<ClewContext>}), fails startup.
+ * The running request of a handler that may run long and ask the user for input: a tool, a prompt
+ * or a resource. Its handlers take the narrower {@link ClewToolContext}, {@link ClewPromptContext}
+ * or {@link ClewResourceContext}; this type holds what the three share. It is a shared base: a
+ * handler never declares it (that fails startup), but a helper method may take it to accept the
+ * context of any of the three.
  *
  * <pre>{@code
  * @ClewTool
- * public String importAll(ClewContext ctx) {
+ * public String importAll(ClewToolContext ctx) {
  *   ctx.progress(Progress.of(50).withTotal(100).withMessage("Halfway"));
  *   ...
  * }
@@ -44,7 +45,7 @@ import org.jwcarman.specular.TypeRef;
  *
  * <pre>{@code
  * @ClewTool
- * public String book(String city, ClewContext ctx) {
+ * public String book(String city, ClewToolContext ctx) {
  *   Quote quote = ctx.step("quote", Quote.class, () -> pricing.quote(city));
  *   ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();
  *   return ctx.stepWithKey("book", String.class, key -> bookings.book(quote, key.value()));
@@ -78,9 +79,7 @@ import org.jwcarman.specular.TypeRef;
  * step or elicit in the round throws it again, and the request still gets the round's outcome.
  *
  * <p>Elicitation is available in {@code tools/call}, {@code prompts/get} and {@code
- * resources/read}. In any other method, such as {@code completion/complete}, an elicit throws
- * {@link IllegalStateException}. A step works everywhere; outside those three methods it just runs
- * and is never journaled.
+ * resources/read}, the three requests whose handlers take an interactive context.
  *
  * <p>A client that has not declared the elicitation capability in the request's client capabilities
  * gets the JSON-RPC error -32021 when an elicit must reach it. That is HTTP 400 unless the response
@@ -101,15 +100,7 @@ import org.jwcarman.specular.TypeRef;
  * to it. Use it only on the thread that called the handler: every method but {@link #isCancelled}
  * and {@link #identity} throws {@link IllegalStateException} on any other thread.
  */
-public interface ClewContext {
-
-  /**
-   * Returns who is calling. An unauthenticated request gives {@link ClewIdentity#ANONYMOUS}. The
-   * identity never holds the caller's credentials. It can be read on any thread.
-   *
-   * @return the caller's identity; never null
-   */
-  ClewIdentity identity();
+public interface ClewInteractiveContext extends ClewRequestContext {
 
   /**
    * Reports progress to the client, if the request asked for it with a {@code progressToken};
@@ -122,18 +113,6 @@ public interface ClewContext {
    *     a {@code progressToken}, after the request has ended
    */
   void progress(Progress progress);
-
-  /**
-   * Returns whether the client renders MCP Apps views. It reads the client capabilities of the
-   * request, and inside a task those of the request that created it, even after another node took
-   * the task over. A handler uses it to tailor {@code content} for a text-only client: the Apps
-   * specification says a tool that links a view should still return text a client without views can
-   * use.
-   *
-   * @return true if the client lists the MCP Apps view type among the types it renders
-   * @throws IllegalStateException if called from any thread other than the handler's own
-   */
-  boolean supportsApps();
 
   /**
    * Returns whether this request was cancelled: its client disconnected, its exchange failed or it
@@ -231,8 +210,7 @@ public interface ClewContext {
    *     ElicitResult#orElseThrow()} gives the value or fails the call
    * @throws IllegalArgumentException if the name is invalid or an earlier elicit in this execution
    *     used it, or if the type cannot be elicited
-   * @throws IllegalStateException if called from another thread or inside a step's work, or where
-   *     elicitation is not available
+   * @throws IllegalStateException if called from another thread or inside a step's work
    */
   <T> ElicitResult<T> elicit(String name, String message, Class<T> type);
 
@@ -260,8 +238,7 @@ public interface ClewContext {
    *     used it, if the type cannot be elicited, or if the form names a component the record does
    *     not have, puts choices on a component that cannot take them, or gives a default that does
    *     not fit; the message names the record and the component
-   * @throws IllegalStateException if called from another thread or inside a step's work, or where
-   *     elicitation is not available
+   * @throws IllegalStateException if called from another thread or inside a step's work
    */
   <T> ElicitResult<T> elicit(String name, String message, Class<T> type, Consumer<ElicitForm> form);
 }

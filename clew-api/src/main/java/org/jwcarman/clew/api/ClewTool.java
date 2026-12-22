@@ -32,7 +32,7 @@ import java.lang.annotation.Target;
  * startup warning instead. The tool name travels in the {@code Mcp-Name} HTTP header, so it must be
  * printable ASCII.
  *
- * <p>Each parameter is an argument, except a {@link ClewContext} parameter, which receives the
+ * <p>Each parameter is an argument, except a {@link ClewToolContext} parameter, which receives the
  * running request (to report {@link Progress}, for example) and never appears in the input schema.
  *
  * <p>Failures are safe by default. A {@link ClewToolException} shows its message to the model, as
@@ -103,8 +103,8 @@ public @interface ClewTool {
    * is not {@code "type": "object"}.
    *
    * <p>Binding still follows the method signature, so the schema must agree with it: its {@code
-   * properties} must name exactly the method's arguments (a {@link ClewContext} parameter is not
-   * one), its top-level {@code required} must list every required argument, and its {@code
+   * properties} must name exactly the method's arguments (a {@link ClewToolContext} parameter is
+   * not one), its top-level {@code required} must list every required argument, and its {@code
    * x-mcp-header} annotations must be exactly those of {@link ClewParam#header()}; otherwise
    * startup fails. A header property's {@code type} must suit its parameter's Java type, or startup
    * fails naming the parameter: {@code "string"} for a {@code String}, an enum or another type

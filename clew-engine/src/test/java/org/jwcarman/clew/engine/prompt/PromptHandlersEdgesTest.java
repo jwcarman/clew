@@ -30,9 +30,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewPromptContext;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
@@ -73,7 +73,7 @@ class PromptHandlersEdgesTest {
     }
 
     @ClewPrompt(description = "Progressing")
-    public String progressing(ClewContext ctx) {
+    public String progressing(ClewPromptContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       return "done";
     }

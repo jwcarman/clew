@@ -36,10 +36,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.model.content.ContentBlock;
@@ -63,7 +63,7 @@ class RegisteredToolTest {
     @ClewTask(required = true, onTakeover = TakeoverPolicy.FAIL)
     public String longRunning(
         @Schema(description = "The region") @ClewParam(header = "Region") String region,
-        ClewContext ctx) {
+        ClewToolContext ctx) {
       return region + ctx;
     }
   }
@@ -375,7 +375,7 @@ class RegisteredToolTest {
   class Task_options {
 
     private RegisteredTool longRunning() throws Exception {
-      Method method = Tools.class.getMethod("longRunning", String.class, ClewContext.class);
+      Method method = Tools.class.getMethod("longRunning", String.class, ClewToolContext.class);
       return RegisteredTool.of(
           ToolSignature.of(method, Tools.class),
           new ToolSchemaGenerator(json),
@@ -386,7 +386,7 @@ class RegisteredToolTest {
 
     private ClewTask options() throws Exception {
       return Tools.class
-          .getMethod("longRunning", String.class, ClewContext.class)
+          .getMethod("longRunning", String.class, ClewToolContext.class)
           .getAnnotation(ClewTask.class);
     }
 

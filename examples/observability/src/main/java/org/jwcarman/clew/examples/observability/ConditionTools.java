@@ -19,9 +19,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.concurrent.locks.LockSupport;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.api.ProtocolError;
@@ -88,7 +88,8 @@ public class ConditionTools {
    */
   @ClewTool(description = "Plans a route: the forecast, then the route")
   public String planRoute(
-      @Schema(description = "A trail id, such as heron-marsh") String trailId, ClewContext ctx) {
+      @Schema(description = "A trail id, such as heron-marsh") String trailId,
+      ClewToolContext ctx) {
     Trail trail = trail(trailId);
     String forecast = ctx.step("forecast", String.class, () -> "clear, light wind");
     String route = ctx.step("route", String.class, () -> "%d miles".formatted(trail.miles()));

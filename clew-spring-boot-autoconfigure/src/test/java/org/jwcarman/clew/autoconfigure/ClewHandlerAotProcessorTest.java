@@ -35,12 +35,15 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewApp;
 import org.jwcarman.clew.api.ClewCompletion;
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewCompletionContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewPromptContext;
 import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceContext;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ToolResult;
 import org.springframework.aot.generate.DefaultGenerationContext;
 import org.springframework.aot.generate.GeneratedFiles.Kind;
@@ -87,7 +90,7 @@ class ClewHandlerAotProcessorTest {
         @Schema(description = "The items") List<Item> items,
         @Schema(description = "The note") Optional<Note> note,
         @Schema(description = "The region") @ClewParam(header = "Region") String region,
-        ClewContext context) {
+        ClewToolContext context) {
       return new Total(items.size());
     }
 
@@ -108,6 +111,30 @@ class ClewHandlerAotProcessorTest {
 
     @ClewCompletion(prompt = "greeting", argument = "name")
     public List<String> names(String value) {
+      return List.of(value);
+    }
+  }
+
+  /** One handler of each kind, each taking its own context type. */
+  public static class ContextHandlers {
+
+    @ClewTool(description = "Tool")
+    public String tool(ClewToolContext context) {
+      return "tool";
+    }
+
+    @ClewPrompt(description = "Prompt")
+    public String prompt(ClewPromptContext context) {
+      return "prompt";
+    }
+
+    @ClewResource(uri = "clew://context", description = "Resource")
+    public String resource(ClewResourceContext context) {
+      return "resource";
+    }
+
+    @ClewCompletion(prompt = "prompt", argument = "name")
+    public List<String> completion(String value, ClewCompletionContext context) {
       return List.of(value);
     }
   }
@@ -430,8 +457,27 @@ class ClewHandlerAotProcessorTest {
     }
 
     @Test
-    void the_context_gets_no_binding_hints() {
-      assertThat(hintsFor(Handlers.class)).matches(REFLECTION.onType(ClewContext.class).negate());
+    void the_tool_context_gets_no_binding_hints() {
+      assertThat(hintsFor(ContextHandlers.class))
+          .matches(REFLECTION.onType(ClewToolContext.class).negate());
+    }
+
+    @Test
+    void the_prompt_context_gets_no_binding_hints() {
+      assertThat(hintsFor(ContextHandlers.class))
+          .matches(REFLECTION.onType(ClewPromptContext.class).negate());
+    }
+
+    @Test
+    void the_resource_context_gets_no_binding_hints() {
+      assertThat(hintsFor(ContextHandlers.class))
+          .matches(REFLECTION.onType(ClewResourceContext.class).negate());
+    }
+
+    @Test
+    void the_completion_context_gets_no_binding_hints() {
+      assertThat(hintsFor(ContextHandlers.class))
+          .matches(REFLECTION.onType(ClewCompletionContext.class).negate());
     }
 
     @Test

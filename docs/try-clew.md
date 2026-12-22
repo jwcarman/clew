@@ -1,9 +1,9 @@
 # Try clew in a minute
 
 clew everything is one MCP server that uses every feature clew has: typed arguments, structured
-output, an MCP Apps view, a tool error, a task, elicitation, a resource, a template, a prompt and
-completions. It ships as two native container images, so you need Docker and an MCP client, and
-no JDK or Maven:
+output, an MCP Apps view, a tool error, a task, elicitation, a resource, a template, a prompt,
+completions and a skill. It ships as two native container images, so you need Docker and an MCP
+client, and no JDK or Maven:
 
 | Image | Transport |
 |-------|-----------|
@@ -98,6 +98,7 @@ The labyrinth has eight rooms; `labyrinth://map` lists their ids.
 | Read `labyrinth://map` | A static resource |
 | Read `labyrinth://rooms/{room}`, typing `s` for `room` | A template whose variable completes (`sunken-stair`) |
 | Get the `escape_plan` prompt, typing `b` for `room` | Prompt arguments: `room` completes, `companion` is optional |
+| Read `skill://labyrinth-guide/SKILL.md`, or list skills in a host that supports them | [The labyrinth guide](#the-labyrinth-guide): a skill with a nested skill |
 
 ## The map view
 
@@ -114,6 +115,20 @@ MCP 2026-07-28. Claude's custom connectors cannot connect to clew today: they op
 [everything-e2e](https://github.com/jwcarman/clew/tree/main/examples/everything/everything-e2e)
 builds basic-host with that pull request, runs the server with CORS for it, and tests the view
 with Playwright; its README shows how to run it.
+
+## The labyrinth guide
+
+The server offers one [skill](guides/skills.md), `labyrinth-guide`, from 0.3.0 on: how to explore
+the labyrinth with `describe_room`, `show_map` and `labyrinth://map`, and when to walk it with the
+`walk_the_labyrinth` task and how to follow its progress. Its `reference/rooms.md` lists every room
+and its exits, and a nested skill, `labyrinth-guide/expedition-planning`, says how to answer
+`plan_expedition`'s questions.
+
+A host that implements the Skills extension lists both skills and loads one when it applies,
+checking every file against the manifest's digests. The server's instructions also end with "Load
+skill://labyrinth-guide/SKILL.md before exploring", so a host without the extension can still read
+the guide with `resources/read`, without the digest checks. At the time of writing, Claude Code is
+such a host.
 
 ## What else to know
 

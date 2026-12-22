@@ -24,8 +24,8 @@ import java.lang.reflect.Method;
  * with the exact fix. (The components of a record a tool takes are checked as its input schema is
  * generated, so only the properties the model is sent need one.)
  *
- * <p>Exempt: a {@code ClewContext} parameter, which clew supplies itself, and a record that is only
- * elicited, whose form is for a person, not a model.
+ * <p>Exempt: a context parameter (such as a {@code ClewToolContext}), which clew supplies itself,
+ * and a record that is only elicited, whose form is for a person, not a model.
  */
 public final class Descriptions {
 
@@ -47,7 +47,7 @@ public final class Descriptions {
   }
 
   /**
-   * Requires every parameter but a {@code ClewContext} to have a {@code @Schema} description.
+   * Requires every parameter but a context to have a {@code @Schema} description.
    *
    * @throws IllegalStateException naming the first parameter without one
    */

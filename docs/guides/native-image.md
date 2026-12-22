@@ -55,14 +55,14 @@ Without that parent, run the `spring-boot-maven-plugin`'s `process-aot` goal and
 
 Handlers need nothing: at build time clew registers the reflection for every handler method, its
 parameter and return types (schemas are still generated at startup, from those hints), every
-`@ClewTool(inputSchema)` and `@ClewTool(outputSchema)` file, the exact `ui/<path>.html` file of
-each view a tool links to, clew's own model types, templates under `prompts/**` and the JDBC
-reference scripts (so `spring.sql.init` finds them). Method security works through
-your `@EnableMethodSecurity` proxies, which Spring AOT builds, and Spring registers its own hints
-for `@bean` references in expressions. clew registers each superclass and interface that declares
-a handler method, so a method-security annotation (`@PreAuthorize` and its siblings) on the
-interface or superclass method a handler implements is found in an image as on the JVM
-(on its class and as a meta-annotation, it needs nothing). What remains is yours:
+`@ClewTool(inputSchema)` and `@ClewTool(outputSchema)` file, the exact `ui/<path>.html` file of each
+view a tool links to, each skill file under a classpath skill location, clew's own model types,
+templates under `prompts/**` and the JDBC reference scripts (so `spring.sql.init` finds them).
+Method security works through your `@EnableMethodSecurity` proxies, which Spring AOT builds, and
+Spring registers its own hints for `@bean` references in expressions. clew registers each superclass
+and interface that declares a handler method, so a method-security annotation (`@PreAuthorize` and
+its siblings) on the interface or superclass method a handler implements is found in an image as on
+the JVM (on its class and as a meta-annotation, it needs nothing). What remains is yours:
 
 - **Types a handler names only in its body.** AOT sees a handler's signature, not its code.
   Register these with Spring's `@RegisterReflectionForBinding` on any configuration class:
@@ -110,6 +110,15 @@ guard, which reads it at run time; the transport stays on. Profile-specific conf
 still read at run time. A `${...}` placeholder in a property that a condition reads, such as
 `spring.security.oauth2.resourceserver.jwt.public-key-location`, needs a value when the image is
 built, even if a different one is used at run time.
+
+**Skills.** clew finds the skills under the `classpath:` and `classpath*:` locations of
+`clew.skills.locations` when the image is built, with the same rules as at run time (the jar rule
+included), and registers a hint for each skill file's exact path. clew adds no other skill files,
+so the classpath locations are fixed at build time: listing another at run time cannot add a
+skill. A dependency whose own native resource configuration includes its `skills/` files is the
+exception: the image holds them and the default location serves them, where the JVM ignores
+them. `file:` locations are read when the binary starts, as on the JVM, so skills an operator
+mounts work with no rebuild. See [Skills](skills.md#native-images).
 
 **A native stdio binary.** A client runs it as the command itself; the `-Xlog` options in
 [Transports](transports.md#serving-over-stdio) are JVM options and do not apply:

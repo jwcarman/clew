@@ -34,8 +34,8 @@ a static `@ClewResource`, which has no arguments to complete.
 
 ## Parameters
 
-Each parameter, other than a `ClewContext`, names one of the prompt's arguments or the template's
-variables (`@ClewParam(name = "...")` renames one), or startup fails.
+Each parameter, other than a `ClewCompletionContext`, names one of the prompt's arguments or the
+template's variables (`@ClewParam(name = "...")` renames one), or startup fails.
 
 - The parameter named by `argument` receives the partial value the user has typed so far.
 - The others receive the values the client already resolved (`context.arguments`). A client need
@@ -59,8 +59,9 @@ and `total` the number of values there were (or the result's own larger `total`)
 or a list holding `null`, is a failure: the client gets an internal error and the server logs a
 warning. To fail with a JSON-RPC error the client sees, throw `ClewProtocolException`.
 
-`completion/complete` carries no `Mcp-Name` header, and elicitation is not available in it (an
-`elicit` there throws `IllegalStateException`).
+`completion/complete` carries no `Mcp-Name` header, and a completion's context
+(`ClewCompletionContext`) has the caller's identity only, because the spec forbids input-required
+results on `completion/complete` (see [handler contexts](getting-started.md#handler-contexts)).
 
 With Spring Security present, a completer follows its prompt or template: a denied completer
 looks like no completer (an empty result), and a hidden prompt or template is unknown.

@@ -16,9 +16,10 @@
 
 package org.jwcarman.clew.conformance;
 
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewPromptContext;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.model.Role;
 import org.jwcarman.clew.model.content.TextContent;
 import org.jwcarman.clew.model.prompt.PromptMessage;
@@ -26,7 +27,7 @@ import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 
 /**
  * The tools and prompt the conformance suite's elicitation scenarios call, by the names the suite
- * expects. Each asks through {@link ClewContext#elicit(String, String, Class)} and takes the
+ * expects. Each asks through {@link ClewToolContext#elicit(String, String, Class)} and takes the
  * accepted value with {@code orElseThrow()}, so the client answers over {@code input_required}
  * results.
  *
@@ -56,7 +57,7 @@ public class ConformanceElicitation {
   @ClewTool(
       name = "test_input_required_result_elicitation",
       description = "Asks the user for a name and greets them")
-  public String elicitation(ClewContext ctx) {
+  public String elicitation(ClewToolContext ctx) {
     Name answer = ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow();
     return "Hello, %s!".formatted(answer.name());
   }
@@ -64,7 +65,7 @@ public class ConformanceElicitation {
   @ClewTool(
       name = "test_input_required_result_request_state",
       description = "Asks the user to confirm, carrying its progress in the request state")
-  public String requestState(ClewContext ctx) {
+  public String requestState(ClewToolContext ctx) {
     Confirm answer = ctx.elicit("confirm", "Please confirm", Confirm.class).orElseThrow();
     return "Request state preserved (state-ok); confirmed: %s".formatted(answer.ok());
   }
@@ -72,7 +73,7 @@ public class ConformanceElicitation {
   @ClewTool(
       name = "test_input_required_result_multi_round",
       description = "Asks the user for a name, then for a favorite color")
-  public String multiRound(ClewContext ctx) {
+  public String multiRound(ClewToolContext ctx) {
     Name name = ctx.elicit("step1", "Step 1: What is your name?", Name.class).orElseThrow();
     Color color =
         ctx.elicit("step2", "Step 2: What is your favorite color?", Color.class).orElseThrow();
@@ -82,7 +83,7 @@ public class ConformanceElicitation {
   @ClewTool(
       name = "test_input_required_result_tampered_state",
       description = "Asks the user to confirm, for the tampered request state scenario")
-  public String tamperedState(ClewContext ctx) {
+  public String tamperedState(ClewToolContext ctx) {
     Confirm answer = ctx.elicit("confirm", "Please confirm", Confirm.class).orElseThrow();
     return "Confirmed: %s".formatted(answer.ok());
   }
@@ -90,7 +91,7 @@ public class ConformanceElicitation {
   @ClewTool(
       name = "test_streaming_elicitation",
       description = "Asks the user for a name, for the stateless server scenario")
-  public String streamingElicitation(ClewContext ctx) {
+  public String streamingElicitation(ClewToolContext ctx) {
     Name answer = ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow();
     return "Hello, %s!".formatted(answer.name());
   }
@@ -98,7 +99,7 @@ public class ConformanceElicitation {
   @ClewPrompt(
       name = "test_input_required_result_prompt",
       description = "A prompt that asks the user for the context it uses")
-  public PromptMessage prompt(ClewContext ctx) {
+  public PromptMessage prompt(ClewPromptContext ctx) {
     Context answer =
         ctx.elicit("user_context", "What context should the prompt use?", Context.class)
             .orElseThrow();

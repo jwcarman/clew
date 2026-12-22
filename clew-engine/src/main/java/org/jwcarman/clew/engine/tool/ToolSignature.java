@@ -29,6 +29,7 @@ import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.apps.AppLink;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Descriptions;
+import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -113,7 +114,7 @@ public record ToolSignature(
    * @throws IllegalStateException also if one of them has a placeholder {@code text} cannot resolve
    */
   public static ToolSignature of(Method method, Class<?> beanClass, AnnotationText text) {
-    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, text);
+    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, HandlerKind.TOOL, text);
     ClewTool tool = method.getAnnotation(ClewTool.class);
     String name = HandlerNames.nameOrDefault(tool == null ? "" : tool.name(), method);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);

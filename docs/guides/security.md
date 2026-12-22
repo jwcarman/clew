@@ -136,7 +136,7 @@ for scope hierarchies binds whoever makes that decision, which is the applicatio
 
 ```java
 @ClewTool(description = "Says who is calling")
-public String whoami(ClewContext ctx) {
+public String whoami(ClewToolContext ctx) {
   ClewIdentity me = ctx.identity();
   return me.subject() + " at " + me.issuer() + ", " + me.claims().get("email");
 }

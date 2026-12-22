@@ -27,6 +27,8 @@ import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewPromptTemplates;
 import org.jwcarman.clew.autoconfigure.apps.ConventionViews;
+import org.jwcarman.clew.autoconfigure.skills.SkillLoader;
+import org.jwcarman.clew.autoconfigure.skills.SkillLocations;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
@@ -45,6 +47,7 @@ import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
+import org.jwcarman.clew.engine.skill.SkillCatalog;
 import org.jwcarman.clew.engine.task.Heartbeat;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskRunner;
@@ -83,8 +86,10 @@ import tools.jackson.databind.json.JsonMapper;
  * resources/list}, {@code resources/templates/list}, {@code resources/read} and {@code
  * completion/complete}. A primitive's methods are registered only when it has at least one entry.
  * The same goes for tasks: {@code tasks/get}, {@code tasks/update} and {@code tasks/cancel}, and
- * the advertised tasks extension, appear only when some tool is a {@code @ClewTask}. It needs no
- * web server.
+ * the advertised tasks extension, appear only when some tool is a {@code @ClewTask}. Likewise
+ * {@code skills/list}, {@code skills/get} and {@code resources/directory/read}, and the advertised
+ * skills extension, appear only when {@code clew.skills.locations} holds at least one skill. It
+ * needs no web server.
  *
  * <p>Two Jackson mappers are in play. Clew's own {@link JsonMapper} writes only the MCP wire: the
  * JSON-RPC envelope, the {@code clew-model} records and the {@code requestState} token's envelope,
@@ -456,6 +461,20 @@ public class ClewEngineAutoConfiguration {
         translators,
         properties.tools().validateInput(),
         new ConventionViews(properties.apps(), resourceLoader.getClassLoader()));
+  }
+
+  /**
+   * The skills under {@code clew.skills.locations}, found and read once at startup; a skill that
+   * cannot be served fails startup.
+   */
+  @Bean
+  SkillCatalog clewSkills(ClewProperties properties, ApplicationContext context) {
+    return new SkillLoader(
+            properties.skills().locations(),
+            properties.skills().ttl(),
+            context,
+            SkillLocations.applicationClasses(context))
+        .load();
   }
 
   @Bean

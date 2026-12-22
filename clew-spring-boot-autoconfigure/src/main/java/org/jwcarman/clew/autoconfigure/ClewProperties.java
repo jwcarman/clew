@@ -41,6 +41,7 @@ import org.springframework.util.unit.DataSize;
  * @param tools tool calls: whether arguments and results are checked against their schemas
  * @param observability what clew's observations record beyond the semantic conventions' defaults
  * @param apps MCP Apps: how views are listed, cached, versioned and reloaded, and their metadata
+ * @param skills Skills: where the skill folders are found and how long a client may cache them
  */
 @ConfigurationProperties("clew")
 public record ClewProperties(
@@ -51,7 +52,41 @@ public record ClewProperties(
     @DefaultValue Banner banner,
     @DefaultValue Tools tools,
     @DefaultValue Observability observability,
-    @DefaultValue Apps apps) {
+    @DefaultValue Apps apps,
+    @DefaultValue Skills skills) {
+
+  /**
+   * Skills: folders holding a {@code SKILL.md}, served as {@code skill://} resources and listed by
+   * {@code skills/list}. A skill is any folder under a location that holds {@code SKILL.md}; its
+   * path is the folder's path below the location.
+   *
+   * @param locations the Spring resource locations whose folders hold the skills, {@code
+   *     classpath*:skills/} by default, each starting with {@code classpath*:}, {@code classpath:}
+   *     or {@code file:}. A {@code classpath:} or {@code classpath*:} location whose path is {@code
+   *     skills/} serves only the application's own skills: those in a filesystem directory, in the
+   *     boot jar's {@code BOOT-INF/classes} or a war's {@code WEB-INF/classes}, or in the jar
+   *     holding the application's main class, never those inside another jar. Every other location
+   *     is taken whole, jars included. In a native image, classpath locations are fixed at build
+   *     time; {@code file:} locations are read at startup
+   * @param ttl how long a client may cache a skill result or a skill file, five minutes by default;
+   *     0 or more, and 0 in development keeps hosts from caching between restarts
+   */
+  public record Skills(
+      @DefaultValue("classpath*:skills/") List<String> locations,
+      @DefaultValue("5m") Duration ttl) {
+
+    /**
+     * Rejects a negative ttl.
+     *
+     * @throws IllegalArgumentException if {@code ttl} is negative
+     */
+    public Skills {
+      if (ttl.isNegative()) {
+        throw new IllegalArgumentException(
+            "clew.skills.ttl is %s; set it to 0 or more".formatted(ttl));
+      }
+    }
+  }
 
   /**
    * MCP Apps: the views tools link to with {@code @ClewApp}. A view no method declares is loaded
@@ -261,7 +296,7 @@ public record ClewProperties(
    *     fails startup. When it and {@code previousKeys} are both unset (absent, not blank), an
    *     ephemeral key is generated at startup: tokens then open only in this process, so requests
    *     waiting for input do not survive a restart or work across nodes, and a handler that takes a
-   *     {@code ClewContext} logs a warning
+   *     {@code ClewInteractiveContext} logs a warning
    * @param previousKeys keys that still open tokens sealed before a rotation, in the same format;
    *     they need an {@code activeKey}
    * @param tokenTtl how long a token stays valid after it is issued, ten minutes by default; must

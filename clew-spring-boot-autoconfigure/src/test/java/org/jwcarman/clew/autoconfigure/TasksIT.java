@@ -42,9 +42,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.SpringBootConfiguration;
@@ -150,13 +150,13 @@ class TasksIT {
 
     @ClewTool(description = "Computes a number as a task")
     @ClewTask
-    public String compute(ClewContext ctx) {
+    public String compute(ClewToolContext ctx) {
       return "Computed " + ctx.step("compute", Integer.class, () -> 42);
     }
 
     @ClewTool(description = "Looks a file up, asks to delete it, and deletes it")
     @ClewTask
-    public String confirm(ClewContext ctx) {
+    public String confirm(ClewToolContext ctx) {
       String file = ctx.step("lookup", String.class, () -> "a.txt");
       Confirm answer = ctx.elicit("confirm", "Delete " + file + "?", Confirm.class).orElseThrow();
       return answer.ok() ? "Deleted " + file : "Kept " + file;
@@ -164,7 +164,7 @@ class TasksIT {
 
     @ClewTool(description = "Works until it is interrupted")
     @ClewTask
-    public String hang(ClewContext ctx) {
+    public String hang(ClewToolContext ctx) {
       return ctx.step(
           "hang",
           String.class,
@@ -183,7 +183,7 @@ class TasksIT {
 
     @ClewTool(description = "Asks for a name, then greets it as a task")
     @ClewTask(required = true)
-    public String named(ClewContext ctx) {
+    public String named(ClewToolContext ctx) {
       Who who = ctx.elicit("user_name", "What is your name?", Who.class).orElseThrow();
       return ctx.step("greet", String.class, () -> "Hello, " + who.name() + "!");
     }

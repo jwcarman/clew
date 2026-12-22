@@ -23,8 +23,8 @@ import tools.jackson.core.io.JsonStringEncoder;
 
 /**
  * Who is calling: the issuer that vouched for the caller, the caller's subject at that issuer, and
- * a snapshot of selected claims. A handler reads it from {@link ClewContext#identity()}. It never
- * holds a credential: no token, password or key reaches a handler through it.
+ * a snapshot of selected claims. A handler reads it from {@link ClewRequestContext#identity()}. It
+ * never holds a credential: no token, password or key reaches a handler through it.
  *
  * <p>{@link #ANONYMOUS} stands for an unauthenticated caller. An identity with a subject and no
  * issuer is what a plain servlet {@code Principal} gives: its name is the subject.

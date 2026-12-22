@@ -56,10 +56,10 @@ public final class CompletionRegistry {
    * Registers a completer.
    *
    * @throws IllegalStateException if the prompt or template it completes does not exist; if the
-   *     argument it completes, or a parameter other than a {@code ClewContext}, is not one of that
-   *     prompt's arguments or template's variables; if another completer already completes the same
-   *     argument, naming both; or if the registry was frozen because the completion handlers were
-   *     already registered from it
+   *     argument it completes, or a parameter other than a {@code ClewCompletionContext}, is not
+   *     one of that prompt's arguments or template's variables; if another completer already
+   *     completes the same argument, naming both; or if the registry was frozen because the
+   *     completion handlers were already registered from it
    */
   public void register(RegisteredCompletion completion) {
     CompletionSignature signature = completion.signature();

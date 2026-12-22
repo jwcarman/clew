@@ -152,7 +152,11 @@ class VisibleListTest {
       HandlerInvoker nobody =
           new HandlerInvoker(
                   HandlerMethod.of(
-                      method("hello"), Handlers.class, "Tool method", AnnotationText.VERBATIM),
+                      method("hello"),
+                      Handlers.class,
+                      "Tool method",
+                      HandlerKind.TOOL,
+                      AnnotationText.VERBATIM),
                   new Handlers(),
                   json)
               .withGate(NOBODY);

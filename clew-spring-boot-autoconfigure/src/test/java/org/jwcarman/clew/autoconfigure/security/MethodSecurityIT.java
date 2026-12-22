@@ -45,9 +45,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.SpringBootConfiguration;
@@ -196,13 +196,13 @@ class MethodSecurityIT {
     @ClewTool(description = "Says, as a task for admins, who it runs as")
     @ClewTask
     @PreAuthorize("hasAuthority('SCOPE_admin')")
-    public String audit(ClewContext ctx) {
+    public String audit(ClewToolContext ctx) {
       return ctx.step("audit", String.class, Tools::runningAs);
     }
 
     @ClewTool(description = "Asks a secured bean for a report, as a task")
     @ClewTask
-    public String report(ClewContext ctx) {
+    public String report(ClewToolContext ctx) {
       return ctx.step("report", String.class, reports::forAdmins);
     }
 

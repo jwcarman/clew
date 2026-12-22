@@ -34,9 +34,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewPromptContext;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.model.content.ContentBlock;
@@ -79,7 +79,8 @@ class PromptSignatureTest {
     }
 
     @ClewPrompt(description = "With context")
-    public String withContext(ClewContext arg0, @Schema(description = "The topic") String topic) {
+    public String withContext(
+        ClewPromptContext arg0, @Schema(description = "The topic") String topic) {
       return topic;
     }
 

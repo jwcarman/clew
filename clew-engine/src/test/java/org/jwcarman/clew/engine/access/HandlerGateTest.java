@@ -29,19 +29,20 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewCompletion;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.completion.RegisteredCompletion;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
+import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -108,10 +109,10 @@ class HandlerGateTest {
   }
 
   private static HandlerMethod handler(String name) {
-    return HandlerMethod.of(method(name), Handlers.class, "Handler method");
+    return HandlerMethod.of(method(name), Handlers.class, "Handler method", HandlerKind.TOOL);
   }
 
-  private ClewContext context(boolean taskRun) {
+  private ClewToolContext context(boolean taskRun) {
     return new HandlerContext(
         ALICE,
         null,

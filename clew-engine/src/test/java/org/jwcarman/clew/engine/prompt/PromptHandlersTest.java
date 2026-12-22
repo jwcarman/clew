@@ -47,8 +47,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewPromptContext;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ElicitResult;
@@ -121,7 +121,8 @@ class PromptHandlersTest {
     }
 
     @ClewPrompt(description = "Contextual")
-    public String contextual(ClewContext arg0, @Schema(description = "The topic") String topic) {
+    public String contextual(
+        ClewPromptContext arg0, @Schema(description = "The topic") String topic) {
       return "About " + topic + (arg0 == null ? " without" : " with") + " a context";
     }
 
@@ -670,7 +671,8 @@ class PromptHandlersTest {
      * the round throws, and then returns or, with {@code outcome} "throw", throws its own failure.
      */
     @ClewPrompt(description = "Swallowing")
-    public String swallowing(ClewContext ctx, @Schema(description = "The outcome") String outcome) {
+    public String swallowing(
+        ClewPromptContext ctx, @Schema(description = "The outcome") String outcome) {
       try {
         ctx.step("step-" + RUNS.getAndIncrement(), String.class, () -> "v");
         ctx.elicit("user_context", "More?", Context.class);
@@ -684,13 +686,13 @@ class PromptHandlersTest {
     }
 
     @ClewPrompt(description = "Asks for context")
-    public String ask(ClewContext ctx) {
+    public String ask(ClewPromptContext ctx) {
       return answer(
           ctx.elicit("user_context", "What context should the prompt use?", Context.class));
     }
 
     @ClewPrompt(description = "Ask about")
-    public String askAbout(ClewContext ctx, @Schema(description = "The topic") String topic) {
+    public String askAbout(ClewPromptContext ctx, @Schema(description = "The topic") String topic) {
       return topic + ": " + answer(ctx.elicit("user_context", "More?", Context.class));
     }
 

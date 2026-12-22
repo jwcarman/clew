@@ -79,18 +79,50 @@ jobs:
 
       # -am installs every clew module the listed examples use; name each example module here.
       - name: Install the clew modules the examples use
-        run: ./mvnw -B -ntp install -DskipTests -pl examples/http,examples/tasks,examples/stdio,examples/secured,examples/observability,examples/everything/everything-http,examples/everything/everything-stdio -am
+        run: ./mvnw -B -ntp install -DskipTests -pl examples/http,examples/tasks,examples/stdio,examples/secured,examples/observability,examples/skills,examples/apps,examples/everything/everything-http,examples/everything/everything-stdio -am
 
       - name: Build the examples and run their container ITs
         run: ./mvnw -B -ntp -Pci verify -f examples/pom.xml -Dexamples.skipITs=false
 
-      # The map view of clew everything is committed, built, so no other build needs Node. This
-      # rebuilds it with the frontend profile's pinned Node and locked dependencies, and fails when
-      # the rebuilt file differs from the committed one.
-      - name: Check the committed map view is up to date
+      # The Skills example's jar (built by the step above), against the conformance suite's three
+      # Skills scenarios, one at a time. The two skillmd-metadata checks are in the expected
+      # failures (modelcontextprotocol/conformance#645). The port is the app's own, 8100: no
+      # other step here listens on it.
+      - name: Set up Node.js for the conformance suite
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+
+      - name: Run the Skills conformance scenarios against examples/skills
         run: |
-          ./mvnw -B -ntp -pl examples/everything/everything-core -am -Pfrontend generate-resources
-          git diff --exit-code -- examples/everything/everything-core/src/main/resources/ui
+          java -jar examples/skills/target/example-skills-*-SNAPSHOT.jar --server.port=8100 \
+            > "$RUNNER_TEMP/example-skills.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          # Poll until the endpoint answers, for at most 60 seconds; a server that exits fails here.
+          deadline=$((SECONDS + 60))
+          until curl -s -o /dev/null http://127.0.0.1:8100/mcp; do
+            if ! kill -0 "$server" 2>/dev/null || (( SECONDS >= deadline )); then
+              cat "$RUNNER_TEMP/example-skills.log"
+              echo "examples/skills did not start" >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          for scenario in sep-2640-skills-enumeration sep-2640-skills-manifest sep-2640-skills-directory; do
+            npx --yes @modelcontextprotocol/conformance@0.2.0 server \
+              --url http://127.0.0.1:8100/mcp \
+              --scenario "$scenario" \
+              --expected-failures clew-conformance/expected-failures-skills.yaml
+          done
+
+      # The views of clew everything (the map) and examples/apps (the trail card) are committed,
+      # built, so no other build needs Node. This rebuilds them with each frontend profile's pinned
+      # Node and locked dependencies, and fails when a rebuilt file differs from the committed one.
+      - name: Check the committed views are up to date
+        run: |
+          ./mvnw -B -ntp -pl examples/everything/everything-core,examples/apps -am -Pfrontend generate-resources
+          git diff --exit-code -- examples/everything/everything-core/src/main/resources/ui examples/apps/src/main/resources/ui
 
       # The release images job (everything.yml) restores this cache and never saves one, so it
       # fetches here what only that job uses: versions:set, clean, and the native profile's AOT
@@ -148,7 +180,7 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          pattern='^(examples/everything/|clew-engine/|clew-spring-boot-autoconfigure/|clew-http/|\.github/workflows/examples\.yml$)'
+          pattern='^(examples/everything/|examples/apps/|clew-engine/|clew-spring-boot-autoconfigure/|clew-http/|\.github/workflows/examples\.yml$)'
           if grep -qE "$pattern" <<< "$(git diff --name-only "$BASE" "$HEAD")"; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
@@ -165,6 +197,7 @@ jobs:
     timeout-minutes: 20
     env:
       E2E: examples/everything/everything-e2e
+      APPS_E2E: examples/apps/e2e
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -189,8 +222,8 @@ jobs:
             maven-v1-${{ runner.os }}-examples-
             maven-v1-${{ runner.os }}-
 
-      - name: Package the everything-http jar
-        run: ./mvnw -B -ntp -pl examples/everything/everything-http -am package -DskipTests
+      - name: Package the everything-http and apps jars
+        run: ./mvnw -B -ntp -pl examples/everything/everything-http,examples/apps -am package -DskipTests
 
       # The Node the map view's frontend profile pins (frontend.node.version).
       - name: Set up Node.js
@@ -198,10 +231,16 @@ jobs:
         with:
           node-version: '26.15.1'
           cache: npm
-          cache-dependency-path: examples/everything/everything-e2e/package-lock.json
+          cache-dependency-path: |
+            examples/everything/everything-e2e/package-lock.json
+            examples/apps/e2e/package-lock.json
 
       - name: Install the test's dependencies
         working-directory: ${{ env.E2E }}
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Install the trail card test's dependencies
+        working-directory: ${{ env.APPS_E2E }}
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       # The build script holds the pinned ext-apps commits, so its hash and the patch's key the
@@ -234,7 +273,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-v1-${{ runner.os }}-${{ hashFiles('examples/everything/everything-e2e/package-lock.json') }}
+          key: playwright-v1-${{ runner.os }}-${{ hashFiles('examples/everything/everything-e2e/package-lock.json', 'examples/apps/e2e/package-lock.json') }}
 
       - name: Install Chromium
         working-directory: ${{ env.E2E }}
@@ -254,6 +293,10 @@ jobs:
         working-directory: ${{ env.E2E }}
         run: npm run e2e
 
+      - name: Test the trail card in basic-host
+        working-directory: ${{ env.APPS_E2E }}
+        run: npm run e2e
+
       - name: Upload the Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -262,5 +305,7 @@ jobs:
           path: |
             examples/everything/everything-e2e/playwright-report
             examples/everything/everything-e2e/test-results
+            examples/apps/e2e/playwright-report
+            examples/apps/e2e/test-results
           if-no-files-found: ignore
           retention-days: 5

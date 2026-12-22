@@ -1,0 +1,18 @@
+{
+  "name": "clew-apps-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "description": "The trail card view of clew apps, tested in basic-host, the MCP Apps reference host",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build-host": "bash ../../everything/everything-e2e/scripts/build-basic-host.sh",
+    "pretest": "npm run build-host",
+    "install-browser": "playwright install --with-deps --only-shell chromium",
+    "e2e": "playwright test",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

@@ -15,11 +15,11 @@
  */
 package org.jwcarman.clew.engine.handler;
 
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewRequestContext;
 import tools.jackson.databind.JsonNode;
 
 /**
  * What one handler call binds its parameters from: the arguments object (null means none) and the
- * request's context.
+ * request's context, of the type the handler's kind declares.
  */
-record Invocation(JsonNode arguments, ClewContext context) {}
+record Invocation(JsonNode arguments, ClewRequestContext context) {}
