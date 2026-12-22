@@ -84,9 +84,9 @@ plugins:
         Clew is a Spring Boot framework for building Model Context Protocol (MCP) servers, targeting
         MCP 2026-07-28. Annotate a public bean method (`@ClewTool`, `@ClewPrompt`, `@ClewResource`,
         `@ClewResourceTemplate`, `@ClewCompletion`), add a starter, and get a stateless MCP server
-        with journaled replay, elicitation and durable long-running tasks. Maven coordinates:
-        `org.jwcarman.clew` (import `clew-bom`). Clew is pre-1.0. The changelog says what each
-        version has: https://github.com/jwcarman/clew/blob/main/CHANGELOG.md.
+        with journaled replay, elicitation, durable long-running tasks and, as a beta, events that
+        clients poll. Maven coordinates: `org.jwcarman.clew` (import `clew-bom`). Clew is pre-1.0.
+        The changelog says what each version has: https://github.com/jwcarman/clew/blob/main/CHANGELOG.md.
       sections:
         Setup:
           - try-clew.md: "every feature in one server, as a container, with client setup"
@@ -101,6 +101,7 @@ plugins:
           - guides/skills.md: "MCP Skills: `skills/` folders, nested skills, frontmatter rules and quoting, limits, `clew.skills.*` locations and the jar rule, caching, the dev loop, instructions, hosts, native"
           - guides/completion.md: "`@ClewCompletion` targets, parameters, results"
           - guides/elicitation.md: "`ctx.elicit`, `ElicitResult`, journaled steps and replay rules, `ElicitForm` choices and defaults"
+          - guides/events.md: "MCP Events (beta): `@ClewEvent` records, `publishEvent` and transactions, filtering, access, sources, the memory, JDBC, Redis and Kafka stores, cursors, retention, limits, changing a record"
         Tasks and operations:
           - guides/tasks.md: "`@ClewTask`, the task protocol, store selection, Redis, JDBC, limits, identity, several nodes, writing a `TaskStore`"
           - guides/security.md: "OAuth2 resource server, own filter chain, the caller, Keycloak, method security and what startup refuses"
@@ -124,6 +125,7 @@ nav:
       - Skills: guides/skills.md
       - Completion: guides/completion.md
       - Elicitation: guides/elicitation.md
+      - Events (beta): guides/events.md
       - Tasks and Task Stores: guides/tasks.md
       - Security: guides/security.md
       - Transports: guides/transports.md

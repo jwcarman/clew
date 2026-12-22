@@ -87,6 +87,7 @@ annotation on an interface method alone is not seen, and the scanner warns about
 | A question for the user, mid-call | `ctx.elicit(...)` | [Elicitation](elicitation.md) |
 | A long-running call a client polls | `@ClewTask` | [Tasks and Task Stores](tasks.md) |
 | Instructions an agent loads when a task calls for them | a `skills/<name>/SKILL.md` folder, no annotation | [Skills](skills.md) |
+| Events a client polls (beta) | `@ClewEvent` on a record | [Events](events.md) |
 
 ### Handler contexts
 
@@ -107,6 +108,24 @@ has the caller's identity only, because the spec forbids input-required results 
 
 A handler that declares another kind's context type fails startup. A context is never an argument
 and never in a schema. Use it only on the handler's own thread.
+
+### Packages
+
+Each feature has a package of its own below `org.jwcarman.clew.api`:
+
+| Package | Holds |
+| --- | --- |
+| `org.jwcarman.clew.api` | What every feature shares: `ClewParam`, `ClewIcon`, `Theme`, `Progress`, `StepKey`, `ClewIdentity`, `ClewClaims`, `ClewBeta` |
+| `.tool` | `ClewTool`, `ClewToolContext`, `Hint`, `ToolResult`, `ClewTask`, `TakeoverPolicy` |
+| `.prompt` | `ClewPrompt`, `ClewPromptContext`, `ClewPromptTemplate`, `ClewPromptTemplates` |
+| `.resource` | `ClewResource`, `ClewResourceTemplate`, `ClewResourceContext` |
+| `.completion` | `ClewCompletion`, `ClewCompletionContext` |
+| `.elicit` | `ElicitForm`, `ElicitResult`, `ClewElicitationDeclinedException` |
+| `.error` | `ClewToolException`, `ToolError`, `ClewProtocolException`, `ProtocolError`, `ClewExceptionTranslator`, `TranslatedError` |
+| `.app` | `ClewApp`, `AppVisibility` |
+| `.event` | `ClewEvent`, `ClewEventOccurrence`, `ClewEventAccess`, `ClewEventPredicate`, `ClewEventSource`, `ClewEventPage`, `ClewEventContext`, `ClewEventReadContext` |
+
+A type marked `@ClewBeta` may change in any minor version.
 
 ## Describing the server
 
@@ -173,8 +192,8 @@ response.
 ## Configuring clew
 
 Every setting is a `clew.*` property: see [Configuration](../configuration.md). The transports,
-the task store and the OAuth2 resource server are configured by properties alone.
-Eight beans are supported overrides:
+the stores and the OAuth2 resource server are configured by properties alone.
+Nine beans are supported overrides:
 
 - a `ToolRegistry`, `ExceptionTranslators` or `StringConverter` bean replaces clew's own of that
   type; they live in internal packages (`org.jwcarman.clew.engine.tool` and
@@ -183,6 +202,8 @@ Eight beans are supported overrides:
 - an `EncryptionKeys` bean, to supply the keys from somewhere other than properties (see
   [Elicitation](elicitation.md#the-encryption-key));
 - a `TaskStore` bean, to keep tasks somewhere else (see [Tasks and Task Stores](tasks.md));
+- an `EventStore` bean, to keep published events somewhere else (beta; see
+  [Events](events.md#your-own-store));
 - a `ClewIdentityResolver` bean, to say who is calling over HTTP, and an
   `IdentityAuthentications` bean, to say how a stored identity becomes a Spring `Authentication`
   (see [Security](security.md)).
@@ -213,7 +234,8 @@ Once the application has started, clew logs one INFO banner with the clew versio
 version and the transport, then a row each for tools, prompts, resources, templates, completions
 and task tools, with the count and, when there are ten or fewer, their names; with
 [MCP Apps](apps.md) views, an `apps` row names them by path, and with [skills](skills.md), a
-`skills` row names them by path. Rows for the
+`skills` row names them by path. With [events](events.md), an `events` row has their number and
+their store. Rows for the
 pluggable pieces follow: the task store (with task tools; a replaced `TaskStore` shows here, by
 its class), how callers are identified (over HTTP; a replaced `ClewIdentityResolver` shows here,
 marked replaced), and whether observations are on. A replaced `ToolRegistry`,

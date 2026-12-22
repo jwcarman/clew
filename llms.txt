@@ -1,17 +1,29 @@
 # Clew
 
-> Clew is a from-scratch Spring Boot framework for building Model Context Protocol (MCP) servers, targeting MCP 2026-07-28. Annotate a public bean method (`@ClewTool`, `@ClewPrompt`, `@ClewResource`, `@ClewResourceTemplate`, `@ClewCompletion`), add a starter, and get a stateless MCP server with journaled replay, elicitation and durable long-running tasks.
+> Clew is a from-scratch Spring Boot framework for building Model Context Protocol (MCP) servers, targeting MCP 2026-07-28. Annotate a public bean method (`@ClewTool`, `@ClewPrompt`, `@ClewResource`, `@ClewResourceTemplate`, `@ClewCompletion`), add a starter, and get a stateless MCP server with journaled replay, elicitation, durable long-running tasks and, as a beta, events that clients poll.
 
 Maven coordinates: `org.jwcarman.clew` (import `clew-bom`, then add
 `clew-streamable-http-spring-boot-starter` for HTTP, or `clew-stdio-spring-boot-starter` for a
-server a client launches over stdio). 0.2 is released; pre-1.0, the API may still change, so do
+server a client launches over stdio). Pre-1.0, the API may still change, so do
 not assume a type or annotation exists until the docs describe it. The rules an agent needs:
 
 - Target Java 25 and Spring Boot 4. `clew-api` and `clew-model` are the contract (semver).
   Elsewhere only the types the guides name as public are stable (the store classes,
   `ClewOAuth2Configurer`, `JwtIdentityResolver`, `TaskStore`, `TaskStoreContract`, the override
   beans, `ClewAuditEvents`); the rest of the engine, HTTP, stdio and autoconfigure is internal.
-  Model types live in packages by spec area: `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task,apps,skill}`.
+  Model types live in packages by spec area: `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task,apps,skill,event}`.
+- `clew-api` has a package per feature below `org.jwcarman.clew.api`:
+  `tool` (`ClewTool`, `ClewToolContext`, `Hint`, `ToolResult`, `ClewTask`, `TakeoverPolicy`),
+  `prompt` (`ClewPrompt`, `ClewPromptContext`, `ClewPromptTemplate`, `ClewPromptTemplates`),
+  `resource` (`ClewResource`, `ClewResourceTemplate`, `ClewResourceContext`),
+  `completion` (`ClewCompletion`, `ClewCompletionContext`),
+  `elicit` (`ElicitForm`, `ElicitResult`, `ClewElicitationDeclinedException`),
+  `error` (`ClewToolException`, `ToolError`, `ClewProtocolException`, `ProtocolError`,
+  `ClewExceptionTranslator`, `TranslatedError`), `app` (`ClewApp`, `AppVisibility`) and `event`
+  (`ClewEvent`, `ClewEventOccurrence`, `ClewEventAccess`, `ClewEventPredicate`, `ClewEventSource`,
+  `ClewEventPage`, `ClewEventContext`, `ClewEventReadContext`). The rest is in
+  `org.jwcarman.clew.api` itself: `ClewParam`, `ClewIcon`, `Theme`, `Progress`, `StepKey`,
+  `ClewIdentity`, `ClewClaims`, `ClewBeta`.
 - A handler is a public instance method on a singleton Spring bean; annotate the concrete method.
   The default name is the method name in snake_case (`getWeather` is `get_weather`).
 - Describe everything a model reads. A blank `description` on the annotation, or a missing
@@ -89,10 +101,33 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   `claim`, `renewLease`, `recordJournal`, `reportStatus`, `settle`, `awaitInput`, `resume`,
   `cancel`, `countActive`), each one atomic guarded step. Build its records with their builders and
   test it by extending `TaskStoreContract` from `clew-task-tck`.
+- Events (beta, `@ClewBeta`; may change in any minor version): set `clew.events.enabled=true`,
+  annotate a record with `@ClewEvent(name = "...", description = "...")` in the application's own
+  packages, and publish it with `ApplicationEventPublisher.publishEvent`. The record is the payload,
+  not a bean. Clients poll (`events/list`, `events/poll`); push and webhooks are not supported yet.
+  - Publish by default. Write a `ClewEventSource<E, S, C>` only for events that already live
+    somewhere else; its positions must follow commit order, so never use an identity column or
+    `updated_at`, and it returns `ClewEventPage.afterGap(List.of(), end)` for a position past the end.
+  - `input = SomeRecord.class` declares the client's arguments. They filter by equality with the
+    payload component of the same name and type; for anything else declare a
+    `ClewEventPredicate<E, S>` bean, which returns false and never throws.
+  - An event is open to every caller until a `ClewEventAccess<E, S>` bean guards it
+    (`allows(subscription, ctx)`; false is -32024). Never guard one with a rule on the `Mcp-Name`
+    header.
+  - `clew.events.store` is `memory`, `jdbc`, `redis` or `kafka`. Unset: Redis, JDBC, Kafka, memory, by
+    which `clew-event-*` module is present. Only `clew-event-jdbc` commits the event with the
+    application's transaction: use it when an event must not be lost. Create its tables from the
+    shipped `org/jwcarman/clew/event/jdbc/schema-<database>.sql`. Kafka needs a topic
+    `clew.events.<name>` for each event, with one partition and
+    `message.timestamp.type=LogAppendTime`. Redis must be 7.0 or later.
+  - Set `clew.encryption.active-key` with any store but memory, or each restart is a gap for every
+    client.
+  - Change a record only by adding `Optional` or `@Nullable` components; otherwise use a new name.
+    Events are stored in plain text: publish ids, and let a tool give the details.
 - Two JSON mappers: clew's own writes only the MCP wire; everything user-typed (arguments,
   structured results, `ToolError` details, step results, elicited records, generated schemas) uses
-  the application's `JsonMapper`. Settings are `clew.*` properties only. The eight supported bean
-  overrides are `ToolRegistry`, `ExceptionTranslators`, `StringConverter`, `TaskStore`,
+  the application's `JsonMapper`. Settings are `clew.*` properties only. The nine supported bean
+  overrides are `ToolRegistry`, `ExceptionTranslators`, `StringConverter`, `TaskStore`, `EventStore`,
   `EncryptionKeys`, `ClewPromptTemplates`, `ClewIdentityResolver` and
   `IdentityAuthentications`; a plain user bean of any other clew type fails startup.
   `ClewExceptionTranslator<E>` beans are contributions: any number add mappings.
@@ -143,8 +178,9 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   JVM needs `-Xlog:disable -Xlog:all=warning:stderr`. Every stdio request is anonymous.
 - Native image: build with Spring Boot's `native` profile. clew registers hints for handlers and
   their signature types; types a handler names only in its body (elicited, step-result or
-  error-data types) need `@RegisterReflectionForBinding`. Conditions (`clew.tasks.store`, the
-  transport, profiles) are fixed when the image is built, and so are classpath skill locations
+  error-data types) need `@RegisterReflectionForBinding`. Conditions
+  (`clew.tasks.store`, `clew.events.enabled`, `clew.events.store`, the transport, profiles) are fixed
+  when the image is built, and so are classpath skill locations
   (`file:` ones are read at startup). `./native-acceptance.sh` takes `--leg`, `--host` and
   `--no-mise`.
 
@@ -153,7 +189,7 @@ not assume a type or annotation exists until the docs describe it. The rules an 
 - [Try clew in a minute](https://jwcarman.org/clew/try-clew/index.md): every feature in one server, as a container, with client setup
 - [Getting Started](https://jwcarman.org/clew/guides/getting-started/index.md): installation, a first tool, the two rules every handler follows, server identity and icons, the beans you may replace
 - [Configuration](https://jwcarman.org/clew/configuration/index.md): every `clew.*` property with its type and default
-- [Examples](https://jwcarman.org/clew/examples/index.md): eight runnable apps under `examples/` (http, tasks, secured, stdio, observability, apps, skills, everything)
+- [Examples](https://jwcarman.org/clew/examples/index.md): nine runnable apps under `examples/` (http, tasks, secured, stdio, observability, apps, skills, events, everything)
 
 ## Handlers
 
@@ -164,6 +200,7 @@ not assume a type or annotation exists until the docs describe it. The rules an 
 - [Skills](https://jwcarman.org/clew/guides/skills/index.md): MCP Skills: `skills/` folders, nested skills, frontmatter rules and quoting, limits, `clew.skills.*` locations and the jar rule, caching, the dev loop, instructions, hosts, native
 - [Completion](https://jwcarman.org/clew/guides/completion/index.md): `@ClewCompletion` targets, parameters, results
 - [Elicitation](https://jwcarman.org/clew/guides/elicitation/index.md): `ctx.elicit`, `ElicitResult`, journaled steps and replay rules, `ElicitForm` choices and defaults
+- [Events (beta)](https://jwcarman.org/clew/guides/events/index.md): MCP Events: `@ClewEvent` records, `publishEvent` and transactions, filtering, access, sources, the memory, JDBC, Redis and Kafka stores, cursors, retention, limits, changing a record
 
 ## Tasks and operations
 

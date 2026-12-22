@@ -1,0 +1,602 @@
+# Events
+
+An MCP event tells a client that something happened in your application: an incident was opened, an
+order was shipped. You publish it with Spring's `ApplicationEventPublisher`. clew stores it, and a
+client asks from time to time what is new since its last poll.
+
+!!! warning "Beta"
+
+    Events may change between minor releases, incompatibly. clew implements the Events extension
+    (`io.modelcontextprotocol/events`, SEP-3415), which is in beta itself, as it is at commit
+    [`537c03d`](https://github.com/modelcontextprotocol/ext-events/tree/537c03d0815f422ce2b347651185164d53abbd32)
+    of `modelcontextprotocol/ext-events`. Every type of the API is marked `@ClewBeta`, and events
+    are off until you set `clew.events.enabled=true`.
+
+## Your first event
+
+Turn events on:
+
+```properties
+clew.events.enabled=true
+```
+
+Write the event as a record, in the package of your `@SpringBootApplication` class or below it:
+
+```java
+@ClewEvent(name = "incident_opened", description = "An incident was opened")
+public record IncidentOpened(
+    String incidentId, String team, Severity severity, String summary) {}
+```
+
+```java
+public enum Severity { LOW, MEDIUM, HIGH }
+```
+
+Publish it where it happens:
+
+```java
+@Service
+public class IncidentService {
+
+  private final ApplicationEventPublisher publisher;
+
+  IncidentService(ApplicationEventPublisher publisher) {
+    this.publisher = publisher;
+  }
+
+  public void open(String id, String team, Severity severity, String summary) {
+    publisher.publishEvent(new IncidentOpened(id, team, severity, summary));
+  }
+}
+```
+
+A client finds the event with `events/list` and polls it with `events/poll`. Its first poll,
+`{"name": "incident_opened"}`, has no cursor. It returns no events, only the cursor to start from:
+
+```json
+{
+  "events": [],
+  "cursor": "AkZBpL5Cif9J…",
+  "truncated": false,
+  "hasMore": false,
+  "nextPollMs": 30000
+}
+```
+
+After `nextPollMs` milliseconds the client polls again, with that cursor, and gets what was
+published in between:
+
+```json
+{
+  "events": [
+    {
+      "eventId": "01a29fae-d2ec-77d3-9ff4-fc5b4df45078",
+      "name": "incident_opened",
+      "timestamp": "2026-12-22T21:36:04.333Z",
+      "data": {"incidentId": "INC-42", "team": "payments", "severity": "HIGH", "summary": "DB down"}
+    }
+  ],
+  "cursor": "AkZBpL5Cif9K…",
+  "truncated": false,
+  "hasMore": false,
+  "nextPollMs": 30000
+}
+```
+
+`truncated` is true when the client may have missed events, for example because they were too old
+to be kept. With `hasMore` true, more are waiting and the client polls again at once.
+
+This much keeps events in memory, on one node, until a restart. For anything else, [choose a
+store](#choosing-a-store) and [set an encryption key](#cursors-and-keys). The [events
+example](../examples.md#events) is an application to run.
+
+### Publish, or write a source?
+
+**Publish by default.** Write a [source](#events-you-already-keep) only when the events already
+live somewhere else, such as a Kafka topic of your own or another service's change feed.
+
+If the thing that happens is a change in your application's database, publish it and use the [JDBC
+store](#jdbc). The event commits with the change, and clew does the ordering, paging, cursors and
+retention, which are the hard parts of a source.
+
+## Declaring an event
+
+| Attribute of `@ClewEvent` | Meaning |
+|---|---|
+| `name` | Required and unique: printable ASCII, with no space at either end |
+| `description` | Required: what the event reports. The model and the user read it to decide whether to subscribe |
+| `title` | A title for people; none by default |
+| `input` | The record of the arguments a client may send; none by default. See [Filtering](#filtering) |
+| `retention` | How long clew keeps the event, such as `"24h"`; `clew.events.retention` by default |
+| `pollInterval` | How long a client is asked to wait between polls, such as `"10s"`; `clew.events.poll-interval` by default |
+
+All but `name` and `input` may hold `${...}` placeholders.
+
+The annotated type must be a record. It is the event's payload, and its JSON is the `data` a client
+gets. clew writes it with the application's `JsonMapper` and generates its schema as it does a
+[tool's output schema](tools.md): `@Schema` describes a component, and an `Optional` or `@Nullable`
+component is optional.
+
+The record is not a bean. clew looks for it in the application's auto-configuration packages: the
+package of the `@SpringBootApplication` class and those below it. For a record somewhere else, put
+`@AutoConfigurationPackage(basePackages = "...")` on a configuration class.
+
+A mistake in a declaration fails startup, with a message that names the event and what to change.
+
+## Publishing
+
+`publishEvent` checks the event before it returns. It throws `IllegalArgumentException` when the
+application's `JsonMapper` cannot write the record and read it back, since no poll could return
+such an event, or when it holds a `NaN` or an infinity. A mapper set to leave out default values
+(`NON_DEFAULT`) drops a primitive that is `0` or `false`, so an event may be refused for its values:
+put `@JsonInclude(JsonInclude.Include.ALWAYS)` on the record.
+
+### In a transaction
+
+An event published in a transaction that rolls back is not stored. When it is stored depends on the
+store:
+
+- **The JDBC store** writes it in your transaction, just before the commit. The event and the
+  change it reports are both kept or both lost. If the write fails, the transaction fails.
+- **The other stores** write it just after the commit. If that fails, the change is kept and **the
+  event is lost**. `publishEvent` returned long ago, so clew can only log it, once per event:
+  `Event 'incident_opened' (id ...) was not stored: ...`, at ERROR. If the process ends between the
+  commit and the write, nothing is logged.
+
+Outside a transaction every store writes the event at once, and `publishEvent` throws what the
+store throws.
+
+Some places to publish from need care:
+
+- **A listener that runs after the commit** (`@TransactionalEventListener`). Call a method with
+  `@Transactional(propagation = Propagation.REQUIRES_NEW)` and publish there. Otherwise the event
+  may be stored late, on another thread, or not at all. Publishing inside the original transaction
+  is better still.
+- **A reactive transaction.** clew does not see it: the event is stored at once, even if the
+  transaction rolls back.
+- **A nested transaction** (`Propagation.NESTED`). When only the nested part rolls back, its events
+  are still stored.
+- **A JPA entity callback**, such as `@PostPersist`. The event may be stored after the commit, so
+  it can be lost, with the JDBC store too.
+- **Startup and shutdown.** An event published before all singleton beans exist is dropped with a
+  warning, and one from a `@PreDestroy` method without one.
+
+### With an id and time of your own
+
+clew gives each event an id and the time it was published. To pass on an event of another system,
+wrap it and keep that system's id and time:
+
+```java
+publisher.publishEvent(ClewEventOccurrence.of("PD-7781", openedAt, incidentOpened));
+```
+
+Clients drop duplicates by the id, so an event published twice must carry the same one. clew does
+not check: it stores and serves both. The time is kept to the millisecond. With the JDBC store an
+id may have 255 characters; a longer one fails the transaction.
+
+### When nothing arrives
+
+clew logs a warning, once per event type, when it drops an event: because `clew.events.enabled` is
+not true, because the record is outside the packages it searches, or because a
+[source](#events-you-already-keep) supplies that event.
+
+## Filtering
+
+Give the event an `input` record to let a client say which events it wants:
+
+```java
+@ClewEvent(
+    name = "incident_opened",
+    description = "An incident was opened",
+    input = IncidentSubscription.class)
+public record IncidentOpened(
+    String incidentId, String team, Severity severity, String summary) {}
+```
+
+```java
+public record IncidentSubscription(
+    @Schema(description = "Only this team's incidents") String team,
+    @Schema(description = "Only incidents of this severity") Optional<Severity> severity) {}
+```
+
+With nothing more, clew compares each argument with the payload component of the same name and
+type, by equality. Here a client must send `team`, and gets only that team's incidents. `severity`
+is `Optional`, so it filters only when the client sends it. An event whose own value is null or
+empty matches no value a client sends.
+
+clew can compare `String`, `boolean`, `byte`, `short`, `int`, `long`, `BigInteger`, `UUID` and enum
+components. Any other type, or an argument with no such payload component, fails startup: write a
+predicate.
+
+A client's arguments must match the input's schema, or the poll gets -32602. An argument the record
+does not have is refused too, since ignoring a misspelled filter would send the client more than it
+asked for. That holds for the record itself, not for records inside it, so keep the input flat.
+
+### Your own filter
+
+A `ClewEventPredicate` bean replaces the comparison. This one reads the severity as a minimum:
+
+```java
+@Component
+public class AtLeastAsSevere implements ClewEventPredicate<IncidentOpened, IncidentSubscription> {
+
+  @Override
+  public boolean accepts(
+      IncidentOpened event, IncidentSubscription subscription, ClewEventContext ctx) {
+    return event.team().equals(subscription.team())
+        && subscription.severity()
+            .map(minimum -> event.severity().compareTo(minimum) >= 0)
+            .orElse(true);
+  }
+}
+```
+
+clew finds the event by the bean's generic types; for an event with no `input`, the second one is
+`Void` and the argument null. `accepts` runs for every stored event a poll reads, so keep it fast
+and make no remote call in it.
+
+Return false to leave an event out; do not throw. A poll whose predicate throws fails, and the
+client polls again from the same cursor. So a predicate that always throws on one event blocks its
+subscribers until that event is too old to be kept.
+
+## Access
+
+**An event without an access bean is open to every caller who reaches the endpoint.** To decide who
+may subscribe, declare a `ClewEventAccess` bean:
+
+```java
+@Component
+public class IncidentOpenedAccess implements ClewEventAccess<IncidentOpened, IncidentSubscription> {
+
+  @Override
+  public boolean allows(IncidentSubscription subscription, ClewEventContext ctx) {
+    return ctx.identity().claims().getStrings("teams").contains(subscription.team());
+  }
+}
+```
+
+It runs on every poll, once the arguments are read and before any event is. When it returns false
+the client gets -32024, `Forbidden`. If the check reads a claim, an absent claim must refuse the
+caller: `contains` does that, `containsAll` over the caller's own list does not (see [The
+caller](security.md#the-caller)).
+
+The check can also be a Spring Security annotation, which Spring's proxy enforces. It needs
+`@EnableMethodSecurity`:
+
+```java
+@Component
+public class IncidentOpenedAccess implements ClewEventAccess<IncidentOpened, IncidentSubscription> {
+
+  @Override
+  @PreAuthorize("hasRole('ONCALL') and @teams.isMember(authentication, #subscription.team())")
+  public boolean allows(IncidentSubscription subscription, ClewEventContext ctx) {
+    return true; // the annotation decides
+  }
+}
+```
+
+An annotation that reads no argument, such as `@PreAuthorize("hasRole('ONCALL')")`, also hides the
+event: a caller it refuses does not see it in `events/list`, and a poll gets -32023,
+`Event not found`. With any other check the event is listed and the poll is refused.
+
+To hide single events, such as incidents of other teams, use a predicate: only there are the caller
+(`ctx.identity()`) and the event both known. An access bean and a predicate work together.
+
+Write these beans as singletons, and declare a `@Bean` method with the bean's class or its full
+generic type as the return type. A lazy bean declared as `Object` is not found, and an access bean
+that is not found protects nothing. Each event logs one DEBUG line at startup that names its access
+bean. [Security](security.md#events) has the rest.
+
+## Events you already keep
+
+A `ClewEventSource` bean serves an event from a feed the application already has. clew stores
+nothing for that event, and you do not publish it. The declaration is the same:
+
+```java
+@ClewEvent(
+    name = "order_shipped",
+    description = "A customer's order was shipped",
+    input = OrderSubscription.class)
+public record OrderShipped(String orderId, String customerId) {}
+```
+
+```java
+public record OrderSubscription(
+    @Schema(description = "Only this customer's orders") String customerId) {}
+```
+
+The source has two methods. `head` gives the position of the feed's end, where a new client starts.
+`read` gives what comes after a position:
+
+```java
+@Component
+public class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSubscription, Long> {
+
+  private final OrderOutbox outbox;
+
+  OrderShippedSource(OrderOutbox outbox) {
+    this.outbox = outbox;
+  }
+
+  @Override
+  public Long head(OrderSubscription subscription, ClewEventContext ctx) {
+    return outbox.latest();
+  }
+
+  @Override
+  public ClewEventPage<OrderShipped, Long> read(
+      Long after, OrderSubscription subscription, ClewEventReadContext ctx) {
+    long end = outbox.latest();
+    if (after > end) { // a position from before the outbox was reset or restored
+      return ClewEventPage.afterGap(List.of(), end);
+    }
+    // One more than asked for shows whether more are waiting.
+    List<OrderOutbox.Row> rows =
+        outbox.after(after, subscription.customerId(), ctx.maxEvents() + 1);
+    boolean more = rows.size() > ctx.maxEvents();
+    List<OrderOutbox.Row> page = more ? rows.subList(0, ctx.maxEvents()) : rows;
+    var shipments = page.stream().map(OrderOutbox.Row::shipment).toList();
+    long next = page.isEmpty() ? after : page.getLast().position();
+    return more ? ClewEventPage.more(shipments, next) : ClewEventPage.of(shipments, next);
+  }
+}
+```
+
+The source does these itself:
+
+- **Filter** by the arguments, in its own query. An event with a source cannot have a predicate. It
+  can have an access bean, and needs one as much as any other event.
+- **Return at most `ctx.maxEvents()` events**, each a `ClewEventOccurrence` with an id and a time.
+  The same event must have the same id each time it is read.
+- **Report gaps.** Return `ClewEventPage.afterGap(...)` when events after the position are gone, or
+  the client never learns that it missed some.
+- **Handle a position past the end.** A client can hold one from before a table was reset or
+  restored from a backup. Without the check above it would get nothing, and no `truncated`, until
+  the feed had grown past its position.
+
+`ctx.notBefore()` is the time before which the client wants no events. You may ignore it, as above:
+clew drops older events and tells the client. A source that skips them itself must report the gap.
+
+The third type is the position. Use a `Long` or a `String`. A record works too if the application's
+`JsonMapper` reads back what it wrote. The position travels in the cursor, which may have 4096
+characters.
+
+### Positions must follow commit order
+
+!!! warning "An identity column or an `updated_at` time loses events"
+
+    Both get their value before the transaction commits. Suppose one transaction takes 41 and
+    another takes 42, and 42 commits first. A client that polls now goes on from 42 and never sees
+    41. Nothing reports the loss.
+
+A Kafka topic, change data capture and most change feeds are in commit order already. In a table,
+let each writer lock one counter row until it commits:
+
+```java
+@Transactional
+public void add(String orderId, String customerId) {
+  jdbc.sql("UPDATE order_outbox_position SET last_position = last_position + 1").update();
+  jdbc.sql(
+          """
+          INSERT INTO order_outbox (outbox_position, order_id, customer_id, shipped_at)
+          VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+          """)
+      .params(latest(), orderId, customerId)
+      .update();
+}
+
+long latest() {
+  return jdbc.sql("SELECT last_position FROM order_outbox_position").query(Long.class).single();
+}
+```
+
+The cost: every transaction that adds a row waits for the one before it to commit. Do it last in
+the transaction, so that the wait is short. The JDBC store works in the same way, so with a table
+of your own you gain nothing over publishing, unless you need that table anyway.
+
+## Choosing a store
+
+**Use JDBC when an event must not be lost.** It is the only store that keeps the event and the
+change it reports together.
+
+| | Memory | JDBC | Redis | Kafka |
+|---|---|---|---|---|
+| Module | none, the default | `clew-event-jdbc` | `clew-event-redis` | `clew-event-kafka` |
+| Needs | nothing | PostgreSQL, MySQL 8.0, MariaDB 10.6 or later, or H2; two tables | Redis 7.0 or later | One topic for each event |
+| Commits with your data | no | **yes** | no | no |
+| Shared by several nodes | no | yes | yes | yes |
+| An event is lost | at a restart, and when newer ones fill the store | only with the database, when it is published [in the transaction](#in-a-transaction) | if Redis or the process fails just after your commit; at a failover or an eviction | if Kafka or the process fails just after your commit; with the only replica |
+| Old events are removed | by clew, and past `clew.events.memory.capacity` | by clew | by clew | by the topic's `retention.ms` |
+| You take care of | nothing | the tables, and publishers of one event waiting for each other | persistence and the eviction policy | the topics, and their replicas |
+
+Add the module and the Spring Boot starter for its backend: `spring-boot-starter-jdbc` (or
+`-data-jpa`), `spring-boot-starter-data-redis` or `spring-boot-starter-kafka`. For JDBC:
+
+```xml
+<dependency>
+  <groupId>org.jwcarman.clew</groupId>
+  <artifactId>clew-event-jdbc</artifactId>
+</dependency>
+<dependency>
+  <groupId>org.springframework.boot</groupId>
+  <artifactId>spring-boot-starter-jdbc</artifactId>
+</dependency>
+```
+
+clew uses the store whose module is present. With several, Redis comes before JDBC and JDBC before
+Kafka, so set `clew.events.store` (`memory`, `jdbc`, `redis` or `kafka`) to choose on purpose.
+Naming a store whose module is missing fails startup.
+
+### JDBC
+
+clew never creates the tables. The module has a script for each database,
+`org/jwcarman/clew/event/jdbc/schema-postgresql.sql`, `schema-mysql.sql`, `schema-mariadb.sql` and
+`schema-h2.sql`. Apply it with Flyway, Liquibase or by hand, or let Spring Boot run it at every
+startup, which does no harm:
+
+```properties
+spring.sql.init.mode=always
+spring.sql.init.schema-locations=classpath:org/jwcarman/clew/event/jdbc/schema-postgresql.sql
+```
+
+Without the tables, startup fails and names the script. To name them differently, replace the
+prefix `clew_` in the script and set `clew.events.jdbc.table-prefix`, which may include a schema.
+
+!!! warning "MariaDB 11.6.2 or later"
+
+    At its default settings, MariaDB refuses most transactions that publish the same event at the
+    same time. Use the `READ COMMITTED` isolation level, or add
+    `?sessionVariables=innodb_snapshot_isolation=OFF` to the JDBC URL. clew logs a warning at
+    startup until you do.
+
+- **Publishers of one event wait for each other**, from the write just before the commit until the
+  commit. This keeps events in commit order. The wait is short unless something holds up a commit;
+  the database's lock timeout limits it.
+- **The transaction must belong to the store's `DataSource`.** `JdbcTransactionManager` and
+  `JpaTransactionManager` both work. With two data sources, mark the one to use and its transaction
+  manager `@Primary`. An event published in a transaction of another manager is committed on its
+  own, before that transaction.
+- **On PostgreSQL, repeatable read and serializable** refuse a transaction that publishes an event
+  another one has published since it began. Try it again, as with any serialization failure.
+- **Do not use read uncommitted**, on any database: clients could miss events.
+- **Never delete a row of `clew_event_counter`** or lower its position: clients would miss events.
+
+### Redis
+
+The store needs Redis 7.0 or later; Valkey 8 works too. On an older Redis publishing works and
+polls fail. Each event is one stream, at `clew:events:<name>` (`clew.events.redis.key-prefix`), and
+a Redis Cluster is fine.
+
+Redis can lose events that clew has stored, and a client is not always told:
+
+- Use the eviction policy `noeviction` or a `volatile-*` one. An `allkeys-*` policy can drop a
+  whole stream.
+- Turn persistence on, or a restart of Redis loses the events.
+- A failover to a replica that is behind loses the newest events.
+
+Do not trim the streams yourself (`XTRIM`, or `XADD` with `MAXLEN`): clients would not be told of
+the gap.
+
+### Kafka
+
+Create one topic for each event you publish, named `clew.events.<name>`
+(`clew.events.kafka.topic-prefix`), with **one partition** and
+`message.timestamp.type=LogAppendTime`. clew never creates one, and startup fails when one is
+missing or does not fit. A `NewTopic` bean is enough:
+
+```java
+@Bean
+NewTopic incidentOpenedTopic() {
+  return TopicBuilder.name("clew.events.incident_opened")
+      .partitions(1)
+      .replicas(3)
+      .config(TopicConfig.MESSAGE_TIMESTAMP_TYPE_CONFIG, "LogAppendTime")
+      .config(TopicConfig.RETENTION_MS_CONFIG, "86400000")
+      .config(TopicConfig.MIN_IN_SYNC_REPLICAS_CONFIG, "2")
+      .build();
+}
+```
+
+- **The topic's `retention.ms` decides how long events are kept**, not clew's retention. clew warns
+  at startup when the topic keeps them for a shorter time.
+- **Only clew may write to the topic.** Records in another format are skipped with a warning. To
+  serve a topic of your own, write a [source](#events-you-already-keep).
+- **`cleanup.policy` must be `delete`**, and `auto.create.topics.enable` should be off on the
+  broker, or a deleted topic comes back with settings that do not fit.
+- **When Kafka is down, publishing is slow.** The publisher waits after its commit, about 40
+  seconds at most, before the event is given up and logged. Set `max.block.ms`,
+  `request.timeout.ms` and `delivery.timeout.ms` under `spring.kafka.producer.properties` to change
+  that.
+- **clew has Kafka clients of its own**, made from `spring.kafka.*`. Your `KafkaTemplate` and
+  consumer factory customizers do not apply to them. Leave `group.protocol` at its default:
+  `consumer` makes polls many times slower.
+- Kafka's consumer logs two INFO lines for each poll that finds events. Set
+  `logging.level.org.apache.kafka.clients.consumer=warn` to silence them.
+
+### Your own store
+
+An `EventStore` bean (`org.jwcarman.clew.engine.event`) replaces all of these. Its Javadoc is the
+contract, and the tests in `EventStoreContract` (`clew-event-tck`) check it. It is beta like the
+rest.
+
+## Cursors and keys
+
+A cursor is sealed: a client can neither read nor change it. It belongs to one event, one set of
+arguments and one caller (issuer and subject).
+
+A cursor that does not open, whatever the reason, is not an error. The poll starts from now, with
+`truncated` true, and the client has missed what was published since its last poll.
+
+**Set `clew.encryption.active-key` with any store but memory.** Without it the key is new at every
+start and different on every node, so each restart is a gap for every client. clew logs a warning
+until you set it. [The encryption key](elicitation.md#the-encryption-key) says how to make one, how
+to rotate it without a gap, and what to do after a leak.
+
+## Retention and poll interval
+
+clew keeps an event for `clew.events.retention`, one hour by default, and asks clients to poll
+every `clew.events.poll-interval`, 30 seconds by default. `retention` and `pollInterval` on
+`@ClewEvent` set them for one event:
+
+```java
+@ClewEvent(
+    name = "deploy_finished",
+    description = "A deployment finished",
+    retention = "${deploys.retention:24h}",
+    pollInterval = "10s")
+public record DeployFinished(String service, String version) {}
+```
+
+Choose the retention by how long a client may be away and still catch up. A client that stays away
+longer gets `truncated` and the events that are left. A retention shorter than two poll intervals
+fails startup, and so does one on an event with a source.
+
+A client may also send `maxAgeMs` to skip events older than that. For a published event, retention
+and `maxAgeMs` both count from when clew stored it, not from its own timestamp.
+
+## Limits
+
+| Limit | Default | Property |
+|---|---|---|
+| Events in one poll, when the client does not say | 100 | `clew.events.default-max-events` |
+| Events in one poll, whatever the client asks for | 1000 | `clew.events.max-events` |
+| Stored events one poll reads, matching or not | 10,000 | `clew.events.scan-limit` |
+| Events of one name kept in memory | 10,000 | `clew.events.memory.capacity` |
+
+A client that sends a larger `maxEvents` gets the most it may have, not an error. A poll that stops
+at a limit says `hasMore`, and the next one goes on from there; one that reached the scan limit may
+have no events at all. So a narrow filter over a busy event costs many reads. If most clients want
+one team's events, split the event by its name rather than raise the limit.
+
+[Configuration](../configuration.md#events) lists every property. Which errors a client gets:
+
+| Code | Message | When |
+|---|---|---|
+| -32602 | what is wrong | The arguments do not match the schema, or another param has the wrong type |
+| -32023 | `Event not found` | There is no such event, or it is hidden from the caller |
+| -32024 | `Forbidden` | An access bean, a predicate or a source refused the caller |
+| -32603 | `Internal error` | A bean threw something else, or the store failed; the log has the cause |
+
+## Changing an event's record
+
+Stored events are read with the record as it is now. **Add only optional components, or give the
+event a new name.** An optional component is an `Optional` or a `@Nullable` one; it is empty in the
+events stored before.
+
+Do not rename, retype or remove a component, or an enum constant. An older event that no longer
+reads is skipped with a warning, and one that still reads may hold a value nobody published, such
+as a new `int` that is 0. A filter or an access rule would then decide on it. A new name avoids
+this, since it starts empty. With a source, the same goes for the position's type.
+
+## Sensitive data
+
+Events are stored in plain text, in every store. Turn on the encryption of your database, Redis or
+Kafka. Better, publish ids and let a tool, with its own access check, give the details.
+
+## Not supported yet
+
+- **Push and webhook delivery** (`events/stream`, `events/subscribe`). `events/list` offers `poll`
+  only.
+- **Telling a client that the list of events changed.** The list is fixed at startup.
+- **Event arguments in `Mcp-Param-*` headers**, as [tools](tools.md) have.
+- **Kafka topics with more than one partition.**

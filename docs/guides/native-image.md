@@ -1,14 +1,15 @@
 # Native Image
 
-A clew application builds as a GraalVM native image, over HTTP and over stdio. CI runs five legs
+A clew application builds as a GraalVM native image, over HTTP and over stdio. CI runs six legs
 every week and on demand (Liberica NIK 25), not on pull requests or pushes: the conformance app,
 against which the full MCP conformance suite runs; a secured app with OAuth2, method security,
 validation, prompts, tasks and Actuator, once on JDBC and once on Redis; a stdio app, driven as a
-subprocess; and clew everything, whose HTTP and stdio images run the same tests as its JVM build.
+subprocess; clew everything, whose HTTP and stdio images run the same tests as its JVM build; and
+the events example, once on each of its four stores.
 
-Contributors run the same five legs with `./native-acceptance.sh`. It installs Liberica NIK 25 and
+Contributors run the same six legs with `./native-acceptance.sh`. It installs Liberica NIK 25 and
 Node.js LTS with [mise](https://mise.jdx.dev) (never touching your mise config), builds the images,
-runs each against its tests (the redis leg starts a `redis:8-alpine` container, which needs Docker)
+runs each against its tests (the redis and events legs start containers, which needs Docker)
 and prints a table of results, test counts, build times and binary sizes. On Linux, the
 `everything` leg then starts each of its two apps three times on the JVM (`java -jar`) and three
 times native, and prints a second table: the median startup (launch to the first
@@ -18,12 +19,12 @@ for each. Elsewhere it skips the measurement and says so. Logs are in
 
 | Option | Does |
 |---|---|
-| `--leg <name>` | Runs only that leg; repeatable. The legs are `conformance`, `jdbc`, `redis`, `stdio` and `everything`; all five run by default |
-| `--host <ssh-host>` | Runs the committed `HEAD` on another machine, over a git bundle and a throwaway clone that is deleted afterwards. The working tree must be clean, and the remote needs git, mise and, for the redis leg, Docker |
+| `--leg <name>` | Runs only that leg; repeatable. The legs are `conformance`, `jdbc`, `redis`, `stdio`, `everything` and `events`; all six run by default |
+| `--host <ssh-host>` | Runs the committed `HEAD` on another machine, over a git bundle and a throwaway clone that is deleted afterwards. The working tree must be clean, and the remote needs git, mise and, for the redis and events legs, Docker |
 | `--no-mise` | Uses the `native-image`, Java and `npx` already on the path instead of mise's toolchain, for CI runners that install GraalVM and Node.js themselves (only the conformance leg needs `npx`) |
 
-Set `CLEW_CONFORMANCE_PORT`, `CLEW_SMOKE_PORT` or `CLEW_EVERYTHING_PORT` (default 8098) when the
-default ports are taken.
+Set `CLEW_CONFORMANCE_PORT`, `CLEW_SMOKE_PORT`, `CLEW_EVERYTHING_PORT` (default 8098) or
+`CLEW_EVENTS_PORT` (default 8101) when the default ports are taken.
 
 **Container images.** clew everything also ships as two native container images,
 `ghcr.io/jwcarman/clew-everything` (HTTP, port 8080) and `ghcr.io/jwcarman/clew-everything-stdio`,
@@ -57,7 +58,7 @@ Handlers need nothing: at build time clew registers the reflection for every han
 parameter and return types (schemas are still generated at startup, from those hints), every
 `@ClewTool(inputSchema)` and `@ClewTool(outputSchema)` file, the exact `ui/<path>.html` file of each
 view a tool links to, each skill file under a classpath skill location, clew's own model types,
-templates under `prompts/**` and the JDBC reference scripts (so `spring.sql.init` finds them).
+templates under `prompts/**` and the JDBC schema scripts (so `spring.sql.init` finds them).
 Method security works through your `@EnableMethodSecurity` proxies, which Spring AOT builds, and
 Spring registers its own hints for `@bean` references in expressions. clew registers each superclass
 and interface that declares a handler method, so a method-security annotation (`@PreAuthorize` and
@@ -102,13 +103,14 @@ the JVM (on its class and as a meta-annotation, it needs nothing). What remains 
   handlers of the class behind it, and in an image they are not there at all.
 
 **Fixed at build time.** Spring AOT evaluates conditions when the image is built, so whatever a
-condition reads is frozen into the image: `clew.tasks.store` and which store module is present,
-`clew-oauth2`, the transport, `clew.stdio.enabled`, `spring.main.web-application-type`, the profiles
-active at build time, and your own `@Profile` and `@ConditionalOnProperty` handler beans. Build one
-image per configuration (the smoke app builds one per store, with the store's profile passed to
-`process-aot`). Setting `clew.stdio.enabled=false` on a stdio binary turns off only the stdout
-guard, which reads it at run time; the transport stays on. Profile-specific configuration files are
-still read at run time. A `${...}` placeholder in a property that a condition reads, such as
+condition reads is frozen into the image: `clew.tasks.store`, `clew.events.enabled`,
+`clew.events.store`, which store modules are present, `clew-oauth2`, the transport,
+`clew.stdio.enabled`, `spring.main.web-application-type`, the profiles active at build time, and
+your own `@Profile` and `@ConditionalOnProperty` handler beans. Build one image per configuration
+(the smoke app builds one per store, with the store's profile passed to `process-aot`). Setting
+`clew.stdio.enabled=false` on a stdio binary turns off only the stdout guard, which reads it at run
+time; the transport stays on. Profile-specific configuration files are still read at run time. A
+`${...}` placeholder in a property that a condition reads, such as
 `spring.security.oauth2.resourceserver.jwt.public-key-location`, needs a value when the image is
 built, even if a different one is used at run time.
 
@@ -120,6 +122,13 @@ skill. A dependency whose own native resource configuration includes its `skills
 exception: the image holds them and the default location serves them, where the JVM ignores
 them. `file:` locations are read when the binary starts, as on the JVM, so skills an operator
 mounts work with no rebuild. See [Skills](skills.md#native-images).
+
+**Events.** clew finds the [event](events.md) records when the image is built, and registers the
+hints for each record, its `input` and its source's position, and for the access, predicate and
+source beans. Declare a `@Bean` method for one of those with the bean's class as its return type. A
+method called from an expression, such as `isMember` in `@teams.isMember(...)`, needs Spring's
+`@Reflective` if nothing else registers it. All four stores work in an image; Kafka needs no hints
+or flags of your own, and Redis needs the flags [below](#other-libraries).
 
 **A native stdio binary.** A client runs it as the command itself; the `-Xlog` options in
 [Transports](transports.md#serving-over-stdio) are JVM options and do not apply:
@@ -136,7 +145,9 @@ to standard output before the guard is in place.
 beans AOT processing marked as holding handlers. A handler bean registered some other way, such
 as from an `ApplicationContextInitializer` or at run time, is not scanned.
 
-**Problems in other libraries.** clew ships no hints or flags for other libraries' internals. Three
+### Problems in other libraries { #other-libraries }
+
+clew ships no hints or flags for other libraries' internals. Three
 gaps showed up in our native runs; this is what our test app does about each:
 
 - **Redis (Lettuce, Netty) on JDK 25.** The image hangs on shutdown in Lettuce's event-loop threads:

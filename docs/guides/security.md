@@ -282,6 +282,28 @@ Argument-dependent expressions, `@PostAuthorize` and the filters run once.
   thread, so a refused caller gets the task and then a failed task. Such a tool is listed to
   everyone anyway.
 
+### Events
+
+An [event](events.md) is guarded by its `ClewEventAccess` bean. Without one, every caller who
+reaches the endpoint may read it.
+
+- **Write the check in plain code first.** It works with no `@EnableMethodSecurity`. The annotations
+  above work on the `allows` method too; clew checks at startup that a proxy applies them there, and
+  only there. On a predicate or a source they need `@EnableMethodSecurity` as well, and nothing
+  tells you when it is missing.
+- **What a refused caller gets.** With an argument-free check, `events/list` leaves the event out
+  and a poll gets -32023 `Event not found`. With one that reads `#subscription`, or in plain code,
+  the event is listed and a poll gets -32024 `Forbidden`. A
+  `ClewExceptionTranslator<AccessDeniedException>` of yours outranks the -32024 of an annotation,
+  not that of a returned false.
+- **`@HandleAuthorizationDenied`** on `allows` needs a handler that returns a `Boolean`. One that
+  returns null makes the poll fail with an internal error.
+- **Do not guard an event with a rule on the `Mcp-Name` header**, in a `SecurityFilterChain` or a
+  proxy. The header may hold the name in its `=?base64?...?=` form, which a rule for the plain name
+  misses, so the rule lets the poll through. Use an access bean: it also works over stdio.
+- Access beans, predicates and sources run as the caller, on stdio too, where every caller is
+  anonymous.
+
 ### The `Authentication` a handler sees
 
 A live request uses Spring's `SecurityContextHolder`. A task run (every run, on every node) and a
@@ -335,10 +357,10 @@ clew has no rate limiter of its own. Put one in front of it, at the gateway or i
 on the path alone counts `tools/call`, `tools/list` and `tasks/get` as the same thing. To limit
 methods apart, key on the `Mcp-Method` header, and on `Mcp-Name` for one tool or prompt. A client
 sends `Mcp-Method` on every message and `Mcp-Name` on the methods that name a tool, prompt,
-resource or task (see [Transports](transports.md#streamable-http)), and clew rejects a request whose
-headers disagree with its body with HTTP 400 before anything runs, so a client cannot spend a
-cheap method's budget on an expensive call. `Mcp-Name` may arrive in its `=?base64?...?=` form; a
-rule that matches tool names must decode it or treat the encoded form as another name.
+resource, task or event (see [Transports](transports.md#streamable-http)), and clew rejects a
+request whose headers disagree with its body with HTTP 400 before anything runs, so a client cannot
+spend a cheap method's budget on an expensive call. `Mcp-Name` may arrive in its `=?base64?...?=`
+form; a rule that matches tool names must decode it or treat the encoded form as another name.
 
 ### At the gateway
 
@@ -371,11 +393,11 @@ works, but resets whenever the client refreshes its token.
 
 ### In Spring
 
-A servlet filter on the MCP path (`clew.http.path`) does the same inside the application. Register it with Spring
-Boot's `FilterRegistrationBean`: its default order runs it after Spring Security's filter chain, so
-the caller is already authenticated. Key on the caller the way clew does, through the
-`ClewIdentityResolver` bean (see [The caller](#the-caller)); `ClewIdentity.key()` is the issuer and
-subject, and is null for an anonymous caller, who falls back to the address. This one uses
+A servlet filter on the MCP path (`clew.http.path`) does the same inside the application. Register
+it with Spring Boot's `FilterRegistrationBean`: its default order runs it after Spring Security's
+filter chain, so the caller is already authenticated. Key on the caller the way clew does, through
+the `ClewIdentityResolver` bean (see [The caller](#the-caller)); `ClewIdentity.key()` is the issuer
+and subject, and is null for an anonymous caller, who falls back to the address. This one uses
 [Bucket4j](https://bucket4j.com) (`com.bucket4j:bucket4j_jdk17-core`) and Caffeine to forget idle
 callers:
 

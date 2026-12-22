@@ -7,16 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Upgrading
+### Breaking changes
 
-- Rename two properties: `clew.replay.active-key` is now `clew.encryption.active-key`, and
+- Two properties are renamed: `clew.replay.active-key` is now `clew.encryption.active-key`, and
   `clew.replay.previous-keys` is now `clew.encryption.previous-keys`. As environment variables they
   are `CLEW_ENCRYPTION_ACTIVEKEY` and `CLEW_ENCRYPTION_PREVIOUSKEYS`. Startup fails while an old
   name is set. Keep the keys themselves: tokens sealed before the upgrade still open.
   `clew.replay.token-ttl` and `clew.replay.max-journal-size` keep their names.
-
-### Breaking changes
-
 - `clew-api` is split into a package per feature. Only the imports change; the types shared by
   every feature, such as `ClewParam`, `ClewIcon` and `ClewIdentity`, stay in
   `org.jwcarman.clew.api`.
@@ -48,6 +45,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- MCP Events (`io.modelcontextprotocol/events`, SEP-3415, `ext-events@537c03d`), as a beta that may
+  change in any minor version. A record annotated with `@ClewEvent` and published with Spring's
+  `ApplicationEventPublisher` is stored, and clients read it with `events/list` and `events/poll`.
+  Off until `clew.events.enabled=true`. Push and webhook delivery are not supported yet. See the
+  [Events guide](https://jwcarman.org/clew/guides/events/).
+  - A client's arguments filter by equality; a `ClewEventPredicate` bean filters in code, a
+    `ClewEventAccess` bean decides who may subscribe, and a `ClewEventSource` bean serves events the
+    application already keeps.
+  - Four stores: in memory, and the new modules `clew-event-jdbc`, `clew-event-redis` and
+    `clew-event-kafka`. With `clew-event-jdbc` an event commits with the application's transaction.
+    `clew-event-tck` has the tests a store of your own must pass.
+- `@ClewBeta` marks the API types that may change in any minor version.
+- An `events` example (port 8101).
 - An application may supply the encryption keys as an `EncryptionKeys` bean, made with
   `EncryptionKeys.of(active, previous)`; the `clew.encryption` properties are then not read.
 
@@ -61,6 +71,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Applications with only JDBC transactions are not affected. The store now takes its own connection,
   so a JPA application now needs a second pool connection while such a call runs inside a
   transaction: the pool may need to grow.
+- Since 0.1.0: when the indexes of `previous-keys` had a gap, the startup failure printed a key. It
+  now names the property only. If a key of yours is in a log, replace it. An `active-key` given as
+  a list now fails startup too; it was ignored, and an ephemeral key was used.
 - Since 0.1.0, over HTTP and stdio: in an application run as an executable jar (`java -jar`),
   whatever a handler loaded through the thread's context class loader was not found, because that
   was the system class loader. A handler now has the loader of the thread that received the request.

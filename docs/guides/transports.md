@@ -27,10 +27,10 @@ A request must carry:
 
 - `Accept` that allows `application/json` and `text/event-stream` (else 406);
 - `Content-Type: application/json`, parameters such as `charset` allowed (else 415);
-- the MCP routing headers, which clew checks against the body: `MCP-Protocol-Version`, `Mcp-Method`,
-  and `Mcp-Name` on the methods that name a target (a tool or prompt name, a resource URI or a task
-  ID; the `=?base64?...?=` form is decoded first). A mismatch is -32020 with HTTP 400. See
-  [Tools](tools.md#mirroring-an-argument-into-a-header) for `Mcp-Param-*`;
+- the MCP routing headers, which clew checks against the body: `MCP-Protocol-Version`,
+  `Mcp-Method`, and `Mcp-Name` on the methods that name a target (a tool, prompt or event name, a
+  resource URI or a task ID; the `=?base64?...?=` form is decoded first). A mismatch is -32020 with
+  HTTP 400. See [Tools](tools.md#mirroring-an-argument-into-a-header) for `Mcp-Param-*`;
 - `_meta` in the params with `io.modelcontextprotocol/protocolVersion` and
   `io.modelcontextprotocol/clientCapabilities` (an object), and a `progressToken`, when present,
   that is a string or an integer. Otherwise the client gets -32602 with HTTP 400.

@@ -5,13 +5,14 @@ Spring Boot's relaxed binding applies (`clew.tasks.max-running`, `CLEW_TASKS_MAX
 IDE completes them from the configuration metadata the autoconfigure module ships. A value that
 breaks its rule fails startup, naming the property.
 
-Clew's transports, task store and OAuth2 resource server are configured by these properties alone;
+Clew's transports, stores and OAuth2 resource server are configured by these properties alone;
 the encryption keys can also come from [a bean](guides/elicitation.md#the-encryption-key). A
 duration is written as Spring Boot writes one (`30s`, `5m`, `PT1H`) and a size as `4MB`.
 
 ## Server
 
-What the server reports about itself. See [Getting Started](guides/getting-started.md#describing-the-server).
+What the server reports about itself. See [Getting
+Started](guides/getting-started.md#describing-the-server).
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
@@ -59,7 +60,8 @@ The secret keys that seal what clew hands to clients: `requestState` tokens and 
 
 ## Replay
 
-The `requestState` tokens a request waiting for input is resumed with. See [Elicitation](guides/elicitation.md#how-a-call-replays).
+The `requestState` tokens a request waiting for input is resumed with. See
+[Elicitation](guides/elicitation.md#how-a-call-replays).
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
@@ -68,7 +70,8 @@ The `requestState` tokens a request waiting for input is resumed with. See [Elic
 
 ## Tasks
 
-See [Tasks and Task Stores](guides/tasks.md). The Redis and JDBC store properties are in the next two sections.
+See [Tasks and Task Stores](guides/tasks.md). The Redis and JDBC store properties are in the next
+two sections.
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
@@ -137,6 +140,41 @@ Agent Skills served from folders. See [Skills](guides/skills.md).
 | `clew.skills.locations` | `List<String>` | `classpath*:skills/` | The Spring resource locations whose folders hold the skills, each starting with classpath*:, classpath: or file:; a skill is any folder holding SKILL.md, and its path is the folder's path below the location. A classpath: or classpath*: location whose path is skills/ serves only the application's own skills, those in a filesystem directory, in the boot jar's BOOT-INF/classes or a war's WEB-INF/classes, or in the jar holding the application's main class, never those inside another jar; every other location is taken whole, jars included. In a native image, classpath locations are fixed at build time; file: locations are read at startup. |
 | `clew.skills.ttl` | `Duration` | `5m` | How long a client may cache a skill result or a skill file; 0 or more, and 0 in development keeps hosts from caching between restarts. A negative value fails startup. |
 
+## Events
+
+MCP events, a beta feature. See [Events](guides/events.md). The properties of the Redis, JDBC and
+Kafka stores are in the next three sections.
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.events.enabled` | `boolean` | `false` | Beta: whether clew serves the application's @ClewEvent records to clients that poll. Off by default, because the extension it implements is a draft. |
+| `clew.events.store` | `memory, redis, jdbc or kafka` | none | Which store keeps the published events: memory, which is per node and lost on restart, redis, jdbc or kafka. When unset, Redis if clew-event-redis is on the classpath, else JDBC if clew-event-jdbc is, else Kafka if clew-event-kafka is, else memory. A blank value fails startup. Redis needs a Redis connection factory; JDBC needs a DataSource and its transaction manager; Kafka needs spring.kafka.* and a topic for each event. The application's own EventStore bean replaces it. |
+| `clew.events.retention` | `Duration` | `1h` | How long a published event is kept, unless its annotation says; must be positive and at least twice the event's poll interval. |
+| `clew.events.poll-interval` | `Duration` | `30s` | How long a client is asked to wait between polls, unless the event's annotation says; must be positive. |
+| `clew.events.default-max-events` | `int` | `100` | The most events one poll returns to a client that does not say; at least 1 and at most clew.events.max-events. |
+| `clew.events.max-events` | `int` | `1000` | The most events one poll returns, whatever the client asks for; at least 1. |
+| `clew.events.scan-limit` | `int` | `10000` | The most stored events one poll reads, whether they match the subscription or not; at least 1. |
+| `clew.events.trim-interval` | `Duration` | `1m` | How often events older than their retention are removed from the store; must be positive. |
+| `clew.events.memory.capacity` | `int` | `10000` | The most events the in-memory store keeps of each name; at least 1. The oldest go first. |
+
+### Redis event store
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.events.redis.key-prefix` | `String` | `clew:events:` | What every Redis key of the event store starts with, when clew-event-redis keeps the events: each event name has one stream, at &lt;prefix&gt;&lt;name&gt;. Redis must be 7.0 or later. |
+
+### JDBC event store
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.events.jdbc.table-prefix` | `String` | `clew_` | What the names of the two event tables start with, when clew-event-jdbc keeps the events: an identifier, optionally schema-qualified. Create the tables from the schema script for your database; clew never runs DDL. |
+
+### Kafka event store
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.events.kafka.topic-prefix` | `String` | `clew.events.` | What the name of every Kafka topic of the event store starts with, when clew-event-kafka keeps the events: each event name has one topic, &lt;prefix&gt;&lt;name&gt;. Create the topics with one partition and message.timestamp.type=LogAppendTime; clew never creates one. |
+
 ## Observability
 
 What clew's observations record. See [Observability](guides/observability.md#client-address).
@@ -155,7 +193,8 @@ The startup banner.
 
 With [MCP Apps](guides/apps.md) views, the banner has an `apps` row naming them by path; with
 [skills](guides/skills.md), a `skills` row naming them by path, such as
-`skills 2  labyrinth-guide, labyrinth-guide/expedition-planning`. See
+`skills 2  labyrinth-guide, labyrinth-guide/expedition-planning`; with
+[events](guides/events.md), an `events` row with their count and their store. See
 [At startup](guides/getting-started.md#at-startup) for the other rows.
 
 ## OAuth2 resource server
@@ -174,6 +213,7 @@ With `clew-oauth2` on the classpath. See [Security](guides/security.md).
 - `spring.application.name`: the server name when `clew.server.name` is unset.
 - `spring.security.oauth2.resourceserver.jwt.issuer-uri` and `jwk-set-uri`: Boot builds the
   `JwtDecoder` from them; `issuer-uri` is also the default of `clew.oauth2.authorization-servers`.
+- `spring.kafka.*`: the [Kafka event store](guides/events.md#kafka) makes its own clients from them.
 - `spring.mvc.servlet.path`: the servlet path the MCP endpoint sits below.
 - `spring.main.web-application-type`: the stdio starter defaults it to `none`.
 - `management.observations.enable.*`, `management.metrics.enable.*`,

@@ -28,6 +28,9 @@ starter, and get a stateless MCP server over Streamable HTTP or stdio, with jour
 replay safely, elicitation, and durable long-running tasks that survive a lost node. It targets
 MCP 2026-07-28, Java 25 and Spring Boot 4.
 
+**Beta:** [MCP events](https://jwcarman.org/clew/guides/events/), which your application publishes
+with Spring's `publishEvent` and clients poll.
+
 **Status:** 0.x and under active development, on Maven Central; the API may still change before
 1.0.
 
@@ -79,7 +82,7 @@ public class WeatherTools {
 The server answers `tools/list` with `get_weather` and runs it on `tools/call`. For stdio, use
 `clew-stdio-spring-boot-starter` instead. The
 [Getting Started guide](https://jwcarman.org/clew/guides/getting-started/) goes on from here, and
-`examples/` holds eight runnable apps.
+`examples/` holds nine runnable apps.
 
 ## Modules
 
@@ -88,7 +91,7 @@ The server answers `tools/list` with `get_weather` and runs it on `tools/call`. 
 | `clew-bom` | Bill of materials for version alignment |
 | `clew-api` | The user-facing contract: what a server author writes against |
 | `clew-model` | Protocol data model; public API: tools return its content types, built with its static factories |
-| `clew-engine` | Protocol engine (internal); public API: the `TaskStore` SPI |
+| `clew-engine` | Protocol engine (internal); public API: the `TaskStore` and `EventStore` SPIs, `EncryptionKeys` |
 | `clew-http` | Streamable HTTP transport (internal); public API: `ClewIdentityResolver` |
 | `clew-stdio` | stdio transport (internal) |
 | `clew-spring-boot-autoconfigure` | Spring Boot auto-configuration (internal); public API: `IdentityAuthentications`, `ClewAuditEvents` |
@@ -96,11 +99,16 @@ The server answers `tools/list` with `get_weather` and runs it on `tools/call`. 
 | `clew-stdio-spring-boot-starter` | The one dependency to add for a server a client launches over stdio |
 | `clew-task-redis` | Redis `TaskStore`; public API: `RedisTaskStore` |
 | `clew-task-jdbc` | JDBC `TaskStore` for PostgreSQL, MySQL, MariaDB and H2, with a reference schema script for each; public API: `JdbcTaskStore` |
+| `clew-event-jdbc` | JDBC `EventStore` (beta) for PostgreSQL, MySQL, MariaDB and H2, with a reference schema script for each; public API: `JdbcEventStore` |
+| `clew-event-redis` | Redis `EventStore` (beta) for Redis 7.0 or later; public API: `RedisEventStore` |
+| `clew-event-kafka` | Kafka `EventStore` (beta), one topic for each event; public API: `KafkaEventStore` |
 | `clew-oauth2` | OAuth2 resource server for the HTTP transport: JWT bearer tokens bound by audience, RFC 9728 metadata, `ClewIdentity` from the token; public API: `ClewOAuth2Configurer`, `JwtIdentityResolver` |
 | `clew-task-tck` | `TaskStoreContract`: the tests every `TaskStore` must pass, for anyone writing a custom store |
+| `clew-event-tck` | `EventStoreContract` (beta): the same for `EventStore` |
 | `clew-conformance` | Conformance suite (not published) |
 | `clew-native-smoke` | Native-image smoke app (not published) |
 | `clew-task-multinode` | Multi-node task tests (not published) |
+| `clew-event-multinode` | Multi-node event tests (not published) |
 | `clew-benchmarks` | JMH benchmarks of the request path (not published) |
 | `clew-stdio-it` | Subprocess tests of a server on the stdio starter, over real pipes (not published) |
 | `examples/` | Runnable example apps (not published) |

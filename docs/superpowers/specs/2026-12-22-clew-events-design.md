@@ -87,7 +87,7 @@ would trip over.
   app's `JsonMapper` for everything the app supplies (payloads, inputs, source cursors).
 - Per-handler contexts (0.3.0): `ClewRequestContext` (identity) is the shared base. The 0.3.0 design names
   `ClewEventContext` as 0.4.0's addition on this pattern.
-- `RequestStateCodec` seals `requestState` with AES-256-GCM under `clew.replay.*` keys (active, previous); with no
+- `RequestStateCodec` seals `requestState` with AES-256-GCM under `clew.encryption.*` keys (active, previous); with no
   key configured, a key is generated at startup.
 - Method security: `MethodSecurityHandlerAccess` builds a gate per handler from argument-free checks (lists hide what
   the caller may not use; a hidden name looks unknown), and Spring's proxy enforces every annotation on the call.
@@ -391,7 +391,7 @@ class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSubscript
 
 ### 5.9 Cursors
 
-- Sealed like `requestState` (AES-256-GCM, `clew.replay.*` keys, previous keys honoured), with a distinct purpose in
+- Sealed like `requestState` (AES-256-GCM, `clew.encryption.*` keys, previous keys honoured), with a distinct purpose in
   the authenticated data so a cursor and a `requestState` token can never stand in for each other.
 - The sealed content: the position (a store position, or the source's `C` as JSON), plus a binding: a SHA-256
   digest of the event name, the canonical JSON of the arguments, and the caller's issuer and subject. A cursor opens
@@ -399,7 +399,7 @@ class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSubscript
 - Cursors carry no expiry: the store's retention decides how old a position may be.
 - Any cursor that does not open (tampered, another subscription's, a key no longer configured, from a store since
   replaced) is treated the same way, with no oracle: start at the head with `truncated: true`, logged at DEBUG.
-- With no `clew.replay.active-key`, the key is per process: a restart turns every cursor into a gap. A durable event
+- With no `clew.encryption.active-key`, the key is per process: a restart turns every cursor into a gap. A durable event
   store without a configured key logs a startup WARN, and the banner and the guide say so.
 
 ### 5.10 The `EventStore` SPI and the four stores
@@ -417,7 +417,7 @@ position, so they cannot drive a seek.)*
 
 Contract (signatures are the builder's):
 
-- `append(name, eventId, timestamp, json)` → position. Positions of one event name increase in **commit order**.
+- `append(events)`: one batch, of one or several names. Positions of one event name increase in **commit order**.
 - `head(name)` → the position after the newest event (a valid "start from now").
 - `read(name, afterPosition, notBefore, limit)` → up to `limit` events, each with its position, in position order,
   starting at the later of `afterPosition` and the first event at or after `notBefore`; plus `truncated` when the
@@ -427,21 +427,23 @@ Contract (signatures are the builder's):
 | Store (module) | Position | Commit order | Time floor | Retention |
 |---|---|---|---|---|
 | In-memory (engine; default) | counter | appends are serialized | binary search on append times | trim, plus a per-event cap `clew.events.memory.capacity` (10 000) evicting the oldest |
-| JDBC (`clew-event-jdbc`) | `bigint` from a per-name counter row | the append updates the name's counter row in the caller's transaction; the row lock serializes appends of one event name until commit, so position order is commit order | `WHERE name = ? AND position > ? AND appended_at >= ?` on an index | scheduled `DELETE`; the counter row remembers the trimmed-through position for `truncated` |
-| Redis (`clew-event-redis`) | stream entry id | `XADD` is atomic, after commit | `XRANGE` from `<floorMillis>-0` | `XADD … MINID ~` on append, plus the scheduled trim |
+| JDBC (`clew-event-jdbc`) | `bigint` from a per-name counter row | the append updates the name's counter row in the caller's transaction; the row lock serializes appends of one event name until commit, so position order is commit order | `WHERE name = ? AND position > ? AND appended_at >= ?` on an index | scheduled `DELETE`; positions have no gaps, so a hole after a reader's position means `truncated` |
+| Redis (`clew-event-redis`) | stream entry id | `XADD` is atomic, after commit | `XRANGE` from `<floorMillis>-0` | the scheduled trim only; `truncated` comes from the stream's `max-deleted-entry-id` |
 | Kafka (`clew-event-kafka`) | offset | one partition per event topic | `offsetsForTimes` | the topic's `retention.ms` |
 
 - **Selection** mirrors tasks: a store module on the classpath is used, `clew.events.store`
   (`memory`/`jdbc`/`redis`/`kafka`) chooses between several, and an app's own `EventStore` bean wins.
 - **JDBC.** Reference SQL scripts for the supported databases, shipped like the task store's; users own the schema.
   It uses the app's `DataSource` so the append joins the caller's transaction.
-- **Redis.** One stream per event name under a key prefix (`clew.events.redis.key-prefix`).
+- **Redis.** One stream per event name under a key prefix (`clew.events.redis.key-prefix`). Redis 7.0 or later, which has
+  `max-deleted-entry-id`.
 - **Kafka.** One topic per event name, `clew.events.kafka.topic-prefix` + name; users create the topics (as they
   own the JDBC schema). Startup fails if a topic is missing or has more than one partition *(my call: one partition
   keeps position order total; multi-partition reads, with a partition → offset map as the position, are later)*, and
-  warns if its `retention.ms` is shorter than the event's retention. Reads use a small pool of consumers from Spring
-  Kafka's `ConsumerFactory` with `assign` + `seek`, never consumer groups. Producing uses Spring Kafka's
-  `KafkaTemplate`.
+  warns if its `retention.ms` is shorter than the event's retention. It also fails without
+  `message.timestamp.type=LogAppendTime` or with a compacted topic. Reads use a small pool of consumers with
+  `assign` + `seek`, never consumer groups. The store makes its own clients from `spring.kafka.*`; the app's
+  `KafkaTemplate` and factories are not used.
 - **In-memory on several nodes** is per node and lost on restart; the banner says "in-memory (per node)".
 
 ### 5.11 `events/list`, discovery, configuration, banner
@@ -449,8 +451,8 @@ Contract (signatures are the builder's):
 - `events/list`: every event visible to the caller (§5.7), one page, no `nextCursor`. Descriptor: `name`, `title`
   (when set), `description`, `delivery: ["poll"]`, `inputSchema`, `payloadSchema`.
 - Methods `events/list` and `events/poll` are registered, and the discover entry `{}` added, only when
-  `clew.events.enabled=true` **and** at least one event exists. While disabled, clew does not look for events: the scan
-  costs up to half a second at each start. Publishing one logs a WARN (§5.4).
+  `clew.events.enabled=true` **and** at least one event exists. While disabled, clew does not look for events. The scan
+  itself is cheap, 1.3 to 1.6 ms in the example; the rest of events (beans, catalog, schemas) costs more. Publishing one logs a WARN (§5.4).
 - Properties (`clew.events.*`, nested records in `ClewProperties` with `@DefaultValue`, plus metadata):
   `enabled` (false), `store`, `retention` (1h), `poll-interval` (30s), `default-max-events` (100), `max-events`
   (1000), `scan-limit` (10000), `trim-interval` (1m), `memory.capacity` (10000), and each store module's own
@@ -498,7 +500,7 @@ Contract (signatures are the builder's):
 - `clew-event-tck`: every store passes it: commit order under concurrent appends (the JDBC lock case
   explicitly), seek by time, retention gaps, `head`, trimming, restart survival for durable stores.
 - `clew-event-multinode` (or the task multinode module extended): publish on one node, poll on another with the
-  cursor, shared replay key, for JDBC, Redis and Kafka (Testcontainers).
+  cursor, shared encryption key, for JDBC, Redis and Kafka (Testcontainers).
 - Engine tests for every step of §5.5 and §5.8, every startup failure in §5, and cursor binding.
 - **Conformance:** the released conformance suite has no Events scenarios (conformance#521 is open). Until it
   ships, integration tests validate every `events/*` response against the pinned spec's `schema/beta/schema.json`.
