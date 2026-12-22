@@ -131,7 +131,8 @@ A mistake in a declaration fails startup, with a message that names the event an
 
 `publishEvent` checks the event before it returns. It throws `IllegalArgumentException` when the
 application's `JsonMapper` cannot write the record and read it back, since no poll could return
-such an event, or when it holds a `NaN` or an infinity.
+such an event, when the record is not written as a JSON object, or when it holds a `NaN` or an
+infinity.
 
 ### In a transaction
 
@@ -450,7 +451,8 @@ prefix `clew_` in the script and set `clew.events.jdbc.table-prefix`, which may 
 - **Never delete a row of `clew_event_counter`** or lower its position: clients would miss events.
 - **After restoring a backup, raise every counter before the application starts**, or clients miss
   new events and are not told:
-  `UPDATE clew_event_counter SET position = position + 1000000`.
+  `UPDATE clew_event_counter SET position = position + 1000000`. If you restore the same backup
+  again, add more than the last time.
 
 ### Redis
 

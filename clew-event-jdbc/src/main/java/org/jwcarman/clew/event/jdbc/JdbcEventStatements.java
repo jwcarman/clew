@@ -64,7 +64,7 @@ final class JdbcEventStatements {
     Objects.requireNonNull(tablePrefix, "tablePrefix");
     if (!PREFIX.matcher(tablePrefix).matches()) {
       throw new IllegalArgumentException(
-          "The table prefix must be an identifier, optionally schema-qualified, but was '"
+          "The event store's table prefix must be an identifier, optionally schema-qualified, but was '"
               + tablePrefix
               + "'");
     }

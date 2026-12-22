@@ -79,7 +79,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>After restoring a backup, raise every counter before the application starts: {@code UPDATE
  * clew_event_counter SET position = position + 1000000}. New events else take positions that
- * clients have read past, and the clients miss them and are not told.
+ * clients have read past, and the clients miss them and are not told. If you restore the same
+ * backup again, add more than the last time.
  *
  * <p>Reads and trims never take part in the caller's transaction: a read inside one sees what is
  * committed, and nothing that the transaction itself has appended. They need a second connection

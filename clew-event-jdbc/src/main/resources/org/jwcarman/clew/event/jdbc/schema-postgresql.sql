@@ -12,6 +12,7 @@
 -- positions. After restoring a backup, raise every counter before the application starts, or
 -- clients miss new events and are not told:
 --   UPDATE clew_event_counter SET position = position + 1000000;
+-- If you restore the same backup again, add more than the last time.
 --
 -- Times are epoch milliseconds, and data holds the event's JSON text, never a JSON type, so that
 -- it comes back exactly. The index clew_event_appended_at serves the trim and reads by age.

@@ -247,7 +247,7 @@ class ClewJdbcEventStoreAutoConfigurationTest {
                   .rootCause()
                   .isExactlyInstanceOf(IllegalArgumentException.class)
                   .hasMessage(
-                      "The table prefix must be an identifier, optionally schema-qualified, but"
+                      "The event store's table prefix must be an identifier, optionally schema-qualified, but"
                           + " was 'clew_; DROP TABLE users'"));
     }
 
