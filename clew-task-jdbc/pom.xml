@@ -176,6 +176,16 @@
                     </execution>
                 </executions>
             </plugin>
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <configuration>
+                    <excludedTestClasses>
+                        <!-- They start containers, far too slow to repeat for every mutant. -->
+                        <excludedTestClass>org.jwcarman.clew.task.jdbc.*IT</excludedTestClass>
+                    </excludedTestClasses>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>
