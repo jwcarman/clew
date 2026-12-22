@@ -42,7 +42,7 @@ class HandlerKindTest {
     @ParameterizedTest
     @EnumSource(HandlerKind.class)
     void every_kinds_context_type_is_known(HandlerKind kind) {
-      assertThat(HandlerKind.CONTEXT_TYPES).contains(kind.contextType());
+      assertThat(kind.contextType()).isIn(HandlerKind.CONTEXT_TYPES);
     }
 
     @Test

@@ -193,7 +193,7 @@ class ClewKafkaEventStoreAutoConfigurationTest {
     @Test
     void the_store_class_the_condition_probes_is_a_native_hint() {
       assertThat(ProbedNames.all()).contains(ClewEventStores.KAFKA_STORE_CLASS);
-      assertThat(ClewEventStores.KAFKA_STORE_CLASS).isEqualTo(KafkaEventStore.class.getName());
+      assertThat(KafkaEventStore.class.getName()).isEqualTo(ClewEventStores.KAFKA_STORE_CLASS);
     }
   }
 

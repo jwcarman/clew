@@ -22,6 +22,7 @@ import java.lang.reflect.ParameterizedType;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import org.aopalliance.intercept.Joinpoint;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -262,7 +263,7 @@ class EventBeanResolverTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void a_proxied_bean_keeps_its_proxy_and_the_class_its_author_wrote(boolean targetClass) {
-      MethodInterceptor pass = invocation -> invocation.proceed();
+      MethodInterceptor pass = Joinpoint::proceed;
       context.registerBean("pass", MethodInterceptor.class, () -> pass);
       context.registerBean(
           BeanNameAutoProxyCreator.class,

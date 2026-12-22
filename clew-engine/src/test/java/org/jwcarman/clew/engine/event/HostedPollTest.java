@@ -423,7 +423,7 @@ class HostedPollTest {
               ClewRequestObservationContext.TCP);
       Observation observation = observations.request(request);
       observation.start();
-      try (Observation.Scope _ = observation.openScope()) {
+      try (var _ = observation.openScope()) {
         poll(ALICE, params);
       } catch (JsonRpcException e) {
         assertNotFound(e);

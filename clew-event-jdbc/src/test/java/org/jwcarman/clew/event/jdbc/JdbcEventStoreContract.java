@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TimeZone;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -360,7 +361,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
 
     private final JpaTransactionManager manager = manager();
     private final TransactionTemplate transaction = new TransactionTemplate(manager);
-    private final JdbcEventStore store =
+    private final JdbcEventStore jpaStore =
         new JdbcEventStore(database().pool(), manager, JdbcEventFixture.PREFIX, clock);
 
     private JpaTransactionManager manager() {
@@ -375,8 +376,11 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
           EntityManagerFactoryUtils.getTransactionalEntityManager(database().jpa()));
     }
 
-    private List<String> state(String id) {
-      return jdbc.queryForList("SELECT state FROM shipment WHERE id = ?", String.class, id);
+    /** What is committed, as a persistence context of its own reads it. */
+    private Optional<String> state(String id) {
+      try (EntityManager reader = database().jpa().createEntityManager()) {
+        return Optional.ofNullable(reader.find(Shipment.class, id)).map(Shipment::state);
+      }
     }
 
     @Test
@@ -385,12 +389,12 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
 
       transaction.executeWithoutResult(_ -> {
         entities().persist(new Shipment(name, "new"));
-        store.append(List.of(event(name, "a")));
+        jpaStore.append(List.of(event(name, "a")));
         assertThat(onAnotherThread(() -> state(name))).isEmpty();
         assertThat(onAnotherThread(() -> stored(name))).isEmpty();
       });
 
-      assertThat(state(name)).containsExactly("new");
+      assertThat(state(name)).contains("new");
       assertThat(stored(name)).containsExactly("a");
     }
 
@@ -400,13 +404,13 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
 
       transaction.executeWithoutResult(status -> {
         entities().persist(new Shipment(name, "new"));
-        store.append(List.of(event(name, "a")));
+        jpaStore.append(List.of(event(name, "a")));
         status.setRollbackOnly();
       });
 
       assertThat(state(name)).isEmpty();
       assertThat(stored(name)).isEmpty();
-      assertThat(store.head(name)).isEqualTo("jdbc:0");
+      assertThat(jpaStore.head(name)).isEqualTo("jdbc:0");
     }
 
     /**
@@ -417,7 +421,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
     void publishers_that_change_the_same_entity_do_not_deadlock() throws Exception {
       String name = eventLog();
       transaction.executeWithoutResult(_ -> entities().persist(new Shipment(name, "new")));
-      store.append(List.of(event(name, "first")));
+      jpaStore.append(List.of(event(name, "first")));
       CountDownLatch written = new CountDownLatch(1);
       CountDownLatch appending = new CountDownLatch(1);
       try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
@@ -427,7 +431,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
               transaction.executeWithoutResult(_ -> {
                 entities().find(Shipment.class, name).setState("late");
                 appending.countDown();
-                store.append(List.of(event(name, "late")));
+                jpaStore.append(List.of(event(name, "late")));
               });
             });
         Future<?> early =
@@ -438,13 +442,13 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
                   written.countDown();
                   awaitLatch(appending);
                   await().during(Duration.ofMillis(300)).atMost(LONG).until(() -> !late.isDone());
-                  store.append(List.of(event(name, "early")));
+                  jpaStore.append(List.of(event(name, "early")));
                 }));
         early.get(60, TimeUnit.SECONDS);
         late.get(60, TimeUnit.SECONDS);
       }
 
-      assertThat(state(name)).containsExactly("late");
+      assertThat(state(name)).contains("late");
       assertThat(stored(name)).containsExactly("first", "early", "late");
     }
   }

@@ -140,7 +140,7 @@ class ClewRedisEventStoreAutoConfigurationTest {
     @Test
     void the_store_class_the_condition_probes_is_a_native_hint() {
       assertThat(ProbedNames.all()).contains(ClewEventStores.REDIS_STORE_CLASS);
-      assertThat(ClewEventStores.REDIS_STORE_CLASS).isEqualTo(RedisEventStore.class.getName());
+      assertThat(RedisEventStore.class.getName()).isEqualTo(ClewEventStores.REDIS_STORE_CLASS);
     }
   }
 

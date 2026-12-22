@@ -87,7 +87,7 @@ class JdbcTaskStoreCallerTransactionTest {
     }
   }
 
-  private static TaskRecord record(String id) {
+  private static TaskRecord task(String id) {
     return JdbcFixture.task(id, "alice", NOW, TTL);
   }
 
@@ -109,8 +109,8 @@ class JdbcTaskStoreCallerTransactionTest {
 
   private static List<Write> writes() {
     Consumer<JdbcTaskStore> nothing = _ -> {};
-    Consumer<JdbcTaskStore> free = store -> store.create(record(ID));
-    Consumer<JdbcTaskStore> held = store -> store.create(record(ID).withLease(HELD));
+    Consumer<JdbcTaskStore> free = store -> store.create(task(ID));
+    Consumer<JdbcTaskStore> held = store -> store.create(task(ID).withLease(HELD));
     return List.of(
         new Write("create", nothing, free, store -> assertThat(store.get(ID)).isPresent()),
         new Write(
@@ -178,11 +178,6 @@ class JdbcTaskStoreCallerTransactionTest {
             free,
             store -> assertThat(store.deleteExpired(NOW.plus(TTL))).isEqualTo(1),
             store -> assertThat(store.get(ID)).isEmpty()));
-  }
-
-  static Stream<Arguments> writes_with_auto_commit_on_and_off() {
-    return Stream.of(true, false)
-        .flatMap(autoCommit -> writes().stream().map(write -> Arguments.of(autoCommit, write)));
   }
 
   /** The application's committed rows. */
@@ -291,7 +286,7 @@ class JdbcTaskStoreCallerTransactionTest {
     void a_failed_store_write_does_not_roll_back_the_callers_jpa_transaction(boolean autoCommit) {
       CallerDatabase caller = caller(autoCommit);
       JdbcTaskStore store = new JdbcTaskStore(caller.pool(), JdbcFixture.TABLE);
-      TaskRecord task = record(ID);
+      TaskRecord task = task(ID);
       store.create(task);
 
       transaction(caller)
@@ -308,7 +303,7 @@ class JdbcTaskStoreCallerTransactionTest {
     void a_read_does_not_see_the_callers_uncommitted_changes(boolean autoCommit) {
       CallerDatabase caller = caller(autoCommit);
       JdbcTaskStore store = new JdbcTaskStore(caller.pool(), JdbcFixture.TABLE);
-      store.create(record(ID));
+      store.create(task(ID));
 
       transaction(caller)
           .executeWithoutResult(status -> {
@@ -329,7 +324,7 @@ class JdbcTaskStoreCallerTransactionTest {
       transaction(caller)
           .executeWithoutResult(status -> {
             insert(caller);
-            store.create(record(ID));
+            store.create(task(ID));
             status.setRollbackOnly();
           });
 

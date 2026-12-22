@@ -920,7 +920,7 @@ class ClewHttpControllerTest {
     /** In an executable jar the system class loader cannot see the application's classes. */
     @Test
     void a_request_thread_has_the_servlet_threads_context_class_loader() throws Exception {
-      ClewEngine engine =
+      ClewEngine named =
           TestEngines.create(methods ->
               methods.register(
                   "test/loader",
@@ -933,7 +933,7 @@ class ClewHttpControllerTest {
       ClassLoader original = servletThread.getContextClassLoader();
       servletThread.setContextClassLoader(new ClassLoader("application", original) {});
       try {
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(controller(engine, DEFAULTS)).build();
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(controller(named, DEFAULTS)).build();
 
         MockHttpServletResponse response = exchange(mvc, call("test/loader"));
 

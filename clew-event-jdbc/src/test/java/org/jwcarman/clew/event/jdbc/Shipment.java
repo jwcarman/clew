@@ -34,6 +34,10 @@ class Shipment {
     this.state = state;
   }
 
+  String state() {
+    return state;
+  }
+
   void setState(String state) {
     this.state = state;
   }
