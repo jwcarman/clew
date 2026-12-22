@@ -51,8 +51,8 @@ class JdbcEventStoreTest {
 
     other.append(List.of(new NewEvent("a", "id", Instant.EPOCH, "{}")));
 
-    assertThat(other.head("a")).isEqualTo("1");
-    assertThat(JdbcEventFixture.store(H2, clock).head("a")).isEqualTo("0");
+    assertThat(other.head("a")).isEqualTo("jdbc:1");
+    assertThat(JdbcEventFixture.store(H2, clock).head("a")).isEqualTo("jdbc:0");
   }
 
   @ParameterizedTest
@@ -91,7 +91,7 @@ class JdbcEventStoreTest {
 
     proxied.append(List.of(new NewEvent(name, "id", Instant.EPOCH, "{}")));
 
-    assertThat(proxied.head(name)).isEqualTo("1");
+    assertThat(proxied.head(name)).isEqualTo("jdbc:1");
   }
 
   @Test

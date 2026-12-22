@@ -36,9 +36,9 @@ import org.springframework.data.redis.core.script.RedisScript;
  * operation on a name is one Lua script over its one key, so a read sees the events, the head and
  * what was dropped as they are at one moment.
  *
- * <p>A position is a stream entry's ID, {@code <milliseconds>-<sequence>}, and the milliseconds are
- * the append time. Redis assigns both, by the clock of the server, and never lets them decrease,
- * even if that clock goes back.
+ * <p>A position is {@code redis:} and a stream entry's ID, {@code <milliseconds>-<sequence>}, and
+ * the milliseconds are the append time. Redis assigns both, by the clock of the server, and never
+ * lets them decrease, even if that clock goes back.
  *
  * <p>An event is stored at once and never joins the caller's transaction. clew's bridge appends
  * after the transaction has committed, so an event is lost, and logged, if Redis fails just then.
@@ -58,6 +58,9 @@ import org.springframework.data.redis.core.script.RedisScript;
  * been appended, because the head is then past its position again.
  */
 public final class RedisEventStore implements EventStore {
+
+  /** What a position starts with, so that no other store's is taken for one of this store's. */
+  private static final String PREFIX = "redis:";
 
   /** Takes the stream, then the ID, time and payload of each event. */
   private static final RedisScript<Void> APPEND =
@@ -123,11 +126,11 @@ public final class RedisEventStore implements EventStore {
 
     static EntryId parse(String position) {
       int dash = position.indexOf('-');
-      if (dash < 0) {
+      if (dash < 0 || !position.startsWith(PREFIX)) {
         return LOST;
       }
       try {
-        long millis = Long.parseLong(position.substring(0, dash));
+        long millis = Long.parseLong(position.substring(PREFIX.length(), dash));
         long sequence = Long.parseLong(position.substring(dash + 1));
         return millis < 0 || sequence < 0 ? LOST : new EntryId(millis, sequence);
       } catch (NumberFormatException _) {
@@ -147,7 +150,10 @@ public final class RedisEventStore implements EventStore {
     }
   }
 
-  /** What {@link #READ} found; {@code first} is empty if no entry is after the position. */
+  /**
+   * What {@link #READ} found, as positions; {@code first} is the prefix alone if no entry is after
+   * the position.
+   */
   private record Page(String head, String dropped, String first, List<StoredEvent> events) {}
 
   /**
@@ -205,7 +211,8 @@ public final class RedisEventStore implements EventStore {
     List<StoredEvent> events = page.events();
     boolean lost = from.compareTo(EntryId.parse(page.head())) > 0;
     boolean dropped = EntryId.parse(page.dropped()).compareTo(from) > 0;
-    boolean skipped = !page.first().equals(events.isEmpty() ? "" : events.getFirst().position());
+    boolean skipped =
+        !page.first().equals(events.isEmpty() ? PREFIX : events.getFirst().position());
     // Without an event, the reader is at the head or has missed everything up to it.
     String next = events.isEmpty() ? page.head() : events.getLast().position();
     return new EventRead(events, next, lost || dropped || skipped, next.equals(page.head()));
@@ -226,7 +233,7 @@ public final class RedisEventStore implements EventStore {
     List<String> values = reply.stream().map(String.class::cast).toList();
     List<StoredEvent> events = new ArrayList<>();
     for (int i = 3; i < values.size(); i += 4) {
-      String position = values.get(i);
+      String position = PREFIX + values.get(i);
       events.add(
           new StoredEvent(
               position,
@@ -235,7 +242,7 @@ public final class RedisEventStore implements EventStore {
               Instant.ofEpochMilli(EntryId.parse(position).millis()),
               values.get(i + 3)));
     }
-    return new Page(values.get(0), values.get(1), values.get(2), events);
+    return new Page(PREFIX + values.get(0), PREFIX + values.get(1), PREFIX + values.get(2), events);
   }
 
   /**

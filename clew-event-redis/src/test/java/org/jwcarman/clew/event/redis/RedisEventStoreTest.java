@@ -55,7 +55,7 @@ class RedisEventStoreTest {
   private static final String KEY = "clew:events:" + NAME;
 
   /** The head of a log that has had no event. */
-  private static final String START = "0-0";
+  private static final String START = "redis:0-0";
 
   @Container private static final RedisContainer REDIS = RedisFixture.container();
 
@@ -110,9 +110,9 @@ class RedisEventStoreTest {
           .isEqualTo(
               List.of(
                   List.of(
-                      read.position(),
+                      read.position().substring("redis:".length()),
                       List.of("id", "b", "occurredAt", "1234", "data", "{\"secret\":\"b\"}"))));
-      assertThat(read.position()).startsWith(read.appendedAt().toEpochMilli() + "-");
+      assertThat(read.position()).startsWith("redis:" + read.appendedAt().toEpochMilli() + "-");
     }
 
     @Test
@@ -128,7 +128,7 @@ class RedisEventStoreTest {
 
       store.append(List.of(event("a")));
 
-      assertThat(store.head(NAME)).isEqualTo("99999999999999-6");
+      assertThat(store.head(NAME)).isEqualTo("redis:99999999999999-6");
     }
 
     @Test
@@ -138,8 +138,8 @@ class RedisEventStoreTest {
       appendAt("10-1");
       store.trim(NAME, Instant.ofEpochMilli(10));
 
-      assertThat(store.read(NAME, "9-9", null, 10).truncated()).isTrue();
-      assertThat(store.read(NAME, "9-10", null, 10).truncated()).isFalse();
+      assertThat(store.read(NAME, "redis:9-9", null, 10).truncated()).isTrue();
+      assertThat(store.read(NAME, "redis:9-10", null, 10).truncated()).isFalse();
     }
   }
 
@@ -166,7 +166,7 @@ class RedisEventStoreTest {
     void a_position_of_no_log_continues_from_the_head(String position) {
       store.append(List.of(event("a")));
 
-      assertThat(store.read(NAME, position, null, 10))
+      assertThat(store.read(NAME, "redis:" + position, null, 10))
           .isEqualTo(new EventRead(List.of(), store.head(NAME), true, true));
     }
 
@@ -225,7 +225,7 @@ class RedisEventStoreTest {
       assertThatThrownBy(() -> store.append(events))
           .hasStackTraceContaining("WRONGTYPE")
           .satisfies(e -> assertThat(messages(e)).noneMatch(m -> m.contains("hidden")));
-      assertThatThrownBy(() -> store.read(NAME, "12345-6", null, 10))
+      assertThatThrownBy(() -> store.read(NAME, "redis:12345-6", null, 10))
           .hasStackTraceContaining("WRONGTYPE")
           .satisfies(e -> assertThat(messages(e)).noneMatch(m -> m.contains("12345-6")));
     }

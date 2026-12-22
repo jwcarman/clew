@@ -177,7 +177,7 @@ class KafkaEventStoreIT {
      * broker writes after the commit has returned.
      */
     private void appendThenGap(String... ids) {
-      long end = Long.parseLong(store.head(name)) + ids.length + 1;
+      long end = Long.parseLong(store.head(name).substring("kafka:".length())) + ids.length + 1;
       Map<String, Object> transactional =
           KafkaFixture.with(
               settings, ProducerConfig.TRANSACTIONAL_ID_CONFIG, UUID.randomUUID().toString());
@@ -196,7 +196,7 @@ class KafkaEventStoreIT {
         }
         producer.commitTransaction();
       }
-      await().until(() -> store.head(name).equals(Long.toString(end)));
+      await().until(() -> store.head(name).equals("kafka:" + end));
     }
 
     @Test
@@ -206,10 +206,12 @@ class KafkaEventStoreIT {
       appendThenGap("b");
       append("c");
 
-      EventRead all = store.read(name, "0", null, 10);
+      EventRead all = store.read(name, "kafka:0", null, 10);
 
       assertThat(ids(all)).containsExactly("a", "b", "c");
-      assertThat(all.events()).extracting(StoredEvent::position).containsExactly("1", "2", "4");
+      assertThat(all.events())
+          .extracting(StoredEvent::position)
+          .containsExactly("kafka:1", "kafka:2", "kafka:4");
       assertThat(all.truncated()).isFalse();
       assertThat(all.endOfLog()).isTrue();
     }
@@ -219,9 +221,9 @@ class KafkaEventStoreIT {
       createTopic();
       appendThenGap("a");
 
-      EventRead last = store.read(name, "0", null, 1);
+      EventRead last = store.read(name, "kafka:0", null, 1);
       append("b");
-      EventRead notLast = store.read(name, "0", null, 1);
+      EventRead notLast = store.read(name, "kafka:0", null, 1);
 
       assertThat(ids(last)).isEqualTo(ids(notLast)).containsExactly("a");
       assertThat(last.endOfLog()).isTrue();
@@ -233,12 +235,12 @@ class KafkaEventStoreIT {
       createTopic();
       appendThenGap("a");
 
-      assertThat(store.head(name)).isEqualTo("2");
-      assertThat(store.read(name, "1", null, 10))
-          .isEqualTo(new EventRead(List.of(), "2", false, true));
+      assertThat(store.head(name)).isEqualTo("kafka:2");
+      assertThat(store.read(name, "kafka:1", null, 10))
+          .isEqualTo(new EventRead(List.of(), "kafka:2", false, true));
       append("b");
-      assertThat(ids(store.read(name, "1", null, 10))).containsExactly("b");
-      assertThat(ids(store.read(name, "2", null, 10))).containsExactly("b");
+      assertThat(ids(store.read(name, "kafka:1", null, 10))).containsExactly("b");
+      assertThat(ids(store.read(name, "kafka:2", null, 10))).containsExactly("b");
     }
 
     @Test
@@ -246,13 +248,13 @@ class KafkaEventStoreIT {
       createTopic();
       appendThenGap("a");
       append("b");
-      StoredEvent second = store.read(name, "1", null, 10).events().getFirst();
+      StoredEvent second = store.read(name, "kafka:1", null, 10).events().getFirst();
 
-      EventRead fromGap = store.read(name, "1", second.appendedAt(), 10);
-      EventRead late = store.read(name, "3", second.appendedAt().plusSeconds(60), 10);
+      EventRead fromGap = store.read(name, "kafka:1", second.appendedAt(), 10);
+      EventRead late = store.read(name, "kafka:3", second.appendedAt().plusSeconds(60), 10);
 
-      assertThat(fromGap).isEqualTo(new EventRead(List.of(second), "3", false, true));
-      assertThat(late).isEqualTo(new EventRead(List.of(), "3", false, true));
+      assertThat(fromGap).isEqualTo(new EventRead(List.of(second), "kafka:3", false, true));
+      assertThat(late).isEqualTo(new EventRead(List.of(), "kafka:3", false, true));
     }
 
     @Test
@@ -266,7 +268,7 @@ class KafkaEventStoreIT {
       }
 
       List<String> read = new ArrayList<>();
-      EventRead page = store.read(name, "0", null, 7);
+      EventRead page = store.read(name, "kafka:0", null, 7);
       read.addAll(ids(page));
       while (!page.endOfLog()) {
         assertThat(page.events()).hasSize(7);
@@ -301,7 +303,7 @@ class KafkaEventStoreIT {
       try (KafkaEventStore reader =
           new KafkaEventStore(
               KafkaEventClients.producer(settings), changing, admin, KafkaFixture.PREFIX, 1)) {
-        EventRead read = reader.read(name, "0", null, 10);
+        EventRead read = reader.read(name, "kafka:0", null, 10);
         assertThat(changed).isTrue();
         return read;
       }
@@ -333,7 +335,8 @@ class KafkaEventStoreIT {
       createTopic();
       append("a", "b", "c");
 
-      assertThat(readDuring(() -> drop(3))).isEqualTo(new EventRead(List.of(), "3", true, true));
+      assertThat(readDuring(() -> drop(3)))
+          .isEqualTo(new EventRead(List.of(), "kafka:3", true, true));
     }
 
     @Test
@@ -368,8 +371,8 @@ class KafkaEventStoreIT {
               admin,
               KafkaFixture.PREFIX,
               1)) {
-        EventRead most = slow.read(name, "0", null, 99);
-        EventRead all = slow.read(name, "0", null, 100);
+        EventRead most = slow.read(name, "kafka:0", null, 99);
+        EventRead all = slow.read(name, "kafka:0", null, 100);
 
         assertThat(most.events()).hasSize(99);
         assertThat(most.endOfLog()).isFalse();
@@ -410,7 +413,7 @@ class KafkaEventStoreIT {
       createTopic();
       append("a");
 
-      EventRead read = store.read(name, "0", Instant.ofEpochMilli(millis), 10);
+      EventRead read = store.read(name, "kafka:0", Instant.ofEpochMilli(millis), 10);
 
       assertThat(ids(read)).containsExactly("a");
       assertThat(read.truncated()).isFalse();
@@ -426,16 +429,16 @@ class KafkaEventStoreIT {
       String other = "event-" + UUID.randomUUID();
       KafkaFixture.createTopic(admin, KafkaFixture.PREFIX + other);
 
-      store.read(name, "0", null, 10);
+      store.read(name, "kafka:0", null, 10);
       assertThat(consumers.made).isEmpty();
 
       append("a");
       store.append(List.of(new NewEvent(other, "b", Instant.EPOCH, "{}")));
       for (int i = 0; i < 5; i++) {
-        assertThat(ids(store.read(name, "0", null, 10))).containsExactly("a");
-        assertThat(ids(store.read(other, "0", null, 10))).containsExactly("b");
+        assertThat(ids(store.read(name, "kafka:0", null, 10))).containsExactly("a");
+        assertThat(ids(store.read(other, "kafka:0", null, 10))).containsExactly("b");
       }
-      store.read(name, "1", null, 10);
+      store.read(name, "kafka:1", null, 10);
       assertThat(consumers.made).hasSize(1);
     }
 
@@ -447,7 +450,7 @@ class KafkaEventStoreIT {
       try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
         List<Future<EventRead>> reads =
             IntStream.range(0, 100)
-                .mapToObj(_ -> executor.submit(() -> store.read(name, "0", null, 10)))
+                .mapToObj(_ -> executor.submit(() -> store.read(name, "kafka:0", null, 10)))
                 .toList();
         for (Future<EventRead> read : reads) {
           assertThat(ids(read.get())).containsExactly("a", "b", "c");
@@ -461,14 +464,14 @@ class KafkaEventStoreIT {
     void a_failed_consumer_is_closed_and_replaced() {
       createTopic();
       append("a");
-      store.read(name, "0", null, 10);
+      store.read(name, "kafka:0", null, 10);
       Consumer<String, String> broken = consumers.made.getFirst();
       broken.close();
 
-      assertThatThrownBy(() -> store.read(name, "0", null, 10))
+      assertThatThrownBy(() -> store.read(name, "kafka:0", null, 10))
           .isInstanceOf(IllegalStateException.class);
 
-      assertThat(ids(store.read(name, "0", null, 10))).containsExactly("a");
+      assertThat(ids(store.read(name, "kafka:0", null, 10))).containsExactly("a");
       assertThat(consumers.made).hasSize(2);
     }
 
@@ -476,7 +479,7 @@ class KafkaEventStoreIT {
     void closing_the_store_closes_them() {
       createTopic();
       append("a");
-      store.read(name, "0", null, 10);
+      store.read(name, "kafka:0", null, 10);
 
       store.close();
 
@@ -510,7 +513,7 @@ class KafkaEventStoreIT {
       try (KafkaEventStore configured = store(app, admin, Duration.ofSeconds(30))) {
         configured.append(List.of(event("a")));
 
-        assertThat(ids(configured.read(name, "0", null, 10))).containsExactly("a");
+        assertThat(ids(configured.read(name, "kafka:0", null, 10))).containsExactly("a");
       }
     }
   }
@@ -564,9 +567,9 @@ class KafkaEventStoreIT {
 
       List<ILoggingEvent> logs =
           logged(() -> {
-            EventRead read = store.read(name, "0", null, 10);
+            EventRead read = store.read(name, "kafka:0", null, 10);
             assertThat(ids(read)).containsExactly("a", "b");
-            assertThat(read.next()).isEqualTo("4");
+            assertThat(read.next()).isEqualTo("kafka:4");
             assertThat(read.truncated()).isFalse();
             assertThat(read.endOfLog()).isTrue();
           });
@@ -581,7 +584,7 @@ class KafkaEventStoreIT {
       write("a", null);
       write("b", GOOD);
 
-      assertThat(ids(store.read(name, "0", null, 10))).containsExactly("b");
+      assertThat(ids(store.read(name, "kafka:0", null, 10))).containsExactly("b");
     }
 
     @Test
@@ -591,7 +594,7 @@ class KafkaEventStoreIT {
       write("x", "SECRET");
       append("b", "c");
 
-      EventRead page = store.read(name, "0", null, 2);
+      EventRead page = store.read(name, "kafka:0", null, 2);
 
       assertThat(ids(page)).containsExactly("a", "b");
       assertThat(page.endOfLog()).isFalse();
@@ -604,8 +607,8 @@ class KafkaEventStoreIT {
 
       List<ILoggingEvent> logs =
           logged(() -> {
-            EventRead read = store.read(name, "0", null, 10);
-            assertThat(read).isEqualTo(new EventRead(List.of(), "1", false, true));
+            EventRead read = store.read(name, "kafka:0", null, 10);
+            assertThat(read).isEqualTo(new EventRead(List.of(), "kafka:1", false, true));
             assertThat(store.read(name, read.next(), null, 10)).isEqualTo(read);
           });
 
@@ -617,13 +620,13 @@ class KafkaEventStoreIT {
       createTopic();
       write("x", "SECRET");
       append("a");
-      StoredEvent event = store.read(name, "0", null, 10).events().getFirst();
+      StoredEvent event = store.read(name, "kafka:0", null, 10).events().getFirst();
 
-      EventRead read = store.read(name, "0", event.appendedAt().plusSeconds(60), 10);
+      EventRead read = store.read(name, "kafka:0", event.appendedAt().plusSeconds(60), 10);
       append("b");
 
-      assertThat(read).isEqualTo(new EventRead(List.of(), "2", true, true));
-      assertThat(store.read(name, "0", event.appendedAt(), 10).truncated()).isFalse();
+      assertThat(read).isEqualTo(new EventRead(List.of(), "kafka:2", true, true));
+      assertThat(store.read(name, "kafka:0", event.appendedAt(), 10).truncated()).isFalse();
     }
   }
 
@@ -633,7 +636,7 @@ class KafkaEventStoreIT {
     @Test
     void a_read_of_a_missing_topic_fails_in_time_and_does_not_create_it() throws Exception {
       try (KafkaEventStore impatient = store(settings, admin, Duration.ofSeconds(1))) {
-        assertThatThrownBy(() -> impatient.read(name, "0", null, 10))
+        assertThatThrownBy(() -> impatient.read(name, "kafka:0", null, 10))
             .isInstanceOf(RuntimeException.class);
       }
 
@@ -657,7 +660,7 @@ class KafkaEventStoreIT {
               KafkaFixture.PREFIX,
               1,
               limit)) {
-        assertThatThrownBy(() -> deaf.read(name, "0", null, 10))
+        assertThatThrownBy(() -> deaf.read(name, "kafka:0", null, 10))
             .isInstanceOf(IllegalStateException.class)
             .hasMessage("Event '%s': reading Kafka topic '%s' took longer than PT10S", name, topic);
       }
@@ -748,7 +751,7 @@ class KafkaEventStoreIT {
       try (KafkaEventStore reader =
           new KafkaEventStore(
               KafkaEventClients.producer(settings), failing, admin, KafkaFixture.PREFIX, 1)) {
-        assertThatThrownBy(() -> reader.read(name, "0", null, 10))
+        assertThatThrownBy(() -> reader.read(name, "kafka:0", null, 10))
             .isInstanceOf(IllegalStateException.class)
             .hasNoCause()
             .hasMessage(

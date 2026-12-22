@@ -60,9 +60,9 @@ import org.springframework.kafka.support.SendResult;
  * application creates the topics, and {@link KafkaTopicCheck} checks them. A record's key is the
  * event's ID, and its value is {@code {"occurredAt":"<time>","data":<payload>}}.
  *
- * <p>A position is the offset after an event's record, and the append time is the record's
- * timestamp, which the broker sets. Kafka drops old events by the topic's own retention, so {@link
- * #trim} does nothing.
+ * <p>A position is {@code kafka:} and the offset after an event's record, and the append time is
+ * the record's timestamp, which the broker sets. Kafka drops old events by the topic's own
+ * retention, so {@link #trim} does nothing.
  *
  * <p>Only clew may write to the topics. A read skips a record that is not in that format, and logs
  * one warning, because it is no event, and failing would stop every reader there.
@@ -94,6 +94,9 @@ import org.springframework.kafka.support.SendResult;
 public final class KafkaEventStore implements EventStore, AutoCloseable {
 
   private static final Logger LOG = LoggerFactory.getLogger(KafkaEventStore.class);
+
+  /** What a position starts with, so that no other store's is taken for one of this store's. */
+  private static final String PREFIX = "kafka:";
 
   /** How long a read may take, a wait for a consumer included. */
   private static final Duration READ_LIMIT = Duration.ofSeconds(30);
@@ -191,7 +194,7 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
 
   @Override
   public String head(String name) {
-    return Long.toString(new Log(name).offset(OffsetSpec.latest()));
+    return format(new Log(name).offset(OffsetSpec.latest()));
   }
 
   /**
@@ -241,10 +244,17 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
     consumer.close(CloseOptions.timeout(Duration.ZERO));
   }
 
+  private static String format(long offset) {
+    return PREFIX + offset;
+  }
+
   /** The offset a position stands for, or {@link #LOST}. */
   private static long parse(String position) {
+    if (!position.startsWith(PREFIX)) {
+      return LOST;
+    }
     try {
-      long offset = Long.parseLong(position);
+      long offset = Long.parseLong(position.substring(PREFIX.length()));
       return offset < 0 ? LOST : offset;
     } catch (NumberFormatException _) {
       return LOST;
@@ -301,7 +311,7 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
       long begin = offset(OffsetSpec.earliest());
       long end = offset(OffsetSpec.latest());
       if (from > end) {
-        return new EventRead(List.of(), Long.toString(end), true, true);
+        return new EventRead(List.of(), format(end), true, true);
       }
       long kept = Math.max(from, begin);
       long floor = notBefore == null || kept >= end ? kept : floor(notBefore, end);
@@ -310,7 +320,7 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
       List<StoredEvent> events = found.stream().limit(limit).toList();
       return new EventRead(
           events,
-          events.isEmpty() ? Long.toString(end) : events.getLast().position(),
+          events.isEmpty() ? format(end) : events.getLast().position(),
           truncated,
           found.size() <= limit);
     }
@@ -366,7 +376,7 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
         try {
           return Optional.of(
               new StoredEvent(
-                  Long.toString(stored.offset() + 1),
+                  format(stored.offset() + 1),
                   stored.key(),
                   Instant.parse(value.group(1)),
                   Instant.ofEpochMilli(stored.timestamp()),

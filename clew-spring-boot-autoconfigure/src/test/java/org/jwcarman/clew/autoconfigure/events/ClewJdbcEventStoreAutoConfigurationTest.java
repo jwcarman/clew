@@ -293,7 +293,7 @@ class ClewJdbcEventStoreAutoConfigurationTest {
     }
 
     private static Stream<String> stored(ApplicationContext context) {
-      return context.getBean(EventStore.class).read("removed", "0", null, 10).events().stream()
+      return context.getBean(EventStore.class).read("removed", "jdbc:0", null, 10).events().stream()
           .map(StoredEvent::eventId);
     }
 

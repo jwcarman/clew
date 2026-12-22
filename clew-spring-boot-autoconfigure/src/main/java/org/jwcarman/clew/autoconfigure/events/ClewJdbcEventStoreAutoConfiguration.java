@@ -85,7 +85,7 @@ public class ClewJdbcEventStoreAutoConfiguration {
       try {
         // Between them, these read every column.
         store.head(PROBE);
-        store.read(PROBE, "0", null, 1);
+        store.read(PROBE, "jdbc:0", null, 1);
       } catch (BadSqlGrammarException e) {
         String script = store.schemaScript();
         throw new IllegalStateException(

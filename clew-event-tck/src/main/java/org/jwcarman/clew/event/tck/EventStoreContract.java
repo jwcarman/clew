@@ -600,6 +600,21 @@ public abstract class EventStoreContract {
       assertThat(ids(readAll(name, read.next()))).containsExactly("c");
     }
 
+    /**
+     * As after an application has changed its store: "0" would else read the log from its start.
+     */
+    @Test
+    void a_position_of_another_store_or_of_none_continues_from_the_head() {
+      String name = eventLog();
+      append(name, "a", "b");
+      String own = store().head(name).split(":")[0] + ":";
+
+      assertThat(
+              Stream.of("0", "0-0", "memory:00000000-0", "jdbc:0", "kafka:0", "redis:0-0")
+                  .filter(position -> !position.startsWith(own)))
+          .allSatisfy(position -> assertGapToHead(name, readAll(name, position)));
+    }
+
     @Test
     void a_position_with_something_added_continues_from_the_head() {
       String name = eventLog();

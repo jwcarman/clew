@@ -405,7 +405,7 @@ class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSubscript
 ### 5.10 The `EventStore` SPI and the four stores
 
 A clew-internal SPI in `clew-engine` (`event` package), like `TaskStore`. Positions are strings each store encodes
-itself.
+itself, starting with its own name (`jdbc:41`), so a position of a store since replaced is always a gap.
 
 **Two times.** Each stored event has its **occurrence timestamp** (what the client sees; the app may supply an older
 one when mirroring an upstream event) and its **append time** (when the store took it, never decreasing within an

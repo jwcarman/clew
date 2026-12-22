@@ -59,8 +59,8 @@ class InMemoryEventStoreTest {
 
   @Test
   void positions_count_from_one_after_the_stores_prefix() {
-    assertThat(start).matches("[0-9a-f]{8}-0");
-    String prefix = start.substring(0, 9);
+    assertThat(start).matches("memory:[0-9a-f]{8}-0");
+    String prefix = start.substring(0, 16);
 
     append("a", "b");
 

@@ -27,14 +27,14 @@ import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * An {@link EventStore} in this JVM's memory: each node has its own logs, and a restart empties
- * them. A position is a number, the first event's being 1, after a random prefix made once per
- * store: a position from another node, or from before a restart, is never taken for one of this
- * store's. A log holds a limited number of events: one more evicts the oldest, which readers see as
- * a trim.
+ * them. A position is {@code memory:<id>-<number>}, the first event's number being 1 and the id a
+ * random one made once per store: a position from another node, from before a restart or from
+ * another kind of store is never taken for one of this store's. A log holds a limited number of
+ * events: one more evicts the oldest, which readers see as a trim.
  */
 public final class InMemoryEventStore implements EventStore {
 
-  private final String prefix = UUID.randomUUID().toString().substring(0, 8) + "-";
+  private final String prefix = "memory:" + UUID.randomUUID().toString().substring(0, 8) + "-";
   private final Clock clock;
   private final int capacity;
   private final ConcurrentMap<String, EventLog> logs = new ConcurrentHashMap<>();

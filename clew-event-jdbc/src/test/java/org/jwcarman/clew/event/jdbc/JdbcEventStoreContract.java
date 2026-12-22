@@ -100,7 +100,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
   }
 
   private static EventRead readAll(EventStore store, String name) {
-    return store.read(name, "0", null, 100_000);
+    return store.read(name, "jdbc:0", null, 100_000);
   }
 
   private List<String> stored(String name) {
@@ -141,7 +141,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
       EventRead read = readAll(store, name);
       assertThat(ids(read)).containsExactly("before", "after");
       assertThat(read.truncated()).isFalse();
-      assertThat(read.next()).isEqualTo("2").isEqualTo(store.head(name));
+      assertThat(read.next()).isEqualTo("jdbc:2").isEqualTo(store.head(name));
     }
 
     /** The event is written on the caller's connection, not on one of its own. */
@@ -182,7 +182,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
         Future<?> fast = executor.submit(() -> store.append(List.of(event(name, "fast"))));
 
         await().during(Duration.ofMillis(300)).atMost(LONG).until(() -> !fast.isDone());
-        EventRead meanwhile = store.read(name, "0", null, 10);
+        EventRead meanwhile = store.read(name, "jdbc:0", null, 10);
         commit.countDown();
         slow.get(30, TimeUnit.SECONDS);
         fast.get(30, TimeUnit.SECONDS);
@@ -247,7 +247,8 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
           }
           assertThat(readAll(store, name).events())
               .extracting(StoredEvent::position)
-              .containsExactly("1", "2", "3", "4", "5", "6", "7", "8");
+              .containsExactlyElementsOf(
+                  IntStream.rangeClosed(1, 8).mapToObj(n -> "jdbc:" + n).toList());
         }
       }
     }
@@ -312,7 +313,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
             assertThat(stored(name)).containsExactly("a", "b");
             store.append(List.of(event(name, "uncommitted")));
             assertThat(stored(name)).containsExactly("a", "b");
-            assertThat(store.head(name)).isEqualTo("2");
+            assertThat(store.head(name)).isEqualTo("jdbc:2");
           });
     }
 
@@ -341,7 +342,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
       store.append(List.of(event(name, "a")));
       JdbcEventStore readOnly = JdbcEventFixture.store(database().readOnly(), clock);
 
-      assertThat(readOnly.head(name)).isEqualTo("1");
+      assertThat(readOnly.head(name)).isEqualTo("jdbc:1");
       assertThat(ids(readAll(readOnly, name))).containsExactly("a");
     }
 
@@ -405,7 +406,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
 
       assertThat(state(name)).isEmpty();
       assertThat(stored(name)).isEmpty();
-      assertThat(store.head(name)).isEqualTo("0");
+      assertThat(store.head(name)).isEqualTo("jdbc:0");
     }
 
     /**
@@ -481,7 +482,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
         store.append(List.of(new NewEvent(name, "a", occurredAt, "{}")));
         written = readAll(store, name);
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"));
-        elsewhere = store.read(name, "0", clock.instant(), 10);
+        elsewhere = store.read(name, "jdbc:0", clock.instant(), 10);
         store.trim(name, clock.instant());
       } finally {
         TimeZone.setDefault(original);
@@ -543,7 +544,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
       EventRead read = readAll(store, name);
       assertThat(ids(read)).containsExactly("kept");
       assertThat(read.truncated()).isTrue();
-      assertThat(store.read(name, "2500", null, 10).truncated()).isFalse();
+      assertThat(store.read(name, "jdbc:2500", null, 10).truncated()).isFalse();
     }
 
     /**

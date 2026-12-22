@@ -24,7 +24,9 @@ import java.util.List;
  * oldest events.
  *
  * <p><strong>Positions.</strong> A position is a string that the store encodes as it likes. Only
- * the store that made it can compare it: a caller keeps it and hands it back. Within one log,
+ * the store that made it can compare it: a caller keeps it and hands it back. It starts with the
+ * store's name and a colon, as in {@code jdbc:41}, so that a store never takes the position of
+ * another kind of store for its own, which would skip events with no sign of it. Within one log,
  * positions increase in the order the appends commit, so once a reader has seen a position, no
  * event ever appears at or before it. A store whose appends can commit in another order than they
  * took their positions must serialize them, or a reader that has gone past a gap never sees the

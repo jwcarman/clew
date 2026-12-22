@@ -88,7 +88,7 @@ class ClewKafkaEventStoreAutoConfigurationIT {
   }
 
   private static List<String> stored(EventStore store) {
-    return store.read(NAME, "0", null, 10).events().stream().map(StoredEvent::json).toList();
+    return store.read(NAME, "kafka:0", null, 10).events().stream().map(StoredEvent::json).toList();
   }
 
   @Test

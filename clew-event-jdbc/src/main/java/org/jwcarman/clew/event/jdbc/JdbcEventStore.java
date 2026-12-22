@@ -53,10 +53,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later and H2 ship in this module as {@code
  * org/jwcarman/clew/event/jdbc/schema-<platform>.sql}.
  *
- * <p>A position is a decimal number, the first event's being 1. Each event name has a row in the
- * counter table, which holds its newest position. An append moves the counter on, and the database
- * keeps that row locked until the transaction ends, so positions are committed in order and without
- * gaps, and a reader never goes past an event that commits later.
+ * <p>A position is {@code jdbc:} and a number, the first event's being 1. Each event name has a row
+ * in the counter table, which holds its newest number. An append moves the counter on, and the
+ * database keeps that row locked until the transaction ends, so positions are committed in order
+ * and without gaps, and a reader never goes past an event that commits later.
  *
  * <p><strong>Appends of one event name therefore wait for each other</strong>, from the first
  * append of a transaction until it commits or rolls back. clew appends a transaction's events just
@@ -84,6 +84,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 public final class JdbcEventStore implements EventStore {
 
   private static final Logger LOG = LoggerFactory.getLogger(JdbcEventStore.class);
+
+  /** What a position starts with, so that no other store's is taken for one of this store's. */
+  private static final String PREFIX = "jdbc:";
 
   /** The most events one transaction of a trim deletes. */
   private static final int TRIM_BATCH = 1_000;
@@ -240,7 +243,7 @@ public final class JdbcEventStore implements EventStore {
   @Override
   public String head(String name) {
     Counter counter = Objects.requireNonNull(outside.execute(_ -> counter(name)));
-    return Long.toString(counter.position());
+    return format(counter.position());
   }
 
   /** Returns a name's counter, at 0 if it has no row yet. */
@@ -263,7 +266,7 @@ public final class JdbcEventStore implements EventStore {
     // without an event, everything up to the head.
     long reached = events.isEmpty() ? page.head() : parse(events.getFirst().position()) - 1;
     long next = events.isEmpty() ? page.head() : parse(events.getLast().position());
-    return new EventRead(events, Long.toString(next), reached != from, next == page.head());
+    return new EventRead(events, format(next), reached != from, next == page.head());
   }
 
   private Page page(String name, long from, long earliest, int limit) {
@@ -280,7 +283,7 @@ public final class JdbcEventStore implements EventStore {
       if (rows.getString("event_id") != null) {
         events.add(
             new StoredEvent(
-                Long.toString(rows.getLong("position")),
+                format(rows.getLong("position")),
                 rows.getString("event_id"),
                 Instant.ofEpochMilli(rows.getLong("occurred_at")),
                 Instant.ofEpochMilli(rows.getLong("appended_at")),
@@ -291,10 +294,17 @@ public final class JdbcEventStore implements EventStore {
     return new Page(head, events);
   }
 
+  private static String format(long number) {
+    return PREFIX + number;
+  }
+
   /** The number of a position, or one past every log's head if this store did not make it. */
   private static long parse(String position) {
+    if (!position.startsWith(PREFIX)) {
+      return Long.MAX_VALUE;
+    }
     try {
-      long number = Long.parseLong(position);
+      long number = Long.parseLong(position.substring(PREFIX.length()));
       return number < 0 ? Long.MAX_VALUE : number;
     } catch (NumberFormatException _) {
       return Long.MAX_VALUE;
