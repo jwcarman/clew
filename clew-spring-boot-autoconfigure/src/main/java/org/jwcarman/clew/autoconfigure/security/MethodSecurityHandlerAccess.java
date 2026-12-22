@@ -306,6 +306,12 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
         name, listInvocation, argumentFree, withoutCalling, callers, unannotated);
   }
 
+  /** The gate that only runs the code as its caller, as for a handler with no annotation. */
+  @Override
+  public HandlerGate unannotatedGate() {
+    return unannotated;
+  }
+
   /**
    * True for an {@link AccessDeniedException}, the type a method-security proxy throws. An
    * authentication failure is none, as for a tool.

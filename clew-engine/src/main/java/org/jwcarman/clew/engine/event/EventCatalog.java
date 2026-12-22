@@ -334,19 +334,20 @@ public final class EventCatalog {
   }
 
   /**
-   * The gate of the access bean's {@code allows}. A lambda or method reference, whose class is
-   * synthetic, gets the open gate when it implements {@link ClewEventAccess} itself, which carries
-   * no security annotation; its {@code allows} still runs on each poll.
+   * The gate of the access bean's {@code allows}. An event with no access bean gets the gate of
+   * unannotated code. So does a lambda or method reference, whose class is synthetic, when it
+   * implements {@link ClewEventAccess} itself, which carries no security annotation; its {@code
+   * allows} still runs on each poll.
    */
   private static HandlerGate gate(
       String subject, EventDeclaration declaration, HandlerAccess access) {
     if (declaration.access() == null) {
-      return HandlerGate.OPEN;
+      return access.unannotatedGate();
     }
     Class<?> accessClass = declaration.accessClass();
     if (accessClass.isSynthetic()) {
       requirePlainLambda(subject, accessClass);
-      return HandlerGate.OPEN;
+      return access.unannotatedGate();
     }
     Method allows =
         allows(accessClass, declaration.inputType())
@@ -363,9 +364,9 @@ public final class EventCatalog {
 
   /**
    * Refuses a lambda of any interface but {@link ClewEventAccess}. Its interface may carry a
-   * security annotation, on the type or on {@code allows}, that the open gate would ignore: the
-   * event would be listed to callers it should be hidden from, and with no method-security proxy
-   * nothing would enforce the annotation.
+   * security annotation, on the type or on {@code allows}, that unannotated code's gate would
+   * ignore: the event would be listed to callers it should be hidden from, and with no
+   * method-security proxy nothing would enforce the annotation.
    */
   private static void requirePlainLambda(String subject, Class<?> accessClass) {
     List<Class<?>> interfaces = List.of(accessClass.getInterfaces());

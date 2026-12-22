@@ -34,6 +34,7 @@ import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.event.EventDescriptor;
 import org.jwcarman.clew.model.event.ListEventsResult;
 import org.jwcarman.clew.model.event.PollEventsParams;
+import org.jwcarman.clew.model.event.PollEventsResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -157,11 +158,17 @@ public final class EventHandlers {
     EventDeclaration declaration = event.declaration();
     Object input = input(declaration, request.arguments());
     ClewEventContext context = new PollContext(ctx.identity());
-    requireAccess(event, input, context);
+    // The gate runs the event's beans as the caller, as it does a tool.
     return wire.valueToTree(
-        event.hosted()
-            ? hosted.poll(event, request, input, context)
-            : sourced.poll(event, request, input, context));
+        event.gate().invoke(ctx.identity(), false, () -> serve(event, request, input, context)));
+  }
+
+  private PollEventsResult serve(
+      EventType event, PollEventsParams request, Object input, ClewEventContext context) {
+    requireAccess(event.declaration(), input, context);
+    return event.hosted()
+        ? hosted.poll(event, request, input, context)
+        : sourced.poll(event, request, input, context);
   }
 
   private static JsonRpcException notFound() {
@@ -206,22 +213,14 @@ public final class EventHandlers {
     }
   }
 
-  /** Asks the event's access bean, as the caller and through the bean's proxy if it has one. */
-  private void requireAccess(EventType event, Object input, ClewEventContext context) {
-    EventDeclaration declaration = event.declaration();
+  /** Asks the event's access bean, through its proxy if it has one. */
+  private void requireAccess(EventDeclaration declaration, Object input, ClewEventContext context) {
     if (declaration.access() == null) {
       return;
     }
     boolean allowed;
     try {
-      allowed =
-          (boolean)
-              event
-                  .gate()
-                  .invoke(
-                      context.identity(),
-                      false,
-                      () -> BeanCalls.allows(declaration.access(), input, context));
+      allowed = BeanCalls.allows(declaration.access(), input, context);
     } catch (RuntimeException e) {
       throw failures.toProtocolFailure("event '" + declaration.name() + "'", e);
     }

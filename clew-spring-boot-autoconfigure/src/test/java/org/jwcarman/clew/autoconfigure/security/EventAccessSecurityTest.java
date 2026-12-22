@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewClaims;
@@ -227,6 +228,19 @@ class EventAccessSecurityTest {
     public ClewEventPage<IncidentOpened, Long> read(
         Long after, ByTeam subscription, ClewEventReadContext ctx) {
       throw denied();
+    }
+  }
+
+  /** A service of the application that checks only who calls. */
+  static class Reports {
+    @PreAuthorize("authentication.name == 'alice'")
+    public void forAlice() {
+      // the proxy decides
+    }
+
+    @PreAuthorize("authentication.name == 'bob'")
+    public void forBob() {
+      // the proxy decides
     }
   }
 
@@ -564,6 +578,153 @@ class EventAccessSecurityTest {
 
       assertThat(failed.code()).isEqualTo(-32603);
       assertThat(failed).hasMessage("Internal error");
+    }
+  }
+
+  /** The application code a poll can run, none of it with a security annotation of its own. */
+  enum Code {
+    LAMBDA_ACCESS,
+    PREDICATE,
+    SOURCE_HEAD,
+    SOURCE_READ
+  }
+
+  @Nested
+  class Code_with_no_annotation {
+
+    private final List<Authentication> seen = new ArrayList<>();
+
+    /** Serves the event with beans that run {@code action} where {@code code} says. */
+    private void serveRunning(Code code, Runnable action) {
+      switch (code) {
+        case LAMBDA_ACCESS -> {
+          ClewEventAccess<IncidentOpened, ByTeam> access =
+              (subscription, ctx) -> {
+                action.run();
+                return true;
+              };
+          serve(access, access.getClass(), null, null);
+        }
+        case PREDICATE -> {
+          ClewEventPredicate<IncidentOpened, ByTeam> predicate =
+              (event, subscription, ctx) -> {
+                action.run();
+                return true;
+              };
+          serve(null, null, predicate, null);
+        }
+        case SOURCE_HEAD -> serve(null, null, null, new RunningSource(action, () -> {}));
+        case SOURCE_READ -> serve(null, null, null, new RunningSource(() -> {}, action));
+      }
+    }
+
+    private record RunningSource(Runnable onHead, Runnable onRead)
+        implements ClewEventSource<IncidentOpened, ByTeam, Long> {
+
+      @Override
+      public Long head(ByTeam subscription, ClewEventContext ctx) {
+        onHead.run();
+        return 1L;
+      }
+
+      @Override
+      public ClewEventPage<IncidentOpened, Long> read(
+          Long after, ByTeam subscription, ClewEventReadContext ctx) {
+        onRead.run();
+        return ClewEventPage.of(List.of(), after);
+      }
+    }
+
+    /** The cursor of a poll that reaches {@code code}. */
+    private String cursorFor(Code code) {
+      return switch (code) {
+        case LAMBDA_ACCESS, SOURCE_HEAD -> null;
+        case SOURCE_READ -> start("payments");
+        case PREDICATE -> {
+          String cursor = start("payments");
+          IncidentOpened opened = new IncidentOpened("INC-1", "payments");
+          appender.append(List.of(appender.toNewEvent(opened).orElseThrow()));
+          yield cursor;
+        }
+      };
+    }
+
+    private void see() {
+      seen.add(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    private void assertHolderEmpty() {
+      assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void sees_the_requests_caller_without_a_live_authentication(Code code) {
+      serveRunning(code, this::see);
+
+      poll("payments", cursorFor(code));
+
+      assertThat(seen).singleElement().extracting(Authentication::getName).isEqualTo("alice");
+      assertHolderEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void sees_the_live_authentication_when_there_is_one(Code code) {
+      signIn("team:payments");
+      Authentication live = SecurityContextHolder.getContext().getAuthentication();
+      serveRunning(code, this::see);
+
+      poll("payments", cursorFor(code));
+
+      assertThat(seen).singleElement().isSameAs(live);
+      assertThat(SecurityContextHolder.getContext().getAuthentication()).isSameAs(live);
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void may_call_a_secured_bean_as_the_caller(Code code) {
+      Reports reports = (Reports) bean(CglibProxies.class, Reports.class);
+      serveRunning(code, reports::forAlice);
+
+      assertThat(poll("payments", cursorFor(code)).has("cursor")).isTrue();
+      assertHolderEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void is_refused_by_a_secured_bean_for_another_caller(Code code) {
+      Reports reports = (Reports) bean(CglibProxies.class, Reports.class);
+      serveRunning(code, reports::forBob);
+      String cursor = cursorFor(code);
+
+      assertForbidden(refusal("payments", cursor));
+      assertHolderEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void leaves_no_caller_behind_when_it_throws(Code code) {
+      serveRunning(
+          code,
+          () -> {
+            see();
+            throw new IllegalStateException(SECRET);
+          });
+      String cursor = cursorFor(code);
+
+      assertThat(refusal("payments", cursor).code()).isEqualTo(-32603);
+      assertThat(seen).singleElement().isNotNull();
+      assertHolderEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void leaves_the_list_as_it_was_built_at_startup(Code code) {
+      serveRunning(code, this::see);
+
+      assertThat(send("events/list", "{}")).isSameAs(send("events/list", "{}"));
+      assertThat(listed()).containsExactly(EVENT);
     }
   }
 
