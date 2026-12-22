@@ -99,11 +99,18 @@ final class PlainScalars {
           SEXAGESIMAL);
 
   /**
-   * Classic SnakeYAML's float (its {@code Resolver.FLOAT}) that starts with a digit: a '.', an
-   * exponent or both, with '_' anywhere before them.
+   * Classic SnakeYAML's float (its {@code Resolver.FLOAT}) that starts with a digit and has a '.',
+   * with '_' anywhere before it and an optional exponent after it.
    */
-  private static final Pattern SNAKEYAML_DIGIT_FLOAT =
-      Pattern.compile("[-+]?+\\d[\\d_]*+(?:\\.[\\d_]*+(?:[eE][-+]?+\\d++)?+|[eE][-+]?+\\d++)");
+  private static final Pattern SNAKEYAML_DIGIT_POINT_FLOAT =
+      Pattern.compile("[-+]?+\\d[\\d_]*+\\.[\\d_]*+(?:[eE][-+]?+\\d++)?+");
+
+  /**
+   * Classic SnakeYAML's float (its {@code Resolver.FLOAT}) that starts with a digit and has an
+   * exponent but no '.', with '_' anywhere before the exponent.
+   */
+  private static final Pattern SNAKEYAML_DIGIT_EXPONENT_FLOAT =
+      Pattern.compile("[-+]?+\\d[\\d_]*+[eE][-+]?+\\d++");
 
   /** Classic SnakeYAML's float (its {@code Resolver.FLOAT}) that starts with '.'. */
   private static final Pattern SNAKEYAML_POINT_FLOAT =
@@ -166,7 +173,8 @@ final class PlainScalars {
    * schema reads a string: {@code 1_0e3} or {@code ._5}, say.
    */
   private static boolean isSnakeYamlOnlyFloat(String plain) {
-    return (SNAKEYAML_DIGIT_FLOAT.matcher(plain).matches()
+    return (SNAKEYAML_DIGIT_POINT_FLOAT.matcher(plain).matches()
+            || SNAKEYAML_DIGIT_EXPONENT_FLOAT.matcher(plain).matches()
             || SNAKEYAML_POINT_FLOAT.matcher(plain).matches())
         && resolve(plain) instanceof String;
   }

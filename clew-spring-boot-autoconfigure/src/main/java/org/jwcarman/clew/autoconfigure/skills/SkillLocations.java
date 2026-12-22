@@ -363,14 +363,13 @@ public final class SkillLocations {
   private static void warnUnowned(String rootUrl, String path) {
     String name = nameOf(path);
     if (name.equalsIgnoreCase(SKILL_MD)) {
-      LOG.warn(
-          "{} holds {}, not SKILL.md; rename it to serve the skill",
-          rootUrl + parentOf(path),
-          name);
+      String parent = parentOf(path);
+      LOG.warn("{}{} holds {}, not SKILL.md; rename it to serve the skill", rootUrl, parent, name);
     } else {
       LOG.warn(
-          "{} belongs to no skill (no SKILL.md above it); move it into a skill folder or remove it",
-          rootUrl + path);
+          "{}{} belongs to no skill (no SKILL.md above it); move it into a skill folder or remove it",
+          rootUrl,
+          path);
     }
   }
 

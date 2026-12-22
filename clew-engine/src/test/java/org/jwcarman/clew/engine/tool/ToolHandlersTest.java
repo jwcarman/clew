@@ -1444,10 +1444,6 @@ class ToolHandlersTest {
       routeWithPriority(DecimalNode.valueOf(priority), header);
     }
 
-    private void routeWithPriority(JsonNode priority) {
-      routeWithPriority(priority, "1");
-    }
-
     private void routeWithPriority(JsonNode priority, String header) {
       ObjectNode arguments = json.createObjectNode();
       arguments.put("region", "r");
