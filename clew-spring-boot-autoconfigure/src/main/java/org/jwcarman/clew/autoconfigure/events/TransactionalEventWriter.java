@@ -17,6 +17,7 @@ package org.jwcarman.clew.autoconfigure.events;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Semaphore;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.event.EventAppender;
 import org.jwcarman.clew.engine.event.NewEvent;
@@ -33,12 +34,16 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *
  * <p>An event that another synchronization publishes after that batch, while the transaction ends,
  * is written after the commit. If the store joins transactions, that happens on another thread,
- * which nobody waits for: the event may be stored after the caller returns, in any order among such
- * events, and is lost if the JVM ends first.
+ * which nobody waits for, one write at a time: the event may be stored after the caller returns, in
+ * any order among such events. Those not written yet wait in memory, without a limit, and are lost
+ * if the JVM ends.
  */
 final class TransactionalEventWriter implements EventWriter {
 
   private static final Logger LOG = LoggerFactory.getLogger(TransactionalEventWriter.class);
+
+  /** Lets one late append run at a time, so that together they take one connection of the pool. */
+  private static final Semaphore LATE_APPEND = new Semaphore(1, true);
 
   @Override
   public void write(EventAppender appender, NewEvent event) {
@@ -73,9 +78,18 @@ final class TransactionalEventWriter implements EventWriter {
    */
   private static void appendAfterwards(EventAppender appender, List<NewEvent> events) {
     if (appender.joinsTransactions()) {
-      Thread.ofVirtual().name("clew-event-append").start(() -> appendOrLog(appender, events));
+      Thread.ofVirtual().name("clew-event-append").start(() -> appendInTurn(appender, events));
     } else {
       appendOrLog(appender, events);
+    }
+  }
+
+  private static void appendInTurn(EventAppender appender, List<NewEvent> events) {
+    LATE_APPEND.acquireUninterruptibly();
+    try {
+      appendOrLog(appender, events);
+    } finally {
+      LATE_APPEND.release();
     }
   }
 

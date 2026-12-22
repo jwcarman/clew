@@ -21,16 +21,20 @@ import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import java.sql.PreparedStatement;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.h2.jdbcx.JdbcConnectionPool;
 import org.junit.jupiter.api.AfterEach;
@@ -65,6 +69,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.SimpleApplicationEventMulticaster;
 import org.springframework.context.support.AbstractApplicationContext;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -107,6 +112,9 @@ class ClewEventBridgeTest {
     private final List<String> kept = new CopyOnWriteArrayList<>();
     private RuntimeException failure;
 
+    /** Runs while a joining store has a connection. */
+    private Runnable whileConnected = () -> {};
+
     TestStore(boolean joins) {
       this.joins = joins;
       jdbc.execute(
@@ -126,7 +134,16 @@ class ClewEventBridgeTest {
       }
       for (NewEvent event : events) {
         if (joins) {
-          jdbc.update("insert into event (id) values (?)", event.eventId());
+          jdbc.execute(
+              (ConnectionCallback<Integer>)
+                  connection -> {
+                    whileConnected.run();
+                    try (PreparedStatement insert =
+                        connection.prepareStatement("insert into event (id) values (?)")) {
+                      insert.setString(1, event.eventId());
+                      return insert.executeUpdate();
+                    }
+                  });
         } else {
           kept.add(event.eventId());
         }
@@ -626,6 +643,53 @@ class ClewEventBridgeTest {
             await()
                 .untilAsserted(
                     () -> assertThat(returned).containsExactlyInAnyOrder("r-1", "r-2", "r-3"));
+          });
+    }
+
+    @Test
+    void late_events_never_take_more_than_one_connection() {
+      TestStore store = new TestStore(true);
+      database.setMaxConnections(3);
+      database.setLoginTimeout(10);
+      CountDownLatch gate = new CountDownLatch(1);
+      store.whileConnected =
+          () -> {
+            try {
+              gate.await();
+            } catch (InterruptedException e) {
+              throw new IllegalStateException("interrupted at the gate", e);
+            }
+          };
+      List<Integer> returned = new CopyOnWriteArrayList<>();
+      run(
+          store,
+          publisher -> {
+            Consumer<Integer> publishLate =
+                caller -> {
+                  inTransaction(() ->
+                      afterCompletion(() -> {
+                        for (int event = 1; event <= 5; event++) {
+                          publisher.publishEvent(removed(caller + "-" + event));
+                        }
+                      }));
+                  returned.add(caller);
+                };
+            IntStream.rangeClosed(1, 6)
+                .forEach(caller -> Thread.startVirtualThread(() -> publishLate.accept(caller)));
+
+            await().until(() -> returned.size() == 6);
+            await()
+                .during(Duration.ofMillis(300))
+                .until(() -> database.getActiveConnections() == 1);
+
+            gate.countDown();
+            awaitStored(
+                store,
+                IntStream.rangeClosed(1, 6)
+                    .boxed()
+                    .flatMap(caller ->
+                        IntStream.rangeClosed(1, 5).mapToObj(event -> caller + "-" + event))
+                    .toArray(String[]::new));
           });
     }
 
