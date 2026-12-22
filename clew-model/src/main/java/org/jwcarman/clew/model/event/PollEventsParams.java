@@ -31,7 +31,8 @@ import tools.jackson.databind.node.ObjectNode;
  * @param cursor where to start; null, whether absent or sent as {@code null}, means from now
  * @param maxAgeMs how old, in milliseconds, a replayed event may be; null for no limit; ignored
  *     when {@code cursor} is null
- * @param maxEvents the most events to return, at least 1; null when the client sets no cap
+ * @param maxEvents the most events to return, at least 1; null when the client sets no cap. A
+ *     client may send a value beyond the {@code int} range
  * @param meta the {@code _meta} member
  */
 @JsonInclude(Include.NON_NULL)
@@ -40,5 +41,5 @@ public record PollEventsParams(
     ObjectNode arguments,
     String cursor,
     Long maxAgeMs,
-    Integer maxEvents,
+    Long maxEvents,
     @JsonProperty("_meta") Map<String, Object> meta) {}

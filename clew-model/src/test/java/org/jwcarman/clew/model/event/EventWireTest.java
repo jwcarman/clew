@@ -147,6 +147,15 @@ class EventWireTest {
     }
 
     @Test
+    void poll_params_read_a_max_events_beyond_the_int_range() {
+      var params =
+          WIRE.readValue(
+              "{\"name\":\"incident.opened\",\"maxEvents\":9007199254740991}",
+              PollEventsParams.class);
+      assertThat(params.maxEvents()).isEqualTo(9_007_199_254_740_991L);
+    }
+
+    @Test
     void poll_params_read_every_member() {
       var params =
           WIRE.readValue(
@@ -161,7 +170,7 @@ class EventWireTest {
                   json("{\"severity\":\"high\"}"),
                   "c1",
                   60_000L,
-                  10,
+                  10L,
                   Map.of("k", "v")));
     }
   }
