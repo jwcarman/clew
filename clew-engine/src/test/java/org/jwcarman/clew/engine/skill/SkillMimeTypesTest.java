@@ -60,7 +60,10 @@ class SkillMimeTypesTest {
     "notes.unknown, true, text/plain",
     "dir.png/notes, true, text/plain",
     "data.bin, false, application/octet-stream",
-    "blob, false, application/octet-stream"
+    "blob, false, application/octet-stream",
+    "json, true, text/plain",
+    "refs/md, true, text/plain",
+    "png, false, application/octet-stream"
   })
   void maps_a_path_to_its_mime_type(String path, boolean text, String expected) {
     assertThat(SkillMimeTypes.of(path, text)).isEqualTo(expected);

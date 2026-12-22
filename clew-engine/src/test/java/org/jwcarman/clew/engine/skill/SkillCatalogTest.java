@@ -315,6 +315,49 @@ class SkillCatalogTest {
                   "skill://labyrinth-guide/reference",
                   "skill://labyrinth-guide/reference/rooms.md"));
     }
+
+    @Test
+    void a_text_file_with_an_unknown_extension_is_served_as_plain_text() {
+      SkillCatalog catalog =
+          catalog(skill("weather", file("SKILL.md", "x"), file("NOTES", "plain words")));
+
+      TextResourceContents text =
+          (TextResourceContents)
+              registered(catalog, "skill://weather/NOTES").read().get().contents().getFirst();
+
+      assertThat(text.mimeType()).isEqualTo("text/plain");
+      assertThat(registered(catalog, "skill://weather/NOTES").descriptor().mimeType())
+          .isEqualTo("text/plain");
+    }
+
+    @Test
+    void a_short_file_name_is_its_own_name_and_has_no_description() {
+      SkillCatalog catalog = catalog(skill("a", file("SKILL.md", "x"), file("b", "y")));
+
+      Resource descriptor = registered(catalog, "skill://a/b").descriptor();
+
+      assertThat(descriptor.name()).isEqualTo("b");
+      assertThat(descriptor.description()).isNull();
+    }
+
+    @Test
+    void a_file_that_is_not_a_skill_md_never_takes_a_nested_skills_name() {
+      // "skill://outer/inner/12345678" minus a 9-character "/SKILL.md" suffix is the nested
+      // skill's path, but the file is not that skill's SKILL.md.
+      SkillCatalog catalog =
+          catalog(
+              skill(
+                  "outer",
+                  file("SKILL.md", "x"),
+                  file("inner/SKILL.md", "y"),
+                  file("inner/12345678", "z")),
+              skill("outer/inner", file("SKILL.md", "y")));
+
+      Resource descriptor = registered(catalog, "skill://outer/inner/12345678").descriptor();
+
+      assertThat(descriptor.name()).isEqualTo("12345678");
+      assertThat(descriptor.description()).isNull();
+    }
   }
 
   @Nested

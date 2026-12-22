@@ -434,6 +434,12 @@ class SkillRulesTest {
       fails(message(path, segment), skill(path));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"a b", "a:b", "a@b", "a`b", "a{b", "a(b", "a[b", "aéb"})
+    void a_namespace_folder_with_a_character_outside_the_rule_fails(String segment) {
+      fails(message(segment + "/weather", segment), skill(segment + "/weather"));
+    }
+
     @Test
     void a_nested_skills_folder_reports_the_namespace_rule() {
       SkillSource outer = skill("outer", file("Inner Dir/inner/SKILL.md", "---\n---\n"));
@@ -470,6 +476,18 @@ class SkillRulesTest {
               file("a+b(1).md", "n"),
               file("refs/Az09-._~!$&'()*+,;=.txt", "n"),
               file(".hidden/notes.md", "n")));
+    }
+
+    @Test
+    void a_segment_that_starts_with_dots_but_is_longer_is_allowed() {
+      passes(
+          skill(
+              "weather",
+              file(".x", "n"),
+              file("..x", "n"),
+              file("a/.y", "n"),
+              file("a/..z", "n"),
+              file("a/b..", "n")));
     }
 
     @ParameterizedTest

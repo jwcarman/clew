@@ -18,20 +18,26 @@ package org.jwcarman.clew.autoconfigure.skills;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Map;
 import java.util.jar.JarEntry;
@@ -49,6 +55,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.autoconfigure.skills.FoundSkill.Entry;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -289,6 +296,24 @@ class SkillLocationsTest {
     }
 
     @Test
+    void a_folder_that_cannot_be_read_fails_as_an_io_error_not_a_loop() throws IOException {
+      write(dir.resolve("weather/SKILL.md"), SKILL);
+      Path locked = dir.resolve("weather/locked");
+      Files.createDirectories(locked);
+      Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("---------"));
+      try {
+        assumeFalse(Files.isReadable(locked), "the file system does not enforce permissions");
+        var list = List.of(location(dir));
+
+        assertThatThrownBy(() -> locations.find(list))
+            .isExactlyInstanceOf(UncheckedIOException.class)
+            .hasCauseInstanceOf(AccessDeniedException.class);
+      } finally {
+        Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
+      }
+    }
+
+    @Test
     void a_skill_at_the_root_of_a_location_has_an_empty_path() throws IOException {
       write(dir.resolve("SKILL.md"), SKILL);
 
@@ -316,6 +341,7 @@ class SkillLocationsTest {
                   + "weather/ holds "
                   + name
                   + ", not SKILL.md; rename it to serve the skill");
+      assertThat(warnings()).noneMatch(warning -> warning.contains("belongs to no skill"));
     }
 
     @Test
@@ -445,6 +471,69 @@ class SkillLocationsTest {
             .containsExactly("SKILL.md", "reference/forecast.md");
         assertThat(warnings()).isEmpty();
       }
+    }
+  }
+
+  /** A root that is neither a directory nor a jar names no jar, so the warning names its URL. */
+  @Nested
+  class Foreign_roots {
+
+    @Test
+    void a_default_root_that_is_not_a_jar_is_ignored_naming_its_url() {
+      var root = new ForeignRoot("https://example.test/skills/");
+      var found = new SkillLocations(new FixedResolver(root));
+
+      var skills = found.find(List.of("classpath*:skills/"));
+
+      assertThat(skills).isEmpty();
+      assertThat(warnings())
+          .containsExactly(
+              "Ignoring the skills in https://example.test/skills/: clew serves only the"
+                  + " application's own skills from classpath*:skills/; to serve a library's skills,"
+                  + " list a location naming its folder in clew.skills.locations");
+    }
+  }
+
+  private static final class ForeignRoot extends AbstractResource {
+
+    private final String url;
+
+    private ForeignRoot(String url) {
+      this.url = url;
+    }
+
+    @Override
+    public boolean exists() {
+      return true;
+    }
+
+    @Override
+    public URL getURL() throws IOException {
+      return URI.create(url).toURL();
+    }
+
+    @Override
+    public String getDescription() {
+      return url;
+    }
+
+    @Override
+    public InputStream getInputStream() throws IOException {
+      throw new IOException("a root has no content");
+    }
+  }
+
+  private static final class FixedResolver extends PathMatchingResourcePatternResolver {
+
+    private final Resource root;
+
+    private FixedResolver(Resource root) {
+      this.root = root;
+    }
+
+    @Override
+    public Resource[] getResources(String locationPattern) {
+      return new Resource[] {root};
     }
   }
 

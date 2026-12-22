@@ -111,6 +111,8 @@ import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import tools.jackson.databind.node.DecimalNode;
+import tools.jackson.databind.node.DoubleNode;
+import tools.jackson.databind.node.FloatNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -1439,14 +1441,38 @@ class ToolHandlersTest {
     }
 
     private void routeWithPriority(BigDecimal priority, String header) {
+      routeWithPriority(DecimalNode.valueOf(priority), header);
+    }
+
+    private void routeWithPriority(JsonNode priority) {
+      routeWithPriority(priority, "1");
+    }
+
+    private void routeWithPriority(JsonNode priority, String header) {
       ObjectNode arguments = json.createObjectNode();
       arguments.put("region", "r");
-      arguments.set("priority", DecimalNode.valueOf(priority));
+      arguments.set("priority", priority);
       arguments.put("query", "q");
       ObjectNode params = json.createObjectNode();
       params.put("name", "route");
       params.set("arguments", arguments);
       send("tools/call", params, CTX.withParamHeaders(Map.of("region", "r", "priority", header)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN})
+    void a_non_finite_double_is_a_header_mismatch_not_a_crash(double value) {
+      routeWithPriority(DoubleNode.valueOf(value), "0");
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @ParameterizedTest
+    @ValueSource(floats = {Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NaN})
+    void a_non_finite_float_is_a_header_mismatch_not_a_crash(float value) {
+      routeWithPriority(FloatNode.valueOf(value), "0");
+
+      assertHeaderMismatch("Priority");
     }
 
     @Test

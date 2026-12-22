@@ -37,6 +37,16 @@ class SkillFileTest {
   }
 
   @Test
+  void files_that_differ_in_path_or_bytes_hash_differently() {
+    SkillFile file = new SkillFile("refs/notes.txt", new byte[] {1, 2, 3});
+
+    assertThat(file.hashCode())
+        .isNotEqualTo(new SkillFile("refs/other-notes.txt", new byte[] {1, 2, 3}).hashCode())
+        .isNotEqualTo(new SkillFile("refs/notes.txt", new byte[] {1, 2, 4}).hashCode())
+        .isNotZero();
+  }
+
+  @Test
   void to_string_shows_the_bytes() {
     assertThat(new SkillFile("a.txt", new byte[] {1, 2}))
         .hasToString("SkillFile[path=a.txt, content=[1, 2]]");

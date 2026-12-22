@@ -236,6 +236,11 @@ class SkillFrontmatterTest {
     }
 
     @Test
+    void an_integer_too_big_for_a_double_is_kept_exact() {
+      assertThat(valueOf("1" + "0".repeat(400))).isEqualTo(BigInteger.TEN.pow(400));
+    }
+
+    @Test
     void a_big_integer_is_exact() {
       assertThat(valueOf("123456789012345678901234567890"))
           .isEqualTo(new BigInteger("123456789012345678901234567890"));
@@ -398,6 +403,20 @@ class SkillFrontmatterTest {
       assertRefused(
           "---\nname: a\nbase: &b x\n---\n",
           F + ": line 3: anchors and aliases are not allowed; write the value out");
+    }
+
+    @Test
+    void an_anchored_key_fails() {
+      assertRefused(
+          "---\nname: a\n&k key: v\n---\n",
+          F + ": line 3: anchors and aliases are not allowed; write the value out");
+    }
+
+    @Test
+    void a_tagged_key_fails() {
+      assertRefused(
+          "---\nname: a\n!!str key: v\n---\n",
+          F + ": line 3: the tag '!!str' is not allowed; remove it");
     }
 
     @Test
