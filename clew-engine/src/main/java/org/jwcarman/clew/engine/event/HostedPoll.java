@@ -210,7 +210,10 @@ public final class HostedPoll {
       this.payloads =
           binding
               .readerFor(event.declaration().payloadType())
-              .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+              .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+              // A mapper with NON_DEFAULT inclusion leaves out a primitive's zero, which must read
+              // back as zero; RequiredMembers finds a primitive that is missing for another reason.
+              .without(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
     }
 
     /** The event as the subscriber gets it, or empty if it does not. */
@@ -227,16 +230,19 @@ public final class HostedPoll {
     }
 
     /**
-     * The payload read back into its record; empty if it no longer reads, because the record
-     * changed since it was stored. Failing the poll instead would stop the subscriber at this event
-     * until it is trimmed.
+     * The payload read back into its record; empty if it no longer reads, or lacks a member the
+     * record now requires, because the record changed since it was stored. Failing the poll instead
+     * would stop the subscriber at this event until it is trimmed.
      */
     private Optional<Object> payload(StoredEvent stored) {
       RuntimeException failure = null;
       try {
-        Object payload = payloads.readValue(stored.json());
-        if (payload != null) {
-          return Optional.of(payload);
+        RequiredMembers required = event.requiredMembers();
+        if (required.isEmpty() || required.allIn(payloads.readTree(stored.json()))) {
+          Object payload = payloads.readValue(stored.json());
+          if (payload != null) {
+            return Optional.of(payload);
+          }
         }
       } catch (RuntimeException e) {
         // Not only Jackson's: a mapper may be set not to wrap what the record's constructor throws.
@@ -249,7 +255,12 @@ public final class HostedPoll {
           eventId,
           event.declaration().payloadType().getName());
       // The message may quote the payload, so it stays out of the warning.
-      LOG.debug("Event '{}': why stored event '{}' does not read", name, eventId, failure);
+      LOG.debug(
+          "Event '{}': stored event '{}' {}",
+          name,
+          eventId,
+          failure == null ? "is null or lacks a required member" : "does not read",
+          failure);
       return Optional.empty();
     }
 

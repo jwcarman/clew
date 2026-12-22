@@ -683,6 +683,15 @@ public final class ToolSchemaGenerator {
   }
 
   /**
+   * Returns the components of the record {@code type} that the binding mapper is certain to write
+   * as a member of the root, unless {@link #resultSchema} leaves them out of {@code required}: each
+   * as the names it is read by, its written name among them.
+   */
+  public List<Set<String>> alwaysWritten(Class<?> type) {
+    return BindingIntrospection.alwaysWritten(mapper, type);
+  }
+
+  /**
    * Requires the binding mapper to supply every component of the record {@code type}, as is
    * required of a tool's record argument.
    *

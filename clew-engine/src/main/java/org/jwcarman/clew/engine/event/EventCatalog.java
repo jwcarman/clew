@@ -124,10 +124,13 @@ public final class EventCatalog {
           declaration.inputType(), "Event '%s': input".formatted(declaration.name()));
     }
     ObjectNode inputSchema = inputSchema(subject, declaration, schemas);
+    ObjectNode payloadSchema =
+        objectSchema(subject, "payload", declaration.payloadType(), schemas::resultSchema);
     return new EventType(
         declaration,
         inputSchema,
-        objectSchema(subject, "payload", declaration.payloadType(), schemas::resultSchema),
+        payloadSchema,
+        RequiredMembers.of(declaration.payloadType(), payloadSchema, schemas),
         autoFilter(declaration, inputSchema, schemas),
         gate(subject, declaration, access));
   }

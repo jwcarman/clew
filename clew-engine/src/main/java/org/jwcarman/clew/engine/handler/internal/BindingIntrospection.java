@@ -30,9 +30,12 @@ import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.DeserializationConfig;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationConfig;
+import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.cfg.MapperConfig;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
 import tools.jackson.databind.introspect.ClassIntrospector;
+import tools.jackson.databind.ser.BeanPropertyWriter;
 
 /**
  * The binding mapper's own bean introspection of a user type: the properties it names and which
@@ -130,6 +133,43 @@ public final class BindingIntrospection {
   }
 
   /**
+   * The components of the record {@code type} that {@code binding} {@linkplain #writtenAndReadBack
+   * writes and reads back} as a member of the root whatever their value, inclusion rules aside:
+   * each as the names it is read by, its written name among them.
+   *
+   * <p>In doubt a component is left out. It counts only if the serializer the mapper uses writes it
+   * with a plain property writer, which an unwrapped or any-getter component does not have, nor
+   * does any component of a type with a serializer of its own. None counts when a property filter
+   * or a root wrapper applies.
+   */
+  public static List<Set<String>> alwaysWritten(ObjectMapper binding, Class<?> type) {
+    SerializationConfig config = binding.serializationConfig();
+    if (config.isEnabled(SerializationFeature.WRAP_ROOT_VALUE)
+        || config
+                .getAnnotationIntrospector()
+                .findFilterId(config, forSerialization(binding, type).getClassInfo())
+            != null) {
+      return List.of();
+    }
+    Set<String> written = new HashSet<>();
+    binding
+        ._serializationContext()
+        .findRootValueSerializer(type)
+        .properties()
+        .forEachRemaining(writer -> {
+          if (writer.getClass() == BeanPropertyWriter.class) {
+            written.add(writer.getName());
+          }
+        });
+    Set<String> kept = writtenAndReadBack(binding, type);
+    return creatorProperties(binding, type).values().stream()
+        .filter(read -> kept.contains(read.getInternalName()))
+        .map(BindingIntrospection::readNames)
+        .filter(names -> names.stream().anyMatch(written::contains))
+        .toList();
+  }
+
+  /**
    * The component of the record {@code type} whose creator parameter is a {@code @JsonAnySetter},
    * which {@code binding} fills with the properties that have no parameter of their own. A
    * {@code @JsonAnySetter} method does not count: a record has nowhere to keep what it is given.
@@ -146,8 +186,15 @@ public final class BindingIntrospection {
   }
 
   private static boolean readsName(BeanPropertyDefinition read, String name) {
-    return read.getName().equals(name)
-        || read.findAliases().stream().anyMatch(alias -> alias.getSimpleName().equals(name));
+    return readNames(read).contains(name);
+  }
+
+  /** The names a property is read by: its own and its aliases. */
+  private static Set<String> readNames(BeanPropertyDefinition read) {
+    Set<String> names = new HashSet<>();
+    names.add(read.getName());
+    read.findAliases().forEach(alias -> names.add(alias.getSimpleName()));
+    return names;
   }
 
   /** The creator properties of {@code type} as {@code binding} reads it, by internal name. */
