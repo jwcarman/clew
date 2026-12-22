@@ -30,8 +30,8 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * The AES-256 keys that seal {@code requestState} tokens: one active key, which seals new tokens,
- * plus optional previous keys, which still open tokens sealed before a rotation.
+ * The AES-256 keys that seal {@code requestState} tokens and event cursors: one active key, which
+ * seals new tokens, plus optional previous keys, which still open tokens sealed before a rotation.
  *
  * <p>Each key is standard base64 that decodes to exactly 32 bytes; generate one with {@code openssl
  * rand -base64 32}. A key is identified by its key ID, the first 8 bytes of its SHA-256 digest.

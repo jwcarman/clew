@@ -22,15 +22,16 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ObjectReader;
 
 /**
- * The one way the replay carrier writes a tree as wire JSON and reads it back: clew's wire mapper
- * writes it, and reads every number with a fraction or an exponent as a {@code BigDecimal}, so a
- * value such as {@code 12.50} keeps its digits and its scale.
+ * The one way a sealed token (the replay carrier, or an event cursor) writes a tree as wire JSON
+ * and reads it back: clew's wire mapper writes it, and reads every number with a fraction or an
+ * exponent as a {@code BigDecimal}, so a value such as {@code 12.50} keeps its digits and its
+ * scale.
  *
  * <p>Writing a tree read this way and reading it back gives an equal tree and the same bytes, so
  * {@link #canonical} is a fixed point: a tree passed through it once looks the same in every later
  * round, whether it comes from memory or from a token.
  */
-final class ExactJson {
+public final class ExactJson {
 
   private final ObjectMapper wire;
   private final ObjectReader reader;
@@ -40,18 +41,18 @@ final class ExactJson {
    *
    * @param wire clew's wire mapper
    */
-  ExactJson(ObjectMapper wire) {
+  public ExactJson(ObjectMapper wire) {
     this.wire = Objects.requireNonNull(wire, "wire");
     this.reader = wire.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
   }
 
   /** Writes {@code tree} as wire JSON. */
-  byte[] write(JsonNode tree) {
+  public byte[] write(JsonNode tree) {
     return wire.writeValueAsBytes(tree);
   }
 
   /** Reads wire JSON exactly. */
-  JsonNode read(byte[] json) {
+  public JsonNode read(byte[] json) {
     return reader.readTree(json);
   }
 
