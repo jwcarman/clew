@@ -6,6 +6,7 @@ org.jwcarman.clew.autoconfigure.apps
 org.jwcarman.clew.autoconfigure.http
 org.jwcarman.clew.autoconfigure.observation
 org.jwcarman.clew.autoconfigure.security
+org.jwcarman.clew.autoconfigure.skills
 org.jwcarman.clew.autoconfigure.stdio
 org.jwcarman.clew.autoconfigure.task
 org.jwcarman.clew.benchmarks
@@ -25,6 +26,7 @@ org.jwcarman.clew.engine.observe
 org.jwcarman.clew.engine.prompt
 org.jwcarman.clew.engine.replay
 org.jwcarman.clew.engine.resource
+org.jwcarman.clew.engine.skill
 org.jwcarman.clew.engine.task
 org.jwcarman.clew.engine.task.wire
 org.jwcarman.clew.engine.tool
@@ -37,6 +39,7 @@ org.jwcarman.clew.model.elicitation
 org.jwcarman.clew.model.prompt
 org.jwcarman.clew.model.resource
 org.jwcarman.clew.model.server
+org.jwcarman.clew.model.skill
 org.jwcarman.clew.model.task
 org.jwcarman.clew.model.tool
 org.jwcarman.clew.oauth2
