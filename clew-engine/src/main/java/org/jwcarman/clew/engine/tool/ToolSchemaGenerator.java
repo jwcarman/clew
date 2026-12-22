@@ -675,6 +675,22 @@ public final class ToolSchemaGenerator {
   }
 
   /**
+   * Returns the schema a tool's structured result of {@code type} gets, as a standalone document:
+   * its definitions sit under {@code $defs} of the returned node. A type that refers to itself is
+   * described there, and the root is a {@code $ref} to it.
+   *
+   * @throws IllegalArgumentException if a primitive component or field of the type carries a
+   *     {@code @Nullable}
+   */
+  public ObjectNode resultSchema(Class<?> type) {
+    try {
+      return buildOutputSchema(TypeRef.of(type));
+    } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
+      throw new IllegalArgumentException(type.getName() + ": " + e.getMessage(), e);
+    }
+  }
+
+  /**
    * Checks the tool's result type as {@link #outputSchema} does, without generating a schema: for a
    * tool whose output schema the author supplies.
    *

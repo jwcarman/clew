@@ -60,9 +60,11 @@ import org.jwcarman.clew.api.ClewBeta;
  * ClewEventSource} bean instead, and is not published.
  *
  * <p><strong>Schemas.</strong> The payload's schema is generated from the record as a tool's output
- * schema is, and the arguments' schema from {@link #input()} as a tool's input schema is. Swagger's
- * {@code @Schema} on a component describes it, and the Java type decides whether it is required: an
- * {@code Optional} or {@code @Nullable} component is optional, any other is required.
+ * schema is, and the arguments' schema from {@link #input()} as the schema of a tool's record
+ * argument is, except that no component has to have a description. Swagger's {@code @Schema} on a
+ * component describes it, and the Java type decides whether it is required: an {@code Optional} or
+ * {@code @Nullable} component is optional, any other is required, unless it is a payload component
+ * that the application's {@code JsonMapper} may leave out, as under {@code @JsonInclude(NON_NULL)}.
  *
  * <p><strong>Beans.</strong> Three optional beans, each found by its generic types and at most one
  * of each per payload type, change how the event is served:
@@ -76,9 +78,10 @@ import org.jwcarman.clew.api.ClewBeta;
  * </ul>
  *
  * <p><strong>Startup.</strong> Startup fails, naming the type, if the annotated type is not a
- * record, if two events share a name, if the name breaks the rule for tool names, if {@link
- * #input()} is not a record, if clew cannot generate a schema for either record, or if {@link
- * #retention()} or {@link #pollInterval()} cannot be resolved or is not positive.
+ * record, if two events share a name, if the name breaks the rule for tool names (printable ASCII,
+ * with no space at either end), if {@link #input()} is not a record, if clew cannot generate a
+ * schema for either record or the schema is not an object's, or if {@link #retention()} or {@link
+ * #pollInterval()} cannot be resolved or is not positive.
  *
  * <p><strong>Beta.</strong> This type implements {@code
  * modelcontextprotocol/ext-events@537c03d0815f422ce2b347651185164d53abbd32} and may change between

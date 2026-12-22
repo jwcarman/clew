@@ -1,0 +1,255 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.event;
+
+import java.lang.reflect.Method;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.stream.Stream;
+import org.jwcarman.clew.api.event.ClewEventContext;
+import org.jwcarman.clew.engine.access.HandlerAccess;
+import org.jwcarman.clew.engine.access.HandlerGate;
+import org.jwcarman.clew.engine.handler.HandlerKind;
+import org.jwcarman.clew.engine.handler.HandlerMethod;
+import org.jwcarman.clew.engine.handler.HeaderSafe;
+import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
+import org.jwcarman.specular.TypeRef;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * The events a server offers, in name order, built and checked once at startup. Nothing is computed
+ * per request.
+ */
+public final class EventCatalog {
+
+  private static final String REF = "$ref";
+  private static final String TYPE = "type";
+  private static final String OBJECT = "object";
+
+  private final Map<String, EventType> byName;
+  private final List<EventType> ordered;
+
+  private EventCatalog(Map<String, EventType> byName) {
+    this.byName = byName;
+    this.ordered = List.copyOf(byName.values());
+  }
+
+  /**
+   * Checks the declarations, then builds each event's schemas and gate.
+   *
+   * @param declarations every event found at startup
+   * @param schemas describes the payload and input records
+   * @param access gives the gate of each event with an access bean
+   * @throws IllegalStateException naming the first problem: a payload or input that is not a
+   *     record, or that has no object schema; a name that is taken or cannot travel in the {@code
+   *     Mcp-Name} header; a retention shorter than two poll intervals, or set on an event with a
+   *     source; or an access bean {@code access} refuses
+   */
+  public static EventCatalog of(
+      List<EventDeclaration> declarations, ToolSchemaGenerator schemas, HandlerAccess access) {
+    Map<String, EventType> byName = new TreeMap<>();
+    for (EventDeclaration declaration : declarations) {
+      requireRecord(declaration);
+      HeaderSafe.requireName("Event " + declaration.payloadType().getName(), declaration.name());
+      EventType earlier = byName.get(declaration.name());
+      if (earlier != null) {
+        throw new IllegalStateException(
+            "Event name '%s' is declared by both %s and %s; event names must be unique"
+                .formatted(
+                    declaration.name(),
+                    earlier.declaration().payloadType().getName(),
+                    declaration.payloadType().getName()));
+      }
+      byName.put(declaration.name(), eventType(declaration, schemas, access));
+    }
+    return new EventCatalog(byName);
+  }
+
+  /** Returns the event of that name, or empty if there is none. */
+  public Optional<EventType> find(String name) {
+    return Optional.ofNullable(byName.get(name));
+  }
+
+  /** Returns every event, in name order. */
+  public List<EventType> all() {
+    return ordered;
+  }
+
+  /** Returns whether there are no events. */
+  public boolean isEmpty() {
+    return ordered.isEmpty();
+  }
+
+  private static EventType eventType(
+      EventDeclaration declaration, ToolSchemaGenerator schemas, HandlerAccess access) {
+    String subject =
+        "Event '%s' (%s)".formatted(declaration.name(), declaration.payloadType().getName());
+    requireInput(subject, declaration.inputType());
+    requireRetention(subject, declaration);
+    return new EventType(
+        declaration,
+        inputSchema(subject, declaration.inputType(), schemas),
+        objectSchema(subject, "payload", declaration.payloadType(), schemas::resultSchema),
+        gate(subject, declaration, access));
+  }
+
+  private static void requireRecord(EventDeclaration declaration) {
+    if (!declaration.payloadType().isRecord()) {
+      throw new IllegalStateException(
+          "@ClewEvent type %s is not a record; an event's payload must be a record"
+              .formatted(declaration.payloadType().getName()));
+    }
+  }
+
+  private static void requireInput(String subject, Class<?> inputType) {
+    if (inputType != Void.class && !inputType.isRecord()) {
+      throw new IllegalStateException(
+          ("%s: input %s is not a record; use a record, or leave input out for an event with no"
+                  + " arguments")
+              .formatted(subject, inputType.getName()));
+    }
+  }
+
+  private static void requireRetention(String subject, EventDeclaration declaration) {
+    Duration retention = declaration.retention();
+    if (declaration.source() != null) {
+      if (retention != null) {
+        throw new IllegalStateException(
+            ("%s: retention is set, but the event is served by source %s, so clew stores nothing"
+                    + " for it; remove retention")
+                .formatted(subject, declaration.source().getClass().getName()));
+      }
+      return;
+    }
+    Duration pollInterval = declaration.pollInterval();
+    if (retention.compareTo(pollInterval.multipliedBy(2)) < 0) {
+      throw new IllegalStateException(
+          ("%s: retention %s is shorter than twice its poll interval %s; raise the retention or"
+                  + " shorten the poll interval")
+              .formatted(subject, retention, pollInterval));
+    }
+  }
+
+  /** An event with no input gets the schema of a tool with no arguments. */
+  private static ObjectNode inputSchema(
+      String subject, Class<?> inputType, ToolSchemaGenerator schemas) {
+    if (inputType == Void.class) {
+      ObjectNode empty = JsonNodeFactory.instance.objectNode().put(TYPE, OBJECT);
+      empty.putObject("properties");
+      return empty;
+    }
+    return objectSchema(subject, "input", inputType, schemas::argumentSchema);
+  }
+
+  /**
+   * The schema of {@code type}, stating {@code "type": "object"} at its root, as the extension
+   * requires of an input schema.
+   */
+  private static ObjectNode objectSchema(
+      String subject, String role, Class<?> type, Function<Class<?>, ObjectNode> generate) {
+    ObjectNode schema;
+    try {
+      schema = withoutRootReference(generate.apply(type));
+    } catch (IllegalArgumentException e) {
+      // The generator's message starts with the type.
+      throw new IllegalStateException(
+          "%s: no schema for %s %s".formatted(subject, role, e.getMessage()), e);
+    }
+    if (!OBJECT.equals(schema.path(TYPE).asString(""))) {
+      throw new IllegalStateException(
+          ("%s: no schema for %s %s: it is not described as an object; remove from the record the"
+                  + " @Schema attribute that replaces its components, such as anyOf")
+              .formatted(subject, role, type.getName()));
+    }
+    return schema;
+  }
+
+  /**
+   * Returns {@code schema} with no {@code $ref} at its root. A record that refers to itself is only
+   * a reference into the schema's own {@code $defs}: its definition is copied to the root, and
+   * stays under {@code $defs} for the references inside. A reference beside other keywords, as a
+   * polymorphic record ({@code @JsonTypeInfo}) gets, moves into {@code allOf}, which means the
+   * same.
+   */
+  private static ObjectNode withoutRootReference(ObjectNode schema) {
+    JsonNode reference = schema.path(REF);
+    if (reference.isMissingNode()) {
+      return schema;
+    }
+    schema.remove(REF);
+    if (schema.has(TYPE)) {
+      schema.withArrayProperty("allOf").addObject().set(REF, reference);
+      return schema;
+    }
+    if (schema.at(reference.asString().substring(1)) instanceof ObjectNode definition) {
+      schema.setAll(definition.deepCopy());
+    }
+    return withoutRootReference(schema);
+  }
+
+  /**
+   * The gate of the access bean's {@code allows}. The class of a lambda is synthetic: no annotation
+   * can be on it, and its {@code allows} has neither its types nor its parameter names.
+   */
+  private static HandlerGate gate(
+      String subject, EventDeclaration declaration, HandlerAccess access) {
+    if (declaration.access() == null || declaration.accessClass().isSynthetic()) {
+      return HandlerGate.OPEN;
+    }
+    Class<?> accessClass = declaration.accessClass();
+    Method allows =
+        allows(accessClass, declaration.inputType())
+            .orElseThrow(() ->
+                new IllegalStateException(
+                    ("%s: access class %s has no allows method for %s; its subscription type must"
+                            + " be the event's input")
+                        .formatted(
+                            subject, accessClass.getName(), declaration.inputType().getName())));
+    return access.gate(
+        HandlerMethod.of(allows, accessClass, "Event access method", HandlerKind.EVENT),
+        declaration.access());
+  }
+
+  /**
+   * The method of {@code accessClass} that implements {@code ClewEventAccess.allows} for {@code
+   * inputType}. Superclasses are searched one by one, since {@code getMethods} hides a method of a
+   * less visible superclass behind a bridge; it is still what finds an interface's default method.
+   */
+  private static Optional<Method> allows(Class<?> accessClass, Class<?> inputType) {
+    Stream<Method> declared =
+        Stream.<Class<?>>iterate(accessClass, Objects::nonNull, Class::getSuperclass)
+            .flatMap(type -> Arrays.stream(type.getDeclaredMethods()));
+    return Stream.concat(declared, Arrays.stream(accessClass.getMethods()))
+        .filter(method -> implementsAllows(method, accessClass, inputType))
+        .findFirst();
+  }
+
+  private static boolean implementsAllows(Method method, Class<?> accessClass, Class<?> inputType) {
+    return method.getName().equals("allows")
+        && !method.isBridge()
+        && method.getParameterCount() == 2
+        && method.getParameterTypes()[1] == ClewEventContext.class
+        && TypeRef.parameterType(method.getParameters()[0], accessClass).erasure() == inputType;
+  }
+}
