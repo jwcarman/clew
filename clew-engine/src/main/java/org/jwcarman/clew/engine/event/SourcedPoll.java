@@ -183,7 +183,7 @@ public final class SourcedPoll {
     }
 
     private static boolean isIncomplete(ClewEventOccurrence<?> found) {
-      return found.eventId() == null || found.eventId().isEmpty() || found.timestamp() == null;
+      return found.eventId() == null || found.timestamp() == null;
     }
 
     private EventOccurrence occurrence(ClewEventOccurrence<?> found) {

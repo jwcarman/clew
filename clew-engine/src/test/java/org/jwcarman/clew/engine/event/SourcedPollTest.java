@@ -752,7 +752,6 @@ class SourcedPollTest {
       OrderShipped payload = new OrderShipped("s3cret");
       return Stream.of(
           ClewEventOccurrence.of(null, T0, payload),
-          ClewEventOccurrence.of("", T0, payload),
           ClewEventOccurrence.of("E-s3cret", null, payload),
           // Too old to send, and still a bug.
           ClewEventOccurrence.of(null, Instant.EPOCH, payload));
