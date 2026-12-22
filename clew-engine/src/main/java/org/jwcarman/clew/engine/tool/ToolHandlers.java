@@ -101,6 +101,12 @@ public final class ToolHandlers {
       BigInteger.TWO.pow(53).subtract(BigInteger.ONE);
 
   /**
+   * The most integer digits {@link #MAX_SAFE_INTEGER} has; a body number with more is no match,
+   * judged before it is made a {@code BigInteger}, which a huge exponent would make slow.
+   */
+  private static final int MAX_SAFE_INTEGER_DIGITS = 16;
+
+  /**
    * A tool argument mirrored into a header: its name, its header suffix as declared and lower-cased
    * (the request context's key), and its advertised schema type.
    */
@@ -606,13 +612,16 @@ public final class ToolHandlers {
   }
 
   private static boolean integerMatches(JsonNode value, String header) {
+    // Only a double or float node can be non-finite; a big decimal beyond the double range
+    // cannot be read as a double, so it is judged by its digits below.
     if (!value.isNumber()
-        || (value.isFloatingPointNumber() && !Double.isFinite(value.doubleValue()))
+        || ((value.isDouble() || value.isFloat()) && !Double.isFinite(value.doubleValue()))
         || !INTEGER_HEADER.matcher(header).matches()) {
       return false;
     }
     BigDecimal body = value.decimalValue();
-    if (body.stripTrailingZeros().scale() > 0) {
+    if (body.precision() - body.scale() > MAX_SAFE_INTEGER_DIGITS
+        || body.stripTrailingZeros().scale() > 0) {
       return false;
     }
     BigInteger number = body.toBigInteger();

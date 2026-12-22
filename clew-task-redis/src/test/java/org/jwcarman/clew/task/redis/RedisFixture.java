@@ -16,10 +16,14 @@
 package org.jwcarman.clew.task.redis;
 
 import com.redis.testcontainers.RedisContainer;
+import io.lettuce.core.ClientOptions;
+import io.lettuce.core.SocketOptions;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.testcontainers.containers.Container.ExecResult;
@@ -76,11 +80,23 @@ final class RedisFixture {
     }
   }
 
-  /** Returns a started connection factory for the container's Redis. */
+  /**
+   * Returns a started connection factory for the container's Redis. Its connect and command
+   * timeouts are short, so a Redis that never answers fails a test in seconds.
+   */
   static LettuceConnectionFactory connectionFactory(RedisContainer container) {
+    LettuceClientConfiguration client =
+        LettuceClientConfiguration.builder()
+            .commandTimeout(Duration.ofSeconds(10))
+            .clientOptions(
+                ClientOptions.builder()
+                    .socketOptions(
+                        SocketOptions.builder().connectTimeout(Duration.ofSeconds(5)).build())
+                    .build())
+            .build();
     LettuceConnectionFactory factory =
         new LettuceConnectionFactory(
-            new RedisStandaloneConfiguration(HOST, container.getMappedPort(PORT)));
+            new RedisStandaloneConfiguration(HOST, container.getMappedPort(PORT)), client);
     factory.afterPropertiesSet();
     return factory;
   }

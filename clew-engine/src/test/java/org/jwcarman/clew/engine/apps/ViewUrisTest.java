@@ -34,7 +34,19 @@ class ViewUrisTest {
   class Require {
 
     @ParameterizedTest
-    @ValueSource(strings = {"ui://weather", "ui://labyrinth/map", "ui://a.b-c_d/e1"})
+    @ValueSource(
+        strings = {
+          "ui://weather",
+          "ui://labyrinth/map",
+          "ui://a.b-c_d/e1",
+          "ui://.a",
+          "ui://a..",
+          "ui://..a",
+          "ui://a/.b/c",
+          "ui://a",
+          "ui://a.",
+          "ui://.a/b"
+        })
     void accepts(String uri) {
       assertThatCode(() -> ViewUris.require("Tool 'x'", uri)).doesNotThrowAnyException();
     }
@@ -52,6 +64,7 @@ class ViewUrisTest {
           "ui://a/./b",
           "ui://a/%2e%2e/b",
           "ui://a b",
+          "ui://a~b",
           "ui://a?v=1",
           "https://a"
         })

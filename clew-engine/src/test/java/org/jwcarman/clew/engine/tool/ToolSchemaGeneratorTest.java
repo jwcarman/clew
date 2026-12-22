@@ -244,6 +244,21 @@ class ToolSchemaGeneratorTest {
       return Stream.empty();
     }
 
+    @ClewTool(description = "Wildcard stream")
+    public Stream<?> wildcardStream() {
+      return Stream.empty();
+    }
+
+    @ClewTool(description = "Super list")
+    public List<? super Item> superList() {
+      return List.of();
+    }
+
+    @ClewTool(description = "Object list")
+    public List<Object> objectList() {
+      return List.of();
+    }
+
     @ClewTool(description = "Ints")
     public IntStream ints() {
       return IntStream.empty();
@@ -910,6 +925,8 @@ class ToolSchemaGeneratorTest {
       "itemIterator,itemList",
       "boundedStream,itemList",
       "streamTyped,itemList",
+      "wildcardStream,objectList",
+      "superList,objectList",
       "ints,integerList",
       "longs,longList",
       "doubles,doubleList"

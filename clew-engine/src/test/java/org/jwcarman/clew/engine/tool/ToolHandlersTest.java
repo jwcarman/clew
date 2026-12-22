@@ -19,6 +19,7 @@ package org.jwcarman.clew.engine.tool;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
@@ -34,7 +35,9 @@ import com.networknt.schema.SpecificationVersion;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serial;
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Arrays;
@@ -107,6 +110,7 @@ import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import tools.jackson.databind.node.DecimalNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -547,10 +551,12 @@ class ToolHandlersTest {
   }
 
   private void send(String method, String params, RequestContext ctx) {
+    send(method, json.readTree(params), ctx);
+  }
+
+  private void send(String method, JsonNode params, RequestContext ctx) {
     engine.handle(
-        new JsonRpcRequest(json.getNodeFactory().numberNode(7), method, json.readTree(params)),
-        ctx,
-        sink);
+        new JsonRpcRequest(json.getNodeFactory().numberNode(7), method, params), ctx, sink);
   }
 
   private void call(String params) {
@@ -1424,6 +1430,32 @@ class ToolHandlersTest {
       route(
           "{\"region\":\"r\",\"priority\":1e400,\"query\":\"q\"}",
           Map.of("region", "r", "priority", "1"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    private void routeWithPriority(BigDecimal priority) {
+      ObjectNode arguments = json.createObjectNode();
+      arguments.put("region", "r");
+      arguments.set("priority", DecimalNode.valueOf(priority));
+      arguments.put("query", "q");
+      ObjectNode params = json.createObjectNode();
+      params.put("name", "route");
+      params.set("arguments", arguments);
+      send("tools/call", params, CTX.withParamHeaders(Map.of("region", "r", "priority", "1")));
+    }
+
+    @Test
+    void a_huge_decimal_body_value_is_a_header_mismatch_not_a_crash() {
+      routeWithPriority(new BigDecimal("1e400"));
+
+      assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void a_huge_exponent_returns_promptly() {
+      assertTimeoutPreemptively(
+          Duration.ofSeconds(1), () -> routeWithPriority(new BigDecimal("1e100000000")));
 
       assertHeaderMismatch("Priority");
     }
