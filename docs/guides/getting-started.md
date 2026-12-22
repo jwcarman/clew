@@ -86,6 +86,7 @@ annotation on an interface method alone is not seen, and the scanner warns about
 | Suggestions for a prompt argument or template variable | `@ClewCompletion` | [Completion](completion.md) |
 | A question for the user, mid-call | `ctx.elicit(...)` | [Elicitation](elicitation.md) |
 | A long-running call a client polls | `@ClewTask` | [Tasks and Task Stores](tasks.md) |
+| Instructions an agent loads when a task calls for them | a `skills/<name>/SKILL.md` folder, no annotation | [Skills](skills.md) |
 
 A handler that takes a `ClewContext` can also report progress (`ctx.progress(Progress.of(50)
 .withTotal(100).withMessage("Halfway"))`), read who is calling (`ctx.identity()`), check whether
@@ -195,7 +196,8 @@ serializer or deserializer is invisible to the schema generator: annotate the ty
 Once the application has started, clew logs one INFO banner with the clew version, the MCP
 version and the transport, then a row each for tools, prompts, resources, templates, completions
 and task tools, with the count and, when there are ten or fewer, their names; with
-[MCP Apps](apps.md) views, an `apps` row names them by path. Rows for the
+[MCP Apps](apps.md) views, an `apps` row names them by path, and with [skills](skills.md), a
+`skills` row names them by path. Rows for the
 pluggable pieces follow: the task store (with task tools; a replaced `TaskStore` shows here, by
 its class), how callers are identified (over HTTP; a replaced `ClewIdentityResolver` shows here,
 marked replaced), and whether observations are on. A replaced `ToolRegistry`,

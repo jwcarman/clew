@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- MCP Skills (`io.modelcontextprotocol/skills`, SEP-2640, ext-skills v0.1.0): every folder holding
+  a `SKILL.md` under `skills/` on the classpath is served as a skill at `skill://<path>/`, with a
+  manifest of its files' `sha256` digests and sizes. `skills/list`, `skills/get`,
+  `resources/directory/read` and the `server/discover` entry `{"directoryRead": true}` appear only
+  when a skill exists. Skill files are read with `resources/read` and left out of `resources/list`.
+- `clew.skills.locations` (default `classpath*:skills/`) says where skills are found; the default
+  ignores dependency jars, and a library's own folder is listed to opt in. `clew.skills.ttl`
+  (default `5m`) is how long a client may cache a skill result or file.
+- Startup checks every skill: frontmatter that YAML 1.1 and 1.2 hosts read alike (an ambiguous
+  unquoted value says to quote it), the Agent Skills name and length rules, file names a URI
+  carries unencoded, and at most 512 files and 16 MiB per skill.
+- The startup banner has a `skills` row naming the skills by path.
+- The everything example has a `labyrinth-guide` skill, with a nested skill, which its
+  instructions point to; both apps opt in with `clew.skills.locations`.
+- Two focused examples: `apps` (Trailhead trail cards, an MCP Apps view, port 8099) and `skills`
+  (Trailhead trip planning, a skill, port 8100).
+
+### Fixed
+
+- A huge decimal in the body value of an integer `Mcp-Param` header (`1e400`, `1e100000000`) is a
+  header mismatch, as any other wrong value is; it threw or hung.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
