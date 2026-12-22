@@ -25,6 +25,7 @@ import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicLong;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.encryption.InvalidToken;
 import org.jwcarman.clew.engine.internal.RandomIds;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -281,7 +282,7 @@ public final class Replay {
               ctx.principal(),
               services.settings().maxJournalBytes());
       payload = codec.decode(state.stringValue(), maxLength);
-    } catch (InvalidRequestState e) {
+    } catch (InvalidToken e) {
       OptionalLong keyId = e.unknownKeyId();
       if (keyId.isPresent()) {
         unknownKey(keyId.getAsLong(), e.reason());
@@ -351,9 +352,9 @@ public final class Replay {
         LOG.warn(
             "requestState was issued under a key this node does not have; nodes may hold"
                 + " different keys, or this node restarted with an ephemeral key; configure"
-                + " clew.replay.active-key. Key ID: {} ({} more unknown-key tokens since the last"
+                + " clew.encryption.active-key. Key ID: {} ({} more unknown-key tokens since the last"
                 + " warning)",
-            InvalidRequestState.hex(keyId),
+            InvalidToken.hex(keyId),
             heldBack);
       }
     } else {

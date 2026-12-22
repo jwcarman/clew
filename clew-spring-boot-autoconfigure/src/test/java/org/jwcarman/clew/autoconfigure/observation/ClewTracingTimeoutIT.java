@@ -70,7 +70,7 @@ import org.springframework.context.annotation.Bean;
       "clew.http.request-timeout=200ms",
       "management.tracing.sampling.probability=1.0",
       "management.opentelemetry.tracing.export.schedule-delay=10ms",
-      "clew.replay.active-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      "clew.encryption.active-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewTracingTimeoutIT {

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrading
+
+- Rename two properties: `clew.replay.active-key` is now `clew.encryption.active-key`, and
+  `clew.replay.previous-keys` is now `clew.encryption.previous-keys`. As environment variables they
+  are `CLEW_ENCRYPTION_ACTIVEKEY` and `CLEW_ENCRYPTION_PREVIOUSKEYS`. Startup fails while an old
+  name is set. Keep the keys themselves: tokens sealed before the upgrade still open.
+  `clew.replay.token-ttl` and `clew.replay.max-journal-size` keep their names.
+
 ### Breaking changes
 
 - `clew-api` is split into a package per feature. Only the imports change; the types shared by
@@ -37,6 +45,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A `ClewIdentityResolver` that builds an identity passes `ClewClaims.of(map)` or
   `ClewClaims.NONE`. Change your own SpEL too: `claims()['tier']` still parses and fails only when
   evaluated; write `claims().getString('tier').orElse('')`.
+
+### Added
+
+- An application may supply the encryption keys as an `EncryptionKeys` bean, made with
+  `EncryptionKeys.of(active, previous)`; the `clew.encryption` properties are then not read.
 
 ## [0.3.0] - 2026-12-22
 

@@ -44,7 +44,7 @@ class EverythingHttpTest extends EverythingHttpScenarios {
             "--spring.main.banner-mode=off",
             "--logging.level.root=WARN",
             "--clew.tools.validate-output=true",
-            "--" + TestKeys.REPLAY_KEY_PROPERTY + "=" + TestKeys.REPLAY_KEY);
+            "--" + TestKeys.ENCRYPTION_KEY_PROPERTY + "=" + TestKeys.ENCRYPTION_KEY);
   }
 
   @AfterAll

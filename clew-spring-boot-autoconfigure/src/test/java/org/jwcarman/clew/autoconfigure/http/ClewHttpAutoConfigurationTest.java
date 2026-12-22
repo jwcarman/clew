@@ -67,7 +67,7 @@ class ClewHttpAutoConfigurationTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
-  private static final String REPLAY_KEY = Base64.getEncoder().encodeToString(new byte[32]);
+  private static final String ENCRYPTION_KEY = Base64.getEncoder().encodeToString(new byte[32]);
 
   /** A user resolver's identity, distinct from anything the default resolver could give. */
   private static final ClewIdentity USER_IDENTITY =
@@ -254,7 +254,7 @@ class ClewHttpAutoConfigurationTest {
               AutoConfigurations.of(
                   DispatcherServletAutoConfiguration.class, WebMvcAutoConfiguration.class))
           // a configured key, so a context with a tool starts without the ephemeral-key WARN
-          .withPropertyValues("clew.replay.active-key=" + REPLAY_KEY)
+          .withPropertyValues("clew.encryption.active-key=" + ENCRYPTION_KEY)
           .withBean(WhoIs.class, WhoIs::new)
           .withBean(ClewIdentityResolver.class, () -> request -> USER_IDENTITY)
           .run(context ->

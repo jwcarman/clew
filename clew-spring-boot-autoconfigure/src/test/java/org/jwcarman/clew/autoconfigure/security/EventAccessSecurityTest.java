@@ -56,6 +56,8 @@ import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
+import org.jwcarman.clew.engine.encryption.Sealer;
 import org.jwcarman.clew.engine.event.EventAppender;
 import org.jwcarman.clew.engine.event.EventBean;
 import org.jwcarman.clew.engine.event.EventCatalog;
@@ -75,8 +77,6 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.observe.ClewObservations;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
-import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.springframework.aop.support.AopUtils;
@@ -331,7 +331,8 @@ class EventAccessSecurityTest {
     new SecureRandom().nextBytes(key);
     EventCursors cursors =
         new EventCursors(
-            new Sealer(ReplayKeys.of(Base64.getEncoder().encodeToString(key), List.of())), wire);
+            new Sealer(EncryptionKeys.of(Base64.getEncoder().encodeToString(key), List.of())),
+            wire);
     EventSettings settings = new EventSettings(100, 1000, 10_000);
     InMemoryEventStore store = new InMemoryEventStore(clock, 100);
     appender = new EventAppender(catalog, store, binding, clock);

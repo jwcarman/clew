@@ -63,6 +63,7 @@ import org.jwcarman.clew.engine.completion.CompletionResultMapper;
 import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.completion.RegisteredCompletion;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -78,7 +79,6 @@ import org.jwcarman.clew.engine.prompt.PromptSignature;
 import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
@@ -428,7 +428,7 @@ final class ObservedServer {
             },
             heartbeat);
     Replay replay =
-        new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock);
+        new Replay(new RequestStateCodec(EncryptionKeys.ephemeral(), json), services, clock);
     ExceptionTranslators none = new ExceptionTranslators(List.of());
     HandlerFailures failures = new HandlerFailures(none, json, json);
     ToolHandlers tools =

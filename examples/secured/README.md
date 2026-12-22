@@ -24,8 +24,8 @@ default `spring.docker.compose.lifecycle-management=start-and-stop`. The contain
 removed, so the next run starts faster; `docker compose down` removes it. `--import-realm` skips a
 realm that already exists, so after editing `trailhead-realm.json`, run `docker compose down` first.
 
-The app logs one warning: it has no `clew.replay.active-key`, so it seals request state with a key
-it generates at startup. Set one with `openssl rand -base64 32` for real use.
+The app logs one warning: it has no `clew.encryption.active-key`, so it seals request state with a
+key it generates at startup. Set one with `openssl rand -base64 32` for real use.
 
 ## Use it outside this repo
 

@@ -93,7 +93,7 @@ class EventTrimmerTest {
                 ClewEngineAutoConfiguration.class, ClewEventsAutoConfiguration.class))
         .withPropertyValues(
             "clew.events.enabled=true",
-            "clew.replay.active-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+            "clew.encryption.active-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
             "clew.events.retention=3h",
             "clew.events.trim-interval=" + interval)
         .withBean(Clock.class, () -> Clock.fixed(NOW, ZoneOffset.UTC))

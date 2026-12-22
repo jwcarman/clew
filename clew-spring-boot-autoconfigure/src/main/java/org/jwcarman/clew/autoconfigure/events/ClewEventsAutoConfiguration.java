@@ -19,6 +19,8 @@ import java.time.Clock;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.jwcarman.clew.engine.access.HandlerAccess;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
+import org.jwcarman.clew.engine.encryption.Sealer;
 import org.jwcarman.clew.engine.event.EventAppender;
 import org.jwcarman.clew.engine.event.EventCatalog;
 import org.jwcarman.clew.engine.event.EventCursors;
@@ -31,8 +33,6 @@ import org.jwcarman.clew.engine.event.SourcedPoll;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.observe.ClewObservations;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
-import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -103,7 +103,7 @@ public class ClewEventsAutoConfiguration {
   }
 
   @Bean
-  EventCursors clewEventCursors(ReplayKeys keys) {
+  EventCursors clewEventCursors(EncryptionKeys keys) {
     return new EventCursors(new Sealer(keys), JsonRpcCodec.wireMapper());
   }
 
@@ -152,7 +152,7 @@ public class ClewEventsAutoConfiguration {
       EventCatalog catalog,
       EventStore store,
       EventCursors cursors,
-      ReplayKeys keys,
+      EncryptionKeys keys,
       ClewProperties properties,
       HandlerFailures failures,
       ClewObservations observations,
@@ -161,7 +161,7 @@ public class ClewEventsAutoConfiguration {
     if (keys.isEphemeral() && !(store instanceof InMemoryEventStore)) {
       LOG.warn(
           "Event cursors are sealed with a per-process key: a restart turns every cursor into a"
-              + " gap. Set clew.replay.active-key.");
+              + " gap. Set clew.encryption.active-key.");
     }
     ClewProperties.Events events = properties.events();
     EventSettings settings =

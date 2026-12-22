@@ -5,8 +5,8 @@ Spring Boot's relaxed binding applies (`clew.tasks.max-running`, `CLEW_TASKS_MAX
 IDE completes them from the configuration metadata the autoconfigure module ships. A value that
 breaks its rule fails startup, naming the property.
 
-Clew's transports, replay keys, task store and OAuth2 resource server are configured by these
-properties alone. A duration is written as Spring Boot writes one (`30s`, `5m`, `PT1H`) and a
+Clew's transports, task store and OAuth2 resource server are configured by these properties alone;
+the encryption keys can also come from [a bean](guides/elicitation.md#the-encryption-key). A duration is written as Spring Boot writes one (`30s`, `5m`, `PT1H`) and a
 size as `4MB`.
 
 ## Server
@@ -47,14 +47,22 @@ See [Transports](guides/transports.md#serving-over-stdio).
 | `clew.stdio.max-message-bytes` | `DataSize` | `4MB` | The longest line accepted on standard input; a longer one is answered with -32600. At most 2147483646 bytes. |
 | `clew.stdio.shutdown-grace` | `Duration` | `10s` | How long requests still running when standard input ends may take to answer before they are cancelled; must be positive. |
 
+## Encryption
+
+The secret keys that seal what clew hands to clients: `requestState` tokens and event cursors. See
+[Elicitation](guides/elicitation.md#the-encryption-key).
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.encryption.active-key` | `String` | none | Secret: the key that seals what clew hands to clients, requestState tokens and event cursors. Keep it in a secret manager or an environment variable, never in version control. Standard base64 of exactly 32 bytes (openssl rand -base64 32). When it and clew.encryption.previous-keys are both unset, an ephemeral key is generated at startup (a blank key fails startup): tokens then open only in this process, so requests waiting for input and event cursors do not survive a restart or work across nodes. Configure one for more than one node, or for restarts that must not strand them. An application's own EncryptionKeys bean replaces both properties. |
+| `clew.encryption.previous-keys` | `List<String>` | none | Secret: keys that still open the requestState tokens and event cursors sealed before a rotation, in the same format as the active key; they need an active key. Keep them where the active key is kept, never in version control. Keep an old key here for one clew.replay.token-ttl or, with events on, the longest event retention if that is longer. Never put a leaked key here: remove it at once. |
+
 ## Replay
 
 The `requestState` tokens a request waiting for input is resumed with. See [Elicitation](guides/elicitation.md#how-a-call-replays).
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
-| `clew.replay.active-key` | `String` | none | The key that seals requestState tokens: standard base64 of exactly 32 bytes (openssl rand -base64 32). When it and clew.replay.previous-keys are both unset, an ephemeral key is generated at startup (a blank key fails startup): tokens then open only in this process, so requests waiting for input do not survive a restart or work across nodes. Configure one for more than one node, or for restarts that must not strand waiting requests. |
-| `clew.replay.previous-keys` | `List<String>` | none | Keys that still open tokens sealed before a rotation, in the same format as the active key; they need an active key. Rotate periodically: make the new key active and keep the old one here for one token-ttl. |
 | `clew.replay.token-ttl` | `Duration` | `10m` | How long a requestState token stays valid after it is issued; must be positive. |
 | `clew.replay.max-journal-size` | `DataSize` | `64KB` | The largest journal a round may build; must be positive and at most 2147483647 bytes. |
 

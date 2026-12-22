@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.replay;
+package org.jwcarman.clew.engine.encryption;
 
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
@@ -40,7 +40,7 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public final class Sealer {
 
-  private static final int HEADER_BYTES = 1 + ReplayKeys.KEY_ID_BYTES;
+  private static final int HEADER_BYTES = 1 + EncryptionKeys.KEY_ID_BYTES;
   private static final int NONCE_BYTES = 12;
   private static final int TAG_BITS = 128;
   private static final int MIN_TOKEN_BYTES = HEADER_BYTES + NONCE_BYTES + TAG_BITS / Byte.SIZE;
@@ -49,14 +49,14 @@ public final class Sealer {
   private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
   private static final Base64.Decoder DECODER = Base64.getUrlDecoder();
 
-  private final ReplayKeys keys;
+  private final EncryptionKeys keys;
 
   /**
    * Creates a sealer.
    *
    * @param keys the keys that seal and open tokens
    */
-  public Sealer(ReplayKeys keys) {
+  public Sealer(EncryptionKeys keys) {
     this.keys = Objects.requireNonNull(keys, "keys");
   }
 
@@ -97,7 +97,7 @@ public final class Sealer {
   public Optional<byte[]> open(byte version, byte[] purpose, String token, int maxLength) {
     try {
       return Optional.of(unseal(version, purpose, token, maxLength));
-    } catch (InvalidRequestState _) {
+    } catch (InvalidToken _) {
       return Optional.empty();
     }
   }
@@ -105,26 +105,26 @@ public final class Sealer {
   /**
    * Opens a token as {@link #open} does, but says why one does not open, for the server's log.
    *
-   * @throws InvalidRequestState if the token is missing, is too long, is not canonical base64url,
-   *     is too short, has another version or an unknown key ID, or fails authentication
+   * @throws InvalidToken if the token is missing, is too long, is not canonical base64url, is too
+   *     short, has another version or an unknown key ID, or fails authentication
    */
-  byte[] unseal(byte version, byte[] purpose, String token, int maxLength) {
+  public byte[] unseal(byte version, byte[] purpose, String token, int maxLength) {
     if (token == null) {
-      throw new InvalidRequestState("token is missing");
+      throw new InvalidToken("token is missing");
     }
     if (token.length() > maxLength) {
-      throw new InvalidRequestState("token is too long (" + token.length() + " characters)");
+      throw new InvalidToken("token is too long (" + token.length() + " characters)");
     }
     byte[] bytes = bytes(token);
     if (bytes.length < MIN_TOKEN_BYTES) {
-      throw new InvalidRequestState("token is too short (" + bytes.length + " bytes)");
+      throw new InvalidToken("token is too short (" + bytes.length + " bytes)");
     }
     ByteBuffer buffer = ByteBuffer.wrap(bytes);
     if (buffer.get() != version) {
-      throw new InvalidRequestState("unknown token version");
+      throw new InvalidToken("unknown token version");
     }
     long keyId = buffer.getLong();
-    SecretKey key = keys.find(keyId).orElseThrow(() -> InvalidRequestState.unknownKey(keyId));
+    SecretKey key = keys.find(keyId).orElseThrow(() -> InvalidToken.unknownKey(keyId));
     byte[] header = new byte[HEADER_BYTES];
     System.arraycopy(bytes, 0, header, 0, HEADER_BYTES);
     byte[] nonce = new byte[NONCE_BYTES];
@@ -133,12 +133,12 @@ public final class Sealer {
     try {
       return cipher.doFinal(bytes, buffer.position(), buffer.remaining());
     } catch (GeneralSecurityException _) {
-      throw new InvalidRequestState("authentication failed");
+      throw new InvalidToken("authentication failed");
     }
   }
 
   /** The length, in characters, of a token whose plaintext has {@code plaintextBytes}. */
-  static long tokenLength(long plaintextBytes) {
+  public static long tokenLength(long plaintextBytes) {
     // Unpadded base64 spends 4 characters on every 3 bytes, and 2 or 3 on a final 1 or 2.
     return ((MIN_TOKEN_BYTES + plaintextBytes) * 4 + 2) / 3;
   }
@@ -149,11 +149,11 @@ public final class Sealer {
       bytes = DECODER.decode(token);
     } catch (IllegalArgumentException _) {
       // The decoder's own message quotes the offending character, so it is not carried over.
-      throw new InvalidRequestState("token is not base64url (" + token.length() + " characters)");
+      throw new InvalidToken("token is not base64url (" + token.length() + " characters)");
     }
     // The decoder accepts padding and ignores trailing bits; one byte string has one token.
     if (!ENCODER.encodeToString(bytes).equals(token)) {
-      throw new InvalidRequestState(
+      throw new InvalidToken(
           "token is not canonical base64url (" + token.length() + " characters)");
     }
     return bytes;

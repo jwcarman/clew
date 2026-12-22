@@ -63,6 +63,7 @@ import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.access.RecordingGate;
 import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcError;
@@ -71,7 +72,6 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
@@ -365,7 +365,7 @@ class ToolHandlersTaskTest {
         .forEach(registry::register);
     ExceptionTranslators none = new ExceptionTranslators(List.of());
     Replay replay =
-        new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock);
+        new Replay(new RequestStateCodec(EncryptionKeys.ephemeral(), json), services, clock);
     handlers =
         new ToolHandlers(
             registry,
@@ -1005,7 +1005,7 @@ class ToolHandlersTaskTest {
               none,
               new HandlerFailures(none, json, json),
               json,
-              new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
+              new Replay(new RequestStateCodec(EncryptionKeys.ephemeral(), json), services, clock),
               new ToolHandlers.Options(
                   new ToolHandlers.Tasks(store, runner, settings, clock), true, AppViews.none()));
       gatedHandlers.registerWith(registered);
@@ -1131,7 +1131,7 @@ class ToolHandlersTaskTest {
               none,
               new HandlerFailures(none, json, json),
               json,
-              new Replay(new RequestStateCodec(ReplayKeys.ephemeral(), json), services, clock),
+              new Replay(new RequestStateCodec(EncryptionKeys.ephemeral(), json), services, clock),
               new ToolHandlers.Options(
                   new ToolHandlers.Tasks(store, runner, settings, clock), true, AppViews.none()));
       built.registerWith(registered);

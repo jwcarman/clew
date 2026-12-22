@@ -52,7 +52,7 @@ class MemoryTasksTest {
 
   @DynamicPropertySource
   static void replayKey(DynamicPropertyRegistry registry) {
-    registry.add(TestKeys.REPLAY_KEY_PROPERTY, () -> TestKeys.REPLAY_KEY);
+    registry.add(TestKeys.ENCRYPTION_KEY_PROPERTY, () -> TestKeys.ENCRYPTION_KEY);
   }
 
   @Test

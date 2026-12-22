@@ -158,12 +158,12 @@ class StdioExampleTest {
   }
 
   /**
-   * CLEW_REPLAY_ACTIVEKEY is clew.replay.active-key: an environment variable stays out of the
-   * process list, and the key is random for each test JVM, so none is committed.
+   * CLEW_ENCRYPTION_ACTIVEKEY is clew.encryption.active-key: an environment variable stays out of
+   * the process list, and the key is random for each test JVM, so none is committed.
    */
   private static StdioServer launch() {
     return StdioServer.onClasspath(
-        TrailheadStdioApp.class, Map.of("CLEW_REPLAY_ACTIVEKEY", TestKeys.REPLAY_KEY));
+        TrailheadStdioApp.class, Map.of("CLEW_ENCRYPTION_ACTIVEKEY", TestKeys.ENCRYPTION_KEY));
   }
 
   private static ObjectNode name(String tool) {

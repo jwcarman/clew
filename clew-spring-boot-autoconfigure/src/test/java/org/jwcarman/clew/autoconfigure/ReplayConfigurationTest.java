@@ -27,10 +27,13 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.jwcarman.clew.api.completion.ClewCompletion;
 import org.jwcarman.clew.api.completion.ClewCompletionContext;
 import org.jwcarman.clew.api.prompt.ClewPrompt;
@@ -43,16 +46,18 @@ import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.replay.Replay;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.ContextConsumer;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -62,8 +67,8 @@ import tools.jackson.databind.node.JsonNodeFactory;
 class ReplayConfigurationTest {
 
   private static final String EPHEMERAL_WARNING =
-      "No clew.replay.active-key is configured; using an ephemeral key. Requests waiting for input"
-          + " will not survive a restart or work across nodes. Set clew.replay.active-key"
+      "No clew.encryption.active-key is configured; using an ephemeral key. Requests waiting for input"
+          + " will not survive a restart or work across nodes. Set clew.encryption.active-key"
           + " (generate one with openssl rand -base64 32).";
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final RequestContext CTX =
@@ -146,6 +151,15 @@ class ReplayConfigurationTest {
     return current;
   }
 
+  /** What the {@code clew.encryption} properties failed startup with. */
+  private static Throwable keyFailure(AssertableApplicationContext context) {
+    Throwable current = context.getStartupFailure();
+    while (!(current instanceof IllegalStateException)) {
+      current = current.getCause();
+    }
+    return current;
+  }
+
   private static JsonNode callTool(AssertableApplicationContext context, String name) {
     return context
         .getBean(MethodRegistry.class)
@@ -198,7 +212,7 @@ class ReplayConfigurationTest {
       List<ILoggingEvent> warnings =
           scannerWarnings(
               runner.withBean(Stepper.class),
-              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+              context -> assertThat(context.getBean(EncryptionKeys.class).isEphemeral()).isTrue());
 
       assertThat(warnings)
           .singleElement()
@@ -210,7 +224,7 @@ class ReplayConfigurationTest {
       List<ILoggingEvent> warnings =
           scannerWarnings(
               runner.withBean(Asker.class),
-              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+              context -> assertThat(context.getBean(EncryptionKeys.class).isEphemeral()).isTrue());
 
       assertThat(warnings).hasSize(1);
     }
@@ -220,7 +234,7 @@ class ReplayConfigurationTest {
       List<ILoggingEvent> warnings =
           scannerWarnings(
               runner.withBean(Reader.class),
-              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+              context -> assertThat(context.getBean(EncryptionKeys.class).isEphemeral()).isTrue());
 
       assertThat(warnings).hasSize(1);
     }
@@ -230,7 +244,7 @@ class ReplayConfigurationTest {
       List<ILoggingEvent> warnings =
           scannerWarnings(
               runner.withBean(Completer.class),
-              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+              context -> assertThat(context.getBean(EncryptionKeys.class).isEphemeral()).isTrue());
 
       assertThat(warnings).isEmpty();
     }
@@ -240,7 +254,7 @@ class ReplayConfigurationTest {
       List<ILoggingEvent> warnings =
           scannerWarnings(
               runner.withBean(Plain.class),
-              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+              context -> assertThat(context.getBean(EncryptionKeys.class).isEphemeral()).isTrue());
 
       assertThat(warnings).isEmpty();
     }
@@ -253,34 +267,34 @@ class ReplayConfigurationTest {
     void an_empty_key_fails_startup() {
       runner
           .withBean(Stepper.class)
-          .withPropertyValues("clew.replay.active-key=")
+          .withPropertyValues("clew.encryption.active-key=")
           .run(context -> {
             assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("clew.replay.active-key: must not be blank");
+            assertThat(keyFailure(context))
+                .hasMessage("clew.encryption.active-key: must not be blank");
           });
     }
 
     @Test
     void a_whitespace_key_fails_startup() {
       runner
-          .withPropertyValues("clew.replay.active-key=   ")
+          .withPropertyValues("clew.encryption.active-key=   ")
           .run(context -> {
             assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()))
-                .hasMessage("clew.replay.active-key: must not be blank");
+            assertThat(keyFailure(context))
+                .hasMessage("clew.encryption.active-key: must not be blank");
           });
     }
 
     @Test
     void a_blank_key_with_previous_keys_fails_startup() {
       runner
-          .withPropertyValues("clew.replay.active-key=", "clew.replay.previous-keys=" + key(2))
+          .withPropertyValues(
+              "clew.encryption.active-key=", "clew.encryption.previous-keys=" + key(2))
           .run(context -> {
             assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()))
-                .hasMessage("clew.replay.active-key: must not be blank");
+            assertThat(keyFailure(context))
+                .hasMessage("clew.encryption.active-key: must not be blank");
           });
     }
   }
@@ -292,9 +306,11 @@ class ReplayConfigurationTest {
     void a_configured_key_logs_no_warn() {
       List<ILoggingEvent> warnings =
           scannerWarnings(
-              runner.withBean(Stepper.class).withPropertyValues("clew.replay.active-key=" + key(1)),
+              runner
+                  .withBean(Stepper.class)
+                  .withPropertyValues("clew.encryption.active-key=" + key(1)),
               context -> {
-                assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isFalse();
+                assertThat(context.getBean(EncryptionKeys.class).isEphemeral()).isFalse();
                 JsonNode result = callTool(context, "stepped");
                 assertThat(result.get("content").get(0).get("text").asString()).isEqualTo("hello");
               });
@@ -306,19 +322,19 @@ class ReplayConfigurationTest {
     void valid_keys_start() {
       runner
           .withPropertyValues(
-              "clew.replay.active-key=" + key(1),
-              "clew.replay.previous-keys=" + key(2) + "," + key(3))
+              "clew.encryption.active-key=" + key(1),
+              "clew.encryption.previous-keys=" + key(2) + "," + key(3))
           .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test
     void bad_base64_fails_startup_naming_the_property_without_the_value() {
       runner
-          .withPropertyValues("clew.replay.active-key=not*base64*at-all")
+          .withPropertyValues("clew.encryption.active-key=not*base64*at-all")
           .run(context -> {
             assertThat(context).hasFailed();
-            String message = rootCause(context.getStartupFailure()).getMessage();
-            assertThat(message).startsWith("clew.replay.active-key");
+            String message = keyFailure(context).getMessage();
+            assertThat(message).startsWith("clew.encryption.active-key");
             assertThat(message).doesNotContain("not*base64*at-all");
           });
     }
@@ -327,11 +343,10 @@ class ReplayConfigurationTest {
     void short_key_fails_startup() {
       runner
           .withPropertyValues(
-              "clew.replay.active-key=" + Base64.getEncoder().encodeToString(new byte[16]))
+              "clew.encryption.active-key=" + Base64.getEncoder().encodeToString(new byte[16]))
           .run(context -> {
             assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .startsWith("clew.replay.active-key");
+            assertThat(keyFailure(context).getMessage()).startsWith("clew.encryption.active-key");
           });
     }
 
@@ -339,23 +354,110 @@ class ReplayConfigurationTest {
     void duplicate_key_fails_startup() {
       runner
           .withPropertyValues(
-              "clew.replay.active-key=" + key(1), "clew.replay.previous-keys=" + key(1))
+              "clew.encryption.active-key=" + key(1), "clew.encryption.previous-keys=" + key(1))
           .run(context -> {
             assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .startsWith("clew.replay.previous-keys[0]");
+            assertThat(keyFailure(context).getMessage())
+                .startsWith("clew.encryption.previous-keys[0]");
           });
     }
 
     @Test
     void previous_without_active_fails_startup() {
       runner
-          .withPropertyValues("clew.replay.previous-keys=" + key(2))
+          .withPropertyValues("clew.encryption.previous-keys=" + key(2))
           .run(context -> {
             assertThat(context).hasFailed();
-            assertThat(rootCause(context.getStartupFailure()).getMessage())
-                .startsWith("clew.replay.active-key");
+            assertThat(keyFailure(context).getMessage()).startsWith("clew.encryption.active-key");
           });
+    }
+  }
+
+  /** The keys had {@code clew.replay} names before 0.4.0. */
+  @Nested
+  class With_a_renamed_property {
+
+    private static final String VALUE = "OLD-KEY-TEXT";
+
+    private void assertRefused(ApplicationContextRunner application, String name) {
+      application.run(context -> {
+        assertThat(context).hasFailed();
+        assertThat(context.getStartupFailure()).message().doesNotContain(VALUE);
+        assertThat(rootCause(context.getStartupFailure()))
+            .isExactlyInstanceOf(IllegalStateException.class)
+            .hasMessage(
+                "clew.replay."
+                    + name
+                    + " is now clew.encryption."
+                    + name
+                    + ", and the old name is not read; rename it");
+      });
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "clew.replay.active-key, active-key",
+      "clew.replay.activeKey, active-key",
+      "clew.replay.active_key, active-key",
+      "clew.replay.previous-keys, previous-keys",
+      "clew.replay.previousKeys[0], previous-keys"
+    })
+    void a_property_fails_startup_naming_the_new_one(String property, String name) {
+      assertRefused(runner.withPropertyValues(property + "=" + VALUE), name);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "CLEW_REPLAY_ACTIVEKEY, active-key",
+      "CLEW_REPLAY_ACTIVE_KEY, active-key",
+      "CLEW_REPLAY_PREVIOUSKEYS, previous-keys",
+      "CLEW_REPLAY_PREVIOUSKEYS_0, previous-keys",
+      "CLEW_REPLAY_PREVIOUS_KEYS_0_, previous-keys"
+    })
+    void an_environment_variable_fails_startup_naming_the_new_one(String variable, String name) {
+      SystemEnvironmentPropertySource variables =
+          new SystemEnvironmentPropertySource(
+              "test-" + StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+              Map.of(variable, VALUE));
+
+      assertRefused(
+          runner.withInitializer(
+              context -> context.getEnvironment().getPropertySources().addFirst(variables)),
+          name);
+    }
+
+    @Test
+    void a_blank_one_fails_too() {
+      assertRefused(runner.withPropertyValues("clew.replay.active-key="), "active-key");
+    }
+
+    @Test
+    void one_fails_beside_the_new_name_and_the_applications_own_keys() {
+      assertRefused(
+          runner
+              .withBean(EncryptionKeys.class, () -> EncryptionKeys.of(key(1), List.of()))
+              .withPropertyValues(
+                  "clew.replay.active-key=" + VALUE, "clew.encryption.active-key=" + key(1)),
+          "active-key");
+    }
+  }
+
+  @Nested
+  class With_the_applications_own_keys {
+
+    @Test
+    void they_replace_clews_and_the_properties_are_not_read() {
+      EncryptionKeys own = EncryptionKeys.of(key(1), List.of(key(2)));
+
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner
+                  .withBean(Stepper.class)
+                  .withBean(EncryptionKeys.class, () -> own)
+                  .withPropertyValues("clew.encryption.active-key=not*base64*at-all"),
+              context -> assertThat(context.getBean(EncryptionKeys.class)).isSameAs(own));
+
+      assertThat(warnings).isEmpty();
     }
   }
 

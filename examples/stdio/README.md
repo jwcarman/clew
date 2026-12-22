@@ -126,7 +126,7 @@ reach (the JVM's own logging, logback status messages), see
 manual.
 
 The server seals the `requestState` token with a key it generates at startup, which is why it logs a
-warning. To keep waiting requests across restarts, set `clew.replay.active-key`
+warning. To keep waiting requests across restarts, set `clew.encryption.active-key`
 (`openssl rand -base64 32`).
 
 ## Tests

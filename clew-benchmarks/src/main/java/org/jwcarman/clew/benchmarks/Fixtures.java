@@ -23,13 +23,13 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
@@ -80,7 +80,7 @@ final class Fixtures {
     ExceptionTranslators translators = new ExceptionTranslators(List.of());
     Replay replay =
         new Replay(
-            new RequestStateCodec(ReplayKeys.ephemeral(), WIRE),
+            new RequestStateCodec(EncryptionKeys.ephemeral(), WIRE),
             new Round.Services(new ElicitationShapes(APP), APP, WIRE, ReplaySettings.DEFAULTS),
             Clock.systemUTC());
     MethodRegistry methods = new MethodRegistry();

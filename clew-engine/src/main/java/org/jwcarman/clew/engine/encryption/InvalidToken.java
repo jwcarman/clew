@@ -13,56 +13,61 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.replay;
+package org.jwcarman.clew.engine.encryption;
 
 import java.io.Serial;
 import java.util.HexFormat;
 import java.util.OptionalLong;
 
 /**
- * A {@code requestState} token that could not be opened. The message is always {@code Invalid
- * requestState}, whatever went wrong, so a client learns nothing from it; {@link #reason()} says
- * what went wrong for the server's log, and never quotes the token. It carries no stack trace,
- * since clients can trigger it at will.
+ * A sealed token that could not be opened. The message is always {@code Invalid token}, whatever
+ * went wrong, so a client learns nothing from it; {@link #reason()} says what went wrong for the
+ * server's log, and never quotes the token. It carries no stack trace, since clients can trigger it
+ * at will.
  *
  * <p>A token whose header names a key this node does not hold is told apart by {@link
  * #unknownKeyId()}, so the server can say that its nodes may hold different keys. The key ID is in
  * the token's cleartext header, so it is no secret.
  */
-final class InvalidRequestState extends RuntimeException {
+public final class InvalidToken extends RuntimeException {
 
   @Serial private static final long serialVersionUID = 1L;
 
   private final String reason;
   private final Long unknownKeyId;
 
-  InvalidRequestState(String reason) {
+  /**
+   * Creates one.
+   *
+   * @param reason what went wrong, for the server's log; never the token's text
+   */
+  public InvalidToken(String reason) {
     this(reason, null);
   }
 
-  private InvalidRequestState(String reason, Long unknownKeyId) {
-    super("Invalid requestState", null, false, false);
+  private InvalidToken(String reason, Long unknownKeyId) {
+    super("Invalid token", null, false, false);
     this.reason = reason;
     this.unknownKeyId = unknownKeyId;
   }
 
   /** A well-formed token sealed under a key this node does not hold. */
-  static InvalidRequestState unknownKey(long keyId) {
-    return new InvalidRequestState("unknown key ID " + hex(keyId), keyId);
+  static InvalidToken unknownKey(long keyId) {
+    return new InvalidToken("unknown key ID " + hex(keyId), keyId);
   }
 
   /** A key ID as 16 lower-case hex digits. */
-  static String hex(long keyId) {
+  public static String hex(long keyId) {
     return HexFormat.of().toHexDigits(keyId);
   }
 
   /** Why the token was rejected, for the server's log only. */
-  String reason() {
+  public String reason() {
     return reason;
   }
 
   /** The key ID the token names, if this node does not hold that key. */
-  OptionalLong unknownKeyId() {
+  public OptionalLong unknownKeyId() {
     return unknownKeyId == null ? OptionalLong.empty() : OptionalLong.of(unknownKeyId);
   }
 }

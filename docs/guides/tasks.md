@@ -252,7 +252,7 @@ plain text until the task expires, so copy only the claims tasks need (see
 
 ## Running several nodes
 
-All nodes share one store and the same `clew.replay` keys. Every node needs its own
+All nodes share one store and the same `clew.encryption` keys. Every node needs its own
 `clew.tasks.node-id`, unique across the cluster and at most 255 characters (a random one is
 generated when it is unset, so only a fixed ID needs care).
 

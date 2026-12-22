@@ -37,13 +37,13 @@ import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.access.SubjectGate;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
+import org.jwcarman.clew.engine.encryption.Sealer;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.observe.ClewObservations;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
-import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -138,7 +138,7 @@ class EventsListTest {
     HandlerFailures failures =
         new HandlerFailures(new ExceptionTranslators(List.of()), wire, binding);
     Clock clock = Clock.systemUTC();
-    EventCursors cursors = new EventCursors(new Sealer(ReplayKeys.ephemeral()), wire);
+    EventCursors cursors = new EventCursors(new Sealer(EncryptionKeys.ephemeral()), wire);
     EventSettings settings = new EventSettings(100, 1000, 10_000);
     HostedPoll hosted =
         new HostedPoll(

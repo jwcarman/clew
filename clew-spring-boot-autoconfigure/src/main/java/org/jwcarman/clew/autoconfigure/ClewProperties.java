@@ -34,8 +34,9 @@ import org.springframework.util.unit.DataSize;
  *
  * @param server what the server reports about itself: its identity and its instructions
  * @param http the HTTP transport
- * @param replay journaled replay: the keys that seal {@code requestState} tokens and the limits on
- *     them
+ * @param encryption the secret keys that seal what clew hands to clients: {@code requestState}
+ *     tokens and event cursors
+ * @param replay journaled replay: the limits on {@code requestState} tokens
  * @param tasks tasks: how long they live, how they are polled and leased, and this node's ID
  * @param banner the startup banner
  * @param tools tool calls: whether arguments and results are checked against their schemas
@@ -48,6 +49,7 @@ import org.springframework.util.unit.DataSize;
 public record ClewProperties(
     @DefaultValue Server server,
     @DefaultValue Http http,
+    @DefaultValue Encryption encryption,
     @DefaultValue Replay replay,
     @DefaultValue Tasks tasks,
     @DefaultValue Banner banner,
@@ -373,43 +375,46 @@ public record ClewProperties(
   }
 
   /**
-   * Journaled replay: the {@code requestState} tokens a request waiting for input is resumed with.
+   * The secret keys that seal what clew hands to clients: the {@code requestState} tokens a request
+   * waiting for input is resumed with, and event cursors. Keep them in a secret manager or an
+   * environment variable, never in version control. An application's own {@code EncryptionKeys}
+   * bean replaces both properties, which are then not read.
    *
    * <p>Configure {@code activeKey} for more than one node, or for restarts that must not strand
-   * waiting requests; with none, an ephemeral key is generated at startup. Rotate keys
-   * periodically: make the new key active and move the old one to {@code previousKeys} for one
-   * {@code tokenTtl}, then remove it.
+   * waiting requests or event cursors; with none, an ephemeral key is generated at startup. A key
+   * that leaked is removed at once, never moved to {@code previousKeys}.
    *
-   * @param activeKey the key that seals new tokens ({@code clew.replay.active-key}): standard
+   * @param activeKey the key that seals new tokens ({@code clew.encryption.active-key}): standard
    *     base64 of exactly 32 bytes, generated with {@code openssl rand -base64 32}. A blank key
    *     fails startup. When it and {@code previousKeys} are both unset (absent, not blank), an
    *     ephemeral key is generated at startup: tokens then open only in this process, so requests
-   *     waiting for input do not survive a restart or work across nodes, and a handler that takes a
-   *     {@code ClewInteractiveContext} logs a warning
+   *     waiting for input and event cursors do not survive a restart or work across nodes, and a
+   *     handler that takes a {@code ClewInteractiveContext} logs a warning
    * @param previousKeys keys that still open tokens sealed before a rotation, in the same format;
    *     they need an {@code activeKey}
+   */
+  public record Encryption(String activeKey, @DefaultValue List<String> previousKeys) {
+
+    /** Never prints a key: only whether one is set, and how many previous keys there are. */
+    @Override
+    public String toString() {
+      return "Encryption[activeKey=%s, previousKeys=%d]"
+          .formatted(
+              activeKey == null || activeKey.isBlank() ? "unset" : "set",
+              previousKeys == null ? 0 : previousKeys.size());
+    }
+  }
+
+  /**
+   * Journaled replay: the {@code requestState} tokens a request waiting for input is resumed with.
+   *
    * @param tokenTtl how long a token stays valid after it is issued, ten minutes by default; must
    *     be positive
    * @param maxJournalSize the largest journal a round may build, 64KB by default; must be positive
    *     and at most {@code Integer.MAX_VALUE} bytes
    */
   public record Replay(
-      String activeKey,
-      @DefaultValue List<String> previousKeys,
-      @DefaultValue("10m") Duration tokenTtl,
-      @DefaultValue("64KB") DataSize maxJournalSize) {
-
-    /** Never prints a key: only whether one is set, and how many previous keys there are. */
-    @Override
-    public String toString() {
-      return "Replay[activeKey=%s, previousKeys=%d, tokenTtl=%s, maxJournalSize=%s]"
-          .formatted(
-              activeKey == null || activeKey.isBlank() ? "unset" : "set",
-              previousKeys == null ? 0 : previousKeys.size(),
-              tokenTtl,
-              maxJournalSize);
-    }
-  }
+      @DefaultValue("10m") Duration tokenTtl, @DefaultValue("64KB") DataSize maxJournalSize) {}
 
   /**
    * Tasks: the long-running calls of {@code @ClewTask} tools, which a client polls.

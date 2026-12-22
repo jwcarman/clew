@@ -26,6 +26,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Objects;
@@ -60,6 +62,8 @@ import org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurat
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
+import org.jwcarman.clew.engine.event.CursorBinding;
 import org.jwcarman.clew.engine.event.EventAppender;
 import org.jwcarman.clew.engine.event.EventCatalog;
 import org.jwcarman.clew.engine.event.EventCursors;
@@ -92,6 +96,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewEventsAutoConfigurationTest {
@@ -554,7 +559,7 @@ class ClewEventsAutoConfigurationTest {
     }
 
     @Test
-    void a_store_that_outlives_the_replay_key_is_warned_about() {
+    void a_store_that_outlives_the_encryption_key_is_warned_about() {
       ApplicationContextRunner application =
           serving(IncidentOpened.class).withPropertyValues(ENABLED);
 
@@ -562,16 +567,47 @@ class ClewEventsAutoConfigurationTest {
           .extracting(ILoggingEvent::getFormattedMessage)
           .containsExactly(
               "Event cursors are sealed with a per-process key: a restart turns every cursor into"
-                  + " a gap. Set clew.replay.active-key.");
+                  + " a gap. Set clew.encryption.active-key.");
       assertThat(warnings(application)).isEmpty();
       assertThat(
               warnings(
                   application
                       .withBean(OwnStore.class)
                       .withPropertyValues(
-                          "clew.replay.active-key="
+                          "clew.encryption.active-key="
                               + "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")))
           .isEmpty();
+      assertThat(
+              warnings(
+                  application
+                      .withBean(OwnStore.class)
+                      .withBean(EncryptionKeys.class, () -> EncryptionKeys.of(key(1), List.of()))))
+          .isEmpty();
+    }
+
+    private static String key(int seed) {
+      byte[] bytes = new byte[32];
+      Arrays.fill(bytes, (byte) seed);
+      return Base64.getEncoder().encodeToString(bytes);
+    }
+
+    @Test
+    void a_cursor_opens_after_its_key_becomes_a_previous_key() {
+      CursorBinding binding = CursorBinding.of("incident.opened", null, ClewIdentity.ANONYMOUS);
+      JsonNode position = JsonNodeFactory.instance.numberNode(7);
+      List<String> cursors = new ArrayList<>();
+      ApplicationContextRunner application =
+          serving(IncidentOpened.class).withPropertyValues(ENABLED);
+
+      application
+          .withPropertyValues("clew.encryption.active-key=" + key(1))
+          .run(context -> cursors.add(context.getBean(EventCursors.class).seal(binding, position)));
+      application
+          .withPropertyValues(
+              "clew.encryption.active-key=" + key(2), "clew.encryption.previous-keys=" + key(1))
+          .run(context ->
+              assertThat(context.getBean(EventCursors.class).open(binding, cursors.getFirst()))
+                  .hasValueSatisfying(opened -> assertThat(opened.intValue()).isEqualTo(7)));
     }
   }
 

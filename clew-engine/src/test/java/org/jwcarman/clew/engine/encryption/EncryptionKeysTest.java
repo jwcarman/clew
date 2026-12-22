@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jwcarman.clew.engine.replay;
+package org.jwcarman.clew.engine.encryption;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,10 +28,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
-class ReplayKeysTest {
+class EncryptionKeysTest {
 
   private static final SecureRandom RANDOM = new SecureRandom();
-  private static final String ACTIVE = "clew.replay.active-key: ";
+  private static final String ACTIVE = "active-key: ";
 
   static String key(int length) {
     byte[] bytes = new byte[length];
@@ -44,7 +44,7 @@ class ReplayKeysTest {
   }
 
   private static String previous(int index) {
-    return "clew.replay.previous-keys[" + index + "]: ";
+    return "previous-keys[" + index + "]: ";
   }
 
   @Nested
@@ -53,25 +53,26 @@ class ReplayKeysTest {
     @Test
     void accepts_32_byte_keys() {
       String previous = key();
-      ReplayKeys keys = ReplayKeys.of(key(), List.of(previous, key()));
+      EncryptionKeys keys = EncryptionKeys.of(key(), List.of(previous, key()));
 
-      assertThat(keys.find(ReplayKeys.keyId(Base64.getDecoder().decode(previous)))).isPresent();
+      assertThat(keys.find(EncryptionKeys.keyId(Base64.getDecoder().decode(previous)))).isPresent();
       assertThat(keys.isEphemeral()).isFalse();
     }
 
     @Test
     void accepts_an_active_key_alone() {
       String active = key();
-      ReplayKeys keys = ReplayKeys.of(active, List.of());
+      EncryptionKeys keys = EncryptionKeys.of(active, List.of());
 
-      assertThat(keys.activeId()).isEqualTo(ReplayKeys.keyId(Base64.getDecoder().decode(active)));
+      assertThat(keys.activeId())
+          .isEqualTo(EncryptionKeys.keyId(Base64.getDecoder().decode(active)));
       assertThat(keys.find(keys.activeId())).contains(keys.active());
     }
 
     @Test
     void count_is_the_active_key_plus_the_previous_keys() {
-      assertThat(ReplayKeys.of(key(), List.of()).count()).isEqualTo(1);
-      assertThat(ReplayKeys.of(key(), List.of(key(), key())).count()).isEqualTo(3);
+      assertThat(EncryptionKeys.of(key(), List.of()).count()).isEqualTo(1);
+      assertThat(EncryptionKeys.of(key(), List.of(key(), key())).count()).isEqualTo(3);
     }
 
     @Test
@@ -79,8 +80,8 @@ class ReplayKeysTest {
       String active = key();
       String previous = key();
 
-      assertThat(ReplayKeys.of(active, List.of(previous)))
-          .hasToString("ReplayKeys[keys=2]")
+      assertThat(EncryptionKeys.of(active, List.of(previous)))
+          .hasToString("EncryptionKeys[keys=2]")
           .asString()
           .doesNotContain(active)
           .doesNotContain(previous);
@@ -92,18 +93,19 @@ class ReplayKeysTest {
 
     @Test
     void is_ephemeral_and_has_a_32_byte_active_key() {
-      ReplayKeys keys = ReplayKeys.ephemeral();
+      EncryptionKeys keys = EncryptionKeys.ephemeral();
 
       assertThat(keys.isEphemeral()).isTrue();
       assertThat(keys.active().getEncoded()).hasSize(32);
-      assertThat(keys.activeId()).isEqualTo(ReplayKeys.keyId(keys.active().getEncoded()));
-      assertThat(keys).hasToString("ReplayKeys[keys=1]");
+      assertThat(keys.activeId()).isEqualTo(EncryptionKeys.keyId(keys.active().getEncoded()));
+      assertThat(keys).hasToString("EncryptionKeys[keys=1]");
       assertThat(keys.count()).isEqualTo(1);
     }
 
     @Test
     void two_ephemeral_keys_differ() {
-      assertThat(ReplayKeys.ephemeral().activeId()).isNotEqualTo(ReplayKeys.ephemeral().activeId());
+      assertThat(EncryptionKeys.ephemeral().activeId())
+          .isNotEqualTo(EncryptionKeys.ephemeral().activeId());
     }
   }
 
@@ -114,14 +116,14 @@ class ReplayKeysTest {
 
     @Test
     void that_is_missing_fails() {
-      assertThatThrownBy(() -> ReplayKeys.of(null, none))
+      assertThatThrownBy(() -> EncryptionKeys.of(null, none))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage(ACTIVE + "must not be blank");
     }
 
     @Test
     void that_is_blank_fails() {
-      assertThatThrownBy(() -> ReplayKeys.of(" ", none))
+      assertThatThrownBy(() -> EncryptionKeys.of(" ", none))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage(ACTIVE + "must not be blank");
     }
@@ -130,7 +132,7 @@ class ReplayKeysTest {
     void that_is_not_base64_fails() {
       String value = "not*base64*at*all";
 
-      assertThatThrownBy(() -> ReplayKeys.of(value, none))
+      assertThatThrownBy(() -> EncryptionKeys.of(value, none))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith(ACTIVE)
           .message()
@@ -143,7 +145,7 @@ class ReplayKeysTest {
       Arrays.fill(bytes, (byte) 0xFB);
       String value = Base64.getUrlEncoder().encodeToString(bytes);
 
-      assertThatThrownBy(() -> ReplayKeys.of(value, none))
+      assertThatThrownBy(() -> EncryptionKeys.of(value, none))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith(ACTIVE)
           .message()
@@ -154,7 +156,7 @@ class ReplayKeysTest {
     void that_is_too_short_fails() {
       String value = key(16);
 
-      assertThatThrownBy(() -> ReplayKeys.of(value, none))
+      assertThatThrownBy(() -> EncryptionKeys.of(value, none))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith(ACTIVE)
           .message()
@@ -165,7 +167,7 @@ class ReplayKeysTest {
     void that_is_too_long_fails() {
       String value = key(33);
 
-      assertThatThrownBy(() -> ReplayKeys.of(value, none))
+      assertThatThrownBy(() -> EncryptionKeys.of(value, none))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith(ACTIVE)
           .message()
@@ -181,9 +183,9 @@ class ReplayKeysTest {
       String value = key();
       List<String> previous = List.of(value);
 
-      assertThatThrownBy(() -> ReplayKeys.of(null, previous))
+      assertThatThrownBy(() -> EncryptionKeys.of(null, previous))
           .isInstanceOf(IllegalArgumentException.class)
-          .hasMessage(ACTIVE + "is required when clew.replay.previous-keys is set");
+          .hasMessage(ACTIVE + "is required when previous-keys is set");
     }
 
     @Test
@@ -191,7 +193,7 @@ class ReplayKeysTest {
       List<String> previous = Arrays.asList(key(), null);
       String active = key();
 
-      assertThatThrownBy(() -> ReplayKeys.of(active, previous))
+      assertThatThrownBy(() -> EncryptionKeys.of(active, previous))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage(previous(1) + "must not be blank");
     }
@@ -200,7 +202,7 @@ class ReplayKeysTest {
     void previous_keys_with_a_blank_active_key_fails() {
       List<String> previous = List.of(key());
 
-      assertThatThrownBy(() -> ReplayKeys.of(" ", previous))
+      assertThatThrownBy(() -> EncryptionKeys.of(" ", previous))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage(ACTIVE + "must not be blank");
     }
@@ -211,7 +213,7 @@ class ReplayKeysTest {
       List<String> previous = List.of(key(), value);
       String active = key();
 
-      assertThatThrownBy(() -> ReplayKeys.of(active, previous))
+      assertThatThrownBy(() -> EncryptionKeys.of(active, previous))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith(previous(1))
           .message()
@@ -224,7 +226,7 @@ class ReplayKeysTest {
       List<String> previous = List.of(value);
       String active = key();
 
-      assertThatThrownBy(() -> ReplayKeys.of(active, previous))
+      assertThatThrownBy(() -> EncryptionKeys.of(active, previous))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageStartingWith(previous(0))
           .message()
@@ -236,7 +238,7 @@ class ReplayKeysTest {
       List<String> previous = List.of(key(), "");
       String active = key();
 
-      assertThatThrownBy(() -> ReplayKeys.of(active, previous))
+      assertThatThrownBy(() -> EncryptionKeys.of(active, previous))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage(previous(1) + "must not be blank");
     }
@@ -246,7 +248,7 @@ class ReplayKeysTest {
       String value = key();
       List<String> previous = List.of(key(), value);
 
-      assertThatThrownBy(() -> ReplayKeys.of(value, previous))
+      assertThatThrownBy(() -> EncryptionKeys.of(value, previous))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage(previous(1) + "duplicates an earlier key");
     }
@@ -257,7 +259,7 @@ class ReplayKeysTest {
       List<String> previous = List.of(value, key(), value);
       String active = key();
 
-      assertThatThrownBy(() -> ReplayKeys.of(active, previous))
+      assertThatThrownBy(() -> EncryptionKeys.of(active, previous))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage(previous(2) + "duplicates an earlier key");
     }

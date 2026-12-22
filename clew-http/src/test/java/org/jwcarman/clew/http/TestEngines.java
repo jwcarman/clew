@@ -33,6 +33,7 @@ import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
@@ -41,7 +42,6 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
@@ -66,7 +66,7 @@ final class TestEngines {
   /** The replay the tools, and the hand-registered methods that build a context, run in. */
   static final Replay REPLAY =
       new Replay(
-          new RequestStateCodec(ReplayKeys.ephemeral(), JSON),
+          new RequestStateCodec(EncryptionKeys.ephemeral(), JSON),
           new Round.Services(new ElicitationShapes(JSON), JSON, JSON, ReplaySettings.DEFAULTS),
           Clock.systemUTC());
 

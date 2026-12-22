@@ -36,9 +36,9 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
+import org.jwcarman.clew.engine.encryption.Sealer;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
-import org.jwcarman.clew.engine.replay.Sealer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -51,7 +51,7 @@ class EventCursorsTest {
 
   private final JsonMapper wire = JsonRpcCodec.wireMapper();
   private final String key = key();
-  private final Sealer sealer = new Sealer(ReplayKeys.of(key, List.of()));
+  private final Sealer sealer = new Sealer(EncryptionKeys.of(key, List.of()));
   private final EventCursors cursors = new EventCursors(sealer, wire);
   private final JsonNode position =
       wire.createObjectNode().put("offset", 42).put("score", new BigDecimal("12.50"));
@@ -215,7 +215,8 @@ class EventCursorsTest {
     @Test
     void a_cursor_sealed_under_a_previous_key_opens() {
       String cursor = cursors.seal(binding, position);
-      EventCursors rotated = new EventCursors(new Sealer(ReplayKeys.of(key(), List.of(key))), wire);
+      EventCursors rotated =
+          new EventCursors(new Sealer(EncryptionKeys.of(key(), List.of(key))), wire);
 
       assertThat(rotated.open(binding, cursor)).isPresent();
     }
@@ -223,7 +224,7 @@ class EventCursorsTest {
     @Test
     void a_cursor_sealed_under_a_removed_key_is_empty() {
       String cursor = cursors.seal(binding, position);
-      EventCursors other = new EventCursors(new Sealer(ReplayKeys.of(key(), List.of())), wire);
+      EventCursors other = new EventCursors(new Sealer(EncryptionKeys.of(key(), List.of())), wire);
 
       assertThat(other.open(binding, cursor)).isEmpty();
     }

@@ -208,7 +208,7 @@ class MultiNodeIT {
         "spring.datasource.url=" + jdbcUrl(),
         "spring.datasource.username=" + POSTGRES.getUsername(),
         "spring.datasource.password=" + POSTGRES.getPassword(),
-        "clew.replay.active-key=" + KEY);
+        "clew.encryption.active-key=" + KEY);
   }
 
   /** Starts a node that keeps its tasks in {@code store}, with any extra properties. */

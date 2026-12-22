@@ -94,8 +94,8 @@ class ClewConfigurationMetadataTest {
               "clew.http.allowed-origins",
               "clew.http.max-request-bytes",
               "clew.http.request-timeout",
-              "clew.replay.active-key",
-              "clew.replay.previous-keys",
+              "clew.encryption.active-key",
+              "clew.encryption.previous-keys",
               "clew.replay.token-ttl",
               "clew.replay.max-journal-size",
               "clew.tasks.ttl",
@@ -145,8 +145,6 @@ class ClewConfigurationMetadataTest {
           .isEqualTo("10m");
       assertThat(properties.get("clew.replay.max-journal-size").get("defaultValue").asString())
           .isEqualTo("64KB");
-      assertThat(properties.get("clew.replay.active-key").get("description").asString())
-          .contains("ephemeral");
       assertThat(properties.get("clew.server.version").has("defaultValue")).isFalse();
       assertThat(properties.get("clew.server.instructions").has("defaultValue")).isFalse();
       assertThat(properties.get("clew.server.include-server-info").get("defaultValue").asBoolean())
@@ -161,6 +159,18 @@ class ClewConfigurationMetadataTest {
           .isEqualTo("4MB");
       assertThat(properties.get("clew.http.request-timeout").get("defaultValue").asString())
           .isEqualTo("5m");
+    }
+
+    @Test
+    void the_encryption_keys_are_described_as_secrets() throws Exception {
+      Map<String, JsonNode> properties = properties();
+
+      assertThat(properties.get("clew.encryption.active-key").get("description").asString())
+          .startsWith("Secret: ")
+          .contains("requestState", "event cursors", "version control", "ephemeral");
+      assertThat(properties.get("clew.encryption.previous-keys").get("description").asString())
+          .startsWith("Secret: ")
+          .contains("leaked");
     }
 
     @Test
@@ -288,6 +298,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.server.", ClewProperties.Server.class);
       addComponents(expected, "clew.server.icons[].", ClewProperties.Icon.class);
       addComponents(expected, "clew.http.", ClewProperties.Http.class);
+      addComponents(expected, "clew.encryption.", ClewProperties.Encryption.class);
       addComponents(expected, "clew.replay.", ClewProperties.Replay.class);
       addComponents(expected, "clew.tasks.", ClewProperties.Tasks.class);
       addComponents(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);
@@ -406,6 +417,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.server.", ClewProperties.Server.class);
       addTypes(expected, "clew.server.icons[].", ClewProperties.Icon.class);
       addTypes(expected, "clew.http.", ClewProperties.Http.class);
+      addTypes(expected, "clew.encryption.", ClewProperties.Encryption.class);
       addTypes(expected, "clew.replay.", ClewProperties.Replay.class);
       addTypes(expected, "clew.tasks.", ClewProperties.Tasks.class);
       addTypes(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);

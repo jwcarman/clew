@@ -193,7 +193,7 @@ class ClewEventBridgeTest {
 
   private static ApplicationContextRunner serving(TestStore store) {
     return application()
-        .withPropertyValues("clew.events.enabled=true", "clew.replay.active-key=" + KEY)
+        .withPropertyValues("clew.events.enabled=true", "clew.encryption.active-key=" + KEY)
         .withBean(EventStore.class, () -> store);
   }
 

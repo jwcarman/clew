@@ -115,7 +115,7 @@ class ReplayIT {
 
   @DynamicPropertySource
   static void replayKey(DynamicPropertyRegistry registry) {
-    registry.add("clew.replay.active-key", () -> KEY_A);
+    registry.add("clew.encryption.active-key", () -> KEY_A);
   }
 
   private static String newKey() {
@@ -496,7 +496,7 @@ class ReplayIT {
     void tampered_and_other_key_errors_are_identical() {
       String state = state(main().first("ask"));
       HttpResponse<String> tampered = main().retry("ask", tamper(state), WHO_ADA);
-      Client other = start("clew.replay.active-key=" + KEY_B);
+      Client other = start("clew.encryption.active-key=" + KEY_B);
       List<HttpResponse<String>> responses = new ArrayList<>();
 
       List<ILoggingEvent> warnings =
@@ -515,7 +515,7 @@ class ReplayIT {
     void key_rotation_keeps_tokens_valid() {
       String state = state(main().first("ask"));
       Client rotated =
-          start("clew.replay.active-key=" + KEY_C, "clew.replay.previous-keys[0]=" + KEY_A);
+          start("clew.encryption.active-key=" + KEY_C, "clew.encryption.previous-keys[0]=" + KEY_A);
 
       assertThat(text(rotated.retry("ask", state, WHO_ADA))).isEqualTo("Hello, Ada");
     }
@@ -523,7 +523,7 @@ class ReplayIT {
     @Test
     void token_from_a_node_with_another_key_is_32602_with_one_server_warn() {
       String state = state(main().first("ask"));
-      Client other = start("clew.replay.active-key=" + KEY_B);
+      Client other = start("clew.encryption.active-key=" + KEY_B);
 
       List<HttpResponse<String>> responses = new ArrayList<>();
       List<ILoggingEvent> warnings =
@@ -553,7 +553,8 @@ class ReplayIT {
 
     @Test
     void journal_over_cap_is_32603() {
-      Client small = start("clew.replay.active-key=" + KEY_A, "clew.replay.max-journal-size=1KB");
+      Client small =
+          start("clew.encryption.active-key=" + KEY_A, "clew.replay.max-journal-size=1KB");
 
       List<HttpResponse<String>> responses = new ArrayList<>();
       List<ILoggingEvent> warnings = warnings(() -> responses.add(small.first("big")));

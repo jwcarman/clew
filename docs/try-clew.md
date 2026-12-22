@@ -132,8 +132,9 @@ such a host.
 
 ## What else to know
 
-The server logs one warning at startup, that no `clew.replay.active-key` is set. That is expected:
-the image uses an ephemeral key, so an answer the server is waiting for doesn't survive a restart.
+The server logs one warning at startup, that no `clew.encryption.active-key` is set. That is
+expected: the image uses an ephemeral key, so an answer the server is waiting for doesn't survive a
+restart.
 
 Tasks live in memory, so they don't survive a restart either, and two containers keep separate
 tasks. [examples/tasks](examples.md#tasks) runs the same kind of task on Redis or PostgreSQL. A

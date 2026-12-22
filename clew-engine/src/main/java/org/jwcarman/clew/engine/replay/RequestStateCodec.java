@@ -17,6 +17,9 @@ package org.jwcarman.clew.engine.replay;
 
 import java.time.Instant;
 import java.util.Objects;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
+import org.jwcarman.clew.engine.encryption.InvalidToken;
+import org.jwcarman.clew.engine.encryption.Sealer;
 import org.jwcarman.clew.engine.internal.RandomIds;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -34,11 +37,10 @@ import tools.jackson.databind.node.ObjectNode;
  * BigDecimal}, so the arguments and the journal's values open as the trees that were sealed. It is
  * not compressed, because compressing attacker-influenced data before encryption leaks its length.
  *
- * <p>Every failure to open a token is the same {@link InvalidRequestState}, so there is no oracle.
- * A token is checked before it is decoded: it must be no longer than any valid token for the
- * request ({@link #maxLength}). A token whose well-formed header names a key this node does not
- * hold is reported as {@linkplain InvalidRequestState#unknownKeyId() an unknown key} before any
- * decryption.
+ * <p>Every failure to open a token is the same {@link InvalidToken}, so there is no oracle. A token
+ * is checked before it is decoded: it must be no longer than any valid token for the request
+ * ({@link #maxLength}). A token whose well-formed header names a key this node does not hold is
+ * reported as {@linkplain InvalidToken#unknownKeyId() an unknown key} before any decryption.
  */
 public final class RequestStateCodec {
 
@@ -66,7 +68,7 @@ public final class RequestStateCodec {
    * @param keys the keys that seal and open tokens
    * @param wire clew's wire mapper, which writes the token's JSON
    */
-  public RequestStateCodec(ReplayKeys keys, ObjectMapper wire) {
+  public RequestStateCodec(EncryptionKeys keys, ObjectMapper wire) {
     this.sealer = new Sealer(keys);
     this.wire = Objects.requireNonNull(wire, "wire");
     this.exact = new ExactJson(wire);
@@ -116,8 +118,8 @@ public final class RequestStateCodec {
    * @param token the token
    * @param maxLength the longest token to decode, from {@link #maxLength}; a longer one is rejected
    *     before it is decoded
-   * @throws InvalidRequestState if the token is too long, is not canonical base64url, is too short,
-   *     has an unknown version or key ID, fails authentication, or does not hold a valid payload
+   * @throws InvalidToken if the token is too long, is not canonical base64url, is too short, has an
+   *     unknown version or key ID, fails authentication, or does not hold a valid payload
    */
   TokenPayload decode(String token, int maxLength) {
     return payload(sealer.unseal(VERSION, NO_PURPOSE, token, maxLength));
@@ -154,7 +156,7 @@ public final class RequestStateCodec {
           node.required(EXECUTION_ID).stringValue(),
           Journal.fromJson(node.required(JOURNAL)));
     } catch (JacksonException | IllegalArgumentException _) {
-      throw new InvalidRequestState("payload is not valid");
+      throw new InvalidToken("payload is not valid");
     }
   }
 }

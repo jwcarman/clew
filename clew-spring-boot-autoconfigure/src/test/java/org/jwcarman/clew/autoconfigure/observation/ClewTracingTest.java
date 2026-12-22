@@ -186,7 +186,7 @@ class ClewTracingTest {
   private static final String[] TRACING_PROPERTIES = {
     "management.tracing.sampling.probability=1.0",
     "management.opentelemetry.tracing.export.schedule-delay=10ms",
-    "clew.replay.active-key=" + "A".repeat(43) + "="
+    "clew.encryption.active-key=" + "A".repeat(43) + "="
   };
 
   /**

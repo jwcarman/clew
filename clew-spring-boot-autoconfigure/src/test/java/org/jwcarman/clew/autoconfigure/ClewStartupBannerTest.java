@@ -65,6 +65,7 @@ import org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfiguration;
 import org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.task.DurableStoreClasses;
 import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
@@ -422,7 +423,7 @@ class ClewStartupBannerTest {
                 resources   1  app-config
                 templates   1  file
                 completions 2  greeting:name, files://{+path}:path
-                replay      ephemeral key
+                encryption  ephemeral key
                 observation off\
               """
                   .formatted(ClewStartupBanner.CLEW_VERSION));
@@ -548,7 +549,7 @@ class ClewStartupBannerTest {
     void reports_an_ephemeral_key_when_none_is_configured() {
       String banner = only(bannerLogs(engine));
 
-      assertThat(banner).contains("\n  replay      ephemeral key");
+      assertThat(banner).contains("\n  encryption  ephemeral key");
     }
 
     @Test
@@ -560,11 +561,11 @@ class ClewStartupBannerTest {
           only(
               bannerLogs(
                   engine.withPropertyValues(
-                      "clew.replay.active-key=" + active,
-                      "clew.replay.previous-keys=" + previous)));
+                      "clew.encryption.active-key=" + active,
+                      "clew.encryption.previous-keys=" + previous)));
 
       assertThat(banner)
-          .contains("\n  replay      2 keys configured")
+          .contains("\n  encryption  2 keys configured")
           .doesNotContain(active)
           .doesNotContain(previous)
           .doesNotContain("ephemeral");
@@ -573,9 +574,18 @@ class ClewStartupBannerTest {
     @Test
     void counts_one_configured_key() {
       String banner =
-          only(bannerLogs(engine.withPropertyValues("clew.replay.active-key=" + key(7))));
+          only(bannerLogs(engine.withPropertyValues("clew.encryption.active-key=" + key(7))));
 
-      assertThat(banner).contains("\n  replay      1 key configured");
+      assertThat(banner).contains("\n  encryption  1 key configured");
+    }
+
+    @Test
+    void counts_the_applications_own_keys() {
+      EncryptionKeys own = EncryptionKeys.of(key(7), List.of(key(9)));
+
+      String banner = only(bannerLogs(engine.withBean(EncryptionKeys.class, () -> own)));
+
+      assertThat(banner).contains("\n  encryption  2 keys configured");
     }
 
     @Test
@@ -675,7 +685,7 @@ class ClewStartupBannerTest {
 
                 tasks       2  export, import_
                 task store  InMemoryTaskStore (not durable)
-                replay \
+                encryption \
               """);
     }
 
@@ -857,7 +867,7 @@ class ClewStartupBannerTest {
                 resources     0
                 templates     0
                 completions   0
-                replay        ephemeral key
+                encryption    ephemeral key
                 observation   off
                 tool registry ToolRegistry (replaced)
                 translators   ExceptionTranslators (replaced)
@@ -886,7 +896,7 @@ class ClewStartupBannerTest {
                 completions 0
                 tasks       2  export, import_
                 task store  InMemoryTaskStore (not durable)
-                replay      ephemeral key
+                encryption  ephemeral key
                 identity    anonymous (no Spring Security)
                 observation off\
               """
@@ -909,7 +919,7 @@ class ClewStartupBannerTest {
                           "clew.tasks.store=jdbc",
                           "spring.sql.init.schema-locations="
                               + "classpath:org/jwcarman/clew/task/jdbc/schema-h2.sql",
-                          "clew.replay.active-key=" + key(7))
+                          "clew.encryption.active-key=" + key(7))
                       .withBean(
                           ObservationRegistry.class, ClewStartupBannerTest::registryWithHandler)
                       .withBean(Jobs.class)));
@@ -926,7 +936,7 @@ class ClewStartupBannerTest {
                 completions 0
                 tasks       2  export, import_
                 task store  JdbcTaskStore
-                replay      1 key configured
+                encryption  1 key configured
                 identity    OAuth2 resource server (JWT)
                 observation on\
               """
@@ -948,7 +958,7 @@ class ClewStartupBannerTest {
                 resources   0
                 templates   0
                 completions 0
-                replay      ephemeral key
+                encryption  ephemeral key
                 observation off\
               """
                   .formatted(ClewStartupBanner.CLEW_VERSION));

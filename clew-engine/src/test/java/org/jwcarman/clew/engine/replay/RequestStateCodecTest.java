@@ -37,6 +37,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
+import org.jwcarman.clew.engine.encryption.InvalidToken;
+import org.jwcarman.clew.engine.encryption.Sealer;
+import org.jwcarman.clew.engine.event.CursorBinding;
+import org.jwcarman.clew.engine.event.EventCursors;
 import org.jwcarman.clew.engine.internal.RandomIds;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
 import tools.jackson.databind.JsonNode;
@@ -53,9 +60,9 @@ class RequestStateCodecTest {
   private static final int TAG_BITS = 128;
 
   private final JsonMapper wire = JsonMapper.builder().build();
-  private final String activeKey = ReplayKeysTest.key();
+  private final String activeKey = TestReplays.key();
   private final RequestStateCodec codec =
-      new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), wire);
+      new RequestStateCodec(EncryptionKeys.of(activeKey, List.of()), wire);
 
   private JsonNode tree(String text) {
     return wire.readTree(text);
@@ -127,12 +134,12 @@ class RequestStateCodecTest {
   private static void assertReason(RequestStateCodec codec, String token, String reason) {
     assertThatThrownBy(() -> codec.decode(token, Integer.MAX_VALUE))
         .isInstanceOfSatisfying(
-            InvalidRequestState.class,
+            InvalidToken.class,
             e -> {
               assertThat(e.reason()).isEqualTo(reason);
               assertThat(e.unknownKeyId()).isEmpty();
             })
-        .hasMessage("Invalid requestState");
+        .hasMessage("Invalid token");
   }
 
   private void assertInvalid(String token) {
@@ -141,8 +148,8 @@ class RequestStateCodecTest {
 
   private static void assertInvalid(RequestStateCodec codec, String token) {
     assertThatThrownBy(() -> codec.decode(token, Integer.MAX_VALUE))
-        .isInstanceOf(InvalidRequestState.class)
-        .hasMessage("Invalid requestState");
+        .isInstanceOf(InvalidToken.class)
+        .hasMessage("Invalid token");
   }
 
   /** A base64url character whose lowest bit differs from {@code c}'s. */
@@ -208,7 +215,7 @@ class RequestStateCodecTest {
 
     @Test
     void an_ephemeral_key_round_trips_a_payload() {
-      RequestStateCodec ephemeral = new RequestStateCodec(ReplayKeys.ephemeral(), wire);
+      RequestStateCodec ephemeral = new RequestStateCodec(EncryptionKeys.ephemeral(), wire);
       TokenPayload payload = payload("alice");
 
       assertThat(ephemeral.decode(ephemeral.encode(payload), Integer.MAX_VALUE)).isEqualTo(payload);
@@ -247,9 +254,9 @@ class RequestStateCodecTest {
     @Test
     void a_key_id_swapped_for_another_held_key_fails_authentication()
         throws GeneralSecurityException {
-      String other = ReplayKeysTest.key();
+      String other = TestReplays.key();
       RequestStateCodec both =
-          new RequestStateCodec(ReplayKeys.of(activeKey, List.of(other)), wire);
+          new RequestStateCodec(EncryptionKeys.of(activeKey, List.of(other)), wire);
       byte[] bytes = URL_DECODER.decode(codec.encode(payload(null)));
       System.arraycopy(keyId(other), 0, bytes, 1, 8);
       String token = URL.encodeToString(bytes);
@@ -263,7 +270,7 @@ class RequestStateCodecTest {
       TokenPayload payload = payload("alice");
       String token = codec.encode(payload);
       RequestStateCodec rotated =
-          new RequestStateCodec(ReplayKeys.of(ReplayKeysTest.key(), List.of(activeKey)), wire);
+          new RequestStateCodec(EncryptionKeys.of(TestReplays.key(), List.of(activeKey)), wire);
 
       assertThat(rotated.decode(token, Integer.MAX_VALUE)).isEqualTo(payload);
     }
@@ -272,18 +279,18 @@ class RequestStateCodecTest {
     void token_from_a_removed_key_is_an_unknown_key_id() throws GeneralSecurityException {
       String token = codec.encode(payload(null));
       RequestStateCodec rotated =
-          new RequestStateCodec(ReplayKeys.of(ReplayKeysTest.key(), List.of()), wire);
+          new RequestStateCodec(EncryptionKeys.of(TestReplays.key(), List.of()), wire);
       long keyId = ByteBuffer.wrap(keyId(activeKey)).getLong();
 
       assertThatThrownBy(() -> rotated.decode(token, Integer.MAX_VALUE))
           .isInstanceOfSatisfying(
-              InvalidRequestState.class,
+              InvalidToken.class,
               e -> {
                 assertThat(e.unknownKeyId()).hasValue(keyId);
                 assertThat(e.reason())
                     .isEqualTo("unknown key ID " + HexFormat.of().toHexDigits(keyId));
               })
-          .hasMessage("Invalid requestState");
+          .hasMessage("Invalid token");
     }
 
     @Test
@@ -296,9 +303,8 @@ class RequestStateCodecTest {
 
       assertThatThrownBy(() -> codec.decode(token, Integer.MAX_VALUE))
           .isInstanceOfSatisfying(
-              InvalidRequestState.class,
-              e -> assertThat(e.reason()).startsWith("unknown key ID 2a00"))
-          .hasMessage("Invalid requestState");
+              InvalidToken.class, e -> assertThat(e.reason()).startsWith("unknown key ID 2a00"))
+          .hasMessage("Invalid token");
     }
 
     @Test
@@ -396,7 +402,7 @@ class RequestStateCodecTest {
 
       assertThatThrownBy(() -> codec.decode(token, Integer.MAX_VALUE))
           .isInstanceOfSatisfying(
-              InvalidRequestState.class,
+              InvalidToken.class,
               e -> {
                 assertThat(e.reason()).isNotBlank().doesNotContain(token);
                 assertThat(e.getMessage()).doesNotContain(token);
@@ -459,11 +465,11 @@ class RequestStateCodecTest {
 
       assertThatThrownBy(() -> codec.decode(token, limit))
           .isInstanceOfSatisfying(
-              InvalidRequestState.class,
+              InvalidToken.class,
               e ->
                   assertThat(e.reason())
                       .isEqualTo("token is too long (" + token.length() + " characters)"))
-          .hasMessage("Invalid requestState");
+          .hasMessage("Invalid token");
     }
 
     @Test
@@ -471,7 +477,7 @@ class RequestStateCodecTest {
       // Not base64url at all: the length is checked first.
       assertThatThrownBy(() -> codec.decode("!!!!!", 4))
           .isInstanceOfSatisfying(
-              InvalidRequestState.class,
+              InvalidToken.class,
               e -> assertThat(e.reason()).isEqualTo("token is too long (5 characters)"));
     }
 
@@ -479,7 +485,101 @@ class RequestStateCodecTest {
     void a_null_token_is_missing_whatever_the_limit() {
       assertThatThrownBy(() -> codec.decode(null, 0))
           .isInstanceOfSatisfying(
-              InvalidRequestState.class, e -> assertThat(e.reason()).isEqualTo("token is missing"));
+              InvalidToken.class, e -> assertThat(e.reason()).isEqualTo("token is missing"));
+    }
+  }
+
+  /** Tokens sealed by clew before {@code clew.encryption}, under a key of 32 bytes of 7. */
+  @Nested
+  class Tokens_from_before_the_rename {
+
+    private static final String REQUEST_STATE =
+        "AUuwb45OOncV_XKxIhGpe424Adhl6VxIxpdvm69AxNKLXFdzZvtN-UZQ3li_0q13RFuoA-veDV1Eu7cFcmwp7R2z"
+            + "ZZ5qb_oAJrdlLOoaLvHLom-NPoZd9kUHRrVzAZsXgMIpYTQe51KheKJjXfuvTQ";
+    private static final String CURSOR =
+        "Akuwb45OOncVminaQIfE_k0lyWBSiDSzTiEZWRr44J-m7VA9jprad01cE3mc8hOS54_k-9ECm5X7MIQGF2PNISOq"
+            + "O9bIfTy7PjxyqHICRP6skZs7oteiqdd_mu0_-A";
+
+    private final EncryptionKeys keys = EncryptionKeys.of(oldKey(), List.of());
+
+    private static String oldKey() {
+      byte[] bytes = new byte[32];
+      Arrays.fill(bytes, (byte) 7);
+      return Base64.getEncoder().encodeToString(bytes);
+    }
+
+    private TokenPayload greeting() {
+      return new TokenPayload(
+          "tools/call",
+          "greet",
+          tree("{\"n\":1}"),
+          "alice",
+          Instant.ofEpochMilli(5),
+          "e",
+          Journal.empty());
+    }
+
+    @Test
+    void a_request_state_token_opens() {
+      assertThat(new RequestStateCodec(keys, wire).decode(REQUEST_STATE, REQUEST_STATE.length()))
+          .isEqualTo(greeting());
+    }
+
+    @Test
+    void a_token_laid_out_as_in_0_3_0_opens() throws GeneralSecurityException {
+      String json =
+          "{\"m\":\"tools/call\",\"t\":\"greet\",\"a\":{\"n\":1},\"p\":\"alice\",\"i\":5,\"x\":\"e\",\"j\":[]}";
+
+      assertThat(decode(forge(activeKey, json.getBytes(StandardCharsets.UTF_8))))
+          .isEqualTo(greeting());
+    }
+
+    @Test
+    void a_cursor_opens() {
+      CursorBinding binding = CursorBinding.of("order.created", null, ClewIdentity.ANONYMOUS);
+
+      assertThat(new EventCursors(new Sealer(keys), wire).open(binding, CURSOR))
+          .contains(tree("7"));
+    }
+  }
+
+  @Nested
+  class Cursors_and_request_state {
+
+    private final EncryptionKeys keys = EncryptionKeys.of(activeKey, List.of());
+    private final EventCursors cursors = new EventCursors(new Sealer(keys), wire);
+    private final CursorBinding binding =
+        CursorBinding.of("order.created", null, ClewIdentity.ANONYMOUS);
+
+    private String withVersion(String token, byte version) {
+      byte[] bytes = Base64.getUrlDecoder().decode(token);
+      bytes[0] = version;
+      return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    @Test
+    void a_request_state_token_never_opens_as_a_cursor() {
+      JsonNode arguments = wire.createObjectNode();
+      String token =
+          codec.encode(
+              new TokenPayload(
+                  "tools/call", "greet", arguments, null, Instant.EPOCH, "e", Journal.empty()));
+
+      assertThat(cursors.open(binding, token)).isEmpty();
+      assertThat(cursors.open(binding, withVersion(token, EventCursors.VERSION))).isEmpty();
+    }
+
+    @Test
+    void a_cursor_never_opens_as_request_state() {
+      String cursor = cursors.seal(binding, wire.readTree("7"));
+      String relabelled = withVersion(cursor, (byte) 0x01);
+
+      assertThatThrownBy(() -> codec.decode(cursor, EventCursors.MAX_LENGTH))
+          .isInstanceOfSatisfying(
+              InvalidToken.class, e -> assertThat(e.reason()).isEqualTo("unknown token version"));
+      assertThatThrownBy(() -> codec.decode(relabelled, EventCursors.MAX_LENGTH))
+          .isInstanceOfSatisfying(
+              InvalidToken.class, e -> assertThat(e.reason()).isEqualTo("authentication failed"));
     }
   }
 }

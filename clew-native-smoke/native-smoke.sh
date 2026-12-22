@@ -82,9 +82,9 @@ mkdir -p "${KEYS}"
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "${KEYS}/private.pem" 2>/dev/null
 openssl pkey -in "${KEYS}/private.pem" -pubout -out "${KEYS}/public.pem"
 export CLEW_SMOKE_PUBLIC_KEY="file:${KEYS}/public.pem"
-# Spring's relaxed binding maps it to clew.replay.active-key.
-CLEW_REPLAY_ACTIVE_KEY="$(openssl rand -base64 32)"
-export CLEW_REPLAY_ACTIVE_KEY
+# Spring's relaxed binding maps it to clew.encryption.active-key.
+CLEW_ENCRYPTION_ACTIVE_KEY="$(openssl rand -base64 32)"
+export CLEW_ENCRYPTION_ACTIVE_KEY
 
 echo "Starting ${BINARY} for ${STORE} on port ${PORT} (log: ${LOG})..."
 "${BINARY}" --spring.profiles.active="${STORE}" --server.port="${PORT}" \

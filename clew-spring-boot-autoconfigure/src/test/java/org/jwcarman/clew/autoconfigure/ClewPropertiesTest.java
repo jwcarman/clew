@@ -375,24 +375,23 @@ class ClewPropertiesTest {
   }
 
   @Nested
-  class Replay_text {
+  class Encryption_text {
 
     @Test
-    void the_text_of_a_replay_shows_no_key() {
+    void the_text_shows_no_key() {
       String active = "ACTIVE-KEY-TEXT-0123456789abcdefghijklmnopq=";
       String previous = "PREVIOUS-KEY-TEXT-0123456789abcdefghijklm=";
-      ClewProperties.Replay replay =
-          new ClewProperties.Replay(
-              active, List.of(previous), Duration.ofMinutes(10), DataSize.ofKilobytes(64));
+      ClewProperties.Encryption encryption =
+          new ClewProperties.Encryption(active, List.of(previous));
 
-      assertThat(replay.toString())
+      assertThat(encryption.toString())
           .contains("activeKey=set")
           .contains("previousKeys=1")
-          .contains("tokenTtl=PT10M")
           .doesNotContain(active)
           .doesNotContain(previous);
       assertThat(
-              new ClewProperties(null, null, replay, null, null, null, null, null, null, null)
+              new ClewProperties(
+                      null, null, encryption, null, null, null, null, null, null, null, null)
                   .toString())
           .doesNotContain(active)
           .doesNotContain(previous);
@@ -401,7 +400,7 @@ class ClewPropertiesTest {
     @Test
     void an_unset_key_reads_unset() {
       runner.run(context ->
-          assertThat(context.getBean(ClewProperties.class).replay().toString())
+          assertThat(context.getBean(ClewProperties.class).encryption().toString())
               .contains("activeKey=unset")
               .contains("previousKeys=0"));
     }
@@ -482,10 +481,9 @@ class ClewPropertiesTest {
 
     @Test
     void a_blank_key_and_no_previous_keys_read_as_unset_and_none() {
-      ClewProperties.Replay replay =
-          new ClewProperties.Replay(" ", null, Duration.ofMinutes(10), DataSize.ofKilobytes(64));
+      ClewProperties.Encryption encryption = new ClewProperties.Encryption(" ", null);
 
-      assertThat(replay.toString()).contains("activeKey=unset").contains("previousKeys=0");
+      assertThat(encryption.toString()).contains("activeKey=unset").contains("previousKeys=0");
     }
   }
 }

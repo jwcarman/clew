@@ -142,7 +142,7 @@ class KeycloakIT {
     byte[] key = new byte[32];
     new SecureRandom().nextBytes(key);
     String encoded = Base64.getEncoder().encodeToString(key);
-    registry.add("clew.replay.active-key", () -> encoded);
+    registry.add("clew.encryption.active-key", () -> encoded);
   }
 
   /** The realm's issuer, as Keycloak names it for a client that reaches it at this address. */

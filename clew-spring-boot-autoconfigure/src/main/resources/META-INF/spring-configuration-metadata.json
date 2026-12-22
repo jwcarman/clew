@@ -11,6 +11,11 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
     },
     {
+      "name": "clew.encryption",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Encryption",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    },
+    {
       "name": "clew.replay",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
@@ -197,16 +202,16 @@
       "defaultValue": "10s"
     },
     {
-      "name": "clew.replay.active-key",
+      "name": "clew.encryption.active-key",
       "type": "java.lang.String",
-      "description": "The key that seals requestState tokens: standard base64 of exactly 32 bytes (openssl rand -base64 32). When it and clew.replay.previous-keys are both unset, an ephemeral key is generated at startup (a blank key fails startup): tokens then open only in this process, so requests waiting for input do not survive a restart or work across nodes. Configure one for more than one node, or for restarts that must not strand waiting requests.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay"
+      "description": "Secret: the key that seals what clew hands to clients, requestState tokens and event cursors. Keep it in a secret manager or an environment variable, never in version control. Standard base64 of exactly 32 bytes (openssl rand -base64 32). When it and clew.encryption.previous-keys are both unset, an ephemeral key is generated at startup (a blank key fails startup): tokens then open only in this process, so requests waiting for input and event cursors do not survive a restart or work across nodes. Configure one for more than one node, or for restarts that must not strand them. An application's own EncryptionKeys bean replaces both properties.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Encryption"
     },
     {
-      "name": "clew.replay.previous-keys",
+      "name": "clew.encryption.previous-keys",
       "type": "java.util.List<java.lang.String>",
-      "description": "Keys that still open tokens sealed before a rotation, in the same format as the active key; they need an active key. Rotate periodically: make the new key active and keep the old one here for one token-ttl.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay"
+      "description": "Secret: keys that still open the requestState tokens and event cursors sealed before a rotation, in the same format as the active key; they need an active key. Keep them where the active key is kept, never in version control. Keep an old key here for one clew.replay.token-ttl or, with events on, the longest event retention if that is longer. Never put a leaked key here: remove it at once.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Encryption"
     },
     {
       "name": "clew.replay.token-ttl",

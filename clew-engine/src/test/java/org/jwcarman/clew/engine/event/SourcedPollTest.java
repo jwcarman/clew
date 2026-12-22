@@ -68,14 +68,14 @@ import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
+import org.jwcarman.clew.engine.encryption.Sealer;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.observe.ClewRequestObservationContext;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
-import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.type.TypeReference;
@@ -166,7 +166,8 @@ class SourcedPollTest {
 
   private final JsonMapper wire = JsonRpcCodec.wireMapper();
   private final Clock clock = Clock.fixed(T0, ZoneOffset.UTC);
-  private final EventCursors cursors = new EventCursors(new Sealer(ReplayKeys.ephemeral()), wire);
+  private final EventCursors cursors =
+      new EventCursors(new Sealer(EncryptionKeys.ephemeral()), wire);
   private final EventSettings settings = new EventSettings(100, 1000, 10_000);
   private final Logger logger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew.engine");
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();

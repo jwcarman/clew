@@ -34,8 +34,8 @@ OTLP receivers accept anything, so `compose.yaml` publishes nothing to the netwo
 ports, 4317 and 4318, are published on ports Docker picks; Boot reads them and points the trace,
 metric and log exporters there, so nothing names them.
 
-The app logs a warning that it has no `clew.replay.active-key`: it seals request state with a key
-it generates at startup. Set one with `openssl rand -base64 32` for real use.
+The app logs a warning that it has no `clew.encryption.active-key`: it seals request state with a
+key it generates at startup. Set one with `openssl rand -base64 32` for real use.
 
 ## Walk through it
 

@@ -173,13 +173,15 @@ response.
 ## Configuring clew
 
 Every setting is a `clew.*` property: see [Configuration](../configuration.md). The transports,
-the replay keys, the task store and the OAuth2 resource server are configured by properties alone.
-Seven beans are supported overrides:
+the task store and the OAuth2 resource server are configured by properties alone.
+Eight beans are supported overrides:
 
 - a `ToolRegistry`, `ExceptionTranslators` or `StringConverter` bean replaces clew's own of that
   type; they live in internal packages (`org.jwcarman.clew.engine.tool` and
   `org.jwcarman.clew.engine.handler`), and their Javadoc says what you may rely on;
 - a `ClewPromptTemplates` bean, to use another template engine (see [Prompts](prompts.md));
+- an `EncryptionKeys` bean, to supply the keys from somewhere other than properties (see
+  [Elicitation](elicitation.md#the-encryption-key));
 - a `TaskStore` bean, to keep tasks somewhere else (see [Tasks and Task Stores](tasks.md));
 - a `ClewIdentityResolver` bean, to say who is calling over HTTP, and an
   `IdentityAuthentications` bean, to say how a stored identity becomes a Spring `Authentication`
@@ -227,7 +229,7 @@ clew 0.2.0 · MCP 2026-07-28 · Streamable HTTP at /mcp
   completions 0
   tasks       2  export, import_
   task store  JdbcTaskStore
-  replay      1 key configured
+  encryption  1 key configured
   identity    OAuth2 resource server (JWT)
   observation on
 ```

@@ -172,7 +172,7 @@ class EverythingStdioIT {
               assertThat(StdioServer.parse(line).path("jsonrpc").asString())
                   .as("a stdout line: %s", line)
                   .isEqualTo("2.0"));
-      // The app sets no replay key, so clew says so, and on standard error.
+      // The app sets no encryption key, so clew says so, and on standard error.
       assertThat(server.stderr()).contains("ephemeral key");
     }
   }

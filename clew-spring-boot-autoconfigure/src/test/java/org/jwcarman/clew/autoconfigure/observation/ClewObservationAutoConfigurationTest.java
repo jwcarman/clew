@@ -246,7 +246,7 @@ class ClewObservationAutoConfigurationTest {
                   ClewHttpAutoConfiguration.class,
                   DispatcherServletAutoConfiguration.class,
                   WebMvcAutoConfiguration.class))
-          .withPropertyValues("clew.replay.active-key=" + "A".repeat(43) + "=")
+          .withPropertyValues("clew.encryption.active-key=" + "A".repeat(43) + "=")
           .withBean(Greeter.class)
           .withBean(ObservationRegistry.class, () -> registry)
           .run(context -> {

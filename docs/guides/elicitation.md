@@ -69,14 +69,47 @@ in it runs again, so the stable `StepKey` is the protection. Exactly-once side e
 downstream idempotency keys need a [task](tasks.md). The journal is capped by
 `clew.replay.max-journal-size`.
 
-**Replay keys.** `clew.replay.active-key` is the key that seals the token: standard base64 of
-exactly 32 bytes (`openssl rand -base64 32`). With no key configured, an ephemeral one is
-generated at startup, so requests waiting for input do not survive a restart or work across nodes,
-and a tool, prompt or resource that takes its context (see
-[the handler contexts](getting-started.md#handler-contexts)) logs a warning. Configure a key for
-more than one node.
-To rotate it, make the new key active and keep the old one in `clew.replay.previous-keys` for one
-`token-ttl`.
+## The encryption key
+
+`clew.encryption.active-key` is the key that seals what clew hands to clients: `requestState`
+tokens and, with events on, the cursors of `events/poll`. It is a secret: whoever has it can read
+those tokens and forge them. Keep it in a secret manager or an environment variable
+(`CLEW_ENCRYPTION_ACTIVEKEY`), never in version control. It is standard base64 of exactly 32 bytes;
+make one with `openssl rand -base64 32`.
+
+With no key configured, an ephemeral one is generated at startup, so requests waiting for input and
+event cursors do not survive a restart or work across nodes, and a tool, prompt or resource that
+takes its context (see [the handler contexts](getting-started.md#handler-contexts)) logs a warning.
+Configure a key for more than one node; every node needs the same one.
+
+**Rotating it.** `clew.encryption.previous-keys` holds keys that open tokens but seal none. Over
+several servers a rotation takes two rollouts, so that no server meets a token it cannot open:
+
+1. add the new key to `previous-keys` on every server;
+2. make the new key active on every server, and move the old one to `previous-keys`.
+
+Remove the old key once nothing it sealed is still wanted: after one `clew.replay.token-ttl` or,
+with events on, after the longest event retention if that is longer. A very busy server rotates
+before a key has sealed about 4 billion tokens, the safe limit of AES-GCM with random nonces.
+
+**After a leak,** put a new key in place and remove the old one at once. Do not move it to
+`previous-keys`: whoever has it could go on forging tokens. Requests waiting for input fail, and
+clients must start their event cursors again.
+
+**Supplying it as a bean.** An `EncryptionKeys` bean replaces clew's, and then neither property is
+read. Use one when the key comes from somewhere properties do not reach, such as a key service that
+unlocks it at startup (`KeyService` stands for your own client):
+
+```java
+@Bean
+EncryptionKeys encryptionKeys(KeyService keyService, @Value("${app.wrapped-key}") String wrapped) {
+  byte[] key = keyService.decrypt(Base64.getDecoder().decode(wrapped));
+  return EncryptionKeys.of(Base64.getEncoder().encodeToString(key), List.of());
+}
+```
+
+The list holds the previous keys. The class is in an internal package,
+`org.jwcarman.clew.engine.encryption`; its Javadoc says what you may rely on.
 
 ## The form
 

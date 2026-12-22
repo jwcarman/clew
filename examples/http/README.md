@@ -105,7 +105,7 @@ level.
 `request_permit` waits for an answer without holding a thread: the reply carries a `requestState`
 token, and the client sends it back with the user's answer. The server seals that token with a key
 it generates at startup, which is why the app logs a warning. For more than one node, or to keep
-waiting requests across a restart, set `clew.replay.active-key` (`openssl rand -base64 32`).
+waiting requests across a restart, set `clew.encryption.active-key` (`openssl rand -base64 32`).
 
 ## Try it
 
