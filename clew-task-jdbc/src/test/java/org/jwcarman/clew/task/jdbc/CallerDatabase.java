@@ -17,14 +17,13 @@ package org.jwcarman.clew.task.jdbc;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
-import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
-import java.util.Objects;
 import javax.sql.DataSource;
 import org.hibernate.jpa.HibernatePersistenceConfiguration;
-import org.springframework.orm.jpa.EntityManagerFactoryUtils;
+import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.vendor.HibernateJpaDialect;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * An application's side of one database: a connection pool, and JPA over it.
@@ -34,14 +33,8 @@ import org.springframework.orm.jpa.vendor.HibernateJpaDialect;
  */
 record CallerDatabase(HikariDataSource pool, EntityManagerFactory jpa) implements AutoCloseable {
 
-  /** Returns a pool over {@code database}, and JPA over the pool, the entities' table created. */
+  /** Returns a pool over {@code database}, and JPA over the pool. */
   static CallerDatabase open(DataSource database, boolean autoCommit) {
-    // Hibernate creates the table over a pool that commits its DDL.
-    create(database, true, "create").close();
-    return create(database, autoCommit, "none");
-  }
-
-  private static CallerDatabase create(DataSource database, boolean autoCommit, String ddl) {
     HikariConfig config = new HikariConfig();
     config.setDataSource(database);
     config.setAutoCommit(autoCommit);
@@ -51,24 +44,22 @@ record CallerDatabase(HikariDataSource pool, EntityManagerFactory jpa) implement
     HikariDataSource pool = new HikariDataSource(config);
     EntityManagerFactory jpa =
         new HibernatePersistenceConfiguration("clew")
-            .managedClass(CallerNote.class)
             .property("jakarta.persistence.nonJtaDataSource", pool)
-            .property("hibernate.hbm2ddl.auto", ddl)
             .createEntityManagerFactory();
     return new CallerDatabase(pool, jpa);
   }
 
   /** A transaction manager as an application with JPA has it. */
-  JpaTransactionManager transactionManager() {
+  PlatformTransactionManager jpaTransactionManager() {
     JpaTransactionManager manager = new JpaTransactionManager(jpa);
     manager.setJpaDialect(new HibernateJpaDialect());
     manager.setDataSource(pool);
     return manager;
   }
 
-  /** The entity manager of the calling thread's transaction. */
-  EntityManager entities() {
-    return Objects.requireNonNull(EntityManagerFactoryUtils.getTransactionalEntityManager(jpa));
+  /** A transaction manager as an application with plain JDBC has it. */
+  PlatformTransactionManager jdbcTransactionManager() {
+    return new JdbcTransactionManager(pool);
   }
 
   /** How many of the pool's connections are in use. */

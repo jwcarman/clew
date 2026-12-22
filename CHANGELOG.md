@@ -53,12 +53,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `clew-task-jdbc`, since 0.1.0: in an application that uses JPA, the task store worked on the
-  connection of the application's transaction. In a `@Transactional` task tool, `ctx.step` and
-  `ctx.progress` committed the tool's changes so far, so a later rollback did not undo them; a store
-  write that failed rolled them back, and the transaction then committed nothing, without an error;
-  and the store read uncommitted changes. The store now always uses a connection of its own, so the
-  `DataSource` must be able to hand out a second one to a thread that already holds one.
+- `clew-task-jdbc`, since 0.1.0: when the application's transaction was JPA's, on the store's
+  `DataSource`, the task store worked on that transaction's connection. In a `@Transactional` task
+  tool, `ctx.step`, and `ctx.progress` when a status write was due, committed the tool's changes so
+  far, so a later rollback did not undo them; a store write that failed rolled them back, and the
+  transaction then committed nothing, without an error; and the store read uncommitted changes.
+  Applications with only JDBC transactions are not affected. The store now takes its own connection,
+  so a JPA application now needs a second pool connection while such a call runs inside a
+  transaction: the pool may need to grow.
 
 ## [0.3.0] - 2026-12-22
 

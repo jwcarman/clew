@@ -20,9 +20,6 @@ import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.millis;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.ownerHash;
 import static org.jwcarman.clew.task.jdbc.JdbcTaskColumns.text;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
@@ -43,15 +40,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.jdbc.CannotGetJdbcConnectionException;
-import org.springframework.jdbc.UncategorizedSQLException;
-import org.springframework.jdbc.core.ArgumentPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionException;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -71,15 +66,17 @@ import tools.jackson.databind.node.ObjectNode;
  * the guard held. An operation that returns the task reads it back afterwards, in the same
  * transaction.
  *
- * <p>Every operation runs on a connection of its own, never on the one a transaction of the calling
- * thread holds, whichever transaction manager began it: the store neither commits, rolls back nor
- * reads inside the application's transaction. Each call that writes runs in a transaction of its
- * own, on a transaction manager the store owns, so a task created inside an application's
+ * <p>Every operation takes its own connection from the data source, not the one a Spring
+ * transaction of the calling thread holds, whether its manager is for JDBC or JPA: the store does
+ * not commit, roll back or read inside the application's transaction. Under JTA, a pool of XA
+ * connections enlists every connection it hands out in the thread's transaction, which the store
+ * cannot prevent: give it a data source that is not XA. Each call that writes runs in a transaction
+ * of its own, on a transaction manager the store owns, so a task created inside an application's
  * transaction is stored even if that transaction rolls back. {@link #get} is one {@code SELECT}
  * outside any transaction, so a poll pays no transaction round trips and sees what is committed (on
  * a pool that hands out connections with autocommit off, the driver's implicit transaction
- * remains). The data source must therefore be able to hand out a second connection to a thread that
- * already holds one.
+ * remains); called inside a transaction, it runs in one of its own. The data source must therefore
+ * be able to hand out a second connection to a thread that already holds one.
  *
  * <p>The store keeps no clock: {@link #get} returns a row whatever its expiry, and the caller
  * judges it. Expired rows are deleted after a successful {@link #create}, at most once a minute,
@@ -100,7 +97,6 @@ public final class JdbcTaskStore implements TaskStore {
   private static final String DEADLOCK = "40001";
 
   private final JdbcTaskStatements sql;
-  private final DataSource database;
   private final JdbcTemplate jdbc;
   private final TransactionTemplate transactions;
   private final AtomicReference<Instant> lastSweep = new AtomicReference<>(Instant.MIN);
@@ -116,9 +112,9 @@ public final class JdbcTaskStore implements TaskStore {
    */
   public JdbcTaskStore(DataSource dataSource, String tableName) {
     this.sql = new JdbcTaskStatements(tableName);
-    this.database = ownKey(Objects.requireNonNull(dataSource, "dataSource"));
-    this.jdbc = new JdbcTemplate(database);
-    DataSourceTransactionManager manager = new DataSourceTransactionManager(database);
+    DataSource own = ownKey(Objects.requireNonNull(dataSource, "dataSource"));
+    this.jdbc = new JdbcTemplate(own);
+    DataSourceTransactionManager manager = new DataSourceTransactionManager(own);
     this.transactions = new TransactionTemplate(manager);
     this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
   }
@@ -161,42 +157,19 @@ public final class JdbcTaskStore implements TaskStore {
   /**
    * {@inheritDoc}
    *
-   * <p>One {@code SELECT} outside any transaction, on a connection taken for it and closed after
-   * it, so the read sees what other transactions committed, never a snapshot the caller's
-   * transaction holds.
-   *
-   * <p>It does not go through the {@link JdbcTemplate}: in a caller's transaction, Spring would
-   * keep the template's connection until that transaction ended, and the next read would see the
-   * same snapshot.
+   * <p>One {@code SELECT}, outside any transaction, or in one of its own when the calling thread is
+   * in a transaction. Either way the read sees what other transactions committed, never a snapshot
+   * the caller's transaction holds.
    */
   @Override
   public Optional<TaskRecord> get(String taskId) {
     Objects.requireNonNull(taskId, TASK_ID_ARG);
-    try (Connection connection = connect();
-        PreparedStatement statement = connection.prepareStatement(sql.select)) {
-      new ArgumentPreparedStatementSetter(new Object[] {text(taskId)}).setValues(statement);
-      try (ResultSet row = statement.executeQuery()) {
-        return row.next() ? Optional.of(JdbcTaskColumns.task(row)) : Optional.empty();
-      }
-    } catch (SQLException e) {
-      throw translated(e);
-    }
-  }
-
-  /** A connection that no transaction of the calling thread holds. */
-  private Connection connect() {
-    try {
-      return database.getConnection();
-    } catch (SQLException e) {
-      throw new CannotGetJdbcConnectionException("Failed to obtain JDBC Connection", e);
-    }
-  }
-
-  /** The exception the {@link JdbcTemplate} would have thrown for a failed read. */
-  private DataAccessException translated(SQLException failure) {
-    return Objects.requireNonNullElseGet(
-        jdbc.getExceptionTranslator().translate("get", sql.select, failure),
-        () -> new UncategorizedSQLException("get", sql.select, failure));
+    // In a caller's transaction, Spring would keep a plain read's connection until that transaction
+    // ended, and the next read on it would see the same snapshot. A transaction of the store's own
+    // suspends the caller's and gives the connection back.
+    return TransactionSynchronizationManager.isSynchronizationActive()
+        ? inTransaction(() -> read(sql.select, text(taskId)))
+        : read(sql.select, text(taskId));
   }
 
   @Override

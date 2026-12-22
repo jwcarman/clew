@@ -190,12 +190,14 @@ as well. On MySQL the table uses `utf8mb4_0900_bin`, so that IDs, owners and key
 as on the other databases. One MariaDB schema serves every version from 10.6: it uses
 `utf8mb4_nopad_bin`, so MariaDB compares exactly like MySQL and PostgreSQL.
 
-Each store call works on a connection of its own, never on the one a caller's transaction holds. A
+Each store call takes its own connection, not the one a caller's JDBC or JPA transaction holds. A
 call that writes runs in a transaction of its own, so a task created inside an application
 transaction is kept even if that transaction rolls back. A read, such as each `tasks/get` poll, is
-one `SELECT` outside any transaction. The `DataSource` must therefore be able to hand out a second
-connection to a thread that already holds one. Expired rows are deleted after a task is created, at
-most once a minute.
+one `SELECT` outside any transaction; inside a caller's transaction it runs in one of its own. The
+`DataSource` must therefore be able to hand out a second connection to a thread that already holds
+one. Under JTA, give the store a `DataSource` that is not XA: an XA pool enlists every connection
+in the caller's transaction. Expired rows are deleted after a task is created, at most once a
+minute.
 
 ## Limits
 

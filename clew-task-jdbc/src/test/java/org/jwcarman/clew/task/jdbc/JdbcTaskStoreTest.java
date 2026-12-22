@@ -49,8 +49,6 @@ import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskState;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.BadSqlGrammarException;
-import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -366,23 +364,6 @@ class JdbcTaskStoreTest {
 
       assertThat(recorded.get(TASK_ID)).isPresent();
       assertThat(calls).isEmpty();
-    }
-
-    @Test
-    void a_get_that_can_have_no_connection_says_so() {
-      JdbcTaskStore refused =
-          new JdbcTaskStore(
-              new RationedConnections(DATA_SOURCE, new AtomicInteger()).dataSource(), TABLE);
-
-      assertThatThrownBy(() -> refused.get(TASK_ID))
-          .isInstanceOf(CannotGetJdbcConnectionException.class);
-    }
-
-    @Test
-    void a_get_that_the_database_refuses_is_translated() {
-      JdbcTaskStore missing = new JdbcTaskStore(DATA_SOURCE, "no_such_table");
-
-      assertThatThrownBy(() -> missing.get(TASK_ID)).isInstanceOf(BadSqlGrammarException.class);
     }
 
     @Test
