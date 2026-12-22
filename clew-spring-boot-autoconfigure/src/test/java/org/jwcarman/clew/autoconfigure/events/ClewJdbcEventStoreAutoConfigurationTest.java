@@ -20,10 +20,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.stream.Stream;
+import javax.sql.DataSource;
+import org.hibernate.jpa.HibernatePersistenceConfiguration;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -51,6 +55,15 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.orm.jpa.EntityManagerFactoryUtils;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.orm.jpa.vendor.HibernateJpaDialect;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -195,6 +208,23 @@ class ClewJdbcEventStoreAutoConfigurationTest {
     }
 
     @Test
+    void a_table_that_lacks_a_column_fails_startup() {
+      DataSource dataSource =
+          new DriverManagerDataSource("jdbc:h2:mem:lacking;DB_CLOSE_DELAY=-1", "sa", "");
+      JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+      new ResourceDatabasePopulator(new ClassPathResource(SCRIPT.substring("classpath:".length())))
+          .execute(dataSource);
+      jdbc.execute("ALTER TABLE clew_event_counter DROP COLUMN last_appended_at");
+
+      withoutTables
+          .withBean(DataSource.class, () -> dataSource)
+          .run(context ->
+              assertThat(refusals(context))
+                  .anySatisfy(message ->
+                      assertThat(message).contains("or not as clew's script creates them")));
+    }
+
+    @Test
     void the_tables_are_looked_for_under_the_prefix() {
       withTables
           .withPropertyValues(PREFIX + "public.mcp_")
@@ -231,6 +261,28 @@ class ClewJdbcEventStoreAutoConfigurationTest {
     }
   }
 
+  /** What Boot's Hibernate support would create. */
+  @Configuration(proxyBeanMethods = false)
+  static class Jpa {
+
+    @Bean
+    EntityManagerFactory entityManagerFactory(DataSource dataSource) {
+      return new HibernatePersistenceConfiguration("clew")
+          .managedClass(Shipment.class)
+          .property("jakarta.persistence.nonJtaDataSource", dataSource)
+          .property("hibernate.hbm2ddl.auto", "create")
+          .createEntityManagerFactory();
+    }
+
+    @Bean
+    JpaTransactionManager transactionManager(EntityManagerFactory factory, DataSource dataSource) {
+      JpaTransactionManager jpa = new JpaTransactionManager(factory);
+      jpa.setJpaDialect(new HibernateJpaDialect());
+      jpa.setDataSource(dataSource);
+      return jpa;
+    }
+  }
+
   @Nested
   class In_use {
 
@@ -258,6 +310,40 @@ class ClewJdbcEventStoreAutoConfigurationTest {
 
         assertThat(stored(context)).containsExactly("kept", "outside");
       });
+    }
+
+    private static EntityManager entities(JpaTransactionManager jpa) {
+      return Objects.requireNonNull(
+          EntityManagerFactoryUtils.getTransactionalEntityManager(
+              Objects.requireNonNull(jpa.getEntityManagerFactory())));
+    }
+
+    /** The append flushes the entity, while the first event is being written. */
+    @Test
+    void an_event_published_from_an_entity_callback_during_the_flush_is_stored_once() {
+      withTables
+          .withUserConfiguration(Jpa.class)
+          .run(context -> {
+            JpaTransactionManager jpa = context.getBean(JpaTransactionManager.class);
+            TransactionTemplate transaction = new TransactionTemplate(jpa);
+            transaction.executeWithoutResult(_ -> entities(jpa).persist(new Shipment("s")));
+
+            transaction.executeWithoutResult(status -> {
+              change(context, jpa, "undone");
+              status.setRollbackOnly();
+            });
+            transaction.executeWithoutResult(_ -> change(context, jpa, "kept"));
+
+            assertThat(stored(context)).containsExactly("kept", "kept from callback");
+          });
+    }
+
+    private static void change(
+        ApplicationContext context, JpaTransactionManager jpa, String state) {
+      entities(jpa)
+          .find(Shipment.class, "s")
+          .change(state, () -> context.publishEvent(removed(state + " from callback")));
+      context.publishEvent(removed(state));
     }
 
     /** The event ID is too long for its column. */

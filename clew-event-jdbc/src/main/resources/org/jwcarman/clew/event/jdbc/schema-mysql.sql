@@ -6,21 +6,21 @@
 -- Another prefix than clew_: replace it throughout, index name included, and set
 -- clew.events.jdbc.table-prefix to the same. Use letters, digits and underscore only.
 --
--- clew_event_counter has one row per event name: the position of its newest event, that event's
--- append time, and the position up to which its events were trimmed. An append updates the row,
--- and so locks it until its transaction ends. Never delete a row or lower its position: clients
--- would miss the events that then reuse positions.
+-- clew_event_counter has one row per event name: the position of its newest event and that
+-- event's append time. An append updates the row, and so locks it until its transaction ends.
+-- Never delete a row or lower its position: clients would miss the events that then reuse
+-- positions.
 --
 -- Times are epoch milliseconds, and data holds the event's JSON text, never a JSON type, so that
 -- it comes back exactly. The index clew_event_appended_at serves the trim and reads by age.
+-- An event whose own ID is longer than event_id fails its transaction.
 --
 -- The tables use utf8mb4_0900_bin, so event names compare exactly, as on the other databases,
 -- rather than ignoring case and accents.
 CREATE TABLE IF NOT EXISTS clew_event_counter (
   name             VARCHAR(255) NOT NULL PRIMARY KEY,
   position         BIGINT       NOT NULL,
-  last_appended_at BIGINT       NOT NULL,
-  trimmed_through  BIGINT       NOT NULL
+  last_appended_at BIGINT       NOT NULL
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 CREATE TABLE IF NOT EXISTS clew_event (
   name        VARCHAR(255) NOT NULL,

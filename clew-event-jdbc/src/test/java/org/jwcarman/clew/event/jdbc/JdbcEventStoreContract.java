@@ -19,10 +19,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.awaitility.Awaitility.await;
 
+import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.TimeZone;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -49,6 +51,9 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.orm.jpa.EntityManagerFactoryUtils;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.orm.jpa.vendor.HibernateJpaDialect;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -348,6 +353,101 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
     }
   }
 
+  /** Hibernate writes its entities when the transaction is flushed, at the latest at its commit. */
+  @Nested
+  class Jpa {
+
+    private final JpaTransactionManager manager = manager();
+    private final TransactionTemplate transaction = new TransactionTemplate(manager);
+    private final JdbcEventStore store =
+        new JdbcEventStore(database().pool(), manager, JdbcEventFixture.PREFIX, clock);
+
+    private JpaTransactionManager manager() {
+      JpaTransactionManager jpa = new JpaTransactionManager(database().jpa());
+      jpa.setJpaDialect(new HibernateJpaDialect());
+      jpa.setDataSource(database().pool());
+      return jpa;
+    }
+
+    private EntityManager entities() {
+      return Objects.requireNonNull(
+          EntityManagerFactoryUtils.getTransactionalEntityManager(database().jpa()));
+    }
+
+    private List<String> state(String id) {
+      return jdbc.queryForList("SELECT state FROM shipment WHERE id = ?", String.class, id);
+    }
+
+    @Test
+    void entities_and_events_commit_together() {
+      String name = eventLog();
+
+      transaction.executeWithoutResult(_ -> {
+        entities().persist(new Shipment(name, "new"));
+        store.append(List.of(event(name, "a")));
+        assertThat(onAnotherThread(() -> state(name))).isEmpty();
+        assertThat(onAnotherThread(() -> stored(name))).isEmpty();
+      });
+
+      assertThat(state(name)).containsExactly("new");
+      assertThat(stored(name)).containsExactly("a");
+    }
+
+    @Test
+    void entities_and_events_roll_back_together() {
+      String name = eventLog();
+
+      transaction.executeWithoutResult(status -> {
+        entities().persist(new Shipment(name, "new"));
+        store.append(List.of(event(name, "a")));
+        status.setRollbackOnly();
+      });
+
+      assertThat(state(name)).isEmpty();
+      assertThat(stored(name)).isEmpty();
+      assertThat(store.head(name)).isEqualTo("0");
+    }
+
+    /**
+     * One transaction has written the row and then publishes; the other publishes and has yet to
+     * write the row. If the other locked the counter first, each would wait for the other.
+     */
+    @Test
+    void publishers_that_change_the_same_entity_do_not_deadlock() throws Exception {
+      String name = eventLog();
+      transaction.executeWithoutResult(_ -> entities().persist(new Shipment(name, "new")));
+      store.append(List.of(event(name, "first")));
+      CountDownLatch written = new CountDownLatch(1);
+      CountDownLatch appending = new CountDownLatch(1);
+      try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+        Future<?> late =
+            executor.submit(() -> {
+              awaitLatch(written);
+              transaction.executeWithoutResult(_ -> {
+                entities().find(Shipment.class, name).setState("late");
+                appending.countDown();
+                store.append(List.of(event(name, "late")));
+              });
+            });
+        Future<?> early =
+            executor.submit(() ->
+                transaction.executeWithoutResult(_ -> {
+                  entities().find(Shipment.class, name).setState("early");
+                  entities().flush();
+                  written.countDown();
+                  awaitLatch(appending);
+                  await().during(Duration.ofMillis(300)).atMost(LONG).until(() -> !late.isDone());
+                  store.append(List.of(event(name, "early")));
+                }));
+        early.get(60, TimeUnit.SECONDS);
+        late.get(60, TimeUnit.SECONDS);
+      }
+
+      assertThat(state(name)).containsExactly("late");
+      assertThat(stored(name)).containsExactly("first", "early", "late");
+    }
+  }
+
   /** What the rows hold. */
   @Nested
   class Rows {
@@ -403,6 +503,33 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
           .allSatisfy(each -> assertThat(stored(each)).containsExactly("<" + each + ">"));
     }
 
+    /**
+     * MariaDB makes the trim wait for the append, as it also locks the row after those it drops.
+     */
+    @Test
+    void a_trim_and_an_open_transaction_that_has_appended_both_succeed() throws Exception {
+      String name = eventLog();
+      store.append(List.of(event(name, "old"), event(name, "old too")));
+      clock.advance(Duration.ofMillis(5));
+      try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+        Future<?> trim =
+            transaction()
+                .execute(_ -> {
+                  store.append(List.of(event(name, "new")));
+                  Future<?> started = executor.submit(() -> store.trim(name, clock.instant()));
+                  await()
+                      .during(Duration.ofMillis(300))
+                      .atMost(LONG)
+                      .until(() -> stored(name).isEmpty() || !started.isDone());
+                  store.append(List.of(event(name, "newer")));
+                  return started;
+                });
+        trim.get(30, TimeUnit.SECONDS);
+      }
+
+      assertThat(stored(name)).containsExactly("new", "newer");
+    }
+
     /** Several batches of the trim, so that appends wait for one of them at most. */
     @Test
     void a_large_backlog_is_trimmed_to_the_last_event_before_the_time() {
@@ -417,12 +544,6 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
       assertThat(ids(read)).containsExactly("kept");
       assertThat(read.truncated()).isTrue();
       assertThat(store.read(name, "2500", null, 10).truncated()).isFalse();
-      assertThat(
-              jdbc.queryForObject(
-                  "SELECT trimmed_through FROM clew_event_counter WHERE name = ?",
-                  Long.class,
-                  name))
-          .isEqualTo(2_500);
     }
 
     /**

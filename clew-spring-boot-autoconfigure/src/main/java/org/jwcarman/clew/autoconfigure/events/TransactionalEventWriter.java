@@ -28,9 +28,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * Writes an event when the caller's transaction commits, and at once outside one. A transaction's
- * events go to the store in one batch: in the transaction, just before it commits, if the store
- * {@linkplain EventAppender#joinsTransactions joins} it, so that a store that fails fails the
- * transaction; else after the commit, when a failure can only be logged.
+ * events go to the store in one batch, and those published by entity callbacks while it is written
+ * in another: in the transaction, just before it commits, if the store {@linkplain
+ * EventAppender#joinsTransactions joins} it, so that a store that fails fails the transaction; else
+ * after the commit, when a failure can only be logged.
  *
  * <p>An event that another synchronization publishes after that batch, while the transaction ends,
  * is written after the commit. If the store joins transactions, that happens on another thread,
@@ -123,11 +124,13 @@ final class TransactionalEventWriter implements EventWriter {
       this.appender = appender;
     }
 
+    /** An append may flush entities, whose callbacks may publish, so it goes on until none did. */
     @Override
     public void beforeCommit(boolean readOnly) {
-      if (appender.joinsTransactions()) {
-        appender.append(held);
+      while (appender.joinsTransactions() && !held.isEmpty()) {
+        List<NewEvent> batch = List.copyOf(held);
         held.clear();
+        appender.append(batch);
       }
     }
 

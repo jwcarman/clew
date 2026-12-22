@@ -17,6 +17,7 @@ package org.jwcarman.clew.event.jdbc;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import jakarta.persistence.EntityManagerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -29,6 +30,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
+import org.hibernate.jpa.HibernatePersistenceConfiguration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -42,7 +44,8 @@ import org.testcontainers.containers.JdbcDatabaseContainer;
  * @param manualCommit a pool with auto-commit off
  * @param readOnly a pool of read-only connections
  */
-record JdbcEventFixture(DataSource pool, DataSource manualCommit, DataSource readOnly) {
+record JdbcEventFixture(
+    DataSource pool, DataSource manualCommit, DataSource readOnly, EntityManagerFactory jpa) {
 
   static final String PREFIX = "clew_";
 
@@ -73,7 +76,13 @@ record JdbcEventFixture(DataSource pool, DataSource manualCommit, DataSource rea
     // The script creates only what is missing, so a second run must change nothing.
     applySchema(pool, platform, PREFIX);
     applySchema(pool, platform, PREFIX);
-    return new JdbcEventFixture(pool, manualCommit, new HikariDataSource(config));
+    EntityManagerFactory jpa =
+        new HibernatePersistenceConfiguration("clew")
+            .managedClass(Shipment.class)
+            .property("jakarta.persistence.nonJtaDataSource", pool)
+            .property("hibernate.hbm2ddl.auto", "create")
+            .createEntityManagerFactory();
+    return new JdbcEventFixture(pool, manualCommit, new HikariDataSource(config), jpa);
   }
 
   /**

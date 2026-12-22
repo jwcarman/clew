@@ -29,6 +29,13 @@ final class JdbcEventStatements {
   /** A plain identifier, optionally qualified by a schema: safe to put into SQL as it is. */
   private static final Pattern PREFIX = Pattern.compile("[A-Za-z_]\\w*(\\.[A-Za-z_]\\w*)?");
 
+  /** MariaDB's setting, which older versions do not have, as the session sees it. */
+  static final String SNAPSHOT_ISOLATION =
+      """
+      SELECT VARIABLE_VALUE FROM information_schema.SESSION_VARIABLES
+      WHERE VARIABLE_NAME = 'innodb_snapshot_isolation'
+      """;
+
   /** This database's reference script, as a class path resource. */
   final String schemaScript;
 
@@ -38,14 +45,12 @@ final class JdbcEventStatements {
   /** Moves a name's counter on, which locks it until the transaction ends. */
   final String advance;
 
-  final String appended;
   final String insert;
-  final String head;
+  final String counter;
   final String read;
   final String newestBefore;
-  final String advanceTrimmed;
-  final String trimmed;
-  final String deleteTrimmed;
+  final String oldest;
+  final String delete;
 
   /**
    * Builds the statements.
@@ -64,26 +69,26 @@ final class JdbcEventStatements {
               + "'");
     }
     String event = tablePrefix + "event";
-    String counter = tablePrefix + "event_counter";
+    String counters = tablePrefix + "event_counter";
     create =
         switch (product) {
           case "PostgreSQL" ->
               """
-              INSERT INTO %s (name, position, last_appended_at, trimmed_through)
-              VALUES (?, 0, 0, 0) ON CONFLICT (name) DO NOTHING
+              INSERT INTO %s (name, position, last_appended_at)
+              VALUES (?, 0, 0) ON CONFLICT (name) DO NOTHING
               """
-                  .formatted(counter);
+                  .formatted(counters);
           // Not INSERT IGNORE: it would lock an existing row as shared, and two transactions that
           // then both want to update it deadlock.
           case "MySQL", "MariaDB" ->
               """
-              INSERT INTO %s (name, position, last_appended_at, trimmed_through)
-              VALUES (?, 0, 0, 0) ON DUPLICATE KEY UPDATE name = name
+              INSERT INTO %s (name, position, last_appended_at)
+              VALUES (?, 0, 0) ON DUPLICATE KEY UPDATE name = name
               """
-                  .formatted(counter);
+                  .formatted(counters);
           // The schema's defaults fill the rest. MERGE ... USING can fail for a row that another
           // transaction creates.
-          case "H2" -> "MERGE INTO %s (name) KEY (name) VALUES (?)".formatted(counter);
+          case "H2" -> "MERGE INTO %s (name) KEY (name) VALUES (?)".formatted(counters);
           default ->
               throw new IllegalStateException(
                   ("clew-event-jdbc does not support the database '%s'; use PostgreSQL, MySQL,"
@@ -98,20 +103,19 @@ final class JdbcEventStatements {
           position = position + ?, last_appended_at = GREATEST(last_appended_at, ?)
         WHERE name = ?
         """
-            .formatted(counter);
-    appended = "SELECT position, last_appended_at FROM %s WHERE name = ?".formatted(counter);
+            .formatted(counters);
     insert =
         """
         INSERT INTO %s (name, position, event_id, occurred_at, appended_at, data)
         VALUES (?, ?, ?, ?, ?, ?)
         """
             .formatted(event);
-    head = "SELECT position FROM %s WHERE name = ?".formatted(counter);
+    counter = "SELECT position, last_appended_at FROM %s WHERE name = ?".formatted(counters);
     // One statement, so that the counter and the events are of one moment at every isolation level.
     // The page is chosen without the payloads, which a database may otherwise have to sort.
     read =
         """
-        SELECT c.position AS head, c.trimmed_through,
+        SELECT c.position AS head,
           e.position, e.event_id, e.occurred_at, e.appended_at, e.data
         FROM %s c
         LEFT JOIN (
@@ -121,7 +125,7 @@ final class JdbcEventStatements {
         LEFT JOIN %s e ON e.name = c.name AND e.position = p.position
         WHERE c.name = ?
         """
-            .formatted(counter, event, event);
+            .formatted(counters, event, event);
     newestBefore =
         """
         SELECT position FROM %s
@@ -129,14 +133,7 @@ final class JdbcEventStatements {
         ORDER BY appended_at DESC, position DESC LIMIT 1
         """
             .formatted(event);
-    advanceTrimmed =
-        """
-        UPDATE %s SET trimmed_through = LEAST(trimmed_through + ?, ?)
-        WHERE name = ? AND trimmed_through < ?
-        """
-            .formatted(counter);
-    trimmed = "SELECT trimmed_through FROM %s WHERE name = ?".formatted(counter);
-    deleteTrimmed =
-        "DELETE FROM %s WHERE name = ? AND position > ? AND position <= ?".formatted(event);
+    oldest = "SELECT position FROM %s WHERE name = ? ORDER BY position LIMIT 1".formatted(event);
+    delete = "DELETE FROM %s WHERE name = ? AND position >= ? AND position <= ?".formatted(event);
   }
 }

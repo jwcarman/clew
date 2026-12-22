@@ -21,13 +21,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.event.NewEvent;
+import org.springframework.jdbc.datasource.LazyConnectionDataSourceProxy;
+import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -57,6 +61,37 @@ class JdbcEventStoreTest {
     assertThatThrownBy(() -> new JdbcEventStore(H2, transactions, prefix, clock))
         .isExactlyInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("'" + prefix + "'");
+  }
+
+  /** Each statement would commit alone, and a reader could go past an event that commits later. */
+  @Test
+  void a_transaction_manager_of_another_data_source_is_refused() {
+    PlatformTransactionManager other =
+        new JdbcTransactionManager(JdbcEventFixture.h2("other").pool());
+
+    assertThatThrownBy(() -> new JdbcEventStore(H2, other, "clew_", clock))
+        .isExactlyInstanceOf(IllegalStateException.class)
+        .hasMessage(
+            "The JDBC event store's transaction manager does not manage its DataSource, so clients"
+                + " could miss events. With two data sources, mark the DataSource and its own"
+                + " transaction manager both @Primary, or define a JdbcEventStore bean with the two"
+                + " that belong together.");
+  }
+
+  private static Stream<DataSource> proxies() {
+    return Stream.of(
+        new LazyConnectionDataSourceProxy(H2), new TransactionAwareDataSourceProxy(H2));
+  }
+
+  @ParameterizedTest
+  @MethodSource("proxies")
+  void a_proxy_of_the_managers_data_source_is_accepted(DataSource proxy) {
+    JdbcEventStore proxied = JdbcEventFixture.store(proxy, clock);
+    String name = proxy.getClass().getSimpleName();
+
+    proxied.append(List.of(new NewEvent(name, "id", Instant.EPOCH, "{}")));
+
+    assertThat(proxied.head(name)).isEqualTo("1");
   }
 
   @Test

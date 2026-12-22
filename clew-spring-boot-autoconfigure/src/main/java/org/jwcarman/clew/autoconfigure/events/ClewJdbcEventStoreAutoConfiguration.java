@@ -83,7 +83,8 @@ public class ClewJdbcEventStoreAutoConfiguration {
     /** Fails startup if a table is missing, which would else show only at the first event. */
     private static void requireTables(JdbcEventStore store, String prefix) {
       try {
-        // One statement that reads both tables.
+        // Between them, these read every column.
+        store.head(PROBE);
         store.read(PROBE, "0", null, 1);
       } catch (BadSqlGrammarException e) {
         String script = store.schemaScript();

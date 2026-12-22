@@ -60,15 +60,22 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p><strong>Appends of one event name therefore wait for each other</strong>, from the first
  * append of a transaction until it commits or rolls back. clew appends a transaction's events just
- * before it commits, so the wait is short, unless something else holds up the commit after that.
- * How long a waiting append is allowed to wait is the application's setting: the database's lock
+ * before it commits, and an append first flushes what the transaction still holds back, as JPA does
+ * with entities, so the wait is short, unless something else holds up the commit after that. How
+ * long a waiting append is allowed to wait is the application's setting: the database's lock
  * timeout, or the transaction's.
  *
  * <p>Isolation levels that refuse to update a row changed since the transaction first read refuse
  * an append too, if another transaction has published the same event in between; the transaction
- * then fails and can be tried again. That is repeatable read on PostgreSQL, where it is not the
- * default, and on MariaDB 11.6.2 or later, where it is: use read committed there, or set {@code
- * innodb_snapshot_isolation} to off.
+ * then fails and can be tried again. That is repeatable read on MariaDB 11.6.2 or later, where it
+ * is the default: use read committed there, or add {@code
+ * ?sessionVariables=innodb_snapshot_isolation=OFF} to the JDBC URL. It is also repeatable read and
+ * serializable on PostgreSQL, where, as the database's default, they can refuse the store's own
+ * transactions too. At read uncommitted, on any database, a reader can go past an event that
+ * commits later, and miss it.
+ *
+ * <p>On MySQL and MariaDB, if the first append ever of an event name rolls back, publishers that
+ * wait for it can fail with a deadlock; they can try again.
  *
  * <p>Reads and trims never take part in the caller's transaction: a read inside one sees what is
  * committed, and nothing that the transaction itself has appended. They need a second connection
@@ -78,7 +85,7 @@ public final class JdbcEventStore implements EventStore {
 
   private static final Logger LOG = LoggerFactory.getLogger(JdbcEventStore.class);
 
-  /** The most events one transaction of a trim deletes, while appends of their name wait. */
+  /** The most events one transaction of a trim deletes. */
   private static final int TRIM_BATCH = 1_000;
 
   private final JdbcEventStatements sql;
@@ -92,18 +99,20 @@ public final class JdbcEventStore implements EventStore {
   /** One name's counter row. */
   private record Counter(long position, long lastAppendedAt) {}
 
-  /** What a read found: the counter's row and the events of the page, all of one moment. */
-  private record Page(long head, long trimmedThrough, List<StoredEvent> events) {}
+  /** What a read found: the counter's position and the page's events, all of one moment. */
+  private record Page(long head, List<StoredEvent> events) {}
 
   /**
    * Creates a store, and asks the database which one it is.
    *
    * @param dataSource the database that holds the tables
-   * @param transactions the manager of the application's transactions on {@code dataSource}
+   * @param transactions the manager of the application's transactions on {@code dataSource}. An
+   *     event published in a transaction of another manager is committed on its own, before it
    * @param tablePrefix what the table names start with, as {@code prefix} or {@code schema.prefix}
    * @param clock gives the append times
    * @throws IllegalArgumentException if the prefix is not a plain or schema-qualified identifier
-   * @throws IllegalStateException if the store does not support the database
+   * @throws IllegalStateException if the store does not support the database, or the manager does
+   *     not manage {@code dataSource}, which cannot be seen on a pool with auto-commit off
    */
   public JdbcEventStore(
       DataSource dataSource,
@@ -117,12 +126,30 @@ public final class JdbcEventStore implements EventStore {
     this.separate = template(transactions, TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     this.outside = template(transactions, TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
     this.clock = Objects.requireNonNull(clock, "clock");
-    String product = jdbc.execute((ConnectionCallback<String>) JdbcEventStore::productName);
-    this.sql = new JdbcEventStatements(product, tablePrefix);
+    ConnectionCallback<String> product = this::product;
+    this.sql = new JdbcEventStatements(separate.execute(_ -> jdbc.execute(product)), tablePrefix);
   }
 
-  private static String productName(Connection connection) throws SQLException {
-    return connection.getMetaData().getDatabaseProductName();
+  /** Returns the database's name, given a connection inside a transaction. */
+  private String product(Connection connection) throws SQLException {
+    if (connection.getAutoCommit()) {
+      // Each statement would commit alone, so a counter's lock would not last until the commit.
+      throw new IllegalStateException(
+          "The JDBC event store's transaction manager does not manage its DataSource, so clients"
+              + " could miss events. With two data sources, mark the DataSource and its own"
+              + " transaction manager both @Primary, or define a JdbcEventStore bean with the two"
+              + " that belong together.");
+    }
+    String product = connection.getMetaData().getDatabaseProductName();
+    if (product.equals("MariaDB")
+        && connection.getTransactionIsolation() == Connection.TRANSACTION_REPEATABLE_READ
+        && jdbc.queryForList(JdbcEventStatements.SNAPSHOT_ISOLATION, String.class).contains("ON")) {
+      LOG.warn(
+          "MariaDB runs with innodb_snapshot_isolation on at repeatable read: it fails most"
+              + " transactions that publish the same event at once. Use READ COMMITTED, or add"
+              + " ?sessionVariables=innodb_snapshot_isolation=OFF to the JDBC URL.");
+    }
+    return product;
   }
 
   private static TransactionTemplate template(
@@ -160,12 +187,15 @@ public final class JdbcEventStore implements EventStore {
   /**
    * {@inheritDoc}
    *
-   * <p>The events are written in the caller's transaction. Without one, or once it has ended, they
-   * are written in a transaction of their own: after the end, Spring no longer accepts
-   * synchronizations, but the connection may still be bound to the thread, and what is written to
-   * it then is lost.
+   * <p>The events are written in the caller's transaction, or without one in a transaction of their
+   * own. So are those of an {@code afterCompletion} callback, where Spring accepts no more
+   * synchronizations, but the ended transaction's connection may still be bound to the thread. Do
+   * not call this from an {@code afterCommit} callback: the events would join the ended transaction
+   * and be lost.
    *
-   * <p>The counters are locked in the order in which their names first appear in the list.
+   * <p>What the transaction has yet to write is flushed first, so that the counters are its last
+   * locks: else two publishers could each hold what the other waits for. The counters are locked in
+   * the order in which their names first appear in the list.
    */
   @Override
   public void append(List<NewEvent> events) {
@@ -175,7 +205,10 @@ public final class JdbcEventStore implements EventStore {
                 Collectors.groupingBy(NewEvent::name, LinkedHashMap::new, Collectors.toList()));
     TransactionTemplate transaction =
         TransactionSynchronizationManager.isSynchronizationActive() ? joined : separate;
-    transaction.executeWithoutResult(_ -> byName.forEach(this::append));
+    transaction.executeWithoutResult(status -> {
+      status.flush();
+      byName.forEach(this::append);
+    });
   }
 
   private void append(String name, List<NewEvent> events) {
@@ -184,10 +217,7 @@ public final class JdbcEventStore implements EventStore {
     jdbc.update(sql.create, name);
     jdbc.update(sql.advance, count, now, name);
     // The row is this transaction's until it ends, so this reads what the update wrote.
-    Counter counter =
-        Objects.requireNonNull(
-            jdbc.queryForObject(
-                sql.appended, (row, _) -> new Counter(row.getLong(1), row.getLong(2)), name));
+    Counter counter = counter(name);
     long before = counter.position() - count;
     inserts.batchUpdate(
         sql.insert,
@@ -209,7 +239,15 @@ public final class JdbcEventStore implements EventStore {
 
   @Override
   public String head(String name) {
-    return Long.toString(committed(sql.head, name));
+    Counter counter = Objects.requireNonNull(outside.execute(_ -> counter(name)));
+    return Long.toString(counter.position());
+  }
+
+  /** Returns a name's counter, at 0 if it has no row yet. */
+  private Counter counter(String name) {
+    List<Counter> found =
+        jdbc.query(sql.counter, (row, _) -> new Counter(row.getLong(1), row.getLong(2)), name);
+    return found.isEmpty() ? new Counter(0, 0) : found.getFirst();
   }
 
   @Override
@@ -225,11 +263,7 @@ public final class JdbcEventStore implements EventStore {
     // without an event, everything up to the head.
     long reached = events.isEmpty() ? page.head() : parse(events.getFirst().position()) - 1;
     long next = events.isEmpty() ? page.head() : parse(events.getLast().position());
-    return new EventRead(
-        events,
-        Long.toString(next),
-        page.trimmedThrough() > from || reached != from,
-        next == page.head());
+    return new EventRead(events, Long.toString(next), reached != from, next == page.head());
   }
 
   private Page page(String name, long from, long earliest, int limit) {
@@ -240,11 +274,9 @@ public final class JdbcEventStore implements EventStore {
 
   private static Page page(ResultSet rows) throws SQLException {
     long head = 0;
-    long trimmedThrough = 0;
     List<StoredEvent> events = new ArrayList<>();
     while (rows.next()) {
       head = rows.getLong("head");
-      trimmedThrough = rows.getLong("trimmed_through");
       if (rows.getString("event_id") != null) {
         events.add(
             new StoredEvent(
@@ -256,7 +288,7 @@ public final class JdbcEventStore implements EventStore {
       }
     }
     events.sort(Comparator.comparingLong(event -> parse(event.position())));
-    return new Page(head, trimmedThrough, events);
+    return new Page(head, events);
   }
 
   /** The number of a position, or one past every log's head if this store did not make it. */
@@ -272,36 +304,25 @@ public final class JdbcEventStore implements EventStore {
   /**
    * {@inheritDoc}
    *
-   * <p>The events go in batches, each in a transaction of its own that locks the name's counter as
-   * an append does, so an append waits for one batch at most. Each batch moves the counter's
-   * trimmed position on together with the delete.
+   * <p>The oldest events go first, in batches that each are a transaction of their own, so that a
+   * reader sees only the front of the log missing, and an append never waits for more than a batch.
+   * On MariaDB a batch can wait for a transaction that has appended to end.
    */
   @Override
   public void trim(String name, Instant appendedBefore) {
     long last = committed(sql.newestBefore, name, appendedBefore.toEpochMilli());
-    boolean more = last > 0;
-    while (more) {
-      more = Boolean.TRUE.equals(separate.execute(_ -> trimBatch(name, last)));
+    long first = committed(sql.oldest, name);
+    // Another node may have trimmed the log to its end between the two.
+    for (long from = first; from > 0 && from <= last; from += TRIM_BATCH) {
+      Object[] batch = {name, from, Math.min(from + TRIM_BATCH - 1, last)};
+      separate.executeWithoutResult(_ -> jdbc.update(sql.delete, batch));
     }
   }
 
-  /** Deletes the oldest events up to {@code last}, and returns whether some are left. */
-  private boolean trimBatch(String name, long last) {
-    if (jdbc.update(sql.advanceTrimmed, TRIM_BATCH, last, name, last) == 0) {
-      return false; // another node has trimmed them
-    }
-    long through = first(sql.trimmed, name);
-    jdbc.update(sql.deleteTrimmed, name, through - TRIM_BATCH, through);
-    return through < last;
-  }
-
-  /** Returns the number a query finds outside the caller's transaction, or 0 if it finds none. */
+  /** Returns the position a query finds outside the caller's transaction, or 0 if it finds none. */
   private long committed(String query, Object... values) {
-    return Objects.requireNonNull(outside.execute(_ -> first(query, values)));
-  }
-
-  private long first(String query, Object... values) {
-    List<Long> found = jdbc.queryForList(query, Long.class, values);
+    List<Long> found =
+        Objects.requireNonNull(outside.execute(_ -> jdbc.queryForList(query, Long.class, values)));
     return found.isEmpty() ? 0 : found.getFirst();
   }
 
