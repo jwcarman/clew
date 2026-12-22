@@ -18,9 +18,9 @@ package org.jwcarman.clew.examples.secured;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.stream.Collectors;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.Hint;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -42,7 +42,7 @@ public class RangerTools {
   @ClewTool(description = "Reports a trail's condition", readOnly = Hint.TRUE)
   public String trailReport(
       @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
-      ClewContext ctx) {
+      ClewToolContext ctx) {
     return "%s: clear and dry. Reported to %s"
         .formatted(trailId, ctx.identity().claims().get("azp"));
   }
@@ -89,7 +89,7 @@ public class RangerTools {
   @ClewTool(description = "Surveys a trail, as a task")
   public String surveyTrail(
       @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
-      ClewContext ctx) {
+      ClewToolContext ctx) {
     // azp names the client application: fine for saying which client, never for ownership.
     Object client = ctx.identity().claims().get("azp");
     return ctx.step(

@@ -48,6 +48,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.engine.access.HandlerGate;
+import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
@@ -533,7 +534,8 @@ class MethodSecurityHandlerAccessTest {
 
   private static HandlerGate gate(ApplicationContext context, Class<?> type, String name) {
     Object bean = context.getBean(type);
-    HandlerMethod handler = HandlerMethod.of(method(type, name), type, "Tool method");
+    HandlerMethod handler =
+        HandlerMethod.of(method(type, name), type, "Tool method", HandlerKind.TOOL);
     return new MethodSecurityHandlerAccess(context, new PlainIdentityAuthentications())
         .gate(handler, bean);
   }

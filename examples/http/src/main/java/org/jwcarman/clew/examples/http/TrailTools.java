@@ -18,8 +18,8 @@ package org.jwcarman.clew.examples.http;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.api.Progress;
@@ -56,7 +56,7 @@ public class TrailTools {
   @ClewTool(description = "Plans a day hike: the forecast and the route")
   public String planHike(
       @Schema(description = "A trail id, as listed in trails://index") String trailId,
-      ClewContext ctx) {
+      ClewToolContext ctx) {
     Trail trail = trail(trailId);
     String forecast = ctx.step("forecast", String.class, () -> forecast(trail));
     ctx.progress(Progress.of(1).withTotal(2).withMessage("Forecast ready"));
@@ -76,7 +76,7 @@ public class TrailTools {
    * hiker declines or cancels, {@code orElseThrow} ends the call with a tool error that says so.
    */
   @ClewTool(description = "Asks the hiker for the details of a permit")
-  public String requestPermit(ClewContext ctx) {
+  public String requestPermit(ClewToolContext ctx) {
     PermitRequest request =
         ctx.elicit(
                 "permit",

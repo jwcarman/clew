@@ -18,18 +18,18 @@ package org.jwcarman.clew.conformance;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 
 /**
  * The tools the conformance suite's tasks scenarios call, by the names the suite expects. Each
- * {@link ClewTask} tool becomes a task at its first {@link ClewContext#step step}, so any input it
- * asks for after that step is answered through {@code tasks/update}.
+ * {@link ClewTask} tool becomes a task at its first {@link ClewToolContext#step step}, so any input
+ * it asks for after that step is answered through {@code tasks/update}.
  *
  * <p>The answer records are named only in the handlers' bodies, so a native image binds them only
  * through {@code @RegisterReflectionForBinding}.
@@ -69,7 +69,7 @@ public class ConformanceTasks {
   public String slowCompute(
       @Schema(description = "How many seconds to work") int seconds,
       @Nullable @Schema(description = "A label to echo") String label,
-      ClewContext ctx) {
+      ClewToolContext ctx) {
     String done =
         ctx.step(
             "compute",
@@ -83,7 +83,7 @@ public class ConformanceTasks {
 
   @ClewTool(description = "Works for about a second, then fails")
   @ClewTask(required = true)
-  public String failingJob(ClewContext ctx) {
+  public String failingJob(ClewToolContext ctx) {
     ctx.step(
         "work",
         String.class,
@@ -96,7 +96,7 @@ public class ConformanceTasks {
 
   @ClewTool(description = "Fails with a protocol error")
   @ClewTask
-  public String protocolErrorJob(ClewContext ctx) {
+  public String protocolErrorJob(ClewToolContext ctx) {
     return ctx.step(
         "explode",
         String.class,
@@ -108,7 +108,7 @@ public class ConformanceTasks {
   @ClewTool(description = "Asks for confirmation, then deletes a file")
   @ClewTask
   public String confirmDelete(
-      @Schema(description = "The file to delete") String filename, ClewContext ctx) {
+      @Schema(description = "The file to delete") String filename, ClewToolContext ctx) {
     String found = ctx.step("lookup", String.class, () -> filename);
     Confirm answer =
         ctx.elicit("confirm", "Delete %s?".formatted(found), Confirm.class).orElseThrow();
@@ -117,7 +117,7 @@ public class ConformanceTasks {
 
   @ClewTool(description = "Asks two questions, one after the other")
   @ClewTask
-  public String multiInput(ClewContext ctx) {
+  public String multiInput(ClewToolContext ctx) {
     ctx.step("prepare", String.class, () -> "prepared");
     Answer first = ctx.elicit("first", "First answer?", Answer.class).orElseThrow();
     Answer second = ctx.elicit("second", "Second answer?", Answer.class).orElseThrow();
@@ -126,7 +126,7 @@ public class ConformanceTasks {
 
   @ClewTool(name = "test_tool_with_task", description = "Asks for a name, then greets it as a task")
   @ClewTask(required = true)
-  public String toolWithTask(ClewContext ctx) {
+  public String toolWithTask(ClewToolContext ctx) {
     Name answer = ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow();
     return ctx.step("greet", String.class, () -> "Hello, %s!".formatted(answer.name()));
   }

@@ -21,9 +21,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import java.security.Principal;
 import java.util.List;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.engine.task.TaskStore;
@@ -199,7 +199,7 @@ public class MultiNodeApp {
 
     @ClewTool(description = "Runs steps one and two, then step three, which waits at its gate")
     @ClewTask
-    public String steps(ClewContext ctx) {
+    public String steps(ClewToolContext ctx) {
       String one = ctx.step("one", String.class, () -> Probe.ran(node, "one"));
       String two = ctx.step("two", String.class, () -> Probe.ran(node, "two"));
       String three = ctx.step("three", String.class, () -> Probe.ranThroughGate(node, "three"));
@@ -208,13 +208,13 @@ public class MultiNodeApp {
 
     @ClewTool(description = "Runs one step, which waits at its gate")
     @ClewTask
-    public String hold(ClewContext ctx) {
+    public String hold(ClewToolContext ctx) {
       return ctx.step("hold", String.class, () -> Probe.ranThroughGate(node, "hold"));
     }
 
     @ClewTool(description = "Runs a step, asks for a name, then runs another step")
     @ClewTask
-    public String ask(ClewContext ctx) {
+    public String ask(ClewToolContext ctx) {
       ctx.step("before", String.class, () -> Probe.ran(node, "before"));
       Who who = ctx.elicit("name", "What is your name?", Who.class).orElseThrow();
       ctx.step("after", String.class, () -> Probe.ran(node, "after"));
@@ -225,7 +225,7 @@ public class MultiNodeApp {
     @ClewTool(description = "Runs one step, which records its caller and waits at its gate")
     @ClewTask
     @PreAuthorize("authentication.name == 'alice'")
-    public String secured(ClewContext ctx) {
+    public String secured(ClewToolContext ctx) {
       return ctx.step(
           SECURED_STEP,
           String.class,
@@ -238,20 +238,20 @@ public class MultiNodeApp {
 
     @ClewTool(description = "Runs one step, which waits at its node's own gate, and names the node")
     @ClewTask
-    public String zombie(ClewContext ctx) {
+    public String zombie(ClewToolContext ctx) {
       return ctx.step("zombie", String.class, () -> Probe.ranThroughOwnGate(node, "zombie"));
     }
 
     @ClewTool(description = "Runs one step, which waits at its gate; a lost run fails the task")
     @ClewTask(onTakeover = TakeoverPolicy.FAIL)
-    public String unrepeatable(ClewContext ctx) {
+    public String unrepeatable(ClewToolContext ctx) {
       return ctx.step(
           "unrepeatable", String.class, () -> Probe.ranThroughGate(node, "unrepeatable"));
     }
 
     @ClewTool(description = "Runs one step at once")
     @ClewTask
-    public String quick(ClewContext ctx) {
+    public String quick(ClewToolContext ctx) {
       return ctx.step("quick", String.class, () -> Probe.ran(node, "quick"));
     }
   }

@@ -24,9 +24,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.locks.LockSupport;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.examples.everything.Labyrinth.Room;
 import org.springframework.stereotype.Component;
@@ -58,7 +58,7 @@ public class ExpeditionTools {
   @ClewTool(description = "Walks the labyrinth corridor by corridor, as a task")
   public Walk walkTheLabyrinth(
       @Schema(description = "How many corridors to walk, 1 to 20") @Positive @Max(20) int corridors,
-      ClewContext ctx) {
+      ClewToolContext ctx) {
     List<String> notes = new ArrayList<>();
     // After tasks/cancel, isCancelled() is true: the loop exits and the task ends cancelled.
     for (int n = 1; n <= corridors && !ctx.isCancelled(); n++) {
@@ -71,7 +71,7 @@ public class ExpeditionTools {
 
   /** Elicitation: a form from a record, with its room choices and a default set at run time. */
   @ClewTool(description = "Plans an expedition into the labyrinth, asking the user how")
-  public String planExpedition(ClewContext ctx) {
+  public String planExpedition(ClewToolContext ctx) {
     Expedition expedition =
         ctx.elicit(
                 "expedition",

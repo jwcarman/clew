@@ -296,7 +296,7 @@ public record ClewProperties(
    *     fails startup. When it and {@code previousKeys} are both unset (absent, not blank), an
    *     ephemeral key is generated at startup: tokens then open only in this process, so requests
    *     waiting for input do not survive a restart or work across nodes, and a handler that takes a
-   *     {@code ClewContext} logs a warning
+   *     {@code ClewInteractiveContext} logs a warning
    * @param previousKeys keys that still open tokens sealed before a rotation, in the same format;
    *     they need an {@code activeKey}
    * @param tokenTtl how long a token stays valid after it is issued, ten minutes by default; must

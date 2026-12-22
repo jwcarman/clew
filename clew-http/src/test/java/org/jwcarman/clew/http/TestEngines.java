@@ -25,9 +25,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -107,7 +107,7 @@ final class TestEngines {
 
     /** Reports the identity the handler's context carries, claims included. */
     @ClewTool(description = "Who is")
-    public String whoIs(ClewContext ctx) {
+    public String whoIs(ClewToolContext ctx) {
       return ctx.identity() + " " + ctx.identity().claims();
     }
 
@@ -126,13 +126,13 @@ final class TestEngines {
 
     /** Asks the user a question, which a client without the elicitation capability cannot get. */
     @ClewTool(description = "Ask")
-    public String ask(ClewContext ctx) {
+    public String ask(ClewToolContext ctx) {
       return ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow().name();
     }
 
     /** Reports two progress steps, then answers. */
     @ClewTool(description = "Progress")
-    public String progress(ClewContext ctx) {
+    public String progress(ClewToolContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2).withMessage("half"));
       ctx.progress(Progress.of(2).withTotal(2));
       return "progressed";
@@ -143,7 +143,7 @@ final class TestEngines {
      * whether anything interrupted it: the switch must not.
      */
     @ClewTool(description = "Slow progress")
-    public String slowProgress(ClewContext ctx) {
+    public String slowProgress(ClewToolContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       boolean interrupted = false;
       try {

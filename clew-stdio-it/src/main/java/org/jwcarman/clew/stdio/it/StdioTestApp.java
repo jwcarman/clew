@@ -16,9 +16,9 @@
 package org.jwcarman.clew.stdio.it;
 
 import java.util.concurrent.CountDownLatch;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.Progress;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,7 +55,7 @@ public class StdioTestApp {
     private static final Logger LOG = LoggerFactory.getLogger(Tools.class);
 
     @ClewTool(description = "Reports three steps of progress")
-    public String countdown(ClewContext ctx) {
+    public String countdown(ClewToolContext ctx) {
       for (int step = 1; step <= 3; step++) {
         ctx.progress(Progress.of(step).withTotal(3));
       }
@@ -63,13 +63,13 @@ public class StdioTestApp {
     }
 
     @ClewTool(description = "Asks for a name and greets it")
-    public String ask(ClewContext ctx) {
+    public String ask(ClewToolContext ctx) {
       return "Hello, " + ctx.elicit("who", "Who are you?", Name.class).orElseThrow().name();
     }
 
     @ClewTool(description = "Computes a number as a task")
     @ClewTask
-    public String compute(ClewContext ctx) {
+    public String compute(ClewToolContext ctx) {
       return "Computed " + ctx.step("compute", Integer.class, () -> 42);
     }
 
@@ -80,7 +80,7 @@ public class StdioTestApp {
     }
 
     @ClewTool(description = "Reports progress once, then blocks until it is interrupted")
-    public String block(ClewContext ctx) throws InterruptedException {
+    public String block(ClewToolContext ctx) throws InterruptedException {
       ctx.progress(Progress.of(1));
       new CountDownLatch(1).await();
       return "unreachable";

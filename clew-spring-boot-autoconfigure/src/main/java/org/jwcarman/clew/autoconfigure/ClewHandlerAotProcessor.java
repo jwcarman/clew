@@ -26,8 +26,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
 import org.jwcarman.clew.api.ClewApp;
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewCompletionContext;
+import org.jwcarman.clew.api.ClewPromptContext;
+import org.jwcarman.clew.api.ClewResourceContext;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.autoconfigure.apps.ConventionViews;
 import org.jwcarman.clew.engine.apps.AppLink;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
@@ -60,7 +63,9 @@ import org.springframework.javapoet.CodeBlock;
  *   <li>an {@code INVOKE} hint on the method;
  *   <li>binding hints ({@link BindingReflectionHintsRegistrar}) for each parameter type and the
  *       return type, resolved against the user class, so a handler inherited from {@code Base<T>}
- *       gets {@code T}'s binding. A {@link ClewContext} is not bound from JSON, so it gets none;
+ *       gets {@code T}'s binding. A handler's context ({@link ClewToolContext}, {@link
+ *       ClewPromptContext}, {@link ClewResourceContext} or {@link ClewCompletionContext}) is not
+ *       bound from JSON, so it gets none;
  *   <li>a resource hint for a {@code @ClewTool(inputSchema)} or {@code @ClewTool(outputSchema)}
  *       file;
  *   <li>a resource hint for the exact file {@code ui/<path>.html} of each tool linked to a view
@@ -142,14 +147,21 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
     }
   }
 
+  private static boolean isContext(Class<?> type) {
+    return type == ClewToolContext.class
+        || type == ClewPromptContext.class
+        || type == ClewResourceContext.class
+        || type == ClewCompletionContext.class;
+  }
+
   private void register(RuntimeHints hints, Method handler, Class<?> userClass) {
     hints.reflection().registerMethod(handler, ExecutableMode.INVOKE);
     registerDeclaringSupertypes(hints, handler, userClass);
     Class<?>[] raw = handler.getParameterTypes();
     Type[] types = handler.getGenericParameterTypes();
     for (int i = 0; i < types.length; i++) {
-      // The request's ClewContext is supplied by clew, not bound from JSON.
-      if (raw[i] != ClewContext.class) {
+      // The request's context is supplied by clew, not bound from JSON.
+      if (!isContext(raw[i])) {
         bind(hints, types[i], userClass);
       }
     }

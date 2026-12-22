@@ -51,13 +51,15 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   `ClewProtocolException(ProtocolError.invalidParams("..."))`.
 - A resource or resource template returns `null` for a missing resource (clew sends "Resource not
   found" with the URI); never throw for it. A resource method has no parameters (or a
-  `ClewContext`); a template's parameters are exactly its `{name}` / `{+name}` variables.
+  `ClewResourceContext`); a template's parameters are exactly its `{name}` / `{+name}` variables.
 - Prompt arguments, template variables and completer arguments arrive as strings and are converted
   by Spring's conversion service. A completer's parameters other than the completed argument must
   be `Optional` or `@Nullable`.
-- Declare a `ClewContext` parameter (never an argument) for `ctx.progress(Progress.of(50)
-  .withTotal(100))`, `ctx.identity()`, `ctx.isCancelled()`, `ctx.step`, `ctx.stepWithKey` and
-  `ctx.elicit`. Use it only on the handler's own thread; never implement it.
+- Declare a context parameter (never an argument) of the handler's own type: `ClewToolContext`
+  (`@ClewTool`), `ClewPromptContext`, `ClewResourceContext` (`@ClewResource`,
+  `@ClewResourceTemplate`) or `ClewCompletionContext`. All give `ctx.identity()`; all but
+  the completion context add `ctx.progress(Progress.of(50).withTotal(100))`, `ctx.isCancelled()`,
+  `ctx.step`, `ctx.stepWithKey` and `ctx.elicit`. Use it only on the handler's own thread; never implement it.
 - A handler that steps or elicits replays from the top on every round. Keep code between journaled
   calls deterministic. A step can run twice after a crash: use `ctx.stepWithKey("book", T.class,
   key -> book(key.value()))` and pass the key downstream as an idempotency key. A step name or

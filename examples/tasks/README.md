@@ -26,7 +26,7 @@ The Redis and PostgreSQL runs start their service for you. `spring-boot-docker-c
 5442), points the app's connection at it, and stops it when the app exits.
 
 Each run logs a warning that the app has no `clew.replay.active-key`: it seals request state
-with a key it generates at startup. Tasks need no key, but a tool that takes a `ClewContext` can
+with a key it generates at startup. Tasks need no key, but a tool that takes a `ClewToolContext` can
 also elicit, and the key is what lets a waiting request survive a restart. Set one with
 `openssl rand -base64 32` for real use.
 

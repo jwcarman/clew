@@ -22,6 +22,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
@@ -30,8 +31,14 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.ClewCompletionContext;
+import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewPromptContext;
+import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceContext;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -70,7 +77,7 @@ class ReplayConfigurationTest {
   /** A tool that journals a step, so it needs the replay. */
   public static class Stepper {
     @ClewTool(description = "Stepped")
-    public String stepped(ClewContext ctx) {
+    public String stepped(ClewToolContext ctx) {
       return ctx.step("greeting", String.class, () -> "hello");
     }
   }
@@ -80,6 +87,35 @@ class ReplayConfigurationTest {
     @ClewTool(description = "Plain")
     public String plain() {
       return "plain";
+    }
+  }
+
+  /** A prompt that takes a context, so it can elicit. */
+  public static class Asker {
+    @ClewPrompt(description = "Asks")
+    public String asks(ClewPromptContext ctx) {
+      return ctx.identity().toString();
+    }
+  }
+
+  /** A resource that takes a context, so it can elicit. */
+  public static class Reader {
+    @ClewResource(uri = "clew://reader", description = "Reads")
+    public String reads(ClewResourceContext ctx) {
+      return ctx.identity().toString();
+    }
+  }
+
+  /** A completer that takes a context, which cannot elicit, and the prompt it completes. */
+  public static class Completer {
+    @ClewPrompt(name = "asks", description = "Asks")
+    public String asks(@Schema(description = "A name") String name) {
+      return name;
+    }
+
+    @ClewCompletion(prompt = "asks", argument = "name")
+    public List<String> completes(String name, ClewCompletionContext ctx) {
+      return List.of(name + ctx.identity());
     }
   }
 
@@ -167,6 +203,36 @@ class ReplayConfigurationTest {
       assertThat(warnings)
           .singleElement()
           .satisfies(event -> assertThat(event.getFormattedMessage()).isEqualTo(EPHEMERAL_WARNING));
+    }
+
+    @Test
+    void no_key_and_a_prompt_context_warns() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(Asker.class),
+              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+
+      assertThat(warnings).hasSize(1);
+    }
+
+    @Test
+    void no_key_and_a_resource_context_warns() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(Reader.class),
+              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+
+      assertThat(warnings).hasSize(1);
+    }
+
+    @Test
+    void no_key_and_only_a_completion_context_logs_no_warn() {
+      List<ILoggingEvent> warnings =
+          scannerWarnings(
+              runner.withBean(Completer.class),
+              context -> assertThat(context.getBean(ReplayKeys.class).isEphemeral()).isTrue());
+
+      assertThat(warnings).isEmpty();
     }
 
     @Test

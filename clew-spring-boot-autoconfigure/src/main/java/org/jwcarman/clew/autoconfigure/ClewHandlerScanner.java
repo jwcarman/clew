@@ -30,7 +30,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewApp;
 import org.jwcarman.clew.api.ClewCompletion;
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewInteractiveContext;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewResource;
 import org.jwcarman.clew.api.ClewResourceTemplate;
@@ -340,9 +340,10 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   /**
-   * Warns once when the replay key is ephemeral and some handler takes a {@link ClewContext}, the
-   * only way a request can wait for input. It is logged here, once every handler is known and
-   * registered, because only the scanner can tell which signatures take a context.
+   * Warns once when the replay key is ephemeral and some handler takes a {@link
+   * ClewInteractiveContext}, the only way a request can wait for input. It is logged here, once
+   * every handler is known and registered, because only the scanner can tell which signatures take
+   * a context.
    */
   private void warnIfEphemeralKey(List<Found> found) {
     if (replayKeys.isEphemeral() && anyTakesContext(found)) {
@@ -357,7 +358,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     return found.stream()
         .anyMatch(handler ->
             Arrays.stream(handler.method().getParameterTypes())
-                .anyMatch(ClewContext.class::isAssignableFrom));
+                .anyMatch(ClewInteractiveContext.class::isAssignableFrom));
   }
 
   private void registerTools(List<Found> found) {

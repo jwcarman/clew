@@ -35,9 +35,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -293,7 +293,7 @@ class ClewHttpAutoConfigurationTest {
   /** A tool that reports the identity its context carries, claims included. */
   public static class WhoIs {
     @ClewTool(description = "Reports the caller")
-    public String whoIs(ClewContext ctx) {
+    public String whoIs(ClewToolContext ctx) {
       return ctx.identity() + " " + ctx.identity().claims();
     }
   }

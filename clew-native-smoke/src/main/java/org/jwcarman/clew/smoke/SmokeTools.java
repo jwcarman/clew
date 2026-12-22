@@ -23,9 +23,9 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.specular.TypeRef;
 import org.springframework.stereotype.Component;
 
@@ -61,7 +61,7 @@ public class SmokeTools {
   @ClewTask
   @ClewTool(description = "Tallies receipts, as a task")
   public String tally(
-      @Schema(description = "How many receipts to tally") int count, ClewContext ctx) {
+      @Schema(description = "How many receipts to tally") int count, ClewToolContext ctx) {
     List<Receipt> items =
         ctx.step(
             "items",
@@ -84,7 +84,7 @@ public class SmokeTools {
 
   /** Elicits an {@link Answer} and echoes it. */
   @ClewTool(description = "Asks how the user is and echoes the answer")
-  public String ask(ClewContext ctx) {
+  public String ask(ClewToolContext ctx) {
     Answer answer = ctx.elicit("answer", "How are you?", Answer.class).orElseThrow();
     return "mood %s name %s nickname %s".formatted(answer.mood(), answer.name(), answer.nickname());
   }
