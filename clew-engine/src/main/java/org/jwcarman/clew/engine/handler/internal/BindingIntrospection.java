@@ -22,8 +22,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import tools.jackson.databind.AnnotationIntrospector;
 import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.DeserializationConfig;
 import tools.jackson.databind.JavaType;
@@ -128,17 +130,19 @@ public final class BindingIntrospection {
   }
 
   /**
-   * Whether a creator parameter of {@code type} is a {@code @JsonAnySetter}, which {@code binding}
-   * fills with the properties that have no parameter of their own. A {@code @JsonAnySetter} method
-   * does not count: a record has nowhere to keep what it is given.
+   * The component of the record {@code type} whose creator parameter is a {@code @JsonAnySetter},
+   * which {@code binding} fills with the properties that have no parameter of their own. A
+   * {@code @JsonAnySetter} method does not count: a record has nowhere to keep what it is given.
    */
-  public static boolean collectsOtherNames(ObjectMapper binding, Class<?> type) {
+  public static Optional<String> collectorOfOtherNames(ObjectMapper binding, Class<?> type) {
     DeserializationConfig config = binding.deserializationConfig();
+    AnnotationIntrospector annotations = config.getAnnotationIntrospector();
     return creatorProperties(binding, type).values().stream()
-        .map(BeanPropertyDefinition::getConstructorParameter)
-        .anyMatch(parameter ->
+        .filter(property ->
             Boolean.TRUE.equals(
-                config.getAnnotationIntrospector().hasAnySetter(config, parameter)));
+                annotations.hasAnySetter(config, property.getConstructorParameter())))
+        .map(BeanPropertyDefinition::getInternalName)
+        .findFirst();
   }
 
   private static boolean readsName(BeanPropertyDefinition read, String name) {

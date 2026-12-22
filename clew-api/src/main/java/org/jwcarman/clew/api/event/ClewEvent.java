@@ -129,12 +129,14 @@ public @interface ClewEvent {
    * <p>Clew refuses an argument the schema does not name, a misspelled one included, since ignoring
    * it would send the client more than it asked for. That also refuses a {@code @JsonAlias}, which
    * the schema does not show. Only a record with a {@code @JsonAnySetter} component, which collects
-   * the other names, takes them.
+   * the other names, takes them; put {@code @Schema(hidden = true)} on that component, or the
+   * schema requires it as an argument too.
    *
    * <p>Startup also fails, whatever filters the event, if the record has a {@code @JsonCreator}
-   * that leaves a component out, since what the client sent for it would be lost, or a component
-   * the schema leaves out, as under {@code @Schema(hidden = true)} or {@code @JsonUnwrapped}, since
-   * no client could know to send it.
+   * that leaves a component out, since what the client sent for it would be lost, or if any other
+   * component has no property of its own at the root of the schema: one under {@code @Schema(hidden
+   * = true)} or {@code @JsonUnwrapped}, or those of a {@code @JsonTypeInfo} record that contains
+   * itself.
    */
   Class<?> input() default Void.class;
 

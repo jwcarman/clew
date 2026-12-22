@@ -23,6 +23,7 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
@@ -110,9 +111,8 @@ class EventCatalogTest {
   @JsonTypeName("point")
   record Point(String label) {}
 
-  @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind", visible = true)
-  @JsonTypeName("node")
-  record Node(String kind, List<Node> inner) {}
+  @JsonSubTypes(@JsonSubTypes.Type(value = SelfNamed.class, name = "self"))
+  record SelfNamed(String label) {}
 
   static final class NotARecord {}
 
@@ -494,7 +494,7 @@ class EventCatalogTest {
       String problem =
           ": it is not described as an object; use a record that is written as a JSON object, with"
               + " no annotation that changes that, such as @Schema(anyOf) or"
-              + " @JsonTypeInfo(include = WRAPPER_ARRAY)";
+              + " @JsonTypeInfo(include = WRAPPER_ARRAY), or @JsonSubTypes naming the record itself";
 
       assertRefused(
           "Event 'said' (%1$s): no schema for payload %1$s%2$s"
@@ -504,6 +504,14 @@ class EventCatalogTest {
           "Event 'order_shipped' (%s): no schema for input %s%s"
               .formatted(OrderShipped.class.getName(), Replaced.class.getName(), problem),
           event(OrderShipped.class, "order_shipped", Replaced.class));
+      assertRefused(
+          "Event 'order_shipped' (%s): no schema for input %s%s"
+              .formatted(OrderShipped.class.getName(), SelfNamed.class.getName(), problem),
+          event(OrderShipped.class, "order_shipped", SelfNamed.class));
+      assertRefused(
+          "Event 'named' (%1$s): no schema for payload %1$s%2$s"
+              .formatted(SelfNamed.class.getName(), problem),
+          event(SelfNamed.class, "named", Void.class));
       assertRefused(
           "Event 'wrapped' (%1$s): no schema for payload %1$s%2$s"
               .formatted(Wrapped.class.getName(), problem),
@@ -574,18 +582,16 @@ class EventCatalogTest {
     @ParameterizedTest
     @ValueSource(classes = {Shape.class, Point.class})
     void a_polymorphic_record_keeps_an_object_at_the_root(Class<?> record) {
-      EventType type = only(describedTwice(record, "drawn"));
+      ObjectNode schema = only(event(record, "drawn", Void.class)).payloadSchema();
 
-      for (ObjectNode schema : List.of(type.inputSchema(), type.payloadSchema())) {
-        assertThat(schema.has("$ref")).isFalse();
-        assertThat(schema.path("type").asString()).isEqualTo("object");
-        SchemaValidator validator = SchemaValidator.compile(schema);
-        assertThat(validator.validate(drawn(record, "shape", "\"a\"")))
-            .hasSize(record == Shape.class ? 0 : 1);
-        assertThat(validator.validate(drawn(record, "point", "\"a\"")))
-            .hasSize(record == Point.class ? 0 : 1);
-        assertThat(validator.validate(drawn(record, type.declaration().name(), "1"))).hasSize(2);
-      }
+      assertThat(schema.has("$ref")).isFalse();
+      assertThat(schema.path("type").asString()).isEqualTo("object");
+      SchemaValidator validator = SchemaValidator.compile(schema);
+      assertThat(validator.validate(shape("shape", "\"a\"")))
+          .hasSize(record == Shape.class ? 0 : 1);
+      assertThat(validator.validate(shape("point", "\"a\"")))
+          .hasSize(record == Point.class ? 0 : 1);
+      assertThat(validator.validate(shape("drawn", "1"))).hasSize(2);
     }
 
     /** The record as payload and input, with a predicate, since equality cannot compare a list. */
@@ -595,9 +601,9 @@ class EventCatalogTest {
           record, name, null, "It happened", record, HOUR, POLL, null, null, predicate, null, null);
     }
 
-    private JsonNode drawn(Class<?> record, String kind, String label) {
-      String inner = record == Shape.class ? ", \"inner\": []" : "";
-      return json.readTree("{\"kind\": \"%s\", \"label\": %s%s}".formatted(kind, label, inner));
+    private JsonNode shape(String kind, String label) {
+      return json.readTree(
+          "{\"kind\": \"%s\", \"label\": %s, \"inner\": []}".formatted(kind, label));
     }
 
     private void assertRecursiveObject(ObjectNode schema) {
@@ -715,22 +721,36 @@ class EventCatalogTest {
           .containsEntry("region", "eu");
     }
 
-    @Test
-    void a_type_id_that_is_also_a_component_is_required_once() {
-      ObjectNode schema = only(served(Node.class, null, null, new RawSource<>())).inputSchema();
+    record HidingCollector(
+        Optional<String> team, @Schema(hidden = true) @JsonAnySetter Map<String, Object> others) {}
 
-      assertThat(schema.path("required").valueStream().map(JsonNode::asString))
-          .containsExactlyInAnyOrder("kind", "inner");
+    @Test
+    void the_collecting_component_may_be_hidden() {
+      String arguments = "{\"region\": \"eu\"}";
+
+      assertThat(violations(HidingCollector.class, arguments)).isEmpty();
+      assertThat(json.readValue(arguments, HidingCollector.class).others())
+          .containsOnly(Map.entry("region", "eu"));
     }
 
     @Test
-    void recursive_and_polymorphic_inputs_are_closed_at_the_root() {
+    void the_automatic_filter_refuses_a_hidden_collecting_component() {
+      EventDeclaration declaration =
+          event(IncidentOpened.class, "incident_opened", HidingCollector.class);
+
+      assertThatThrownBy(() -> catalog(declaration))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(
+              "Event 'incident_opened': input component 'others' has type java.util.Map<")
+          .hasMessageContaining("which clew cannot compare by equality");
+    }
+
+    @Test
+    void a_recursive_or_a_polymorphic_input_is_closed_at_the_root() {
       String point = "{\"kind\": \"point\", \"label\": \"a\"%s}";
-      String shape = "{\"kind\": \"shape\", \"label\": \"a\", \"inner\": []%s}";
       String comment = "{\"text\": \"a\", \"replies\": []%s}";
 
       assertClosed(Point.class, point);
-      assertClosed(Shape.class, shape);
       assertClosed(Comment.class, comment);
     }
 
@@ -749,24 +769,36 @@ class EventCatalogTest {
 
     record Ignored(Optional<String> team, @JsonIgnore String note) {}
 
-    @ParameterizedTest
-    @ValueSource(classes = {Hidden.class, Unwrapped.class})
-    void are_refused_whatever_filters_the_event(Class<?> input) {
+    record UnwrappedRange(@JsonUnwrapped ByOwner range) {}
+
+    @Test
+    void are_refused_whatever_filters_the_event() {
+      assertNoProperty(Hidden.class, "team");
+      assertNoProperty(Unwrapped.class, "team");
+      assertNoProperty(UnwrappedRange.class, "range");
+    }
+
+    @Test
+    void include_those_of_a_polymorphic_record_that_contains_itself() {
+      assertNoProperty(Shape.class, "label");
+    }
+
+    private void assertNoProperty(Class<?> input, String component) {
       ClewEventPredicate<Object, Object> predicate = (event, subscription, ctx) -> true;
       String message =
-          ("Event '%s': input component 'team' of %s has no property in the input schema, so a"
-              + " client cannot know about it; remove the annotation that hides it, such as"
-              + " @Schema(hidden = true) or @JsonUnwrapped, or add @JsonIgnore if it is not an"
-              + " argument");
+          "Event '%s': input component '%s' of %s has no property of its own at the root of the"
+              + " input schema; remove what keeps it out, such as @Schema(hidden = true) or"
+              + " @JsonUnwrapped on the component or @JsonTypeInfo on the record, or add"
+              + " @JsonIgnore to the component if it is not an argument";
 
       assertRefused(
-          message.formatted("incident_opened", input.getName()),
+          message.formatted("incident_opened", component, input.getName()),
           event(IncidentOpened.class, "incident_opened", input));
       assertRefused(
-          message.formatted("order_shipped", input.getName()),
+          message.formatted("order_shipped", component, input.getName()),
           served(input, null, predicate, null));
       assertRefused(
-          message.formatted("order_shipped", input.getName()),
+          message.formatted("order_shipped", component, input.getName()),
           served(input, null, null, new RawSource<>()));
     }
 

@@ -667,11 +667,11 @@ public final class ToolSchemaGenerator {
   }
 
   /**
-   * Returns whether a component of the record {@code type} collects the names no other component
-   * has: whether the binding mapper fills it as a {@code @JsonAnySetter}.
+   * Returns the component of the record {@code type} that collects the names no other component
+   * has, as a {@code @JsonAnySetter} the binding mapper fills, or empty if there is none.
    */
-  public boolean collectsOtherNames(Class<?> type) {
-    return BindingIntrospection.collectsOtherNames(mapper, type);
+  public Optional<String> collectorOfOtherNames(Class<?> type) {
+    return BindingIntrospection.collectorOfOtherNames(mapper, type);
   }
 
   /**

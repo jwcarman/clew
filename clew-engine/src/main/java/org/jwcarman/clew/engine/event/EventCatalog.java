@@ -18,10 +18,12 @@ package org.jwcarman.clew.engine.event;
 import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -38,7 +40,6 @@ import org.jwcarman.clew.engine.handler.HeaderSafe;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.specular.TypeRef;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -235,7 +236,8 @@ public final class EventCatalog {
   /**
    * The schema of a subscriber's arguments. Unlike a tool's it is closed: the mapper would drop a
    * misspelled name, and without that filter the subscriber would get events it did not ask for. It
-   * stays open only when a component of the input collects the other names.
+   * stays open only when a component of the input collects the other names; no client sends that
+   * component by its own name, so the schema may hide it.
    */
   private static ObjectNode inputSchema(
       String subject, EventDeclaration declaration, ToolSchemaGenerator schemas) {
@@ -246,30 +248,29 @@ public final class EventCatalog {
       return empty.put(ADDITIONAL_PROPERTIES, false);
     }
     ObjectNode schema = objectSchema(subject, "input", inputType, schemas::argumentSchema);
-    requireAdvertised(declaration, schema, schemas);
-    return schemas.collectsOtherNames(inputType)
-        ? schema
-        : schema.put(ADDITIONAL_PROPERTIES, false);
+    Optional<String> collector = schemas.collectorOfOtherNames(inputType);
+    Map<String, String> names = schemas.argumentNames(inputType);
+    collector.ifPresent(names::remove);
+    requireProperties(declaration, schema, names);
+    return collector.isPresent() ? schema : schema.put(ADDITIONAL_PROPERTIES, false);
   }
 
   /**
-   * Refuses an input component that the mapper reads but the schema does not have: no client can
-   * know to send it, so it would filter every occurrence out, or none.
+   * Refuses an input component that the mapper reads but the root of the schema has no property
+   * for: a client would not know to send it, or a closed root would refuse it.
    */
-  private static void requireAdvertised(
-      EventDeclaration declaration, ObjectNode schema, ToolSchemaGenerator schemas) {
-    schemas
-        .argumentNames(declaration.inputType())
-        .forEach((component, name) -> {
-          if (!schema.path(PROPERTIES).has(name)) {
-            throw new IllegalStateException(
-                ("Event '%s': input component '%s' of %s has no property in the input schema, so a"
-                        + " client cannot know about it; remove the annotation that hides it, such as"
-                        + " @Schema(hidden = true) or @JsonUnwrapped, or add @JsonIgnore if it is not"
-                        + " an argument")
-                    .formatted(declaration.name(), component, declaration.inputType().getName()));
-          }
-        });
+  private static void requireProperties(
+      EventDeclaration declaration, ObjectNode schema, Map<String, String> names) {
+    names.forEach((component, name) -> {
+      if (!schema.path(PROPERTIES).has(name)) {
+        throw new IllegalStateException(
+            ("Event '%s': input component '%s' of %s has no property of its own at the root of"
+                    + " the input schema; remove what keeps it out, such as @Schema(hidden ="
+                    + " true) or @JsonUnwrapped on the component or @JsonTypeInfo on the record,"
+                    + " or add @JsonIgnore to the component if it is not an argument")
+                .formatted(declaration.name(), component, declaration.inputType().getName()));
+      }
+    });
   }
 
   /**
@@ -290,7 +291,8 @@ public final class EventCatalog {
       throw new IllegalStateException(
           ("%s: no schema for %s %s: it is not described as an object; use a record that is written"
                   + " as a JSON object, with no annotation that changes that, such as @Schema(anyOf)"
-                  + " or @JsonTypeInfo(include = WRAPPER_ARRAY)")
+                  + " or @JsonTypeInfo(include = WRAPPER_ARRAY), or @JsonSubTypes naming the record"
+                  + " itself")
               .formatted(subject, role, type.getName()));
     }
     return schema;
@@ -299,35 +301,25 @@ public final class EventCatalog {
   /**
    * Returns {@code schema} with no {@code $ref} at its root. A record that refers to itself is only
    * a reference into the schema's own {@code $defs}: its definition is copied to the root, and
-   * stays under {@code $defs} for the references inside. A polymorphic record
-   * ({@code @JsonTypeInfo}) has its type id beside the reference: the two are merged, so that the
-   * root names every property.
+   * stays under {@code $defs} for the references inside. A reference beside other keywords, as a
+   * polymorphic record ({@code @JsonTypeInfo}) gets, moves into {@code allOf}, which means the
+   * same. A definition that only refers back to itself describes nothing, and gives an empty
+   * schema.
    */
   private static ObjectNode withoutRootReference(ObjectNode schema) {
+    Set<JsonNode> followed = new HashSet<>();
     JsonNode reference = schema.remove(REF);
-    if (reference == null) {
-      return schema;
+    while (reference != null && followed.add(reference)) {
+      if (schema.has(TYPE)) {
+        schema.withArrayProperty("allOf").addObject().set(REF, reference);
+        return schema;
+      }
+      if (schema.at(reference.asString().substring(1)) instanceof ObjectNode definition) {
+        schema.setAll(definition.deepCopy());
+      }
+      reference = schema.remove(REF);
     }
-    if (schema.at(reference.asString().substring(1)) instanceof ObjectNode definition) {
-      definition
-          .deepCopy()
-          .properties()
-          .forEach(keyword -> merge(schema, keyword.getKey(), keyword.getValue()));
-    }
-    return withoutRootReference(schema);
-  }
-
-  /** Adds a keyword's value to the root, whose own properties and other keywords win. */
-  private static void merge(ObjectNode schema, String keyword, JsonNode value) {
-    JsonNode present = schema.get(keyword);
-    if (present == null) {
-      schema.set(keyword, value);
-    } else if (present instanceof ObjectNode own && value instanceof ObjectNode added) {
-      added.properties().forEach(entry -> own.putIfAbsent(entry.getKey(), entry.getValue()));
-    } else if (present instanceof ArrayNode own && value instanceof ArrayNode added) {
-      // The type id may also be a component, and names in required must be unique.
-      added.valueStream().filter(name -> !own.values().contains(name)).toList().forEach(own::add);
-    }
+    return reference == null ? schema : schema.removeAll();
   }
 
   /**
