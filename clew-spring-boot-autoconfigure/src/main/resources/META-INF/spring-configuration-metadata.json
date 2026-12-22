@@ -36,6 +36,11 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreProperties"
     },
     {
+      "name": "clew.events.redis",
+      "type": "org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreProperties"
+    },
+    {
       "name": "clew.events.jdbc",
       "type": "org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties",
       "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties"
@@ -465,7 +470,7 @@
     {
       "name": "clew.events.store",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$EventStoreType",
-      "description": "Which store keeps the published events: memory, which is per node and lost on restart, or jdbc. When unset, JDBC if clew-event-jdbc is on the classpath, else memory. A blank value fails startup. JDBC needs a DataSource and its transaction manager. The application's own EventStore bean replaces it.",
+      "description": "Which store keeps the published events: memory, which is per node and lost on restart, redis or jdbc. When unset, Redis if clew-event-redis is on the classpath, else JDBC if clew-event-jdbc is, else memory. A blank value fails startup. Redis needs a Redis connection factory; JDBC needs a DataSource and its transaction manager. The application's own EventStore bean replaces it.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events"
     },
     {
@@ -516,6 +521,13 @@
       "description": "The most events the in-memory store keeps of each name; at least 1. The oldest go first.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Memory",
       "defaultValue": 10000
+    },
+    {
+      "name": "clew.events.redis.key-prefix",
+      "type": "java.lang.String",
+      "description": "What every Redis key of the event store starts with, when clew-event-redis keeps the events: each event name has one stream, at <prefix><name>. Redis must be 7.0 or later.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreProperties",
+      "defaultValue": "clew:events:"
     },
     {
       "name": "clew.events.jdbc.table-prefix",

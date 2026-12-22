@@ -239,6 +239,11 @@
             <optional>true</optional>
         </dependency>
         <dependency>
+            <groupId>org.jwcarman.clew</groupId>
+            <artifactId>clew-event-redis</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
             <!-- The JDBC store's table check: DatabaseDriver names the database's script. -->
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-jdbc</artifactId>

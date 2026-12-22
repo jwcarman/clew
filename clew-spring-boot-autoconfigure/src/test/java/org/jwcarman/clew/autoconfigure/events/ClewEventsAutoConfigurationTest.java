@@ -549,7 +549,8 @@ class ClewEventsAutoConfigurationTest {
           .withPropertyValues(ENABLED, "clew.events.store=  ")
           .run(context ->
               assertRefused(
-                  context, "clew.events.store is blank; set it to memory or jdbc, or remove it"));
+                  context,
+                  "clew.events.store is blank; set it to memory, redis or jdbc, or remove it"));
     }
 
     @Test

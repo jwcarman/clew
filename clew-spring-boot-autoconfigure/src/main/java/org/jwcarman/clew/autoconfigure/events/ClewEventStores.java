@@ -17,9 +17,12 @@ package org.jwcarman.clew.autoconfigure.events;
 
 /**
  * The class each durable event store module is recognized by: its store's auto-configuration runs
- * only when the class is on the classpath. {@code ClewRuntimeHints} lists it for a native image.
+ * only when the class is on the classpath. {@code ClewRuntimeHints} lists both for a native image.
  */
 final class ClewEventStores {
+
+  /** The class of {@code clew-event-redis}'s store. */
+  static final String REDIS_STORE_CLASS = "org.jwcarman.clew.event.redis.RedisEventStore";
 
   /** The class of {@code clew-event-jdbc}'s store. */
   static final String JDBC_STORE_CLASS = "org.jwcarman.clew.event.jdbc.JdbcEventStore";

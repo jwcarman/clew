@@ -87,7 +87,7 @@ public class ClewEventsAutoConfiguration {
     String named = environment.getProperty(STORE);
     if (named != null && named.isBlank()) {
       throw new IllegalStateException(
-          "clew.events.store is blank; set it to memory or jdbc, or remove it");
+          "clew.events.store is blank; set it to memory, redis or jdbc, or remove it");
     }
     ClewProperties.EventStoreType store = properties.events().store();
     if (store != null && store != ClewProperties.EventStoreType.MEMORY) {

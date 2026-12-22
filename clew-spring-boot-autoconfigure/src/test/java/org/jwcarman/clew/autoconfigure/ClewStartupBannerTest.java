@@ -60,6 +60,7 @@ import org.jwcarman.clew.api.tool.ClewTask;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.events.app.IncidentOpened;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfiguration;
@@ -82,6 +83,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.event.ApplicationStartedEvent;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration;
@@ -531,6 +533,17 @@ class ClewStartupBannerTest {
                                   + "classpath:org/jwcarman/clew/event/jdbc/schema-h2.sql"))))
           .contains(
               "\n  events      2 events · JdbcEventStore store · beta (ext-events 537c03d)\n");
+      assertThat(
+              only(
+                  bannerLogs(
+                      serving
+                          .withConfiguration(
+                              AutoConfigurations.of(
+                                  DataRedisAutoConfiguration.class,
+                                  ClewRedisEventStoreAutoConfiguration.class))
+                          .withPropertyValues("clew.events.store=redis"))))
+          .contains(
+              "\n  events      2 events · RedisEventStore store · beta (ext-events 537c03d)\n");
       assertThat(only(bannerLogs(events))).doesNotContain("events");
     }
 

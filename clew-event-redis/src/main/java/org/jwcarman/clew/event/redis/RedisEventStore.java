@@ -1,0 +1,258 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.event.redis;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.jwcarman.clew.engine.event.EventRead;
+import org.jwcarman.clew.engine.event.EventStore;
+import org.jwcarman.clew.engine.event.NewEvent;
+import org.jwcarman.clew.engine.event.StoredEvent;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
+
+/**
+ * An {@link EventStore} in Redis 7.0 or later, standalone, replicated or clustered. The events of
+ * one name are one stream, at {@code <prefix><name>}, and nothing is kept beside it: the stream
+ * itself remembers its newest entry and the newest one deleted, also when it is empty. Each
+ * operation on a name is one Lua script over its one key, so a read sees the events, the head and
+ * what was dropped as they are at one moment.
+ *
+ * <p>A position is a stream entry's ID, {@code <milliseconds>-<sequence>}, and the milliseconds are
+ * the append time. Redis assigns both, by the clock of the server, and never lets them decrease,
+ * even if that clock goes back.
+ *
+ * <p>An event is stored at once and never joins the caller's transaction. clew's bridge appends
+ * after the transaction has committed, so an event is lost, and logged, if Redis fails just then.
+ *
+ * <p><strong>Redis can lose events.</strong>
+ *
+ * <ul>
+ *   <li>A failover to a replica that lags loses the newest events, some of which clients may have
+ *       read.
+ *   <li>An eviction policy that may evict keys without an expiry ({@code allkeys-*}) can drop a
+ *       whole stream. Use {@code noeviction} or a {@code volatile-*} policy: the streams never
+ *       expire.
+ * </ul>
+ *
+ * <p>A client is told that it missed events only if its position is then past the head, and it goes
+ * on from the head. Any other client is not told, and neither is that one once a later event has
+ * been appended, because the head is then past its position again.
+ */
+public final class RedisEventStore implements EventStore {
+
+  /** Takes the stream, then the ID, time and payload of each event. */
+  private static final RedisScript<Void> APPEND =
+      RedisScript.of(
+          """
+          for i = 1, #ARGV, 3 do
+            redis.call('XADD', KEYS[1], '*',
+              'id', ARGV[i], 'occurredAt', ARGV[i + 1], 'data', ARGV[i + 2])
+          end
+          """);
+
+  /**
+   * Takes the stream, the range start just after the reader's position, the start to read from, and
+   * the limit. Returns a flat list: the last ID given, the highest ID deleted, the ID of the first
+   * entry after the position, or an empty string, and then four values for each entry read.
+   */
+  private static final RedisScript<?> READ =
+      RedisScript.of(
+          """
+          if redis.call('EXISTS', KEYS[1]) == 0 then return {'0-0', '0-0', ''} end
+          local reply = redis.call('XINFO', 'STREAM', KEYS[1])
+          local info = {}
+          for i = 1, #reply, 2 do info[reply[i]] = reply[i + 1] end
+          local dropped = info['max-deleted-entry-id']
+          if not dropped then
+            return redis.error_reply('ERR clew-event-redis needs Redis 7.0 or later')
+          end
+          local first = redis.call('XRANGE', KEYS[1], ARGV[1], '+', 'COUNT', 1)[1]
+          local page = {info['last-generated-id'], dropped, first and first[1] or ''}
+          for _, entry in ipairs(redis.call('XRANGE', KEYS[1], ARGV[2], '+', 'COUNT', ARGV[3])) do
+            local fields = entry[2]
+            page[#page + 1] = entry[1]
+            page[#page + 1] = fields[2]
+            page[#page + 1] = fields[4]
+            page[#page + 1] = fields[6]
+          end
+          return page
+          """,
+          List.class);
+
+  /**
+   * Takes the stream and the last millisecond to drop. Redis records the highest ID that XDEL
+   * deletes, but not what XTRIM does, so the newest entry to drop goes by XDEL.
+   */
+  private static final RedisScript<Void> TRIM =
+      RedisScript.of(
+          """
+          local newest = redis.call('XREVRANGE', KEYS[1], ARGV[1], '-', 'COUNT', 1)[1]
+          if newest then
+            redis.call('XDEL', KEYS[1], newest[1])
+            redis.call('XTRIM', KEYS[1], 'MINID', newest[1])
+          end
+          """);
+
+  private final StringRedisTemplate redis;
+  private final String keyPrefix;
+
+  /** An entry's ID, which Redis orders by its two numbers. */
+  private record EntryId(long millis, long sequence) implements Comparable<EntryId> {
+
+    /** Past every log's head: what a position that this store did not make is read as. */
+    static final EntryId LOST = new EntryId(Long.MAX_VALUE, Long.MAX_VALUE);
+
+    static EntryId parse(String position) {
+      int dash = position.indexOf('-');
+      if (dash < 0) {
+        return LOST;
+      }
+      try {
+        long millis = Long.parseLong(position.substring(0, dash));
+        long sequence = Long.parseLong(position.substring(dash + 1));
+        return millis < 0 || sequence < 0 ? LOST : new EntryId(millis, sequence);
+      } catch (NumberFormatException _) {
+        return LOST;
+      }
+    }
+
+    @Override
+    public int compareTo(EntryId other) {
+      int byTime = Long.compare(millis, other.millis);
+      return byTime == 0 ? Long.compare(sequence, other.sequence) : byTime;
+    }
+
+    @Override
+    public String toString() {
+      return millis + "-" + sequence;
+    }
+  }
+
+  /** What {@link #READ} found; {@code first} is empty if no entry is after the position. */
+  private record Page(String head, String dropped, String first, List<StoredEvent> events) {}
+
+  /**
+   * Creates a store over the given template.
+   *
+   * @param redis the template whose connection holds the events, without transaction support
+   * @param keyPrefix what the key of every stream starts with; not blank
+   * @throws IllegalArgumentException if {@code keyPrefix} is blank
+   */
+  public RedisEventStore(StringRedisTemplate redis, String keyPrefix) {
+    this.redis = Objects.requireNonNull(redis, "redis");
+    if (keyPrefix.isBlank()) {
+      throw new IllegalArgumentException("The key prefix must not be blank");
+    }
+    this.keyPrefix = keyPrefix;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>The events of one name are stored together or not at all. Each name takes a call of its own,
+   * because a Redis Cluster may keep their streams on different nodes.
+   */
+  @Override
+  public void append(List<NewEvent> events) {
+    events.stream()
+        .collect(Collectors.groupingBy(NewEvent::name, LinkedHashMap::new, Collectors.toList()))
+        .forEach(this::append);
+  }
+
+  private void append(String name, List<NewEvent> events) {
+    Object[] values =
+        events.stream()
+            .flatMap(event ->
+                Stream.of(
+                    event.eventId(),
+                    Long.toString(event.occurredAt().toEpochMilli()),
+                    event.json()))
+            .toArray();
+    redis.execute(APPEND, keys(name), values);
+  }
+
+  @Override
+  public String head(String name) {
+    return page(name, EntryId.LOST, 0, 1).head();
+  }
+
+  @Override
+  public EventRead read(String name, String after, Instant notBefore, int limit) {
+    if (limit < 1) {
+      throw new IllegalArgumentException("limit must be at least 1, not " + limit);
+    }
+    EntryId from = EntryId.parse(after);
+    Page page = page(name, from, notBefore == null ? 0 : notBefore.toEpochMilli(), limit);
+    List<StoredEvent> events = page.events();
+    boolean lost = from.compareTo(EntryId.parse(page.head())) > 0;
+    boolean dropped = EntryId.parse(page.dropped()).compareTo(from) > 0;
+    boolean skipped = !page.first().equals(events.isEmpty() ? "" : events.getFirst().position());
+    // Without an event, the reader is at the head or has missed everything up to it.
+    String next = events.isEmpty() ? page.head() : events.getLast().position();
+    return new EventRead(events, next, lost || dropped || skipped, next.equals(page.head()));
+  }
+
+  /** Reads after {@code from}, but nothing appended before {@code earliest}. */
+  private Page page(String name, EntryId from, long earliest, int limit) {
+    String after = "(" + from;
+    String start = earliest > from.millis() ? earliest + "-0" : after;
+    // Only parsed positions get here, so none can be more than an ID to Redis.
+    List<?> reply =
+        (List<?>) redis.execute(READ, keys(name), after, start, Integer.toString(limit));
+    if (reply == null) {
+      throw new IllegalStateException(
+          "Redis has only queued the read: do not read events in a transaction that uses a Redis"
+              + " template with transaction support");
+    }
+    List<String> values = reply.stream().map(String.class::cast).toList();
+    List<StoredEvent> events = new ArrayList<>();
+    for (int i = 3; i < values.size(); i += 4) {
+      String position = values.get(i);
+      events.add(
+          new StoredEvent(
+              position,
+              values.get(i + 1),
+              Instant.ofEpochMilli(Long.parseLong(values.get(i + 2))),
+              Instant.ofEpochMilli(EntryId.parse(position).millis()),
+              values.get(i + 3)));
+    }
+    return new Page(values.get(0), values.get(1), values.get(2), events);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>One script drops them all, and Redis serves nothing else meanwhile: about 50 milliseconds
+   * for a million events.
+   */
+  @Override
+  public void trim(String name, Instant appendedBefore) {
+    long before = appendedBefore.toEpochMilli();
+    if (before > 0) {
+      redis.execute(TRIM, keys(name), Long.toString(before - 1));
+    }
+  }
+
+  private List<String> keys(String name) {
+    return List.of(keyPrefix + name);
+  }
+}

@@ -156,6 +156,7 @@ class ClewRuntimeHintsTest {
           "org.jwcarman.clew.http.ClewHttpController",
           "org.jwcarman.clew.task.redis.RedisTaskStore",
           "org.jwcarman.clew.task.jdbc.JdbcTaskStore",
+          "org.jwcarman.clew.event.redis.RedisEventStore",
           "org.jwcarman.clew.event.jdbc.JdbcEventStore"
         })
     void each_probe_is_listed_and_registered_when_present(String name) {
@@ -184,6 +185,7 @@ class ClewRuntimeHintsTest {
               "org.jwcarman.clew.http.ClewHttpController",
               "org.jwcarman.clew.task.redis.RedisTaskStore",
               "org.jwcarman.clew.task.jdbc.JdbcTaskStore",
+              "org.jwcarman.clew.event.redis.RedisEventStore",
               "org.jwcarman.clew.event.jdbc.JdbcEventStore");
     }
 
