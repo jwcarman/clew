@@ -16,8 +16,9 @@
 /**
  * MCP Events: the {@code io.modelcontextprotocol/events} extension. {@link
  * org.jwcarman.clew.engine.event.EventCatalog} checks the declared events at startup and builds
- * their schemas. The rest is the sealed cursors a client polls with, and the event store SPI,
- * {@link org.jwcarman.clew.engine.event.EventStore}, with an in-memory implementation.
+ * their schemas, and {@link org.jwcarman.clew.engine.event.EventAppender} stores what the
+ * application publishes. The rest is the sealed cursors a client polls with, and the event store
+ * SPI, {@link org.jwcarman.clew.engine.event.EventStore}, with an in-memory implementation.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
  * version, without notice. Write against {@code clew-api} and {@code clew-model} instead.

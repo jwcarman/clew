@@ -1,0 +1,137 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.event;
+
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.jwcarman.clew.api.event.ClewEventOccurrence;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Turns what an application publishes into stored events. The two steps are apart, so that an
+ * integration can collect a transaction's events and append them in one batch.
+ *
+ * <p>An event's type is found by the payload's exact class: payloads are records, which have no
+ * subclasses.
+ */
+public final class EventAppender {
+
+  private final Map<Class<?>, EventType> byPayload;
+  private final EventStore store;
+  private final ObjectMapper binding;
+  private final Clock clock;
+  private final UuidV7 ids;
+
+  /**
+   * Creates an appender.
+   *
+   * @param catalog the events the server offers
+   * @param store where the hosted ones are kept
+   * @param binding the application's mapper, which writes the payloads
+   * @param clock gives the time of an event published without one, and of the ids clew assigns
+   */
+  public EventAppender(EventCatalog catalog, EventStore store, ObjectMapper binding, Clock clock) {
+    this.byPayload =
+        catalog.all().stream()
+            .collect(
+                Collectors.toUnmodifiableMap(
+                    type -> type.declaration().payloadType(), Function.identity()));
+    this.store = Objects.requireNonNull(store, "store");
+    this.binding = Objects.requireNonNull(binding, "binding");
+    this.clock = Objects.requireNonNull(clock, "clock");
+    this.ids = new UuidV7(clock, new SecureRandom());
+  }
+
+  /**
+   * Returns the event to append for a published object, its payload already written as JSON. An id
+   * or time the publisher did not give is assigned: a version 7 UUID, and the clock's time.
+   *
+   * <p>The time is cut to the millisecond. That is what every {@link EventStore} keeps, so clients
+   * see the same timestamp whichever store holds the event.
+   *
+   * @param published a payload, or a {@link ClewEventOccurrence} of one
+   * @return the event, or empty if clew does not {@linkplain #hosts host} the payload's type
+   * @throws IllegalArgumentException if the mapper cannot write the payload. The message names the
+   *     event and the type only; the cause's may quote the payload
+   */
+  public Optional<NewEvent> toNewEvent(Object published) {
+    ClewEventOccurrence<?> occurrence =
+        published instanceof ClewEventOccurrence<?> given
+            ? given
+            : ClewEventOccurrence.of(published);
+    return hosted(occurrence.data().getClass())
+        .map(type -> newEvent(type.declaration().name(), occurrence));
+  }
+
+  /**
+   * Appends events in one call to the store, sorted by event name; those of one name keep their
+   * order. A store may lock each name's log until the caller's transaction ends, and transactions
+   * that take those locks in one order cannot deadlock.
+   *
+   * @param events the events, in the order they were published; if empty, the store is not called
+   */
+  public void append(List<NewEvent> events) {
+    if (!events.isEmpty()) {
+      store.append(events.stream().sorted(Comparator.comparing(NewEvent::name)).toList());
+    }
+  }
+
+  /** Returns whether {@code type} is the payload of an event whose occurrences clew stores. */
+  public boolean hosts(Class<?> type) {
+    return hosted(type).isPresent();
+  }
+
+  /** Returns whether {@code type} is the payload of any event, stored by clew or from a source. */
+  public boolean serves(Class<?> type) {
+    return byPayload.containsKey(type);
+  }
+
+  private Optional<EventType> hosted(Class<?> type) {
+    return Optional.ofNullable(byPayload.get(type)).filter(EventType::hosted);
+  }
+
+  private NewEvent newEvent(String name, ClewEventOccurrence<?> occurrence) {
+    String json = write(name, occurrence.data());
+    String eventId = occurrence.eventId();
+    Instant timestamp = occurrence.timestamp();
+    return new NewEvent(
+        name,
+        eventId == null ? ids.next().toString() : eventId,
+        (timestamp == null ? clock.instant() : timestamp).truncatedTo(ChronoUnit.MILLIS),
+        json);
+  }
+
+  private String write(String name, Object payload) {
+    try {
+      return binding.writeValueAsString(payload);
+    } catch (RuntimeException e) {
+      // Not only Jackson's: a mapper may be set not to wrap what an accessor throws.
+      throw new IllegalArgumentException(
+          "Event '%s': the application's JsonMapper cannot write a payload of type %s"
+              .formatted(name, payload.getClass().getName()),
+          e);
+    }
+  }
+}

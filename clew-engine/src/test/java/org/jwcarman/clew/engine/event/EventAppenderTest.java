@@ -1,0 +1,281 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.event;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.event.ClewEventContext;
+import org.jwcarman.clew.api.event.ClewEventOccurrence;
+import org.jwcarman.clew.api.event.ClewEventPage;
+import org.jwcarman.clew.api.event.ClewEventReadContext;
+import org.jwcarman.clew.api.event.ClewEventSource;
+import org.jwcarman.clew.engine.access.HandlerAccess;
+import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.json.JsonMapper;
+
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class EventAppenderTest {
+
+  record IncidentOpened(@JsonProperty("incident") String incidentId, String owningTeam) {}
+
+  record OrderShipped(String orderId) {}
+
+  record Unlisted(String text) {}
+
+  /** A record whose accessor fails, with the value in its message. */
+  record Unwritable(String secret) {
+    @Override
+    public String secret() {
+      throw new IllegalStateException("cannot show " + secret);
+    }
+  }
+
+  static final class OrderSource implements ClewEventSource<OrderShipped, Void, Long> {
+    @Override
+    public Long head(Void subscription, ClewEventContext ctx) {
+      return 0L;
+    }
+
+    @Override
+    public ClewEventPage<OrderShipped, Long> read(
+        Long after, Void subscription, ClewEventReadContext ctx) {
+      return ClewEventPage.of(List.of(), after);
+    }
+  }
+
+  /** Records each batch it is given. */
+  private static final class RecordingStore implements EventStore {
+
+    private final List<List<NewEvent>> batches = new ArrayList<>();
+
+    @Override
+    public void append(List<NewEvent> events) {
+      batches.add(events);
+    }
+
+    @Override
+    public String head(String name) {
+      throw new UnsupportedOperationException("head");
+    }
+
+    @Override
+    public EventRead read(String name, String after, Instant notBefore, int limit) {
+      throw new UnsupportedOperationException("read");
+    }
+
+    @Override
+    public void trim(String name, Instant appendedBefore) {
+      throw new UnsupportedOperationException("trim");
+    }
+  }
+
+  private static final Instant T0 = Instant.parse("2026-01-01T00:00:00.123456789Z");
+  private static final Instant T0_MILLIS = Instant.parse("2026-01-01T00:00:00.123Z");
+  private static final IncidentOpened INCIDENT = new IncidentOpened("INC-42", "payments");
+
+  private final JsonMapper binding =
+      JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
+  private final RecordingStore store = new RecordingStore();
+  private final EventAppender appender =
+      new EventAppender(
+          EventCatalog.of(
+              List.of(
+                  event(IncidentOpened.class, "incident_opened", null),
+                  event(Unwritable.class, "unwritable", null),
+                  event(OrderShipped.class, "order_shipped", new OrderSource())),
+              new ToolSchemaGenerator(binding),
+              HandlerAccess.OPEN),
+          store,
+          binding,
+          Clock.fixed(T0, ZoneOffset.UTC));
+
+  private static EventDeclaration event(
+      Class<?> payload, String name, ClewEventSource<?, ?, ?> source) {
+    return new EventDeclaration(
+        payload,
+        name,
+        null,
+        "It happened",
+        Void.class,
+        source == null ? Duration.ofHours(1) : null,
+        Duration.ofSeconds(30),
+        null,
+        null,
+        null,
+        source,
+        source == null ? null : Long.class);
+  }
+
+  private NewEvent stored(Object published) {
+    return appender.toNewEvent(published).orElseThrow();
+  }
+
+  private static void assertGeneratedId(NewEvent event) {
+    UUID id = UUID.fromString(event.eventId());
+    assertThat(id.version()).isEqualTo(7);
+    assertThat(id.getMostSignificantBits() >>> 16).isEqualTo(T0.toEpochMilli());
+  }
+
+  @Nested
+  class Identity_and_time {
+
+    @Test
+    void a_payload_gets_a_uuid_v7_and_the_clock_time() {
+      NewEvent event = stored(INCIDENT);
+
+      assertThat(event.name()).isEqualTo("incident_opened");
+      assertGeneratedId(event);
+      assertThat(event.occurredAt()).isEqualTo(T0_MILLIS);
+      assertThat(stored(INCIDENT).eventId()).isGreaterThan(event.eventId());
+    }
+
+    @Test
+    void an_occurrence_keeps_its_id_and_time() {
+      Instant openedAt = Instant.parse("2020-02-29T23:59:59.5Z");
+
+      NewEvent event = stored(ClewEventOccurrence.of("PD-7781", openedAt, INCIDENT));
+
+      assertThat(event)
+          .isEqualTo(new NewEvent("incident_opened", "PD-7781", openedAt, stored(INCIDENT).json()));
+    }
+
+    @Test
+    void an_occurrences_time_is_kept_to_the_millisecond() {
+      assertThat(stored(new ClewEventOccurrence<>("PD-7781", T0, INCIDENT)).occurredAt())
+          .isEqualTo(T0_MILLIS);
+    }
+
+    @Test
+    void an_occurrence_with_no_id_gets_one_and_keeps_its_time() {
+      Instant openedAt = Instant.parse("2020-02-29T23:59:59.5Z");
+
+      NewEvent event = stored(new ClewEventOccurrence<>(null, openedAt, INCIDENT));
+
+      assertGeneratedId(event);
+      assertThat(event.occurredAt()).isEqualTo(openedAt);
+    }
+
+    @Test
+    void an_occurrence_with_no_time_gets_the_clocks_and_keeps_its_id() {
+      NewEvent event = stored(new ClewEventOccurrence<>("PD-7781", null, INCIDENT));
+
+      assertThat(event.eventId()).isEqualTo("PD-7781");
+      assertThat(event.occurredAt()).isEqualTo(T0_MILLIS);
+    }
+
+    @Test
+    void an_occurrence_with_neither_gets_both() {
+      NewEvent event = stored(ClewEventOccurrence.of(INCIDENT));
+
+      assertGeneratedId(event);
+      assertThat(event.occurredAt()).isEqualTo(T0_MILLIS);
+    }
+  }
+
+  @Nested
+  class Writing_the_payload {
+
+    @Test
+    void the_payload_is_written_with_the_binding_mapper() {
+      assertThat(stored(INCIDENT).json())
+          .isEqualTo("{\"incident\":\"INC-42\",\"owning_team\":\"payments\"}");
+    }
+
+    @Test
+    void a_payload_the_mapper_cannot_write_is_named_without_its_value() {
+      Unwritable payload = new Unwritable("s3cret");
+
+      assertThatThrownBy(() -> appender.toNewEvent(payload))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "Event 'unwritable': the application's JsonMapper cannot write a payload of type "
+                  + Unwritable.class.getName())
+          .hasRootCauseInstanceOf(IllegalStateException.class)
+          .hasRootCauseMessage("cannot show s3cret");
+    }
+  }
+
+  @Nested
+  class Which_types {
+
+    @Test
+    void a_sourced_or_unknown_type_is_not_appended() {
+      OrderShipped sourced = new OrderShipped("O-1");
+      Unlisted unknown = new Unlisted("hello");
+
+      assertThat(appender.toNewEvent(sourced)).isEmpty();
+      assertThat(appender.toNewEvent(ClewEventOccurrence.of(sourced))).isEmpty();
+      assertThat(appender.toNewEvent(unknown)).isEmpty();
+      assertThat(appender.toNewEvent(ClewEventOccurrence.of(unknown))).isEmpty();
+      assertThat(store.batches).isEmpty();
+    }
+
+    @Test
+    void only_an_event_clew_stores_is_hosted() {
+      assertThat(appender.hosts(IncidentOpened.class)).isTrue();
+      assertThat(appender.hosts(OrderShipped.class)).isFalse();
+      assertThat(appender.hosts(Unlisted.class)).isFalse();
+    }
+
+    @Test
+    void hosted_and_sourced_events_are_both_served() {
+      assertThat(appender.serves(IncidentOpened.class)).isTrue();
+      assertThat(appender.serves(OrderShipped.class)).isTrue();
+      assertThat(appender.serves(Unlisted.class)).isFalse();
+    }
+  }
+
+  @Nested
+  class Appending {
+
+    private NewEvent named(String name, String id) {
+      return new NewEvent(name, id, T0_MILLIS, "{}");
+    }
+
+    @Test
+    void append_sorts_by_event_name_and_keeps_order_within_a_name() {
+      NewEvent b1 = named("b", "9");
+      NewEvent a1 = named("a", "8");
+      NewEvent b2 = named("b", "1");
+      NewEvent a2 = named("a", "2");
+
+      appender.append(List.of(b1, a1, b2, a2));
+
+      assertThat(store.batches).containsExactly(List.of(a1, a2, b1, b2));
+    }
+
+    @Test
+    void appending_nothing_does_not_call_the_store() {
+      appender.append(List.of());
+
+      assertThat(store.batches).isEmpty();
+    }
+  }
+}
