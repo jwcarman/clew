@@ -248,7 +248,9 @@ Every `events/poll`, in order:
 2. **Lookup.** Unknown name, or a name hidden from this caller by argument-free method security (§5.7): `NotFound`
    -32023 with `data.kind = "event"`.
 3. **Arguments.** Validated against `inputSchema` and read into the input record with the app's `JsonMapper`; failure
-   -32602 with the validation message, as for tools.
+   -32602 with the validation message, as for tools. Unlike a tool's, an event's `inputSchema` is closed
+   (`additionalProperties: false`): an unknown or misspelled argument is refused, since ignoring it would widen the
+   subscription without telling the client.
 4. **Access.** The event's `ClewEventAccess.allows`, if there is an access bean, through its Spring proxy (§5.7).
    `false` or `AccessDeniedException`: `Forbidden` -32024, no data.
 5. **Cursor.** Null: the store's head; the result has no events, the sealed head cursor, `truncated: false`,
