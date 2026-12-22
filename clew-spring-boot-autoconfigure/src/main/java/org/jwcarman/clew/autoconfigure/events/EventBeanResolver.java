@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
+import org.jwcarman.clew.api.event.ClewEvent;
 import org.jwcarman.clew.api.event.ClewEventAccess;
 import org.jwcarman.clew.api.event.ClewEventPredicate;
 import org.jwcarman.clew.api.event.ClewEventSource;
@@ -130,8 +131,9 @@ public final class EventBeanResolver {
       }
       if (!events.containsKey(payload)) {
         throw new IllegalStateException(
-            "%s %s is for %s, which has no @ClewEvent"
-                .formatted(kind.getSimpleName(), beanClass.getName(), payload.getName()));
+            "%s %s is for %s, which %s"
+                .formatted(
+                    kind.getSimpleName(), beanClass.getName(), payload.getName(), whyNot(payload)));
       }
       EventBean<T> found = new EventBean<>(bean, beanClass, subscription);
       Found<T> earlier = byPayload.put(payload, new Found<>(found, declared));
@@ -148,19 +150,30 @@ public final class EventBeanResolver {
     return byPayload;
   }
 
+  private static String whyNot(Class<?> payload) {
+    return payload.isAnnotationPresent(ClewEvent.class)
+        ? "is outside the packages clew searches (@AutoConfigurationPackage(basePackages = …) on a"
+            + " configuration class adds one)"
+        : "has no @ClewEvent";
+  }
+
   private static String example(Class<?> kind) {
     return kind == ClewEventSource.class
         ? "ClewEventSource<OrderShipped, OrderSubscription, Long>"
         : kind.getSimpleName() + "<OrderShipped, OrderSubscription>";
   }
 
-  /** The payload and subscription types resolve, so only the cursor type may still be open. */
+  /**
+   * The payload and subscription types resolve, so only the cursor type may still be open. It is
+   * judged as a type argument: on its own, an open type variable resolves to its bound.
+   */
   private static Type concreteCursorType(Found<ClewEventSource<?, ?, ?>> source) {
     ResolvableType declared = source.declared().getGeneric(2);
     Type cursor = declared.getType();
+    ResolvableType other = ResolvableType.forClass(String.class);
     if (cursor instanceof WildcardType
-        || declared.resolve() == null
-        || declared.hasUnresolvableGenerics()) {
+        || ResolvableType.forClassWithGenerics(ClewEventSource.class, other, other, declared)
+            .hasUnresolvableGenerics()) {
       throw new IllegalStateException(
           ("ClewEventSource %s: cursor type %s is not concrete; declare a class or record the"
                   + " JsonMapper can read and write")

@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.lang.reflect.ParameterizedType;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -28,6 +29,8 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.event.ClewEventAccess;
 import org.jwcarman.clew.api.event.ClewEventContext;
@@ -37,6 +40,7 @@ import org.jwcarman.clew.api.event.ClewEventReadContext;
 import org.jwcarman.clew.api.event.ClewEventSource;
 import org.jwcarman.clew.autoconfigure.events.app.ByTeam;
 import org.jwcarman.clew.autoconfigure.events.app.IncidentOpened;
+import org.jwcarman.clew.autoconfigure.events.elsewhere.Elsewhere;
 import org.jwcarman.clew.engine.event.EventBean;
 import org.springframework.aop.framework.autoproxy.BeanNameAutoProxyCreator;
 import org.springframework.aop.support.AopUtils;
@@ -155,6 +159,58 @@ class EventBeanResolverTest {
     }
   }
 
+  /** Bounds its cursor type, but leaves it to whoever declares the bean. */
+  static class BoundedSource<C extends Number> extends AnySource<C> {}
+
+  static class LongSource extends BoundedSource<Long> {}
+
+  @Configuration(proxyBeanMethods = false)
+  static class OpenBounded {
+    @Bean
+    <C extends Number> BoundedSource<C> source() {
+      return new BoundedSource<>();
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class TypedBounded {
+    @Bean
+    BoundedSource<Integer> source() {
+      return new BoundedSource<>();
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class ListCursor {
+    @Bean
+    AnySource<List<Long>> source() {
+      return new AnySource<>();
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class RecordCursor {
+    @Bean
+    AnySource<Offsets> source() {
+      return new AnySource<>();
+    }
+  }
+
+  @Configuration(proxyBeanMethods = false)
+  static class NestedCursor {
+    @Bean
+    AnySource<Map<String, List<Offsets>>> source() {
+      return new AnySource<>();
+    }
+  }
+
+  static class OutsideAccess implements ClewEventAccess<Elsewhere, ByTeam> {
+    @Override
+    public boolean allows(ByTeam subscription, ClewEventContext ctx) {
+      return true;
+    }
+  }
+
   private EventBeanResolver resolver(Class<?>... beans) {
     for (Class<?> bean : beans) {
       context.register(bean);
@@ -238,6 +294,24 @@ class EventBeanResolverTest {
                 assertThat(type.getActualTypeArguments()).containsExactly(Offsets.class);
               });
     }
+  }
+
+  static Stream<Arguments> concrete_cursor_types() {
+    String offsets = Offsets.class.getName();
+    return Stream.of(
+        Arguments.of(LongSource.class, "java.lang.Long"),
+        Arguments.of(TypedBounded.class, "java.lang.Integer"),
+        Arguments.of(RecordCursor.class, offsets),
+        Arguments.of(ListCursor.class, "java.util.List<java.lang.Long>"),
+        Arguments.of(
+            NestedCursor.class,
+            "java.util.Map<java.lang.String, java.util.List<" + offsets + ">>"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("concrete_cursor_types")
+  void a_concrete_cursor_type_is_accepted(Class<?> bean, String cursorType) {
+    assertThat(incidentBeans(bean).cursorType().getTypeName()).isEqualTo(cursorType);
   }
 
   @Test
@@ -336,6 +410,16 @@ class EventBeanResolverTest {
     }
 
     @Test
+    void a_bean_for_an_event_outside_the_packages() {
+      assertRefused(
+          ("ClewEventAccess %s is for %s, which is outside the packages clew searches"
+                  + " (@AutoConfigurationPackage(basePackages = …) on a configuration class adds"
+                  + " one)")
+              .formatted(OutsideAccess.class.getName(), Elsewhere.class.getName()),
+          OutsideAccess.class);
+    }
+
+    @Test
     void a_bean_whose_types_its_definition_does_not_say() {
       assertRefused(
           ("ClewEventAccess %s (bean 'wildcard'): the types it is for cannot be resolved; declare"
@@ -360,6 +444,12 @@ class EventBeanResolverTest {
       assertRefused(notConcrete("C"), AnySource.class);
     }
 
+    @ParameterizedTest
+    @ValueSource(classes = {BoundedSource.class, OpenBounded.class})
+    void a_bounded_cursor_type_left_open(Class<?> bean) {
+      assertRefused(notConcrete(BoundedSource.class, "C"), bean);
+    }
+
     @Test
     void a_raw_cursor_type() {
       RootBeanDefinition definition = new RootBeanDefinition(AnySource.class);
@@ -372,9 +462,13 @@ class EventBeanResolverTest {
     }
 
     private String notConcrete(String type) {
+      return notConcrete(AnySource.class, type);
+    }
+
+    private String notConcrete(Class<?> source, String type) {
       return ("ClewEventSource %s: cursor type %s is not concrete; declare a class or record the"
               + " JsonMapper can read and write")
-          .formatted(AnySource.class.getName(), type);
+          .formatted(source.getName(), type);
     }
   }
 }
