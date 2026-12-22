@@ -38,6 +38,10 @@ import org.jwcarman.clew.api.error.ClewProtocolException;
 import org.jwcarman.clew.api.error.ClewToolException;
 import org.jwcarman.clew.api.error.ProtocolError;
 import org.jwcarman.clew.api.error.ToolError;
+import org.jwcarman.clew.api.error.TranslatedError;
+import org.jwcarman.clew.engine.access.DenialTranslator;
+import org.jwcarman.clew.engine.access.HandlerAccess;
+import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.methodical.MethodInvocationException;
@@ -590,6 +594,115 @@ class HandlerFailuresTest {
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("renderer bug");
       assertThat(warnings()).isEmpty();
+    }
+  }
+
+  @Nested
+  class For_events {
+
+    static class Refused extends RuntimeException {
+      @Serial private static final long serialVersionUID = 1L;
+
+      Refused() {
+        super("refused secret");
+      }
+    }
+
+    static class RefusedByVote extends Refused {
+      @Serial private static final long serialVersionUID = 1L;
+    }
+
+    /** An integration that recognises {@link Refused}. */
+    private final HandlerAccess access =
+        new HandlerAccess() {
+          @Override
+          public HandlerGate gate(HandlerMethod handler, Object bean) {
+            return HandlerGate.OPEN;
+          }
+
+          @Override
+          public boolean isDenial(Throwable failure) {
+            return failure instanceof Refused;
+          }
+        };
+
+    /** The integration's own translator. */
+    private final DenialTranslator<Refused> integrations =
+        new DenialTranslator<>() {
+          @Override
+          public Class<Refused> exceptionType() {
+            return Refused.class;
+          }
+
+          @Override
+          public TranslatedError translate(Refused exception) {
+            return ProtocolError.of(-32001, "Forbidden");
+          }
+        };
+
+    private HandlerFailures policy(ClewExceptionTranslator<?>... translators) {
+      return new HandlerFailures(new ExceptionTranslators(List.of(translators)), json, json);
+    }
+
+    private JsonRpcException eventFailure(HandlerFailures policy, RuntimeException thrown) {
+      return policy.forEvents(access).withoutExceptionMessages().toProtocolFailure(LABEL, thrown);
+    }
+
+    private void assertForbidden(JsonRpcException error) {
+      assertThat(error.code()).isEqualTo(-32024);
+      assertThat(error).hasMessage("Forbidden");
+      assertThat(error.data()).isNull();
+      assertThat(logs.list)
+          .noneSatisfy(event -> assertThat(event.getFormattedMessage()).contains("secret"));
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_denial_is_the_events_forbidden() {
+      assertForbidden(eventFailure(policy(), new RefusedByVote()));
+    }
+
+    @Test
+    void an_integrations_own_translator_is_passed_over() {
+      HandlerFailures policy = policy(integrations);
+
+      assertForbidden(eventFailure(policy, new RefusedByVote()));
+      assertThat(policy.toProtocolFailure(LABEL, new RefusedByVote()).code()).isEqualTo(-32001);
+    }
+
+    @Test
+    void a_translator_for_every_exception_does_not_take_denials_from_the_integration() {
+      var every =
+          ClewExceptionTranslator.of(
+              RuntimeException.class, e -> ProtocolError.of(-32050, "Something failed"));
+
+      assertForbidden(eventFailure(policy(every, integrations), new Refused()));
+    }
+
+    @Test
+    void an_applications_translator_for_the_denial_wins() {
+      var same = ClewExceptionTranslator.of(Refused.class, e -> ProtocolError.of(-32050, "No"));
+      var narrower =
+          ClewExceptionTranslator.of(RefusedByVote.class, e -> ProtocolError.of(-32051, "Voted"));
+      HandlerFailures policy = policy(same, narrower, integrations);
+
+      assertThat(eventFailure(policy, new Refused()).code()).isEqualTo(-32050);
+      assertThat(eventFailure(policy, new RefusedByVote()).code()).isEqualTo(-32051);
+    }
+
+    @Test
+    void any_other_failure_is_answered_as_a_handlers() {
+      JsonRpcException error = eventFailure(policy(integrations), new RuntimeException("secret"));
+
+      assertInternalError(error, "secret");
+    }
+
+    @Test
+    void an_integration_that_recognises_nothing_changes_nothing() {
+      JsonRpcException error =
+          policy().forEvents(HandlerAccess.OPEN).toProtocolFailure(LABEL, new Refused());
+
+      assertInternalError(error, "secret");
     }
   }
 

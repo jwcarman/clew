@@ -67,6 +67,7 @@ import org.jwcarman.clew.api.event.ClewEventPredicate;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.access.HandlerGate;
+import org.jwcarman.clew.engine.access.RecordingGate;
 import org.jwcarman.clew.engine.access.SubjectGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
@@ -582,6 +583,17 @@ class HostedPollTest {
     }
 
     @Test
+    void access_runs_under_the_gate_as_the_caller() {
+      RecordingGate recording = new RecordingGate();
+      gate = recording;
+      serveWith(new AllowsAll());
+
+      poll(INCIDENT, PAYMENTS, null);
+
+      assertThat(recording.calls()).containsExactly(new RecordingGate.Call(ALICE, false));
+    }
+
+    @Test
     void access_that_throws_is_an_internal_error_that_leaks_nothing() {
       serveWith((subscription, ctx) -> {
         throw new NoSecrets("s3cret");
@@ -820,6 +832,22 @@ class HostedPollTest {
       String json = wire.writeValueAsString(poll("customer_added", "null", cursor));
 
       assertThat(json).contains("\"data\":{\"name\":\"Ada\"}").doesNotContain("T-1", "T-2");
+    }
+
+    @Test
+    void an_event_stored_before_a_string_component_was_added_has_a_null_there() {
+      serve(event(IncidentOpened.class, INCIDENT, Void.class, null, null));
+      String cursor = start(INCIDENT, "null");
+      store(INCIDENT, "E-1", "{\"id\":\"INC-1\",\"severity\":2}");
+
+      JsonNode result = poll(INCIDENT, "null", cursor);
+
+      assertThat(result.required("events"))
+          .singleElement()
+          .satisfies(event ->
+              assertThat(event.required("data"))
+                  .hasToString("{\"id\":\"INC-1\",\"team\":null,\"severity\":2}"));
+      assertThat(loudLogs()).isEmpty();
     }
 
     @ParameterizedTest

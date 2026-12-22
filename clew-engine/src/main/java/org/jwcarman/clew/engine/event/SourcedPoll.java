@@ -74,7 +74,8 @@ public final class SourcedPoll {
    * @param binding the application's mapper, which writes and reads the positions and writes the
    *     data
    * @param clock gives the time {@code maxAgeMs} counts back from
-   * @param failures answers for a source or a payload record that throws
+   * @param failures answers for a source or a payload record that throws, made by {@link
+   *     HandlerFailures#forEvents}
    */
   public SourcedPoll(
       EventCursors cursors,

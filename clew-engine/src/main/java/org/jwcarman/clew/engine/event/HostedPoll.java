@@ -73,7 +73,8 @@ public final class HostedPoll {
    * @param settings the bounds of one poll
    * @param binding the application's mapper, which reads the stored payloads and writes the data
    * @param clock gives the time {@code maxAgeMs} counts back from
-   * @param failures answers for a predicate or a payload record that throws
+   * @param failures answers for a predicate or a payload record that throws, made by {@link
+   *     HandlerFailures#forEvents}
    */
   public HostedPoll(
       EventStore store,

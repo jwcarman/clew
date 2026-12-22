@@ -69,7 +69,8 @@ public final class EventHandlers {
    * @param sourced serves the polls of the events a source supplies
    * @param wire clew's own mapper, which writes the results
    * @param binding the application's mapper, which reads the arguments into an event's input
-   * @param failures answers for an access bean that throws
+   * @param failures answers for an access bean that throws, made by {@link
+   *     HandlerFailures#forEvents}
    * @throws IllegalStateException naming the event, if the validator rejects its input schema
    */
   public EventHandlers(
@@ -156,7 +157,7 @@ public final class EventHandlers {
     EventDeclaration declaration = event.declaration();
     Object input = input(declaration, request.arguments());
     ClewEventContext context = new PollContext(ctx.identity());
-    requireAccess(declaration, input, context);
+    requireAccess(event, input, context);
     return wire.valueToTree(
         event.hosted()
             ? hosted.poll(event, request, input, context)
@@ -205,13 +206,22 @@ public final class EventHandlers {
     }
   }
 
-  private void requireAccess(EventDeclaration declaration, Object input, ClewEventContext context) {
+  /** Asks the event's access bean, as the caller and through the bean's proxy if it has one. */
+  private void requireAccess(EventType event, Object input, ClewEventContext context) {
+    EventDeclaration declaration = event.declaration();
     if (declaration.access() == null) {
       return;
     }
     boolean allowed;
     try {
-      allowed = BeanCalls.allows(declaration.access(), input, context);
+      allowed =
+          (boolean)
+              event
+                  .gate()
+                  .invoke(
+                      context.identity(),
+                      false,
+                      () -> BeanCalls.allows(declaration.access(), input, context));
     } catch (RuntimeException e) {
       throw failures.toProtocolFailure("event '" + declaration.name() + "'", e);
     }

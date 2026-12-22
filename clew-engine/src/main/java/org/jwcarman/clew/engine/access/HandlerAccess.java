@@ -38,4 +38,15 @@ public interface HandlerAccess {
    *     enforced
    */
   HandlerGate gate(HandlerMethod handler, Object bean);
+
+  /**
+   * Returns whether {@code failure} says that the authorization mechanism refused the caller. An
+   * event poll answers such a failure with its own error code.
+   *
+   * @param failure what an application's bean, or a proxy around it, threw
+   * @return true for a refusal; false unless an integration recognises one
+   */
+  default boolean isDenial(Throwable failure) {
+    return false;
+  }
 }

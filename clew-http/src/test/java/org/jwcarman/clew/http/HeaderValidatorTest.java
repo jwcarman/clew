@@ -283,6 +283,39 @@ class HeaderValidatorTest {
   }
 
   @Nested
+  class Event_methods {
+
+    private final JsonRpcRequest poll =
+        request("events/poll", "{\"name\":\"incident_opened\",\"arguments\":{}}");
+
+    @Test
+    void events_poll_needs_mcp_name_equal_to_params_name() {
+      assertHeaderMismatch(headers(ProtocolVersion.CURRENT, "events/poll", null), poll);
+      assertHeaderMismatch(headers(ProtocolVersion.CURRENT, "events/poll", "order_shipped"), poll);
+      HttpHeaders matching = headers(ProtocolVersion.CURRENT, "events/poll", "incident_opened");
+      assertThatCode(() -> validator.validate(matching, poll)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void a_base64_encoded_mcp_name_is_decoded_before_comparing() {
+      HttpHeaders same =
+          headers(ProtocolVersion.CURRENT, "events/poll", "=?base64?aW5jaWRlbnRfb3BlbmVk?=");
+      HttpHeaders other = headers(ProtocolVersion.CURRENT, "events/poll", "=?base64?b3RoZXI=?=");
+
+      assertThatCode(() -> validator.validate(same, poll)).doesNotThrowAnyException();
+      assertHeaderMismatch(other, poll);
+    }
+
+    @Test
+    void events_list_needs_no_mcp_name() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "events/list", null);
+      JsonRpcRequest list = request("events/list", "{}");
+
+      assertThatCode(() -> validator.validate(headers, list)).doesNotThrowAnyException();
+    }
+  }
+
+  @Nested
   class Task_methods {
 
     private static final String[] METHODS = {"tasks/get", "tasks/update", "tasks/cancel"};

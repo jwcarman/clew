@@ -15,9 +15,9 @@
  */
 package org.jwcarman.clew.autoconfigure.security;
 
-import org.jwcarman.clew.api.error.ClewExceptionTranslator;
 import org.jwcarman.clew.api.error.ProtocolError;
 import org.jwcarman.clew.api.error.TranslatedError;
+import org.jwcarman.clew.engine.access.DenialTranslator;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,9 +27,10 @@ import org.springframework.security.access.AccessDeniedException;
  * Turns an {@link AccessDeniedException} thrown during a call, by the method-security proxy around
  * the handler (which checks the call's arguments and result) or by a downstream secured bean, into
  * the JSON-RPC error -32001 {@code Forbidden}, with no data. The exception's message never reaches
- * the client; it is logged at DEBUG by class only.
+ * the client; it is logged at DEBUG by class only. An event poll does not use it: see {@link
+ * DenialTranslator}.
  */
-final class AccessDeniedTranslator implements ClewExceptionTranslator<AccessDeniedException> {
+final class AccessDeniedTranslator implements DenialTranslator<AccessDeniedException> {
 
   private static final Logger LOG = LoggerFactory.getLogger(AccessDeniedTranslator.class);
 

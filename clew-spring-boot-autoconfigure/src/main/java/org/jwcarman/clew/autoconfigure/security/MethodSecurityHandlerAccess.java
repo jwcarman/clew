@@ -30,6 +30,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.MergedAnnotations;
 import org.springframework.core.annotation.MergedAnnotations.SearchStrategy;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.PermissionEvaluator;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
@@ -303,6 +304,15 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
     MethodInvocation listInvocation = new SimpleMethodInvocation(bean, method, noValues);
     return new MethodSecurityGate(
         name, listInvocation, argumentFree, withoutCalling, callers, unannotated);
+  }
+
+  /**
+   * True for an {@link AccessDeniedException}, the type a method-security proxy throws. An
+   * authentication failure is none, as for a tool.
+   */
+  @Override
+  public boolean isDenial(Throwable failure) {
+    return failure instanceof AccessDeniedException;
   }
 
   /**
