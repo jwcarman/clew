@@ -385,6 +385,20 @@ class SkillLocationsTest {
       assertThat(warnings()).noneMatch(warning -> warning.contains("belongs to no skill"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"templates/skill.md", "reference/Skill.MD"})
+    void skill_md_in_another_case_inside_a_skill_is_an_ordinary_file(String path)
+        throws IOException {
+      write(dir.resolve("weather/SKILL.md"), SKILL);
+      write(dir.resolve("weather/" + path), SKILL);
+
+      var skills = locations.find(List.of(location(dir)));
+
+      assertThat(paths(skills)).containsExactly("weather");
+      assertThat(entryPaths(skills.getFirst())).containsExactly("SKILL.md", path);
+      assertThat(warnings()).isEmpty();
+    }
+
     @Test
     void a_classpath_folder_holding_skill_md_in_another_case_is_not_a_skill() {
       var skills = locations.find(List.of("classpath*:skill-fixtures/wrong-case/"));

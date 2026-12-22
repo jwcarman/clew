@@ -30,11 +30,9 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -332,33 +330,19 @@ public final class SkillLocations {
         || (resource instanceof FileSystemResource path && Files.isDirectory(path.getFilePath()));
   }
 
-  /** Groups a root's files into skills, warning about files no skill holds. */
+  /**
+   * Groups a root's files into skills, warning about each file no skill holds: one named {@code
+   * SKILL.md} in another case says to rename it. Inside a skill, such a file is ordinary content.
+   */
   private static List<FoundSkill> skillsIn(
       String rootUrl, String classpathRoot, Map<String, Resource> files) {
     SortedSet<String> folders = new TreeSet<>();
-    Set<String> misnamed = new HashSet<>();
-    files
-        .keySet()
-        .forEach(path -> {
-          String name = path.substring(path.lastIndexOf('/') + 1);
-          if (name.equals(SKILL_MD)) {
-            folders.add(parentOf(path));
-          } else if (name.equalsIgnoreCase(SKILL_MD)) {
-            misnamed.add(path);
-            LOG.warn(
-                "{} holds {}, not SKILL.md; rename it to serve the skill",
-                rootUrl + parentOf(path),
-                name);
-          }
-        });
     files.keySet().stream()
-        .filter(path -> !misnamed.contains(path))
+        .filter(path -> nameOf(path).equals(SKILL_MD))
+        .forEach(path -> folders.add(parentOf(path)));
+    files.keySet().stream()
         .filter(path -> folders.stream().noneMatch(path::startsWith))
-        .forEach(path ->
-            LOG.warn(
-                "{} belongs to no skill (no SKILL.md above it); move it into a skill folder or"
-                    + " remove it",
-                rootUrl + path));
+        .forEach(path -> warnUnowned(rootUrl, path));
     return folders.stream()
         .map(folder ->
             new FoundSkill(
@@ -373,6 +357,25 @@ public final class SkillLocations {
                             classpathRoot == null ? null : classpathRoot + file.getKey()))
                     .toList()))
         .toList();
+  }
+
+  private static void warnUnowned(String rootUrl, String path) {
+    String name = nameOf(path);
+    if (name.equalsIgnoreCase(SKILL_MD)) {
+      LOG.warn(
+          "{} holds {}, not SKILL.md; rename it to serve the skill",
+          rootUrl + parentOf(path),
+          name);
+    } else {
+      LOG.warn(
+          "{} belongs to no skill (no SKILL.md above it); move it into a skill folder or remove it",
+          rootUrl + path);
+    }
+  }
+
+  /** The last segment of a path. */
+  private static String nameOf(String path) {
+    return path.substring(path.lastIndexOf('/') + 1);
   }
 
   /** The folder part of a path, with its trailing {@code /}, or empty at the root. */
