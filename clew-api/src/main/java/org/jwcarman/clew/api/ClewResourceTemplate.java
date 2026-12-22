@@ -56,9 +56,9 @@ import java.lang.annotation.Target;
  *
  * <p><strong>Parameters.</strong> Each variable binds the parameter of the same name ({@link
  * ClewParam#name()} renames one); the parameters must be exactly the template's variables, plus an
- * optional {@link ClewContext}, or startup fails naming the variable or parameter. The value
- * arrives as a string and is converted to the parameter's type: {@code String}, a primitive or its
- * wrapper, an enum (by constant name), {@code UUID}, {@code URI}, {@code BigInteger}, {@code
+ * optional {@link ClewResourceContext}, or startup fails naming the variable or parameter. The
+ * value arrives as a string and is converted to the parameter's type: {@code String}, a primitive
+ * or its wrapper, an enum (by constant name), {@code UUID}, {@code URI}, {@code BigInteger}, {@code
  * BigDecimal}, a {@code java.time} value type (ISO-8601) or an {@code Optional} of one. Under
  * Spring Boot the conversion is Spring's ({@code ApplicationConversionService}) with the
  * application's {@code Converter}, {@code GenericConverter} and {@code Formatter} beans added, so

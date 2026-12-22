@@ -29,8 +29,9 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewCompletion;
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewCompletionContext;
 import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.ClewPromptContext;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -60,7 +61,7 @@ class CompletionRegistryTest {
     public String greeting(
         @Schema(description = "The name") String name,
         @Schema(description = "The tone") Optional<String> tone,
-        ClewContext context) {
+        ClewPromptContext context) {
       return name + tone + context;
     }
 
@@ -74,7 +75,7 @@ class CompletionRegistryTest {
 
   public static class Completers {
     @ClewCompletion(prompt = "greeting", argument = "name")
-    public List<String> names(String name, Optional<String> tone, ClewContext context) {
+    public List<String> names(String name, Optional<String> tone, ClewCompletionContext context) {
       return List.of(name + tone + context);
     }
 

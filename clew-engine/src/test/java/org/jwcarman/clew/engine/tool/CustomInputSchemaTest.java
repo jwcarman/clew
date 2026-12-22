@@ -35,9 +35,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -57,7 +57,7 @@ class CustomInputSchemaTest {
         @Schema(description = "The name") String name,
         @Schema(description = "The email") Optional<String> email,
         @Schema(description = "The region") @ClewParam(header = "Region") String region,
-        ClewContext ctx) {
+        ClewToolContext ctx) {
       return name + email + region + ctx;
     }
 
@@ -146,7 +146,7 @@ class CustomInputSchemaTest {
     private RegisteredTool register() throws Exception {
       Method method =
           Tools.class.getMethod(
-              "register", String.class, Optional.class, String.class, ClewContext.class);
+              "register", String.class, Optional.class, String.class, ClewToolContext.class);
       ToolSignature sig = ToolSignature.of(method, Tools.class);
       return RegisteredTool.of(sig, new ToolSchemaGenerator(json), new Tools(), json, false);
     }

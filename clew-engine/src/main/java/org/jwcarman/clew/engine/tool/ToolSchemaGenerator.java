@@ -530,8 +530,8 @@ public final class ToolSchemaGenerator {
 
   /**
    * Returns the {@code inputSchema}: an object with one property per argument (a {@code
-   * ClewContext} parameter is not one), the required arguments, and {@code $defs} when any type is
-   * shared. The property of an argument with a {@code @ClewParam(header)} carries {@code
+   * ClewToolContext} parameter is not one), the required arguments, and {@code $defs} when any type
+   * is shared. The property of an argument with a {@code @ClewParam(header)} carries {@code
    * x-mcp-header} and states its type in place, never through {@code $ref}.
    *
    * @throws IllegalStateException if an argument with a header is not described as a {@code

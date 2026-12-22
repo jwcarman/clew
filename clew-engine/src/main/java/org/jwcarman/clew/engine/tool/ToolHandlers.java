@@ -32,9 +32,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.jwcarman.clew.api.AppVisibility;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTask;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.api.ToolError;
@@ -656,7 +656,7 @@ public final class ToolHandlers {
    * {@code arguments}, its round's canonical arguments.
    */
   private JsonNode execute(
-      RegisteredTool tool, JsonNode arguments, ClewContext context, Settler settler) {
+      RegisteredTool tool, JsonNode arguments, ClewToolContext context, Settler settler) {
     Object value;
     String problem;
     try {

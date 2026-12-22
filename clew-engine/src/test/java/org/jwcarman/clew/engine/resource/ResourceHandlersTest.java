@@ -47,9 +47,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceContext;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ElicitResult;
@@ -127,7 +127,7 @@ class ResourceHandlersTest {
     }
 
     @ClewResource(uri = "test://contextual", description = "Contextual")
-    public String contextual(ClewContext arg0) {
+    public String contextual(ClewResourceContext arg0) {
       return arg0 == null ? "without a context" : "with a context";
     }
 
@@ -190,7 +190,7 @@ class ResourceHandlersTest {
         title = "Data",
         description = "Data by id",
         mimeType = "application/json")
-    public String data(@Schema(description = "The id") String id, ClewContext ctx) {
+    public String data(@Schema(description = "The id") String id, ClewResourceContext ctx) {
       return "{\"id\":\"%s\",\"context\":%s}".formatted(id, ctx != null);
     }
 
@@ -871,7 +871,8 @@ class ResourceHandlersTest {
      * the round throws, and then returns or, with {@code outcome} "throw", throws its own failure.
      */
     @ClewResourceTemplate(uriTemplate = "swallow://{outcome}", description = "Swallowing")
-    public String swallowing(@Schema(description = "The outcome") String outcome, ClewContext ctx) {
+    public String swallowing(
+        @Schema(description = "The outcome") String outcome, ClewResourceContext ctx) {
       try {
         ctx.step("step-" + READS.getAndIncrement(), String.class, () -> "v");
         ctx.elicit("user_context", "What context?", Context.class);
@@ -885,17 +886,17 @@ class ResourceHandlersTest {
     }
 
     @ClewResource(uri = "ask://doc", description = "Doc")
-    public String doc(ClewContext ctx) {
+    public String doc(ClewResourceContext ctx) {
       return answer(ctx.elicit("user_context", "What context?", Context.class));
     }
 
     @ClewResource(uri = "ask://other", description = "Other")
-    public String other(ClewContext ctx) {
+    public String other(ClewResourceContext ctx) {
       return answer(ctx.elicit("user_context", "What context?", Context.class));
     }
 
     @ClewResourceTemplate(uriTemplate = "ask://item/{id}", description = "Item")
-    public String item(@Schema(description = "The id") String id, ClewContext ctx) {
+    public String item(@Schema(description = "The id") String id, ClewResourceContext ctx) {
       return id + ": " + answer(ctx.elicit("user_context", "What context?", Context.class));
     }
 

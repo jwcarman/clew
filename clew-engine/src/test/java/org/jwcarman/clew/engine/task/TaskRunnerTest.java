@@ -45,8 +45,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.RecordingSink;
@@ -56,6 +56,7 @@ import org.jwcarman.clew.engine.TestEngines;
 import org.jwcarman.clew.engine.access.RecordingGate;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
+import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
@@ -335,7 +336,7 @@ class TaskRunnerTest {
     final AtomicBoolean cancelledSeen = new AtomicBoolean();
 
     @Override
-    public JsonNode run(TaskRecord task, ClewContext ctx) {
+    public JsonNode run(TaskRecord task, ClewToolContext ctx) {
       started.countDown();
       boolean interrupted = false;
       while (true) {
@@ -369,7 +370,7 @@ class TaskRunnerTest {
     final AtomicBoolean cancelledSeen = new AtomicBoolean();
 
     @Override
-    public JsonNode run(TaskRecord task, ClewContext ctx) {
+    public JsonNode run(TaskRecord task, ClewToolContext ctx) {
       started.countDown();
       while (true) {
         try {
@@ -461,7 +462,11 @@ class TaskRunnerTest {
       RecordingGate gate = new RecordingGate();
       HandlerInvoker invoker =
           new HandlerInvoker(
-                  HandlerMethod.of(Gated.class.getMethod("run"), Gated.class, "Handler method"),
+                  HandlerMethod.of(
+                      Gated.class.getMethod("run"),
+                      Gated.class,
+                      "Handler method",
+                      HandlerKind.TOOL),
                   new Gated(),
                   JSON)
               .withGate(gate);

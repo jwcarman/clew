@@ -34,7 +34,7 @@ final class WithoutParametersFlag {
       """
       package compiled;
 
-      import org.jwcarman.clew.api.ClewContext;
+      import org.jwcarman.clew.api.ClewToolContext;
       import org.jwcarman.clew.api.ClewParam;
 
       public class NoParameterNames {
@@ -46,7 +46,7 @@ final class WithoutParametersFlag {
           return city;
         }
 
-        public String withContext(@ClewParam(name = "city") String city, ClewContext ctx) {
+        public String withContext(@ClewParam(name = "city") String city, ClewToolContext ctx) {
           return city;
         }
       }

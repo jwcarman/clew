@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewPromptContext;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -156,7 +156,7 @@ public final class PromptHandlers {
       Round round,
       ReplayRequest request,
       RequestContext ctx,
-      ClewContext context) {
+      ClewPromptContext context) {
     String label = "prompt '" + prompt.signature().name() + "'";
     Object value;
     String problem;

@@ -46,9 +46,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ToolResult;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.model.content.ContentBlock;
@@ -405,7 +405,7 @@ class ToolSchemaGeneratorTest {
     }
 
     @ClewTool(description = "With context")
-    public String withContext(@Schema(description = "The city") String city, ClewContext ctx) {
+    public String withContext(@Schema(description = "The city") String city, ClewToolContext ctx) {
       return city;
     }
 

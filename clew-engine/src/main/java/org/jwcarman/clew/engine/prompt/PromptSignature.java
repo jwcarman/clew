@@ -22,6 +22,7 @@ import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Descriptions;
+import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HeaderSafe;
@@ -90,7 +91,7 @@ public record PromptSignature(
    */
   public static PromptSignature of(
       Method method, Class<?> beanClass, StringConverter converter, AnnotationText text) {
-    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, text);
+    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, HandlerKind.PROMPT, text);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
     StringSourced.requireConvertible(handler, LABEL, converter);
     if (!isPromptResult(handler.resultType())) {

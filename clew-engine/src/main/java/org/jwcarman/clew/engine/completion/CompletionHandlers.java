@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.completion;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jwcarman.clew.api.ClewCompletionContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.RequestContext;
@@ -150,7 +151,7 @@ public final class CompletionHandlers {
     String label =
         "completer of argument '%s' of %s"
             .formatted(signature.argument(), signature.ref().describe());
-    HandlerContext context =
+    ClewCompletionContext context =
         new HandlerContext(
             ctx.identity(),
             ctx.meta() == null ? null : ctx.meta().progressToken(),

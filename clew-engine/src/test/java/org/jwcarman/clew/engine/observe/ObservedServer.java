@@ -40,13 +40,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewCompletion;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewPrompt;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.ClewTask;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ProtocolError;
@@ -172,7 +172,7 @@ final class ObservedServer {
     }
 
     @ClewTool(description = "Ticket")
-    public String ticket(ClewContext ctx) {
+    public String ticket(ClewToolContext ctx) {
       ctx.step("a", Integer.class, seen.stepRuns::incrementAndGet);
       ElicitResult<Name> answer = ctx.elicit("who", "Who?", Name.class);
       return "ticket " + (answer instanceof ElicitResult.Accepted<Name> a ? a.value().name() : "");
@@ -180,7 +180,7 @@ final class ObservedServer {
 
     @ClewTool(description = "Survey")
     @ClewTask
-    public String survey(ClewContext ctx) {
+    public String survey(ClewToolContext ctx) {
       ctx.step(
           "a",
           Integer.class,
@@ -195,13 +195,13 @@ final class ObservedServer {
 
     @ClewTool(description = "Fragile")
     @ClewTask(onTakeover = TakeoverPolicy.FAIL)
-    public String fragile(ClewContext ctx) {
+    public String fragile(ClewToolContext ctx) {
       return blocking(ctx);
     }
 
     @ClewTool(description = "Blocking")
     @ClewTask
-    public String blocking(ClewContext ctx) {
+    public String blocking(ClewToolContext ctx) {
       return ctx.step(
           "wait",
           String.class,

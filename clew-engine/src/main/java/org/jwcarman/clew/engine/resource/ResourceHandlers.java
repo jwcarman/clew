@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewResourceContext;
 import org.jwcarman.clew.api.ProtocolError;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -279,7 +279,7 @@ public final class ResourceHandlers {
       ReplayRequest request,
       Round round,
       RequestContext ctx,
-      ClewContext context) {
+      ClewResourceContext context) {
     // The label holds no client input: a registered URI or template, never the requested URI.
     String label = match.label();
     Object value;

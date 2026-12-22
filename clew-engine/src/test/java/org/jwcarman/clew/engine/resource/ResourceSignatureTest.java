@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceContext;
 import org.jwcarman.clew.model.content.TextContent;
 import org.jwcarman.clew.model.resource.BlobResourceContents;
 import org.jwcarman.clew.model.resource.ReadResourceResult;
@@ -81,7 +81,7 @@ class ResourceSignatureTest {
     }
 
     @ClewResource(uri = "test://context", description = "With context")
-    public String withContext(ClewContext arg0) {
+    public String withContext(ClewResourceContext arg0) {
       return "";
     }
 
@@ -268,7 +268,7 @@ class ResourceSignatureTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(subject("parameter"))
           .hasMessageContaining("'id'")
-          .hasMessageContaining("ClewContext");
+          .hasMessageContaining("ClewResourceContext");
     }
 
     @Test

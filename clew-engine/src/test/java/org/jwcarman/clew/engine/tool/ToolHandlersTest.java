@@ -62,11 +62,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewProtocolException;
 import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.ElicitResult.Accepted;
@@ -192,18 +192,18 @@ class ToolHandlersTest {
     volatile boolean diverge;
 
     @ClewTool(description = "Ask")
-    public String ask(ClewContext ctx) {
+    public String ask(ClewToolContext ctx) {
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
     }
 
     @ClewTool(description = "Lookup then ask")
-    public String lookupThenAsk(ClewContext ctx) {
+    public String lookupThenAsk(ClewToolContext ctx) {
       String id = ctx.step("lookup", String.class, () -> "id-" + lookups.incrementAndGet());
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class)) + " " + id;
     }
 
     @ClewTool(description = "Swallowing")
-    public String swallowing(ClewContext ctx) {
+    public String swallowing(ClewToolContext ctx) {
       try {
         return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
       } catch (RuntimeException _) {
@@ -212,7 +212,7 @@ class ToolHandlersTest {
     }
 
     @ClewTool(description = "Tolerant")
-    public String tolerant(ClewContext ctx) {
+    public String tolerant(ClewToolContext ctx) {
       try {
         return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
       } catch (RuntimeException _) {
@@ -221,7 +221,7 @@ class ToolHandlersTest {
     }
 
     @ClewTool(description = "Divergent")
-    public String divergent(ClewContext ctx) {
+    public String divergent(ClewToolContext ctx) {
       try {
         ctx.step(diverge ? "other" : "lookup", String.class, () -> "x");
         return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
@@ -235,19 +235,19 @@ class ToolHandlersTest {
 
     @ClewTool(description = "Untyped")
     public String untyped(
-        @Schema(description = "The values") Map<String, Object> values, ClewContext ctx) {
+        @Schema(description = "The values") Map<String, Object> values, ClewToolContext ctx) {
       untypedValues.add(values);
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
     }
 
     @ClewTool(description = "Insisting")
-    public String insisting(ClewContext ctx) {
+    public String insisting(ClewToolContext ctx) {
       return "Hello "
           + ctx.elicit("user_name", "What is your name?", Name.class).orElseThrow().name();
     }
 
     @ClewTool(description = "Progress then ask")
-    public String progressThenAsk(ClewContext ctx) {
+    public String progressThenAsk(ClewToolContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
     }
@@ -439,7 +439,7 @@ class ToolHandlersTest {
 
     /** Reports two progress steps, then whether it saw a cancellation. */
     @ClewTool(description = "Steps")
-    public String steps(ClewContext ctx) {
+    public String steps(ClewToolContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       ctx.progress(Progress.of(2).withTotal(2).withMessage("done"));
       return ctx.isCancelled() ? "cancelled" : "finished";

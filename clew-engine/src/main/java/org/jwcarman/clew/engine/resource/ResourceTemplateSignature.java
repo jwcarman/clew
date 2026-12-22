@@ -25,6 +25,7 @@ import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.engine.apps.ViewUris;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Descriptions;
+import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -132,9 +133,9 @@ public final class ResourceTemplateSignature {
    *     not annotated with {@link ClewResourceTemplate}
    * @throws IllegalStateException if {@link HandlerMethod#of} rejects the method; if the template
    *     does not parse, has no variable, has no scheme or cannot travel in the {@code Mcp-Name}
-   *     header; if the parameters other than a {@code ClewContext} are not exactly the template's
-   *     variables; if {@code converter} cannot convert a parameter's type; or if the return type is
-   *     not one a resource may return
+   *     header; if the parameters other than a {@code ClewResourceContext} are not exactly the
+   *     template's variables; if {@code converter} cannot convert a parameter's type; or if the
+   *     return type is not one a resource may return
    */
   public static ResourceTemplateSignature of(
       Method method, Class<?> beanClass, StringConverter converter) {
@@ -154,7 +155,7 @@ public final class ResourceTemplateSignature {
       throw new IllegalArgumentException(
           "Method %s is not annotated with @ClewResourceTemplate".formatted(method));
     }
-    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, text);
+    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, HandlerKind.RESOURCE, text);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
     String uriTemplate = annotation.uriTemplate();
     HeaderSafe.requireUri(subject, uriTemplate);
@@ -209,8 +210,9 @@ public final class ResourceTemplateSignature {
   }
 
   /**
-   * The variables bind the parameters by name, so the parameters other than a {@code ClewContext}
-   * must be exactly the variables: every variable bound, and no parameter left without a value.
+   * The variables bind the parameters by name, so the parameters other than a {@code
+   * ClewResourceContext} must be exactly the variables: every variable bound, and no parameter left
+   * without a value.
    */
   private static void requireVariablesAsParameters(
       String subject, UriTemplate template, HandlerMethod handler) {

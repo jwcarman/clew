@@ -42,8 +42,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.TakeoverPolicy;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
@@ -706,7 +706,7 @@ class TaskHandlersTest {
     @Test
     void a_cancel_on_the_holding_node_stops_at_once() throws InterruptedException {
       CountDownLatch started = new CountDownLatch(1);
-      AtomicReference<ClewContext> context = new AtomicReference<>();
+      AtomicReference<ClewToolContext> context = new AtomicReference<>();
       AtomicBoolean interrupted = new AtomicBoolean();
       TaskRecord task =
           store.create(

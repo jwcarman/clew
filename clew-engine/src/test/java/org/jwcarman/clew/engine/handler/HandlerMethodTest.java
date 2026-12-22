@@ -23,6 +23,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -35,9 +36,18 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
+import org.jwcarman.clew.api.ClewCompletionContext;
+import org.jwcarman.clew.api.ClewInteractiveContext;
 import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewPromptContext;
+import org.jwcarman.clew.api.ClewRequestContext;
+import org.jwcarman.clew.api.ClewResourceContext;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.methodical.Named;
 import org.jwcarman.specular.TypeRef;
 import org.reactivestreams.Publisher;
@@ -47,15 +57,17 @@ class HandlerMethodTest {
 
   private static final String LABEL = "Sample method";
 
+  private static final HandlerKind KIND = HandlerKind.TOOL;
+
   record Person(String name, int age) {}
 
   record Item(String sku, int qty) {}
 
-  /** A user type that implements ClewContext, which a handler must not ask for. */
-  abstract static class OwnContext implements ClewContext {}
+  /** A user type that implements ClewToolContext, which a handler must not ask for. */
+  abstract static class OwnContext implements ClewToolContext {}
 
-  /** A generic user type that implements ClewContext, declared with a type argument. */
-  abstract static class GenericContext<T> implements ClewContext {}
+  /** A generic user type that implements ClewToolContext, declared with a type argument. */
+  abstract static class GenericContext<T> implements ClewToolContext {}
 
   static class Handlers {
     public String getWeather(String city) {
@@ -80,35 +92,35 @@ class HandlerMethodTest {
     }
 
     public String contextNamedLikeAnArgument(
-        @ClewParam(name = "city") String town, ClewContext city) {
+        @ClewParam(name = "city") String town, ClewToolContext city) {
       return town + city;
     }
 
-    public String withContext(ClewContext ctx, String city) {
+    public String withContext(ClewToolContext ctx, String city) {
       return city + ctx;
     }
 
-    public String annotatedContext(String city, @ClewParam(name = "context") ClewContext ctx) {
+    public String annotatedContext(String city, @ClewParam(name = "context") ClewToolContext ctx) {
       return city + ctx;
     }
 
-    public String optionalContext(Optional<ClewContext> ctx) {
+    public String optionalContext(Optional<ClewToolContext> ctx) {
       return String.valueOf(ctx);
     }
 
-    public String contextList(List<? extends ClewContext> contexts) {
+    public String contextList(List<? extends ClewToolContext> contexts) {
       return String.valueOf(contexts);
     }
 
-    public String contextArray(ClewContext[] contexts) {
+    public String contextArray(ClewToolContext[] contexts) {
       return Arrays.toString(contexts);
     }
 
-    public String contextGenericArray(List<ClewContext>[] contexts) {
+    public String contextGenericArray(List<ClewToolContext>[] contexts) {
       return Arrays.toString(contexts);
     }
 
-    public String contextLowerBound(List<? super ClewContext> contexts) {
+    public String contextLowerBound(List<? super ClewToolContext> contexts) {
       return String.valueOf(contexts);
     }
 
@@ -116,7 +128,7 @@ class HandlerMethodTest {
       return String.valueOf(values);
     }
 
-    public String contextMap(Map<String, ClewContext> contexts) {
+    public String contextMap(Map<String, ClewToolContext> contexts) {
       return String.valueOf(contexts);
     }
 
@@ -239,7 +251,7 @@ class HandlerMethodTest {
   }
 
   private static HandlerMethod handler(String name) {
-    return HandlerMethod.of(method(Handlers.class, name), Handlers.class, LABEL);
+    return HandlerMethod.of(method(Handlers.class, name), Handlers.class, LABEL, KIND);
   }
 
   @Nested
@@ -256,7 +268,7 @@ class HandlerMethodTest {
     @Test
     void handler_keeps_method_and_bean_class() {
       var m = method(Handlers.class, "getWeather");
-      var handler = HandlerMethod.of(m, Handlers.class, LABEL);
+      var handler = HandlerMethod.of(m, Handlers.class, LABEL, KIND);
 
       assertThat(handler.method()).isEqualTo(m);
       assertThat(handler.beanClass()).isEqualTo(Handlers.class);
@@ -269,7 +281,7 @@ class HandlerMethodTest {
     private void assertRejected(String methodName, String reason) {
       var m = declared(methodName);
 
-      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
+      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL, KIND))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(LABEL + " " + Handlers.class.getName() + "." + methodName)
           .hasMessageContaining(reason);
@@ -337,13 +349,13 @@ class HandlerMethodTest {
     void clew_param_on_a_context_parameter_fails_startup_naming_its_position() {
       var m = method(Handlers.class, "annotatedContext");
 
-      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
+      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL, KIND))
           .isInstanceOf(IllegalStateException.class)
           .hasMessage(
               LABEL
                   + " "
                   + Handlers.class.getName()
-                  + ".annotatedContext: parameter 1 is a ClewContext and must not carry"
+                  + ".annotatedContext: parameter 1 is a ClewToolContext and must not carry"
                   + " @ClewParam");
     }
 
@@ -362,11 +374,12 @@ class HandlerMethodTest {
     void a_wrapped_or_implemented_context_fails_startup_naming_its_position(String name) {
       var m = method(Handlers.class, name);
 
-      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
+      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL, KIND))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(LABEL + " " + Handlers.class.getName() + "." + name)
           .hasMessageContaining("parameter 0")
-          .hasMessageContaining("declare a plain ClewContext parameter");
+          .hasMessageContaining("wraps or implements ClewToolContext")
+          .hasMessageContaining("declare a plain ClewToolContext parameter");
     }
 
     @Test
@@ -386,7 +399,7 @@ class HandlerMethodTest {
     @Test
     void type_variable_resolved_against_subclass() {
       var handler =
-          HandlerMethod.of(method(PersonHandler.class, "handle"), PersonHandler.class, LABEL);
+          HandlerMethod.of(method(PersonHandler.class, "handle"), PersonHandler.class, LABEL, KIND);
 
       assertThat(handler.parameters().getFirst().type().type()).isEqualTo(Person.class);
     }
@@ -402,7 +415,7 @@ class HandlerMethodTest {
     void unresolved_parameter_type_variable_is_rejected() {
       var m = method(Handlers.class, "unresolvedParameter");
 
-      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
+      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL, KIND))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining(Handlers.class.getName())
           .hasMessageContaining("unresolvedParameter")
@@ -424,7 +437,8 @@ class HandlerMethodTest {
     @Test
     void result_type_resolved_against_subclass() {
       var handler =
-          HandlerMethod.of(method(PersonHandler.class, "produce"), PersonHandler.class, LABEL);
+          HandlerMethod.of(
+              method(PersonHandler.class, "produce"), PersonHandler.class, LABEL, KIND);
 
       assertThat(handler.resultType().type()).isEqualTo(Person.class);
     }
@@ -454,7 +468,7 @@ class HandlerMethodTest {
     private void assertRejected(String methodName, String typeFragment) {
       var m = method(Handlers.class, methodName);
 
-      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
+      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL, KIND))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(LABEL + " " + Handlers.class.getName() + "." + methodName)
           .hasMessageContaining(typeFragment);
@@ -464,7 +478,7 @@ class HandlerMethodTest {
     void optional_is_rejected_without_advising_null_or_a_tool_exception() {
       var m = method(Handlers.class, "optional");
 
-      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
+      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL, KIND))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("java.util.Optional<java.lang.String>")
           .hasMessageContaining("return the value instead of an Optional")
@@ -476,7 +490,7 @@ class HandlerMethodTest {
     void optional_advice_is_worded_for_every_primitive() {
       var m = method(Handlers.class, "optional");
 
-      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
+      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL, KIND))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageNotContaining("nullable field")
           .hasMessageNotContaining("schema");
@@ -560,7 +574,7 @@ class HandlerMethodTest {
     void method_must_belong_to_the_bean_class() {
       var m = method(Handlers.class, "getWeather");
 
-      assertThatThrownBy(() -> HandlerMethod.of(m, PersonHandler.class, LABEL))
+      assertThatThrownBy(() -> HandlerMethod.of(m, PersonHandler.class, LABEL, KIND))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("getWeather");
     }
@@ -569,7 +583,7 @@ class HandlerMethodTest {
     void duplicate_parameter_names_are_rejected_naming_the_name_and_positions() {
       var m = method(Handlers.class, "duplicateNames");
 
-      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL))
+      assertThatThrownBy(() -> HandlerMethod.of(m, Handlers.class, LABEL, KIND))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(LABEL + " " + Handlers.class.getName() + ".duplicateNames")
           .hasMessageContaining("'x'")
@@ -584,7 +598,7 @@ class HandlerMethodTest {
       var m = compiled.getMethod("lookup", String.class, int.class);
 
       assertThat(m.getParameters()[0].isNamePresent()).isFalse();
-      assertThatThrownBy(() -> HandlerMethod.of(m, compiled, LABEL))
+      assertThatThrownBy(() -> HandlerMethod.of(m, compiled, LABEL, KIND))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("NoParameterNames")
           .hasMessageContaining("lookup")
@@ -598,7 +612,7 @@ class HandlerMethodTest {
       var compiled = WithoutParametersFlag.compile();
       var m = compiled.getMethod("named", String.class);
 
-      assertThat(HandlerMethod.of(m, compiled, LABEL).parameters())
+      assertThat(HandlerMethod.of(m, compiled, LABEL, KIND).parameters())
           .extracting(HandlerParameter::name)
           .containsExactly("city");
     }
@@ -606,12 +620,177 @@ class HandlerMethodTest {
     @Test
     void a_context_parameter_needs_no_name() throws Exception {
       var compiled = WithoutParametersFlag.compile();
-      var m = compiled.getMethod("withContext", String.class, ClewContext.class);
+      var m = compiled.getMethod("withContext", String.class, ClewToolContext.class);
 
       assertThat(m.getParameters()[1].isNamePresent()).isFalse();
-      assertThat(HandlerMethod.of(m, compiled, LABEL).parameters())
+      assertThat(HandlerMethod.of(m, compiled, LABEL, KIND).parameters())
           .extracting(HandlerParameter::isContext)
           .containsExactly(false, true);
+    }
+  }
+
+  /** A user type that extends a context base, which a handler must not ask for. */
+  interface OwnRequestContext extends ClewRequestContext {}
+
+  /** A record that holds a context, which a handler must not ask for. */
+  record ToolContextHolder(String city, ClewToolContext ctx) {}
+
+  /** A record that refers to itself, which the wrapped-context check must not loop on. */
+  record Tree(String name, List<Tree> children) {}
+
+  static class ContextKinds {
+    public String tool(ClewToolContext ctx) {
+      return String.valueOf(ctx);
+    }
+
+    public String prompt(ClewPromptContext ctx) {
+      return String.valueOf(ctx);
+    }
+
+    public String resource(ClewResourceContext ctx) {
+      return String.valueOf(ctx);
+    }
+
+    public String completion(ClewCompletionContext ctx) {
+      return String.valueOf(ctx);
+    }
+
+    public String request(ClewRequestContext ctx) {
+      return String.valueOf(ctx);
+    }
+
+    public String interactive(ClewInteractiveContext ctx) {
+      return String.valueOf(ctx);
+    }
+
+    public String optionalPrompt(Optional<ClewPromptContext> ctx) {
+      return String.valueOf(ctx);
+    }
+
+    public String completionList(List<ClewCompletionContext> contexts) {
+      return String.valueOf(contexts);
+    }
+
+    public String resourceArray(ClewResourceContext[] contexts) {
+      return Arrays.toString(contexts);
+    }
+
+    public String ownRequest(OwnRequestContext ctx) {
+      return String.valueOf(ctx);
+    }
+
+    public String holder(ToolContextHolder holder) {
+      return String.valueOf(holder);
+    }
+
+    public String tree(Tree tree) {
+      return String.valueOf(tree);
+    }
+  }
+
+  private static final List<String> CONTEXT_METHODS =
+      List.of("tool", "prompt", "resource", "completion", "request", "interactive");
+
+  private static final Map<String, String> CONTEXT_TYPES =
+      Map.of(
+          "tool", "ClewToolContext",
+          "prompt", "ClewPromptContext",
+          "resource", "ClewResourceContext",
+          "completion", "ClewCompletionContext",
+          "request", "ClewRequestContext",
+          "interactive", "ClewInteractiveContext");
+
+  static List<Arguments> wrongContexts() {
+    return Arrays.stream(HandlerKind.values())
+        .flatMap(kind ->
+            CONTEXT_METHODS.stream()
+                .filter(name -> !name.equals(kindWord(kind)))
+                .map(name -> Arguments.of(kind, name)))
+        .toList();
+  }
+
+  private static String kindWord(HandlerKind kind) {
+    return kind.name().toLowerCase(Locale.ROOT);
+  }
+
+  private static String subject(String name) {
+    return LABEL + " " + ContextKinds.class.getName() + "." + name;
+  }
+
+  @Nested
+  class Context_types {
+
+    @ParameterizedTest
+    @EnumSource(HandlerKind.class)
+    void each_kind_takes_its_own_context(HandlerKind kind) {
+      String name = kindWord(kind);
+      var m = method(ContextKinds.class, name);
+
+      assertThat(HandlerMethod.of(m, ContextKinds.class, LABEL, kind).parameters())
+          .singleElement()
+          .satisfies(parameter -> {
+            assertThat(parameter.isContext()).isTrue();
+            assertThat(parameter.required()).isFalse();
+            assertThat(parameter.type().erasure()).isEqualTo(kind.contextType());
+          });
+    }
+
+    @ParameterizedTest
+    @MethodSource("org.jwcarman.clew.engine.handler.HandlerMethodTest#wrongContexts")
+    void another_context_type_fails_startup_naming_the_one_to_declare(
+        HandlerKind kind, String name) {
+      var m = method(ContextKinds.class, name);
+
+      assertThatThrownBy(() -> HandlerMethod.of(m, ContextKinds.class, LABEL, kind))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "%s: parameter 0 is a %s; a %s takes a %s"
+                  .formatted(
+                      subject(name),
+                      CONTEXT_TYPES.get(name),
+                      kindWord(kind),
+                      CONTEXT_TYPES.get(kindWord(kind))));
+    }
+
+    @Test
+    void a_prompt_declaring_a_tool_context_is_told_to_declare_a_prompt_context() {
+      var m = method(ContextKinds.class, "tool");
+
+      assertThatThrownBy(() -> HandlerMethod.of(m, ContextKinds.class, LABEL, HandlerKind.PROMPT))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              subject("tool")
+                  + ": parameter 0 is a ClewToolContext; a prompt takes a"
+                  + " ClewPromptContext");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "optionalPrompt, ClewPromptContext",
+      "completionList, ClewCompletionContext",
+      "resourceArray, ClewResourceContext",
+      "ownRequest, ClewRequestContext",
+      "holder, ClewToolContext"
+    })
+    void a_wrapped_or_subtyped_context_fails_startup_naming_the_type_found(
+        String name, String found) {
+      var m = method(ContextKinds.class, name);
+
+      assertThatThrownBy(() -> HandlerMethod.of(m, ContextKinds.class, LABEL, HandlerKind.PROMPT))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(subject(name) + ": parameter 0 has type ")
+          .hasMessageEndingWith(
+              ", which wraps or implements %s; declare a plain ClewPromptContext parameter"
+                  .formatted(found));
+    }
+
+    @Test
+    void a_record_that_refers_to_itself_is_an_ordinary_parameter() {
+      var m = method(ContextKinds.class, "tree");
+
+      assertThat(HandlerMethod.of(m, ContextKinds.class, LABEL, KIND).parameters())
+          .singleElement()
+          .satisfies(parameter -> assertThat(parameter.isContext()).isFalse());
     }
   }
 }

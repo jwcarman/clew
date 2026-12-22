@@ -30,10 +30,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIcon;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceContext;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -77,7 +77,7 @@ class ResourceHandlersEdgesTest {
     }
 
     @ClewResource(uri = "test://progressing", description = "Progressing")
-    public String progressing(ClewContext ctx) {
+    public String progressing(ClewResourceContext ctx) {
       ctx.progress(Progress.of(1).withTotal(2));
       return "done";
     }

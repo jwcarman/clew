@@ -33,9 +33,14 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewContext;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.jwcarman.clew.api.ClewCompletionContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewParam;
+import org.jwcarman.clew.api.ClewPromptContext;
+import org.jwcarman.clew.api.ClewResourceContext;
+import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
@@ -84,7 +89,7 @@ class HandlerInvokerTest {
       // returns nothing
     }
 
-    public ClewContext context(String name, ClewContext ctx) {
+    public ClewToolContext context(String name, ClewToolContext ctx) {
       return name.isEmpty() ? null : ctx;
     }
 
@@ -103,7 +108,7 @@ class HandlerInvokerTest {
   }
 
   static class StringHandlers {
-    public String order(long id, Size size, Optional<Integer> count, ClewContext ctx) {
+    public String order(long id, Size size, Optional<Integer> count, ClewToolContext ctx) {
       return id + " " + size + " " + count.map(String::valueOf).orElse("none") + " " + ctx;
     }
 
@@ -116,8 +121,26 @@ class HandlerInvokerTest {
     }
   }
 
+  static class KindHandlers {
+    public Object tool(ClewToolContext ctx) {
+      return ctx;
+    }
+
+    public Object prompt(ClewPromptContext ctx) {
+      return ctx;
+    }
+
+    public Object resource(ClewResourceContext ctx) {
+      return ctx;
+    }
+
+    public Object completion(ClewCompletionContext ctx) {
+      return ctx;
+    }
+  }
+
   static class ContextHandlers {
-    public ClewContext only(ClewContext ctx) {
+    public ClewToolContext only(ClewToolContext ctx) {
       return ctx;
     }
 
@@ -152,12 +175,12 @@ class HandlerInvokerTest {
   static class PersonHandler extends Base<Person> {}
 
   /** A context the tests that do not declare one pass. */
-  private static final ClewContext NONE = null;
+  private static final ClewToolContext NONE = null;
 
   private final ObjectMapper mapper = JsonMapper.builder().build();
 
   /** A context a handler can receive: clew's own, over a sink nothing reads. */
-  private ClewContext stubContext() {
+  private ClewToolContext stubContext() {
     return new HandlerContext(
         ClewIdentity.ANONYMOUS,
         null,
@@ -179,7 +202,7 @@ class HandlerInvokerTest {
   }
 
   private static HandlerMethod handler(Class<?> type, String name) {
-    return HandlerMethod.of(method(type, name), type, "Handler method");
+    return HandlerMethod.of(method(type, name), type, "Handler method", HandlerKind.TOOL);
   }
 
   private JsonNode json(String text) {
@@ -253,7 +276,7 @@ class HandlerInvokerTest {
 
     @Test
     void context_parameter_is_injected_and_not_bound_from_arguments() {
-      ClewContext context = stubContext();
+      ClewToolContext context = stubContext();
 
       var result =
           invoker("context").invoke(json("{\"name\":\"Ada\",\"ctx\":\"not a context\"}"), context);
@@ -442,13 +465,32 @@ class HandlerInvokerTest {
   }
 
   @Nested
+  class Context_types {
+
+    @ParameterizedTest
+    @EnumSource(HandlerKind.class)
+    void each_kind_is_invoked_with_the_context_as_its_own_type(HandlerKind kind) {
+      var method =
+          HandlerMethod.of(
+              method(KindHandlers.class, kind.name().toLowerCase(Locale.ROOT)),
+              KindHandlers.class,
+              "Handler method",
+              kind);
+      var invoker = new HandlerInvoker(method, new KindHandlers());
+      ClewToolContext context = stubContext();
+
+      assertThat(invoker.invoke(null, context)).isSameAs(context).isInstanceOf(kind.contextType());
+    }
+  }
+
+  @Nested
   class Without_arguments {
 
     @Test
     void a_context_parameter_is_injected() {
       var invoker =
           new HandlerInvoker(handler(ContextHandlers.class, "only"), new ContextHandlers());
-      ClewContext context = stubContext();
+      ClewToolContext context = stubContext();
 
       assertThat(invoker.invoke(null, context)).isSameAs(context);
     }

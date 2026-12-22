@@ -90,7 +90,7 @@ final class ArgumentResolver implements ParameterResolver<Invocation> {
         parameters,
         parameter -> {
           throw new IllegalArgumentException(
-              "Parameter '%s' is not a ClewContext, but the handler takes no arguments"
+              "Parameter '%s' is not a context, but the handler takes no arguments"
                   .formatted(parameter.name()));
         });
   }

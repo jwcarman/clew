@@ -20,8 +20,8 @@ import java.util.function.Function;
 
 /**
  * Choices and defaults known only when the handler runs, merged into the form of one elicit: the
- * customizer passed to the four-argument {@link ClewContext} {@code elicit} receives one.
- * Components are named as the record names them.
+ * customizer passed to the four-argument {@link ClewInteractiveContext} {@code elicit} receives
+ * one. Components are named as the record names them.
  *
  * <pre>{@code
  * record Trip(String city, int count, List<String> extras) {}

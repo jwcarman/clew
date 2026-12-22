@@ -16,8 +16,8 @@
 package org.jwcarman.clew.engine.handler;
 
 import java.util.Objects;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.api.ClewRequestContext;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.methodical.MethodInterceptor;
@@ -55,10 +55,10 @@ public final class HandlerInvoker {
   }
 
   /**
-   * Builds an invoker for a handler that takes no arguments, only {@link ClewContext} parameters if
-   * any; all reflection happens here.
+   * Builds an invoker for a handler that takes no arguments, only context parameters if any; all
+   * reflection happens here.
    *
-   * @throws IllegalArgumentException if a parameter is not a {@code ClewContext}
+   * @throws IllegalArgumentException if a parameter is not a context
    */
   public HandlerInvoker(HandlerMethod handler, Object bean) {
     this(handler, bean, ArgumentResolver.contextOnly(handler.parameters()));
@@ -85,7 +85,7 @@ public final class HandlerInvoker {
   /** Runs the gate around the bound call, with the caller and task run read from its context. */
   private static MethodInterceptor<Invocation> gateInterceptor(HandlerGate gate) {
     return invocation -> {
-      ClewContext context = invocation.argument().context();
+      ClewRequestContext context = invocation.argument().context();
       boolean taskRun =
           context instanceof HandlerContext handlerContext && handlerContext.taskRun();
       ClewIdentity caller = context == null ? ClewIdentity.ANONYMOUS : context.identity();
@@ -134,15 +134,16 @@ public final class HandlerInvoker {
   }
 
   /**
-   * Binds {@code arguments} (null means none) and {@code context} (passed to every {@link
-   * ClewContext} parameter) and invokes the handler, returning its value as-is, or null for a
-   * {@code void} handler.
+   * Binds {@code arguments} (null means none) and {@code context} (passed to every context
+   * parameter; the handler kind's own context type, which {@link HandlerContext} implements for
+   * every kind) and invokes the handler, returning its value as-is, or null for a {@code void}
+   * handler.
    *
    * @throws ArgumentException if an argument is missing or cannot be read into its type
    * @throws RuntimeException whatever the handler throws; a checked exception arrives wrapped, with
    *     the original as its cause
    */
-  public Object invoke(JsonNode arguments, ClewContext context) {
+  public Object invoke(JsonNode arguments, ClewRequestContext context) {
     return invoker.invoke(new Invocation(arguments, context));
   }
 }

@@ -26,6 +26,7 @@ import org.jwcarman.clew.engine.apps.AppsExtension;
 import org.jwcarman.clew.engine.apps.ViewUris;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Descriptions;
+import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -74,8 +75,9 @@ public record ResourceSignature(
    * @throws IllegalArgumentException if {@code method} is not a method of {@code beanClass}, or is
    *     not annotated with {@link ClewResource}
    * @throws IllegalStateException if {@link HandlerMethod#of} rejects the method, if it has a
-   *     parameter other than a {@code ClewContext}, if the return type is not one a resource may
-   *     return, or if the URI is not absolute or cannot travel in the {@code Mcp-Name} header
+   *     parameter other than a {@code ClewResourceContext}, if the return type is not one a
+   *     resource may return, or if the URI is not absolute or cannot travel in the {@code Mcp-Name}
+   *     header
    */
   public static ResourceSignature of(Method method, Class<?> beanClass) {
     return of(method, beanClass, AnnotationText.VERBATIM);
@@ -93,7 +95,7 @@ public record ResourceSignature(
       throw new IllegalArgumentException(
           "Method %s is not annotated with @ClewResource".formatted(method));
     }
-    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, text);
+    HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, HandlerKind.RESOURCE, text);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
     requireNoArguments(handler, subject);
     requireResourceResult(handler, subject);
@@ -131,13 +133,15 @@ public record ResourceSignature(
     return AppsExtension.MIME_TYPE;
   }
 
-  /** A resource is read by its URI alone, so a {@code ClewContext} is its only parameter. */
+  /**
+   * A resource is read by its URI alone, so a {@code ClewResourceContext} is its only parameter.
+   */
   private static void requireNoArguments(HandlerMethod handler, String subject) {
     for (HandlerParameter parameter : handler.parameters()) {
       if (!parameter.isContext()) {
         throw new IllegalStateException(
             ("%s has parameter '%s', but a resource takes no arguments; declare no parameter or"
-                    + " only a ClewContext")
+                    + " only a ClewResourceContext")
                 .formatted(subject, parameter.name()));
       }
     }

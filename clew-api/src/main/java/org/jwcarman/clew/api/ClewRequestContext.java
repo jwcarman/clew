@@ -1,0 +1,41 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.api;
+
+/**
+ * The running request, as every handler sees it: who is calling. Each handler kind takes its own
+ * context type, which extends this one: a {@link ClewTool} method takes a {@link ClewToolContext},
+ * a {@link ClewPrompt} method a {@link ClewPromptContext}, a {@link ClewResource} or {@link
+ * ClewResourceTemplate} method a {@link ClewResourceContext}, and a {@link ClewCompletion} method a
+ * {@link ClewCompletionContext}. Declare a parameter of the handler's own type and clew passes it
+ * in. It is never an argument and never appears in a schema. Declare it plainly: a context
+ * parameter with {@link ClewParam}, one wrapped in another type (such as {@code
+ * Optional<ClewToolContext>}), a type of your own that extends one, or the context type of another
+ * handler kind, fails startup.
+ *
+ * <p>Clew implements this interface; do not implement it yourself, since later versions add methods
+ * to it.
+ */
+public interface ClewRequestContext {
+
+  /**
+   * Returns who is calling. An unauthenticated request gives {@link ClewIdentity#ANONYMOUS}. The
+   * identity never holds the caller's credentials. It can be read on any thread.
+   *
+   * @return the caller's identity; never null
+   */
+  ClewIdentity identity();
+}

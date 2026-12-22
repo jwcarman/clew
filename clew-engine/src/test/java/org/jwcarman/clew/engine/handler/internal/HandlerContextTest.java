@@ -612,7 +612,7 @@ class HandlerContextTest {
 
       assertThat(failure)
           .isInstanceOf(IllegalStateException.class)
-          .hasMessage("ClewContext.progress must be called on the handler's own thread");
+          .hasMessage("ClewInteractiveContext.progress must be called on the handler's own thread");
       assertThat(sink.events()).isEmpty();
     }
 
@@ -647,7 +647,7 @@ class HandlerContextTest {
 
       assertThat(failure)
           .isInstanceOf(IllegalStateException.class)
-          .hasMessage("ClewContext.step must be called on the handler's own thread");
+          .hasMessage("ClewInteractiveContext.step must be called on the handler's own thread");
       assertThat(ran).isFalse();
     }
 
@@ -665,13 +665,13 @@ class HandlerContextTest {
 
       assertThat(typeRef)
           .isInstanceOf(IllegalStateException.class)
-          .hasMessage("ClewContext.step must be called on the handler's own thread");
+          .hasMessage("ClewInteractiveContext.step must be called on the handler's own thread");
       assertThat(List.of(function, typeRefFunction))
           .allSatisfy(failure ->
               assertThat(failure)
                   .isInstanceOf(IllegalStateException.class)
                   .hasMessage(
-                      "ClewContext.stepWithKey must be called on the handler's own thread"));
+                      "ClewInteractiveContext.stepWithKey must be called on the handler's own thread"));
     }
 
     @Test
@@ -686,7 +686,8 @@ class HandlerContextTest {
           .allSatisfy(failure ->
               assertThat(failure)
                   .isInstanceOf(IllegalStateException.class)
-                  .hasMessage("ClewContext.elicit must be called on the handler's own thread"));
+                  .hasMessage(
+                      "ClewInteractiveContext.elicit must be called on the handler's own thread"));
     }
 
     @Test

@@ -30,9 +30,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.ClewResourceContext;
 import org.jwcarman.clew.api.ClewResourceTemplate;
 import org.jwcarman.clew.engine.handler.DefaultStringConverter;
 import org.jwcarman.clew.engine.handler.StringConverter;
@@ -65,7 +65,7 @@ class ResourceTemplateSignatureTest {
     }
 
     @ClewResourceTemplate(uriTemplate = "items://{id}", description = "Long id")
-    public String longId(@Schema(description = "The id") long id, ClewContext ctx) {
+    public String longId(@Schema(description = "The id") long id, ClewResourceContext ctx) {
       return id + " " + ctx;
     }
 
