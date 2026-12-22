@@ -17,7 +17,6 @@
 package org.jwcarman.clew.event.multinode;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 import com.redis.testcontainers.RedisContainer;
 import java.io.IOException;
@@ -39,11 +38,8 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CyclicBarrier;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.concurrent.Phaser;
 import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -99,7 +95,7 @@ class EventMultiNodeIT {
 
   private static final String SHARED_KEY = active(newKey());
 
-  /** Only reached when a test fails: every wait ends as soon as what it waits for happens. */
+  /** The most a request may take, which only a failing one does. */
   private static final Duration DEADLINE = Duration.ofSeconds(30);
 
   private static final String BOB = "bob";
@@ -129,6 +125,13 @@ class EventMultiNodeIT {
   @ParameterizedTest(name = "over {0}")
   @ValueSource(strings = {JDBC, REDIS, KAFKA})
   @interface OverEachStore {}
+
+  /** The class each value of {@code clew.events.store} must choose. */
+  private static final Map<String, String> STORE_CLASSES =
+      Map.of(
+          JDBC, "org.jwcarman.clew.event.jdbc.JdbcEventStore",
+          REDIS, "org.jwcarman.clew.event.redis.RedisEventStore",
+          KAFKA, "org.jwcarman.clew.event.kafka.KafkaEventStore");
 
   /** A started node: its port and its application context. */
   private record Node(int port, ConfigurableApplicationContext context) {
@@ -244,7 +247,10 @@ class EventMultiNodeIT {
     return POSTGRES.getJdbcUrl().replace("//" + POSTGRES.getHost() + ":", "//" + HOST + ":");
   }
 
-  /** Starts a node that keeps its events in {@code store}, with the given encryption keys. */
+  /**
+   * Starts a node that keeps its events in {@code store}, with the given encryption keys. Every
+   * node can reach all three backends, so this checks that it did get the store it was to have.
+   */
   private Node start(String store, String... keys) {
     List<String> properties =
         new ArrayList<>(
@@ -269,6 +275,8 @@ class EventMultiNodeIT {
             .run();
     Node node = new Node(((WebServerApplicationContext) context).getWebServer().getPort(), context);
     nodes.add(node);
+    assertThat(context.getBean(EventStore.class).getClass().getName())
+        .isEqualTo(STORE_CLASSES.get(store));
     return node;
   }
 
@@ -349,31 +357,38 @@ class EventMultiNodeIT {
     answer.toCompletionStage().toCompletableFuture().join();
   }
 
-  /** Runs each work on a thread of its own, {@code rounds} times, starting every round together. */
-  private static CompletableFuture<Void> inStep(int rounds, IntConsumer... works) {
-    CyclicBarrier barrier = new CyclicBarrier(works.length);
-    return CompletableFuture.allOf(
-        Stream.of(works)
-            .map(work ->
-                CompletableFuture.runAsync(
-                    () ->
-                        IntStream.range(0, rounds)
-                            .forEach(round -> {
-                              meet(barrier);
-                              work.accept(round);
-                            }),
-                    task -> Thread.ofVirtual().start(task)))
-            .toArray(CompletableFuture[]::new));
+  /**
+   * Runs each work on a thread of its own, {@code rounds} times, and returns once all are done. No
+   * work starts a round before every work has finished the one before. When a work fails, the
+   * others stop before their next round, so that what is thrown is that failure and not one it led
+   * to.
+   */
+  private static void inStep(int rounds, IntConsumer... works) {
+    Phaser start = new Phaser(works.length);
+    CompletableFuture.allOf(
+            Stream.of(works)
+                .map(work ->
+                    CompletableFuture.runAsync(
+                        () -> runInStep(rounds, work, start),
+                        task -> Thread.ofVirtual().start(task)))
+                .toArray(CompletableFuture[]::new))
+        .join();
   }
 
-  private static void meet(CyclicBarrier barrier) {
+  private static void runInStep(int rounds, IntConsumer work, Phaser start) {
+    boolean finished = false;
     try {
-      barrier.await(DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException(e);
-    } catch (BrokenBarrierException | TimeoutException e) {
-      throw new IllegalStateException(e);
+      for (int round = 0; round < rounds; round++) {
+        if (start.arriveAndAwaitAdvance() < 0) {
+          return;
+        }
+        work.accept(round);
+      }
+      finished = true;
+    } finally {
+      if (!finished) {
+        start.forceTermination();
+      }
     }
   }
 
@@ -396,10 +411,10 @@ class EventMultiNodeIT {
     }
 
     /**
-     * In every round both nodes publish at once, while the client polls one node after the other.
-     * An event whose publisher has returned is in the next poll on either node, so the last two
-     * polls, made once both publishers are done, leave nothing out. All the events fit in the 100
-     * that a poll returns by default.
+     * In every round both nodes publish at once, while the client polls one node after the other. A
+     * poll must give every event of the earlier rounds, on either node, and may give those of its
+     * own round; so the client gets events while the nodes still publish. All the events fit in the
+     * 100 that a poll returns by default.
      */
     @OverEachStore
     void events_published_on_both_nodes_at_once_arrive_once_and_in_one_order(String store) {
@@ -410,19 +425,18 @@ class EventMultiNodeIT {
       Client laterOnA = client.copy();
       Client laterOnB = client.copy();
 
-      CompletableFuture<Void> publishing =
-          inStep(rounds, round -> publish(a, "a-" + round), round -> publish(b, "b-" + round));
-      await()
-          .atMost(DEADLINE)
-          .pollDelay(Duration.ZERO)
-          .pollInterval(Duration.ofMillis(1))
-          .until(() -> {
-            boolean published = publishing.isDone();
-            client.poll(a);
-            client.poll(b);
-            return published;
+      inStep(
+          rounds,
+          round -> publish(a, "a-" + round),
+          round -> publish(b, "b-" + round),
+          round -> {
+            for (Node node : List.of(a, b)) {
+              client.poll(node);
+              assertThat(client.received).hasSizeBetween(2 * round, 2 * round + 2);
+            }
           });
-      publishing.join();
+      client.poll(a);
+      client.poll(b);
 
       assertThat(client.received).hasSize(2 * rounds);
       assertThat(client.received)
@@ -474,7 +488,7 @@ class EventMultiNodeIT {
       }
       assertThat(current.poll(b)).hasSize(20);
 
-      inStep(1, _ -> trimAll(store, a), _ -> trimAll(store, b)).join();
+      inStep(1, _ -> trimAll(store, a), _ -> trimAll(store, b));
       publish(a, "kept");
 
       assertThat(behind.poll(b)).containsExactly("kept");

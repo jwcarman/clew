@@ -75,7 +75,12 @@ public class EventMultiNodeApp {
   Filter headerPrincipal() {
     return (request, response, chain) -> {
       HttpServletRequest http = (HttpServletRequest) request;
-      Principal principal = () -> http.getHeader(USER_HEADER);
+      String user = http.getHeader(USER_HEADER);
+      if (user == null) {
+        chain.doFilter(request, response);
+        return;
+      }
+      Principal principal = () -> user;
       chain.doFilter(
           new HttpServletRequestWrapper(http) {
             @Override
