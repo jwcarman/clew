@@ -316,7 +316,10 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
       long kept = Math.max(from, begin);
       long floor = notBefore == null || kept >= end ? kept : floor(notBefore, end);
       boolean truncated = begin > from || !events(kept, floor, 1).isEmpty();
-      List<StoredEvent> found = events(Math.max(kept, floor), end, limit + 1L);
+      // One more than asked for shows whether the log goes on; no list holds more than that
+      // maximum.
+      int most = Math.min(limit, Integer.MAX_VALUE - 1) + 1;
+      List<StoredEvent> found = events(Math.max(kept, floor), end, most);
       List<StoredEvent> events = found.stream().limit(limit).toList();
       return new EventRead(
           events,
@@ -336,7 +339,7 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
      * The events from one offset up to but not including another, at most {@code most}. A poll that
      * gives none says nothing: only the consumer's position tells that the end is reached.
      */
-    private List<StoredEvent> events(long start, long end, long most) {
+    private List<StoredEvent> events(long start, long end, int most) {
       if (start >= end) {
         return List.of();
       }
