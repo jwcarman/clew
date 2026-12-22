@@ -16,7 +16,6 @@
 
 package org.jwcarman.clew.autoconfigure.skills;
 
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -53,54 +52,6 @@ public final class SkillFrontmatter {
 
   private static final Pattern CLOSING = Pattern.compile("---[ \t]*");
 
-  /** The YAML 1.1 timestamp. */
-  private static final Pattern DATE =
-      Pattern.compile(
-          "[0-9]{4}-[0-9]{2}-[0-9]{2}"
-              + "|[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}([Tt]|[ \t]+)[0-9]{1,2}:[0-9]{2}:[0-9]{2}"
-              + "(\\.[0-9]*)?([ \t]*(Z|[-+][0-9]{1,2}(:[0-9]{2})?))?");
-
-  /** Plain scalars that YAML 1.1 and the YAML 1.2 core schema read differently. */
-  private static final Pattern AMBIGUOUS =
-      Pattern.compile(
-          "y|Y|yes|Yes|YES|n|N|no|No|NO|on|On|ON|off|Off|OFF"
-              + "|[-+]?0[0-9_]+"
-              + "|0o[0-7]+"
-              + "|[-+]?0b[01_]+"
-              + "|[-+]0x[0-9a-fA-F_]+"
-              + "|0x[0-9a-fA-F_]*_[0-9a-fA-F_]*"
-              + "|[-+]?[0-9][0-9_]*_[0-9_]*(\\.[0-9_]*([eE][-+][0-9]+)?)?"
-              + "|[-+]?[0-9][0-9_]*\\.[0-9_]*_[0-9_]*([eE][-+][0-9]+)?"
-              + "|\\.[0-9][0-9_]*_[0-9_]*([eE][-+][0-9]+)?"
-              + "|[-+]\\.[0-9]+([eE][-+]?[0-9]+)?"
-              + "|[-+]?[0-9][0-9_]*(:[0-5]?[0-9])+(\\.[0-9_]*)?"
-              + "|=");
-
-  /**
-   * The non-string plain scalars that the YAML 1.2 core schema, the YAML 1.2 JSON schema and YAML
-   * 1.1 all read alike: empty, lowercase null and booleans, JSON integers, and JSON floats with a
-   * fraction and, if any, a signed exponent.
-   */
-  private static final Pattern AGREED =
-      Pattern.compile(
-          "|null|true|false"
-              + "|-?(0|[1-9][0-9]*)"
-              + "|-?(0|[1-9][0-9]*)\\.[0-9]+([eE][-+][0-9]+)?");
-
-  /** A float with a '.' and a signed exponent, which every host reads as a float. */
-  private static final Pattern UNAMBIGUOUS_EXPONENT = Pattern.compile(".*\\..*[eE][-+][0-9]+");
-
-  private static final Pattern NOT_FINITE =
-      Pattern.compile("[-+]?\\.(inf|Inf|INF)|\\.(nan|NaN|NAN)");
-
-  private static final Pattern NULL = Pattern.compile("null|Null|NULL|");
-  private static final Pattern TRUE = Pattern.compile("true|True|TRUE");
-  private static final Pattern FALSE = Pattern.compile("false|False|FALSE");
-  private static final Pattern INT = Pattern.compile("[-+]?[0-9]+");
-  private static final Pattern HEX = Pattern.compile("0x[0-9a-fA-F]+");
-  private static final Pattern FLOAT =
-      Pattern.compile("[-+]?(\\.[0-9]+|[0-9]+(\\.[0-9]*)?)([eE][-+]?[0-9]+)?");
-
   /** Read as null by the YAML 1.2 core schema, but as the string "~" by Jackson's YAML module. */
   private static final String TILDE = "~";
 
@@ -126,7 +77,7 @@ public final class SkillFrontmatter {
   }
 
   private static String split(String skillMd, String file) {
-    if (skillMd.startsWith("﻿")) {
+    if (skillMd.startsWith("\uFEFF")) {
       throw new IllegalStateException(
           file + " starts with a byte order mark; save it as UTF-8 without one");
     }
@@ -196,7 +147,7 @@ public final class SkillFrontmatter {
       while (event.getEventId() != Event.ID.MappingEnd) {
         String key = readKey(event);
         if (map.containsKey(key)) {
-          throw refused(event, "key '" + key + "' appears twice");
+          throw refused(event, "key '%s' appears twice".formatted(key));
         }
         map.put(key, readValue(next(), key));
         event = next();
@@ -218,33 +169,37 @@ public final class SkillFrontmatter {
       checkNode(event);
       if (!(event instanceof ScalarEvent scalar)) {
         int end = skipCollection();
-        throw refused(event, "key " + written(event, end) + " is not a string; quote it");
+        throw notAString(event, written(event, end));
       }
       String key = scalar.getValue();
-      if (!scalar.isPlain()) {
-        return key;
-      }
-      if (key.equals("<<")) {
-        throw refused(event, "merge keys (<<) are not allowed; write the keys out");
-      }
-      if (key.equals(TILDE)) {
-        throw refused(event, "key '~' is read differently by YAML hosts; quote it");
-      }
-      if (DATE.matcher(key).matches() || isAmbiguous(key)) {
-        throw refused(
-            event,
-            "key '" + key + "' is read differently by YAML 1.1 and YAML 1.2 hosts; quote it");
-      }
-      if (isNotFinite(key)) {
-        throw refused(event, "key " + key + " is not a string; quote it");
-      }
-      if (isDisputed(key)) {
-        throw refused(event, "key '" + key + "' is read differently by YAML hosts; quote it");
-      }
-      if (!(resolve(key) instanceof String)) {
-        throw refused(event, "key " + key + " is not a string; quote it");
+      if (scalar.isPlain()) {
+        checkPlainKey(scalar, key);
       }
       return key;
+    }
+
+    private void checkPlainKey(ScalarEvent scalar, String key) {
+      if (key.equals("<<")) {
+        throw refused(scalar, "merge keys (<<) are not allowed; write the keys out");
+      }
+      if (key.equals(TILDE)) {
+        throw refused(scalar, "key '~' is read differently by YAML hosts; quote it");
+      }
+      if (PlainScalars.isTimestamp(key) || PlainScalars.isAmbiguous(key)) {
+        throw refused(
+            scalar,
+            "key '%s' is read differently by YAML 1.1 and YAML 1.2 hosts; quote it".formatted(key));
+      }
+      if (PlainScalars.isNotFinite(key)) {
+        throw notAString(scalar, key);
+      }
+      if (PlainScalars.isDisputed(key)) {
+        throw refused(
+            scalar, "key '%s' is read differently by YAML hosts; quote it".formatted(key));
+      }
+      if (!(PlainScalars.resolve(key) instanceof String)) {
+        throw notAString(scalar, key);
+      }
     }
 
     private Object readValue(Event event, String key) {
@@ -266,22 +221,22 @@ public final class SkillFrontmatter {
         throw refused(
             scalar, written + " is read differently by YAML hosts; write null or quote it");
       }
-      if (DATE.matcher(value).matches()) {
+      if (PlainScalars.isTimestamp(value)) {
         throw refused(
             scalar,
             written + " is an unquoted date, which YAML 1.1 hosts read as a timestamp; quote it");
       }
-      if (isAmbiguous(value)) {
+      if (PlainScalars.isAmbiguous(value)) {
         throw refused(
             scalar, written + " is read differently by YAML 1.1 and YAML 1.2 hosts; quote it");
       }
-      if (isNotFinite(value)) {
+      if (PlainScalars.isNotFinite(value)) {
         throw refused(scalar, written + " is not a finite number; quote it");
       }
-      if (isDisputed(value)) {
+      if (PlainScalars.isDisputed(value)) {
         throw refused(scalar, written + " is read differently by YAML hosts; quote it");
       }
-      return resolve(value);
+      return PlainScalars.resolve(value);
     }
 
     private void checkNode(Event event) {
@@ -338,68 +293,19 @@ public final class SkillFrontmatter {
       }
     }
 
+    private IllegalStateException notAString(Event event, String key) {
+      return refused(event, "key " + key + " is not a string; quote it");
+    }
+
     private IllegalStateException refused(Event event, String problem) {
       int line = event.getStartMark().orElseThrow().getLine() + 2;
       return new IllegalStateException(file + ": line " + line + ": " + problem);
     }
-  }
 
-  private static String shorthand(String tag) {
-    return tag.startsWith(STANDARD_TAG_PREFIX)
-        ? "!!" + tag.substring(STANDARD_TAG_PREFIX.length())
-        : tag;
-  }
-
-  private static boolean isAmbiguous(String plain) {
-    if (AMBIGUOUS.matcher(plain).matches()) {
-      return true;
+    private static String shorthand(String tag) {
+      return tag.startsWith(STANDARD_TAG_PREFIX)
+          ? "!!" + tag.substring(STANDARD_TAG_PREFIX.length())
+          : tag;
     }
-    return FLOAT.matcher(plain).matches()
-        && (plain.indexOf('e') >= 0 || plain.indexOf('E') >= 0)
-        && !UNAMBIGUOUS_EXPONENT.matcher(plain).matches();
-  }
-
-  /**
-   * Whether the core schema reads a plain scalar as a non-string that some host reads otherwise.
-   */
-  private static boolean isDisputed(String plain) {
-    return !AGREED.matcher(plain).matches() && !(resolve(plain) instanceof String);
-  }
-
-  private static boolean isNotFinite(String plain) {
-    return NOT_FINITE.matcher(plain).matches()
-        || (FLOAT.matcher(plain).matches()
-            && !INT.matcher(plain).matches()
-            && Double.isInfinite(Double.parseDouble(plain)));
-  }
-
-  /** Resolves a plain scalar that passed the refusals by the YAML 1.2 core schema. */
-  private static Object resolve(String plain) {
-    if (NULL.matcher(plain).matches()) {
-      return null;
-    }
-    if (TRUE.matcher(plain).matches()) {
-      return Boolean.TRUE;
-    }
-    if (FALSE.matcher(plain).matches()) {
-      return Boolean.FALSE;
-    }
-    if (INT.matcher(plain).matches()) {
-      return integer(new BigInteger(plain));
-    }
-    if (HEX.matcher(plain).matches()) {
-      return integer(new BigInteger(plain.substring(2), 16));
-    }
-    if (FLOAT.matcher(plain).matches()) {
-      return Double.parseDouble(plain);
-    }
-    return plain;
-  }
-
-  private static Object integer(BigInteger value) {
-    if (value.bitLength() < Long.SIZE) {
-      return value.longValueExact();
-    }
-    return value;
   }
 }
