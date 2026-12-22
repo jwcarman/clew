@@ -135,7 +135,8 @@ class ClewJdbcEventStoreAutoConfigurationTest {
           .run(context ->
               assertThat(refusals(context))
                   .contains(
-                      "clew.events.store is blank; set it to memory, redis or jdbc, or remove it"));
+                      "clew.events.store is blank; set it to memory, redis, jdbc or kafka, or"
+                          + " remove it"));
     }
 
     @Test

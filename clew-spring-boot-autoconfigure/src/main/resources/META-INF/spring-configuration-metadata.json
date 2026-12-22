@@ -46,6 +46,11 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties"
     },
     {
+      "name": "clew.events.kafka",
+      "type": "org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreProperties"
+    },
+    {
       "name": "clew.tools",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Tools",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
@@ -470,7 +475,7 @@
     {
       "name": "clew.events.store",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$EventStoreType",
-      "description": "Which store keeps the published events: memory, which is per node and lost on restart, redis or jdbc. When unset, Redis if clew-event-redis is on the classpath, else JDBC if clew-event-jdbc is, else memory. A blank value fails startup. Redis needs a Redis connection factory; JDBC needs a DataSource and its transaction manager. The application's own EventStore bean replaces it.",
+      "description": "Which store keeps the published events: memory, which is per node and lost on restart, redis, jdbc or kafka. When unset, Redis if clew-event-redis is on the classpath, else JDBC if clew-event-jdbc is, else Kafka if clew-event-kafka is, else memory. A blank value fails startup. Redis needs a Redis connection factory; JDBC needs a DataSource and its transaction manager; Kafka needs spring.kafka.* and a topic for each event. The application's own EventStore bean replaces it.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events"
     },
     {
@@ -535,6 +540,13 @@
       "description": "What the names of the two event tables start with, when clew-event-jdbc keeps the events: an identifier, optionally schema-qualified. Create the tables from the schema script for your database; clew never runs DDL.",
       "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties",
       "defaultValue": "clew_"
+    },
+    {
+      "name": "clew.events.kafka.topic-prefix",
+      "type": "java.lang.String",
+      "description": "What the name of every Kafka topic of the event store starts with, when clew-event-kafka keeps the events: each event name has one topic, <prefix><name>. Create the topics with one partition and message.timestamp.type=LogAppendTime; clew never creates one.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreProperties",
+      "defaultValue": "clew.events."
     },
     {
       "name": "clew.oauth2.resource",

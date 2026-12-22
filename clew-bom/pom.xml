@@ -82,6 +82,11 @@
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-event-kafka</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-http</artifactId>
                 <version>${project.version}</version>
             </dependency>

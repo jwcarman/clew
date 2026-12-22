@@ -3,6 +3,7 @@ org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfiguration
 org.jwcarman.clew.autoconfigure.events.ClewEventsOffAutoConfiguration
 org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfiguration
 org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfiguration
+org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreAutoConfiguration
 org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration
 org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfiguration
 org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfiguration

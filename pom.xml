@@ -54,6 +54,7 @@
         <module>clew-event-tck</module>
         <module>clew-event-jdbc</module>
         <module>clew-event-redis</module>
+        <module>clew-event-kafka</module>
         <module>clew-http</module>
         <module>clew-stdio</module>
         <module>clew-oauth2</module>
@@ -217,6 +218,11 @@
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-event-redis</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-event-kafka</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

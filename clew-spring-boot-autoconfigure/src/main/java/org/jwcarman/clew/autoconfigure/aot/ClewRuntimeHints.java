@@ -74,7 +74,8 @@ final class ClewRuntimeHints implements RuntimeHintsRegistrar {
           "org.jwcarman.clew.task.jdbc.JdbcTaskStore",
           // events: ClewEventStores
           "org.jwcarman.clew.event.redis.RedisEventStore",
-          "org.jwcarman.clew.event.jdbc.JdbcEventStore");
+          "org.jwcarman.clew.event.jdbc.JdbcEventStore",
+          "org.jwcarman.clew.event.kafka.KafkaEventStore");
 
   @Override
   public void registerHints(RuntimeHints hints, ClassLoader classLoader) {

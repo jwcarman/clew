@@ -98,10 +98,11 @@ public record ClewProperties(
    *
    * @param enabled whether clew serves events; {@code false} by default, because the extension it
    *     implements is a draft
-   * @param store which store keeps the published events: {@code memory}, {@code redis} or {@code
-   *     jdbc}. When unset, Redis if {@code clew-event-redis} is on the classpath, else JDBC if
-   *     {@code clew-event-jdbc} is, else memory. A blank value fails startup. The application's own
-   *     {@code EventStore} bean replaces it
+   * @param store which store keeps the published events: {@code memory}, {@code redis}, {@code
+   *     jdbc} or {@code kafka}. When unset, Redis if {@code clew-event-redis} is on the classpath,
+   *     else JDBC if {@code clew-event-jdbc} is, else Kafka if {@code clew-event-kafka} is, else
+   *     memory. A blank value fails startup. The application's own {@code EventStore} bean replaces
+   *     it
    * @param retention how long an event is kept, one hour by default, unless its annotation says; at
    *     least twice the poll interval
    * @param pollInterval how long a client is asked to wait between polls, 30 seconds by default,
@@ -474,7 +475,9 @@ public record ClewProperties(
     /** Redis, through {@code clew-event-redis}. */
     REDIS,
     /** The application's database, through {@code clew-event-jdbc}. */
-    JDBC
+    JDBC,
+    /** Kafka, through {@code clew-event-kafka}. */
+    KAFKA
   }
 
   /** The stores that can keep tasks, as {@code clew.tasks.store} names them, in any case. */
