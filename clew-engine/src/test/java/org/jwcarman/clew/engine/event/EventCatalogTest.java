@@ -21,6 +21,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -75,6 +77,9 @@ class EventCatalogTest {
 
   @Schema(anyOf = String.class)
   record Replaced(String text) {}
+
+  @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.WRAPPER_ARRAY)
+  record Wrapped(String text) {}
 
   @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")
   @JsonTypeName("shape")
@@ -133,6 +138,24 @@ class EventCatalogTest {
   }
 
   static class DefaultedAccess implements DefaultAccess<IncidentOpened> {}
+
+  /** Stands in for a security annotation: the engine knows none. */
+  @Retention(RetentionPolicy.RUNTIME)
+  @interface Guarded {}
+
+  @FunctionalInterface
+  interface GuardedMethodAccess extends ClewEventAccess<IncidentOpened, IncidentSubscription> {
+    @Override
+    @Guarded
+    boolean allows(IncidentSubscription subscription, ClewEventContext ctx);
+  }
+
+  @Guarded
+  @FunctionalInterface
+  interface GuardedTypeAccess extends ClewEventAccess<IncidentOpened, IncidentSubscription> {}
+
+  @FunctionalInterface
+  interface PlainSubAccess extends ClewEventAccess<IncidentOpened, IncidentSubscription> {}
 
   static class OrderAccess implements ClewEventAccess<OrderShipped, Void> {
     @Override
@@ -387,8 +410,9 @@ class EventCatalogTest {
     @Test
     void a_record_that_is_not_described_as_an_object_is_refused() {
       String problem =
-          ": it is not described as an object; remove from the record the @Schema attribute that"
-              + " replaces its components, such as anyOf";
+          ": it is not described as an object; use a record that is written as a JSON object, with"
+              + " no annotation that changes that, such as @Schema(anyOf) or"
+              + " @JsonTypeInfo(include = WRAPPER_ARRAY)";
 
       assertRefused(
           "Event 'said' (%1$s): no schema for payload %1$s%2$s"
@@ -398,6 +422,10 @@ class EventCatalogTest {
           "Event 'order_shipped' (%s): no schema for input %s%s"
               .formatted(OrderShipped.class.getName(), Replaced.class.getName(), problem),
           event(OrderShipped.class, "order_shipped", Replaced.class));
+      assertRefused(
+          "Event 'wrapped' (%1$s): no schema for payload %1$s%2$s"
+              .formatted(Wrapped.class.getName(), problem),
+          event(Wrapped.class, "wrapped", Void.class));
     }
   }
 
@@ -557,6 +585,38 @@ class EventCatalogTest {
       ClewEventAccess<IncidentOpened, IncidentSubscription> bean = (subscription, ctx) -> false;
 
       assertThat(only(guarded(bean, bean.getClass())).gate()).isSameAs(HandlerGate.OPEN);
+      assertThat(recording.handlers).isEmpty();
+    }
+
+    @Test
+    void a_lambda_of_an_interface_with_an_annotated_method_is_refused() {
+      GuardedMethodAccess bean = (subscription, ctx) -> true;
+
+      assertLambdaRefused(bean, GuardedMethodAccess.class);
+    }
+
+    @Test
+    void a_lambda_of_an_annotated_interface_is_refused() {
+      GuardedTypeAccess bean = (subscription, ctx) -> true;
+
+      assertLambdaRefused(bean, GuardedTypeAccess.class);
+    }
+
+    @Test
+    void a_lambda_of_any_other_interface_is_refused() {
+      PlainSubAccess bean = (subscription, ctx) -> true;
+
+      assertLambdaRefused(bean, PlainSubAccess.class);
+    }
+
+    private void assertLambdaRefused(
+        ClewEventAccess<IncidentOpened, IncidentSubscription> bean, Class<?> implemented) {
+      assertRefused(
+          ("Event 'incident_opened' (%s): its access bean is a lambda or method reference that"
+                  + " implements %s, and clew does not read security annotations from a lambda's"
+                  + " interface; write the access bean as a class")
+              .formatted(IncidentOpened.class.getName(), implemented.getName()),
+          guarded(bean, bean.getClass()));
       assertThat(recording.handlers).isEmpty();
     }
 

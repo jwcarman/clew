@@ -36,6 +36,10 @@ import org.jwcarman.clew.api.ClewBeta;
  * }
  * }</pre>
  *
+ * <p>Write a check that relies on an annotation as a class, as above. A lambda or method reference
+ * carries no annotations, not even those of the method it refers to, so only its code decides.
+ * Startup fails for a lambda of an interface that extends this one.
+ *
  * <p>A caller refused by an annotation that reads no argument (such as
  * {@code @PreAuthorize("hasRole('ONCALL')")}) does not see the event in {@code events/list}, and a
  * poll of it is answered as if the event did not exist. Any other check needs the arguments, so the

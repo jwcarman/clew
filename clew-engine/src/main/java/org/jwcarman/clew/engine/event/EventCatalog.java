@@ -24,7 +24,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.jwcarman.clew.api.event.ClewEventAccess;
 import org.jwcarman.clew.api.event.ClewEventContext;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.access.HandlerGate;
@@ -64,7 +66,7 @@ public final class EventCatalog {
    * @throws IllegalStateException naming the first problem: a payload or input that is not a
    *     record, or that has no object schema; a name that is taken or cannot travel in the {@code
    *     Mcp-Name} header; a retention shorter than two poll intervals, or set on an event with a
-   *     source; or an access bean {@code access} refuses
+   *     source; or an access bean {@code access} refuses, or a lambda of another interface
    */
   public static EventCatalog of(
       List<EventDeclaration> declarations, ToolSchemaGenerator schemas, HandlerAccess access) {
@@ -178,8 +180,9 @@ public final class EventCatalog {
     }
     if (!OBJECT.equals(schema.path(TYPE).asString(""))) {
       throw new IllegalStateException(
-          ("%s: no schema for %s %s: it is not described as an object; remove from the record the"
-                  + " @Schema attribute that replaces its components, such as anyOf")
+          ("%s: no schema for %s %s: it is not described as an object; use a record that is written"
+                  + " as a JSON object, with no annotation that changes that, such as @Schema(anyOf)"
+                  + " or @JsonTypeInfo(include = WRAPPER_ARRAY)")
               .formatted(subject, role, type.getName()));
     }
     return schema;
@@ -209,15 +212,20 @@ public final class EventCatalog {
   }
 
   /**
-   * The gate of the access bean's {@code allows}. The class of a lambda is synthetic: no annotation
-   * can be on it, and its {@code allows} has neither its types nor its parameter names.
+   * The gate of the access bean's {@code allows}. A lambda or method reference, whose class is
+   * synthetic, gets the open gate when it implements {@link ClewEventAccess} itself, which carries
+   * no security annotation; its {@code allows} still runs on each poll.
    */
   private static HandlerGate gate(
       String subject, EventDeclaration declaration, HandlerAccess access) {
-    if (declaration.access() == null || declaration.accessClass().isSynthetic()) {
+    if (declaration.access() == null) {
       return HandlerGate.OPEN;
     }
     Class<?> accessClass = declaration.accessClass();
+    if (accessClass.isSynthetic()) {
+      requirePlainLambda(subject, accessClass);
+      return HandlerGate.OPEN;
+    }
     Method allows =
         allows(accessClass, declaration.inputType())
             .orElseThrow(() ->
@@ -229,6 +237,25 @@ public final class EventCatalog {
     return access.gate(
         HandlerMethod.of(allows, accessClass, "Event access method", HandlerKind.EVENT),
         declaration.access());
+  }
+
+  /**
+   * Refuses a lambda of any interface but {@link ClewEventAccess}. Its interface may carry a
+   * security annotation, on the type or on {@code allows}, that the open gate would ignore: the
+   * event would be listed to callers it should be hidden from, and with no method-security proxy
+   * nothing would enforce the annotation.
+   */
+  private static void requirePlainLambda(String subject, Class<?> accessClass) {
+    List<Class<?>> interfaces = List.of(accessClass.getInterfaces());
+    if (!interfaces.equals(List.of(ClewEventAccess.class))) {
+      throw new IllegalStateException(
+          ("%s: its access bean is a lambda or method reference that implements %s, and clew does"
+                  + " not read security annotations from a lambda's interface; write the access"
+                  + " bean as a class")
+              .formatted(
+                  subject,
+                  interfaces.stream().map(Class::getName).collect(Collectors.joining(", "))));
+    }
   }
 
   /**
