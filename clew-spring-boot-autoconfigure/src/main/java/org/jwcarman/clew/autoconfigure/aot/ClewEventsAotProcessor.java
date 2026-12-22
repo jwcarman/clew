@@ -42,9 +42,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.javapoet.CodeBlock;
 
 /**
- * Finds the {@code @ClewEvent} types at build time, since a native image has no class files to
- * scan: the generated code registers them as {@link RecordedEvents}. When events are enabled, which
- * is decided at build time too, it also registers the reflection they need:
+ * When events are enabled, which is decided at build time, finds the {@code @ClewEvent} types,
+ * since a native image has no class files to scan: the generated code registers them as {@link
+ * RecordedEvents}. It also registers the reflection they need:
  *
  * <ul>
  *   <li>binding hints for each event's payload and input, and for each source's cursor type;
@@ -67,22 +67,19 @@ final class ClewEventsAotProcessor implements BeanFactoryInitializationAotProces
   @Override
   public BeanFactoryInitializationAotContribution processAheadOfTime(
       ConfigurableListableBeanFactory beanFactory) {
-    List<Class<?>> events = EventRecordScanner.scan(beanFactory);
-    if (events.isEmpty()) {
-      return null;
-    }
     boolean enabled =
         beanFactory
             .getBean(ConfigurableApplicationContext.ENVIRONMENT_BEAN_NAME, Environment.class)
             .getProperty(ClewEventsAutoConfiguration.ENABLED, Boolean.class, false);
+    List<Class<?>> events = enabled ? EventRecordScanner.scan(beanFactory) : List.of();
+    if (events.isEmpty()) {
+      return null;
+    }
     return (generationContext, code) -> {
       ReflectionHints hints = generationContext.getRuntimeHints().reflection();
-      events.forEach(hints::registerType);
       record(events, code);
-      if (enabled) {
-        events.forEach(event -> registerEvent(hints, event));
-        BEAN_KINDS.forEach(kind -> registerBeans(hints, beanFactory, kind));
-      }
+      events.forEach(event -> registerEvent(hints, event));
+      BEAN_KINDS.forEach(kind -> registerBeans(hints, beanFactory, kind));
     };
   }
 

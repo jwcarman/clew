@@ -26,6 +26,8 @@ import org.jwcarman.clew.api.event.ClewEventPredicate;
 import org.jwcarman.clew.api.event.ClewEventSource;
 import org.jwcarman.clew.engine.event.EventBean;
 import org.springframework.aop.framework.AopProxyUtils;
+import org.springframework.aop.scope.ScopedProxyUtils;
+import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.core.ResolvableType;
 
@@ -56,11 +58,11 @@ public final class EventBeanResolver {
       Type cursorType) {}
 
   /**
-   * Gets every such bean, which creates those that do not exist yet.
+   * Gets every such bean, a parent context's included, which creates those that do not exist yet.
    *
    * @param events the names of the events by payload type
-   * @throws IllegalStateException if a bean's types cannot be resolved, a bean is for a type that
-   *     is no event, or two beans of one kind are for the same event
+   * @throws IllegalStateException if a bean has a scoped proxy or its types cannot be resolved, a
+   *     bean is for a type that is no event, or two beans of one kind are for the same event
    */
   EventBeanResolver(ConfigurableListableBeanFactory beanFactory, Map<Class<?>, String> events) {
     this.beanFactory = beanFactory;
@@ -104,9 +106,18 @@ public final class EventBeanResolver {
 
   private <T> Map<Class<?>, Found<T>> find(Class<?> kind, Function<Object, T> cast) {
     Map<Class<?>, Found<T>> byPayload = new HashMap<>();
-    for (String name : beanFactory.getBeanNamesForType(kind)) {
+    // Injection sees a parent context's beans, so an access bean there must count too.
+    for (String name : BeanFactoryUtils.beanNamesForTypeIncludingAncestors(beanFactory, kind)) {
+      if (ScopedProxyUtils.isScopedTarget(name)) {
+        throw new IllegalStateException(
+            "%s %s (bean '%s') has a scoped proxy; an event's bean must be a singleton"
+                .formatted(
+                    kind.getSimpleName(),
+                    beanFactory.getType(name).getName(),
+                    ScopedProxyUtils.getOriginalBeanName(name)));
+      }
       T bean = cast.apply(beanFactory.getBean(name));
-      String beanClass = AopProxyUtils.ultimateTargetClass(bean).getName();
+      Class<?> beanClass = AopProxyUtils.ultimateTargetClass(bean);
       ResolvableType declared = declaredType(beanFactory, name, kind);
       Class<?> payload = declared.resolveGeneric(0);
       Class<?> subscription = declared.resolveGeneric(1);
@@ -115,15 +126,14 @@ public final class EventBeanResolver {
             ("%s %s (bean '%s'): the types it is for cannot be resolved; declare it as a class that"
                     + " names them, or as a @Bean method with a full generic return type, such as"
                     + " %s")
-                .formatted(kind.getSimpleName(), beanClass, name, example(kind)));
+                .formatted(kind.getSimpleName(), beanClass.getName(), name, example(kind)));
       }
       if (!events.containsKey(payload)) {
         throw new IllegalStateException(
             "%s %s is for %s, which has no @ClewEvent"
-                .formatted(kind.getSimpleName(), beanClass, payload.getName()));
+                .formatted(kind.getSimpleName(), beanClass.getName(), payload.getName()));
       }
-      EventBean<T> found =
-          new EventBean<>(bean, AopProxyUtils.ultimateTargetClass(bean), subscription);
+      EventBean<T> found = new EventBean<>(bean, beanClass, subscription);
       Found<T> earlier = byPayload.put(payload, new Found<>(found, declared));
       if (earlier != null) {
         throw new IllegalStateException(
@@ -132,7 +142,7 @@ public final class EventBeanResolver {
                     events.get(payload),
                     kind.getSimpleName(),
                     earlier.bean().beanClass().getName(),
-                    beanClass));
+                    beanClass.getName()));
       }
     }
     return byPayload;
@@ -146,8 +156,11 @@ public final class EventBeanResolver {
 
   /** The payload and subscription types resolve, so only the cursor type may still be open. */
   private static Type concreteCursorType(Found<ClewEventSource<?, ?, ?>> source) {
-    Type cursor = source.declared().getGeneric(2).getType();
-    if (cursor instanceof WildcardType || source.declared().hasUnresolvableGenerics()) {
+    ResolvableType declared = source.declared().getGeneric(2);
+    Type cursor = declared.getType();
+    if (cursor instanceof WildcardType
+        || declared.resolve() == null
+        || declared.hasUnresolvableGenerics()) {
       throw new IllegalStateException(
           ("ClewEventSource %s: cursor type %s is not concrete; declare a class or record the"
                   + " JsonMapper can read and write")

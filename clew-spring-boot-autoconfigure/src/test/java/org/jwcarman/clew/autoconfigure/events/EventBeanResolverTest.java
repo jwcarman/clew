@@ -44,6 +44,8 @@ import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Scope;
+import org.springframework.context.annotation.ScopedProxyMode;
 import org.springframework.core.ResolvableType;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -112,6 +114,20 @@ class EventBeanResolverTest {
     @Bean
     AnyPredicate<IncidentOpened, Void> generic() {
       return new AnyPredicate<>();
+    }
+  }
+
+  static class TeamPredicate extends AnyPredicate<IncidentOpened, ByTeam> {}
+
+  /** A payload whose own type stays open. */
+  record Pair<T>(T value) {}
+
+  @Configuration(proxyBeanMethods = false)
+  static class Scoped {
+    @Bean
+    @Scope(scopeName = "request", proxyMode = ScopedProxyMode.TARGET_CLASS)
+    TeamAccess scoped() {
+      return new TeamAccess();
     }
   }
 
@@ -224,8 +240,83 @@ class EventBeanResolverTest {
     }
   }
 
+  @Test
+  void a_cursor_type_is_judged_without_the_payload() {
+    RootBeanDefinition definition = new RootBeanDefinition(AnySource.class);
+    definition.setTargetType(
+        ResolvableType.forClassWithGenerics(
+            ClewEventSource.class, Pair.class, ByTeam.class, Long.class));
+    context.registerBeanDefinition("source", definition);
+    context.refresh();
+
+    EventBeanResolver resolver =
+        new EventBeanResolver(context.getBeanFactory(), Map.of(Pair.class, "pair"));
+
+    assertThat(resolver.beansOf(Pair.class).cursorType()).isEqualTo(Long.class);
+  }
+
+  @Nested
+  class In_a_parent_context {
+
+    private final AnnotationConfigApplicationContext parent =
+        new AnnotationConfigApplicationContext();
+
+    @AfterEach
+    void close() {
+      parent.close();
+    }
+
+    private void parent(Class<?> bean) {
+      parent.registerBean("inParent", bean);
+      parent.refresh();
+      context.setParent(parent);
+    }
+
+    @Test
+    void an_access_bean_is_found() {
+      parent(TeamAccess.class);
+
+      assertThat(incidentBeans().access().bean()).isSameAs(parent.getBean("inParent"));
+    }
+
+    @Test
+    void a_predicate_is_found() {
+      parent(TeamPredicate.class);
+
+      assertThat(incidentBeans().predicate().bean()).isSameAs(parent.getBean("inParent"));
+    }
+
+    @Test
+    void a_source_is_found_with_its_cursor_type() {
+      parent(OffsetsSource.class);
+
+      EventBeanResolver.Beans beans = incidentBeans();
+
+      assertThat(beans.source().bean()).isSameAs(parent.getBean("inParent"));
+      assertThat(beans.cursorType()).isInstanceOf(ParameterizedType.class);
+    }
+
+    @Test
+    void a_second_access_bean_for_the_event_is_refused() {
+      parent(OtherTeamAccess.class);
+
+      assertRefused(
+          "Event 'incident_opened' has two ClewEventAccess beans: %s and %s; keep one"
+              .formatted(TeamAccess.class.getName(), OtherTeamAccess.class.getName()),
+          TeamAccess.class);
+    }
+  }
+
   @Nested
   class Refusals {
+
+    @Test
+    void a_scoped_proxy() {
+      assertRefused(
+          "ClewEventAccess %s (bean 'scoped') has a scoped proxy; an event's bean must be a singleton"
+              .formatted(TeamAccess.class.getName()),
+          Scoped.class);
+    }
 
     @Test
     void two_beans_of_a_kind_for_one_event() {

@@ -48,7 +48,9 @@ import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.completion.RegisteredCompletion;
 import org.jwcarman.clew.engine.discover.DiscoverHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.event.EventBean;
 import org.jwcarman.clew.engine.event.EventCatalog;
+import org.jwcarman.clew.engine.event.EventDeclaration;
 import org.jwcarman.clew.engine.event.EventHandlers;
 import org.jwcarman.clew.engine.event.EventsExtension;
 import org.jwcarman.clew.engine.handler.AnnotationText;
@@ -314,6 +316,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     boolean anyEvents = events != null && !events.isEmpty();
     if (anyEvents) {
       beanFactory.getBean(EventHandlers.class).registerWith(methods);
+      events.all().forEach(event -> logRegistered(event.declaration()));
     }
     // Capabilities are computed after registration: they depend on which primitives have entries.
     Map<String, Map<String, Object>> extensions = new LinkedHashMap<>();
@@ -509,6 +512,21 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
               .withGate(access.gate(signature.handler(), handler.bean())));
       logRegistered("completion", ClewStartupBanner.completionName(signature), handler);
     }
+  }
+
+  /** Logs one event at DEBUG, naming its beans, so that a missing access bean can be seen. */
+  private static void logRegistered(EventDeclaration event) {
+    LOG.debug(
+        "Registered event '{}' → {} (access: {}, predicate: {}, source: {})",
+        event.name(),
+        event.payloadType().getName(),
+        beanClass(event.access()),
+        beanClass(event.predicate()),
+        beanClass(event.source()));
+  }
+
+  private static String beanClass(EventBean<?> bean) {
+    return bean == null ? "none" : bean.beanClass().getName();
   }
 
   /**

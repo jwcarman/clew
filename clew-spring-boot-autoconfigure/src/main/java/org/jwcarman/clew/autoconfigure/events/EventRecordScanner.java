@@ -69,7 +69,7 @@ public final class EventRecordScanner {
           }
         };
     scanner.setResourceLoader(new DefaultResourceLoader(loader));
-    scanner.addIncludeFilter(new AnnotationTypeFilter(ClewEvent.class, false, true));
+    scanner.addIncludeFilter(new AnnotationTypeFilter(ClewEvent.class, false, false));
     return AutoConfigurationPackages.get(beanFactory).stream()
         .flatMap(basePackage -> scanner.findCandidateComponents(basePackage).stream())
         .map(BeanDefinition::getBeanClassName);

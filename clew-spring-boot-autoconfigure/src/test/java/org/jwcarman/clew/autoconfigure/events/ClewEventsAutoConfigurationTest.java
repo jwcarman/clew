@@ -20,9 +20,13 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import java.io.IOException;
+import java.net.URL;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -45,6 +49,7 @@ import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.autoconfigure.LogCapture;
 import org.jwcarman.clew.autoconfigure.events.app.ByTeam;
+import org.jwcarman.clew.autoconfigure.events.app.EventsApp;
 import org.jwcarman.clew.autoconfigure.events.app.IncidentOpened;
 import org.jwcarman.clew.autoconfigure.events.broken.NotARecord;
 import org.jwcarman.clew.autoconfigure.events.configured.Configured;
@@ -69,13 +74,17 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -127,6 +136,48 @@ class ClewEventsAutoConfigurationTest {
     @Override
     public void trim(String name, Instant appendedBefore) {
       events.trim(name, appendedBefore);
+    }
+  }
+
+  /** Records the searches of the event package, which only a scan makes. */
+  static class ScanRecorder extends ClassLoader {
+    private final List<String> packages = new ArrayList<>();
+
+    ScanRecorder() {
+      super(ScanRecorder.class.getClassLoader());
+    }
+
+    @Override
+    public Enumeration<URL> getResources(String name) throws IOException {
+      if (name.equals(IncidentOpened.class.getPackageName().replace('.', '/') + "/")) {
+        packages.add(name);
+      }
+      return super.getResources(name);
+    }
+  }
+
+  /** Notes whether the application's last singleton existed when this bean was created. */
+  @Lazy
+  static class LazyAccess implements ClewEventAccess<IncidentOpened, ByTeam> {
+    private final boolean afterSingletons;
+
+    LazyAccess(ConfigurableListableBeanFactory beanFactory) {
+      this.afterSingletons = beanFactory.containsSingleton("last");
+    }
+
+    @Override
+    public boolean allows(ByTeam subscription, ClewEventContext ctx) {
+      return true;
+    }
+  }
+
+  /** Defines a singleton that comes after every bean of clew's. */
+  @Configuration(proxyBeanMethods = false)
+  @AutoConfigureAfter(ClewEventsAutoConfiguration.class)
+  static class Last {
+    @Bean
+    String last() {
+      return "last";
     }
   }
 
@@ -244,46 +295,40 @@ class ClewEventsAutoConfigurationTest {
   @Nested
   class Off {
 
-    private List<ILoggingEvent> logs(ApplicationContextRunner application) {
-      return LogCapture.capture(
-          ClewEventsAutoConfiguration.class,
-          Level.INFO,
-          () ->
-              application.run(context -> {
-                assertThat(context)
-                    .hasNotFailed()
-                    .doesNotHaveBean(EventStore.class)
-                    .doesNotHaveBean(EventCatalog.class)
-                    .doesNotHaveBean(EventCursors.class)
-                    .doesNotHaveBean(EventAppender.class)
-                    .doesNotHaveBean(EventHandlers.class);
-                assertThat(context.getBean(MethodRegistry.class).find("events/list")).isEmpty();
-                assertThat(extensions(context).has(EventsExtension.ID)).isFalse();
-              }));
-    }
-
     @Test
-    void disabled_by_default_registers_nothing_and_logs_info() {
-      assertThat(logs(serving(IncidentOpened.class)))
-          .singleElement()
-          .satisfies(event -> {
-            assertThat(event.getLevel()).isEqualTo(Level.INFO);
-            assertThat(event.getFormattedMessage())
-                .isEqualTo(
-                    "Found 2 @ClewEvent types; Events is beta and off: set"
-                        + " clew.events.enabled=true to serve them");
-          });
+    void disabled_by_default_registers_nothing() {
+      ScanRecorder scans = new ScanRecorder();
+      ApplicationContextRunner application = serving(IncidentOpened.class).withClassLoader(scans);
+
+      List<ILoggingEvent> logs =
+          LogCapture.capture(
+              ClewEventsAutoConfiguration.class,
+              Level.DEBUG,
+              () ->
+                  application.run(context -> {
+                    assertThat(context)
+                        .hasNotFailed()
+                        .doesNotHaveBean(EventStore.class)
+                        .doesNotHaveBean(EventCatalog.class)
+                        .doesNotHaveBean(EventCursors.class)
+                        .doesNotHaveBean(EventAppender.class)
+                        .doesNotHaveBean(EventHandlers.class);
+                    assertThat(context.getBean(MethodRegistry.class).find("events/list")).isEmpty();
+                    assertThat(extensions(context).has(EventsExtension.ID)).isFalse();
+                  }));
+      assertThat(logs).isEmpty();
+      assertThat(scans.packages).isEmpty();
+
+      application
+          .withPropertyValues(ENABLED)
+          .run(context -> assertThat(scans.packages).isNotEmpty());
     }
 
     @Test
     void a_wrong_declaration_does_not_matter() {
-      assertThat(logs(serving(NotARecord.class).withPropertyValues("clew.events.enabled=false")))
-          .hasSize(1);
-    }
-
-    @Test
-    void an_application_without_events_logs_nothing() {
-      assertThat(logs(runner)).isEmpty();
+      serving(NotARecord.class)
+          .withPropertyValues("clew.events.enabled=false")
+          .run(context -> assertThat(context).hasNotFailed());
     }
   }
 
@@ -313,6 +358,53 @@ class ClewEventsAutoConfigurationTest {
             assertThat(extensions(context).has(EventsExtension.ID)).isFalse();
             assertThat(context.getBean(MethodRegistry.class).find("events/poll")).isEmpty();
           });
+    }
+
+    @Test
+    void an_application_gets_it_through_auto_configuration() {
+      // Without a web server the stdio transport would start and read the test runner's input.
+      ClewTestRunners.webApplicationContext()
+          .withUserConfiguration(EventsApp.class)
+          .withPropertyValues(ENABLED)
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(extensions(context).has(EventsExtension.ID)).isTrue();
+          });
+    }
+
+    @Test
+    void the_catalog_is_built_only_after_the_singletons() {
+      serving(IncidentOpened.class)
+          .withPropertyValues(ENABLED)
+          .withConfiguration(AutoConfigurations.of(Last.class))
+          .withUserConfiguration(LazyAccess.class)
+          .run(context -> assertThat(context.getBean(LazyAccess.class).afterSingletons).isTrue());
+    }
+
+    @Test
+    void each_event_logs_one_debug_line_naming_its_beans() {
+      ApplicationContextRunner application =
+          serving(IncidentOpened.class).withPropertyValues(ENABLED).withBean(LazyAccess.class);
+      String app = IncidentOpened.class.getPackageName();
+
+      assertThat(registrations(application, Level.DEBUG))
+          .containsExactlyInAnyOrder(
+              "Registered event 'incident_opened' → %s.IncidentOpened (access: %s, predicate: none, source: none)"
+                  .formatted(app, LazyAccess.class.getName()),
+              "Registered event 'order_shipped' → %s.Orders$OrderShipped (access: none, predicate: none, source: none)"
+                  .formatted(app));
+      assertThat(registrations(application, Level.INFO)).isEmpty();
+    }
+
+    private List<String> registrations(ApplicationContextRunner application, Level level) {
+      return LogCapture.capture(
+              "org.jwcarman.clew.autoconfigure.ClewHandlerScanner",
+              level,
+              () -> application.run(context -> assertThat(context).hasNotFailed()))
+          .stream()
+          .map(ILoggingEvent::getFormattedMessage)
+          .filter(message -> message.startsWith("Registered event "))
+          .toList();
     }
 
     @Test

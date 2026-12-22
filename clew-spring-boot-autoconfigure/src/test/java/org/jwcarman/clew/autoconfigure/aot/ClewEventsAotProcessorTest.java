@@ -35,6 +35,7 @@ import org.jwcarman.clew.api.event.ClewEventContext;
 import org.jwcarman.clew.api.event.ClewEventPage;
 import org.jwcarman.clew.api.event.ClewEventReadContext;
 import org.jwcarman.clew.api.event.ClewEventSource;
+import org.jwcarman.clew.autoconfigure.events.EventBeanResolver;
 import org.jwcarman.clew.autoconfigure.events.EventRecordScanner;
 import org.jwcarman.clew.autoconfigure.events.RecordedEvents;
 import org.jwcarman.clew.autoconfigure.events.app.ByTeam;
@@ -48,10 +49,16 @@ import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.TypeReference;
 import org.springframework.aot.hint.predicate.ReflectionHintsPredicates;
 import org.springframework.aot.hint.predicate.RuntimeHintsPredicates;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.AnnotationConfigUtils;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.aot.ApplicationContextAotGenerator;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.javapoet.ClassName;
+import org.springframework.mock.env.MockEnvironment;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewEventsAotProcessorTest {
@@ -60,7 +67,7 @@ class ClewEventsAotProcessorTest {
 
   @TempDir Path dir;
 
-  record Offset(long position) {}
+  public record Offset(long position) {}
 
   interface Contract extends ClewEventAccess<IncidentOpened, ByTeam> {
     @Override
@@ -87,6 +94,34 @@ class ClewEventsAotProcessorTest {
     }
   }
 
+  /** A source that leaves its cursor type to whoever declares the bean. */
+  public static class AnySource<C> implements ClewEventSource<IncidentOpened, ByTeam, C> {
+    @Override
+    public C head(ByTeam subscription, ClewEventContext ctx) {
+      return null;
+    }
+
+    @Override
+    public ClewEventPage<IncidentOpened, C> read(
+        C after, ByTeam subscription, ClewEventReadContext ctx) {
+      return ClewEventPage.of(List.of(), after);
+    }
+  }
+
+  /** Public, as its generated bean definitions are loaded by another class loader. */
+  @Configuration(proxyBeanMethods = false)
+  public static class Declared {
+    @Bean
+    public ClewEventAccess<IncidentOpened, ByTeam> lambda() {
+      return (subscription, ctx) -> true;
+    }
+
+    @Bean
+    public AnySource<List<Offset>> generic() {
+      return new AnySource<>();
+    }
+  }
+
   /** Runs Spring's AOT processing, which finds the processor in {@code aot.factories}. */
   private ClassName process(RuntimeHints hints, boolean enabled, Class<?>... beans) {
     GenericApplicationContext context = new GenericApplicationContext();
@@ -97,6 +132,7 @@ class ClewEventsAotProcessorTest {
     context
         .getBeanFactory()
         .registerSingleton(RecordedEvents.BEAN_NAME, new RecordedEvents(EVENTS));
+    AnnotationConfigUtils.registerAnnotationConfigProcessors(context);
     for (Class<?> bean : beans) {
       context.registerBean(bean);
     }
@@ -118,19 +154,48 @@ class ClewEventsAotProcessorTest {
 
   @Test
   void aot_processor_records_event_types() throws Exception {
-    ClassName initializer = process(new RuntimeHints(), false);
+    ClassName initializer = process(new RuntimeHints(), true);
 
-    GenericApplicationContext started = new GenericApplicationContext();
     try (URLClassLoader compiled = compile()) {
-      Class<?> generated = compiled.loadClass(initializer.reflectionName());
-      generated
-          .getMethod("initialize", GenericApplicationContext.class)
-          .invoke(generated.getConstructor().newInstance(), started);
-
-      assertThat(EventRecordScanner.scan(started.getBeanFactory()))
+      assertThat(EventRecordScanner.scan(started(compiled, initializer)))
           .extracting(Class::getName)
           .containsExactlyElementsOf(EVENTS);
     }
+  }
+
+  @Test
+  void lambda_and_generic_bean_methods_keep_their_types() throws Exception {
+    RuntimeHints hints = new RuntimeHints();
+    ClassName initializer = process(hints, true, Declared.class);
+
+    assertThat(hints)
+        .matches(REFLECTION.onType(Offset.class))
+        .matches(REFLECTION.onType(AnySource.class));
+    try (URLClassLoader compiled = compile()) {
+      ConfigurableListableBeanFactory beans = started(compiled, initializer);
+
+      assertThat(
+              EventBeanResolver.declaredType(beans, "lambda", ClewEventAccess.class)
+                  .resolveGenerics())
+          .containsExactly(IncidentOpened.class, ByTeam.class);
+      assertThat(
+              EventBeanResolver.cursorType(
+                      EventBeanResolver.declaredType(beans, "generic", ClewEventSource.class))
+                  .getTypeName())
+          .isEqualTo("java.util.List<" + Offset.class.getName() + ">");
+      assertThat(beans.getBean("generic")).isInstanceOf(AnySource.class);
+    }
+  }
+
+  /** The bean factory that the compiled code sets up. */
+  private static ConfigurableListableBeanFactory started(
+      ClassLoader compiled, ClassName initializer) throws ReflectiveOperationException {
+    GenericApplicationContext started = new GenericApplicationContext();
+    Class<?> generated = compiled.loadClass(initializer.reflectionName());
+    generated
+        .getMethod("initialize", GenericApplicationContext.class)
+        .invoke(generated.getConstructor().newInstance(), started);
+    return started.getBeanFactory();
   }
 
   @Test
@@ -164,27 +229,37 @@ class ClewEventsAotProcessorTest {
   }
 
   @Test
-  void disabled_events_get_no_binding_hints() {
+  void with_events_off_nothing_is_recorded() throws IOException {
     RuntimeHints hints = new RuntimeHints();
     process(hints, false, TeamAccess.class, IncidentSource.class);
 
-    assertThat(hints).doesNotMatch(REFLECTION.onType(ByTeam.class));
+    assertThat(hints)
+        .doesNotMatch(REFLECTION.onType(ByTeam.class))
+        .doesNotMatch(REFLECTION.onType(IncidentOpened.class));
+    assertThat(sources())
+        .isNotEmpty()
+        .noneSatisfy(source -> assertThat(source).content().contains("RecordedEvents"));
   }
 
   @Test
   void an_application_without_events_gets_nothing() {
+    MockEnvironment environment = new MockEnvironment().withProperty("clew.events.enabled", "true");
     GenericApplicationContext context = new GenericApplicationContext();
+    context
+        .getBeanFactory()
+        .registerSingleton(ConfigurableApplicationContext.ENVIRONMENT_BEAN_NAME, environment);
 
     assertThat(new ClewEventsAotProcessor().processAheadOfTime(context.getBeanFactory())).isNull();
   }
 
-  private URLClassLoader compile() throws IOException {
-    Path sources = dir.resolve(Kind.SOURCE.name());
-    Path classes = dir.resolve("compiled");
-    List<String> files;
-    try (Stream<Path> walk = Files.walk(sources)) {
-      files = walk.map(Path::toString).filter(name -> name.endsWith(".java")).toList();
+  private List<Path> sources() throws IOException {
+    try (Stream<Path> walk = Files.walk(dir.resolve(Kind.SOURCE.name()))) {
+      return walk.filter(file -> file.toString().endsWith(".java")).toList();
     }
+  }
+
+  private URLClassLoader compile() throws IOException {
+    Path classes = dir.resolve("compiled");
     List<String> arguments =
         Stream.concat(
                 Stream.of(
@@ -193,7 +268,7 @@ class ClewEventsAotProcessorTest {
                     classes.toString(),
                     "-cp",
                     System.getProperty("java.class.path")),
-                files.stream())
+                sources().stream().map(Path::toString))
             .toList();
     int failed =
         ToolProvider.getSystemJavaCompiler()

@@ -95,7 +95,7 @@ public record ClewProperties(
    * is not positive fails startup.
    *
    * @param enabled whether clew serves events; {@code false} by default, because the extension it
-   *     implements is a draft. While it is false, clew only logs how many it found
+   *     implements is a draft
    * @param store which store keeps the published events. {@code memory}, the default, is the only
    *     one clew has; the application's own {@code EventStore} bean replaces it
    * @param retention how long an event is kept, one hour by default, unless its annotation says; at

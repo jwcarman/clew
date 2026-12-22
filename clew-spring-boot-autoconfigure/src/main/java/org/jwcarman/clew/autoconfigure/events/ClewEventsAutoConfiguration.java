@@ -36,20 +36,18 @@ import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Serves the application's {@code @ClewEvent} records when {@code clew.events.enabled} is true.
- * Otherwise it defines no bean and only logs how many it found.
+ * Otherwise it defines no bean, and nothing looks for the records.
  *
  * <p>The handler scanner asks for the catalog once all singletons exist, and registers the handlers
  * if it has an event. The catalog and what is built from it are lazy, so that nothing gets the
@@ -58,6 +56,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>An application's own {@link EventStore} bean replaces clew's; every other bean is internal.
  */
 @AutoConfiguration(after = ClewEngineAutoConfiguration.class)
+@ConditionalOnBooleanProperty(ClewEventsAutoConfiguration.ENABLED)
 public class ClewEventsAutoConfiguration {
 
   /** The property that turns events on. */
@@ -65,122 +64,89 @@ public class ClewEventsAutoConfiguration {
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewEventsAutoConfiguration.class);
 
-  /** Events are off: says so, at INFO, to an application that has some. */
-  @Configuration(proxyBeanMethods = false)
-  @ConditionalOnBooleanProperty(name = ENABLED, havingValue = false, matchIfMissing = true)
-  @Lazy(false)
-  static class Disabled implements SmartInitializingSingleton {
+  private static final String MEMORY = "memory";
 
-    private final ConfigurableListableBeanFactory beanFactory;
-
-    Disabled(ConfigurableListableBeanFactory beanFactory) {
-      this.beanFactory = beanFactory;
+  /** Where published events are kept: in memory, unless the application has its own store. */
+  @Bean
+  @ConditionalOnMissingBean
+  EventStore clewEventStore(ClewProperties properties, ObjectProvider<Clock> applicationClock) {
+    String store = properties.events().store();
+    if (store != null && !store.equalsIgnoreCase(MEMORY)) {
+      throw new IllegalStateException(
+          "clew.events.store is '%s', but clew has no such store; set it to memory, or remove it"
+              .formatted(store));
     }
-
-    @Override
-    public void afterSingletonsInstantiated() {
-      if (LOG.isInfoEnabled()) {
-        int found = EventRecordScanner.scan(beanFactory).size();
-        if (found > 0) {
-          LOG.info(
-              "Found {} @ClewEvent types; Events is beta and off: set clew.events.enabled=true to"
-                  + " serve them",
-              found);
-        }
-      }
-    }
+    return new InMemoryEventStore(clock(applicationClock), properties.events().memory().capacity());
   }
 
-  /** Events are on. */
-  @Configuration(proxyBeanMethods = false)
-  @ConditionalOnBooleanProperty(ENABLED)
-  static class Enabled {
+  /** The events, found and checked with their beans. */
+  @Bean
+  @Lazy
+  EventCatalog clewEventCatalog(
+      ConfigurableListableBeanFactory beanFactory,
+      Environment environment,
+      ClewProperties properties,
+      ToolSchemaGenerator schemas,
+      ObjectProvider<HandlerAccess> access) {
+    return EventCatalog.of(
+        new EventDeclarations(environment, properties.events())
+            .of(EventRecordScanner.scan(beanFactory), beanFactory),
+        schemas,
+        access.getIfAvailable(() -> HandlerAccess.OPEN));
+  }
 
-    private static final String MEMORY = "memory";
+  @Bean
+  EventCursors clewEventCursors(ReplayKeys keys) {
+    return new EventCursors(new Sealer(keys), JsonRpcCodec.wireMapper());
+  }
 
-    /** Where published events are kept: in memory, unless the application has its own store. */
-    @Bean
-    @ConditionalOnMissingBean
-    EventStore clewEventStore(ClewProperties properties, ObjectProvider<Clock> applicationClock) {
-      String store = properties.events().store();
-      if (store != null && !store.equalsIgnoreCase(MEMORY)) {
-        throw new IllegalStateException(
-            "clew.events.store is '%s', but clew has no such store; set it to memory, or remove it"
-                .formatted(store));
-      }
-      return new InMemoryEventStore(
-          clock(applicationClock), properties.events().memory().capacity());
+  @Bean
+  @Lazy
+  EventAppender clewEventAppender(
+      EventCatalog catalog,
+      EventStore store,
+      ObjectProvider<JsonMapper> applicationMapper,
+      ObjectProvider<Clock> applicationClock) {
+    return new EventAppender(catalog, store, binding(applicationMapper), clock(applicationClock));
+  }
+
+  /** The {@code events/list} and {@code events/poll} methods; asked for only with an event. */
+  @Bean
+  @Lazy
+  EventHandlers clewEventHandlers(
+      EventCatalog catalog,
+      EventStore store,
+      EventCursors cursors,
+      ReplayKeys keys,
+      ClewProperties properties,
+      HandlerFailures failures,
+      ObjectProvider<JsonMapper> applicationMapper,
+      ObjectProvider<Clock> applicationClock) {
+    if (keys.isEphemeral() && !(store instanceof InMemoryEventStore)) {
+      LOG.warn(
+          "Event cursors are sealed with a per-process key: a restart turns every cursor into a"
+              + " gap. Set clew.replay.active-key.");
     }
+    ClewProperties.Events events = properties.events();
+    EventSettings settings =
+        new EventSettings(events.defaultMaxEvents(), events.maxEvents(), events.scanLimit());
+    JsonMapper binding = binding(applicationMapper);
+    Clock clock = clock(applicationClock);
+    return new EventHandlers(
+        catalog,
+        new HostedPoll(store, cursors, settings, binding, clock, failures),
+        new SourcedPoll(cursors, settings, binding, clock, failures),
+        JsonRpcCodec.wireMapper(),
+        binding,
+        failures);
+  }
 
-    /** The events, found and checked with their beans. */
-    @Bean
-    @Lazy
-    EventCatalog clewEventCatalog(
-        ConfigurableListableBeanFactory beanFactory,
-        Environment environment,
-        ClewProperties properties,
-        ToolSchemaGenerator schemas,
-        ObjectProvider<HandlerAccess> access) {
-      return EventCatalog.of(
-          new EventDeclarations(environment, properties.events())
-              .of(EventRecordScanner.scan(beanFactory), beanFactory),
-          schemas,
-          access.getIfAvailable(() -> HandlerAccess.OPEN));
-    }
+  /** The application's mapper and clock, chosen as the engine's auto-configuration does. */
+  private static JsonMapper binding(ObjectProvider<JsonMapper> applicationMapper) {
+    return applicationMapper.getIfAvailable(() -> JsonMapper.builder().build());
+  }
 
-    @Bean
-    EventCursors clewEventCursors(ReplayKeys keys) {
-      return new EventCursors(new Sealer(keys), JsonRpcCodec.wireMapper());
-    }
-
-    @Bean
-    @Lazy
-    EventAppender clewEventAppender(
-        EventCatalog catalog,
-        EventStore store,
-        ObjectProvider<JsonMapper> applicationMapper,
-        ObjectProvider<Clock> applicationClock) {
-      return new EventAppender(catalog, store, binding(applicationMapper), clock(applicationClock));
-    }
-
-    /** The {@code events/list} and {@code events/poll} methods; asked for only with an event. */
-    @Bean
-    @Lazy
-    EventHandlers clewEventHandlers(
-        EventCatalog catalog,
-        EventStore store,
-        EventCursors cursors,
-        ReplayKeys keys,
-        ClewProperties properties,
-        HandlerFailures failures,
-        ObjectProvider<JsonMapper> applicationMapper,
-        ObjectProvider<Clock> applicationClock) {
-      if (keys.isEphemeral() && !(store instanceof InMemoryEventStore)) {
-        LOG.warn(
-            "Event cursors are sealed with a per-process key: a restart turns every cursor into a"
-                + " gap. Set clew.replay.active-key.");
-      }
-      ClewProperties.Events events = properties.events();
-      EventSettings settings =
-          new EventSettings(events.defaultMaxEvents(), events.maxEvents(), events.scanLimit());
-      JsonMapper binding = binding(applicationMapper);
-      Clock clock = clock(applicationClock);
-      return new EventHandlers(
-          catalog,
-          new HostedPoll(store, cursors, settings, binding, clock, failures),
-          new SourcedPoll(cursors, settings, binding, clock, failures),
-          JsonRpcCodec.wireMapper(),
-          binding,
-          failures);
-    }
-
-    /** The application's mapper and clock, chosen as the engine's auto-configuration does. */
-    private static JsonMapper binding(ObjectProvider<JsonMapper> applicationMapper) {
-      return applicationMapper.getIfAvailable(() -> JsonMapper.builder().build());
-    }
-
-    private static Clock clock(ObjectProvider<Clock> applicationClock) {
-      return applicationClock.getIfAvailable(Clock::systemUTC);
-    }
+  private static Clock clock(ObjectProvider<Clock> applicationClock) {
+    return applicationClock.getIfAvailable(Clock::systemUTC);
   }
 }
