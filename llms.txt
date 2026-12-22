@@ -9,9 +9,10 @@ not assume a type or annotation exists until the docs describe it. The rules an 
 
 - Target Java 25 and Spring Boot 4. `clew-api` and `clew-model` are the contract (semver).
   Elsewhere only the types the guides name as public are stable (the store classes,
-  `ClewOAuth2Configurer`, `JwtIdentityResolver`, `TaskStore`, `TaskStoreContract`, the override
-  beans, `ClewAuditEvents`); the rest of the engine, HTTP, stdio and autoconfigure is internal.
-  Model types live in packages by spec area: `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task,apps,skill,event}`.
+  `ClewOAuth2Configurer`, `JwtIdentityResolver`, `TaskStore`, `TaskStoreContract`, `EventStore`,
+  `EventStoreContract`, the override beans, `ClewAuditEvents`); the rest of the engine, HTTP, stdio
+  and autoconfigure is internal. Model types live in packages by spec area:
+  `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task,apps,skill,event}`.
 - `clew-api` has a package per feature below `org.jwcarman.clew.api`:
   `tool` (`ClewTool`, `ClewToolContext`, `Hint`, `ToolResult`, `ClewTask`, `TakeoverPolicy`),
   `prompt` (`ClewPrompt`, `ClewPromptContext`, `ClewPromptTemplate`, `ClewPromptTemplates`),
@@ -105,24 +106,43 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   annotate a record with `@ClewEvent(name = "...", description = "...")` in the application's own
   packages, and publish it with `ApplicationEventPublisher.publishEvent`. The record is the payload,
   not a bean. Clients poll (`events/list`, `events/poll`); push and webhooks are not supported yet.
-  - Publish by default. Write a `ClewEventSource<E, S, C>` only for events that already live
-    somewhere else; its positions must follow commit order, so never use an identity column or
-    `updated_at`, and it returns `ClewEventPage.afterGap(List.of(), end)` for a position past the end.
+  - Publish by default, inside the `@Transactional` method that makes the change, never from an
+    after-commit listener. Every store but JDBC writes after the commit, and a failure there is only
+    logged: the event is lost.
   - `input = SomeRecord.class` declares the client's arguments. They filter by equality with the
-    payload component of the same name and type; for anything else declare a
-    `ClewEventPredicate<E, S>` bean, which returns false and never throws.
-  - An event is open to every caller until a `ClewEventAccess<E, S>` bean guards it
-    (`allows(subscription, ctx)`; false is -32024). Never guard one with a rule on the `Mcp-Name`
-    header.
+    payload component of the same name and type. For anything else declare a
+    `ClewEventPredicate<E, S>` bean, `boolean accepts(E event, S subscription, ClewEventContext ctx)`:
+    it replaces the whole comparison, so compare every argument in it, and return false, never throw.
+  - An event is open to every caller until a `ClewEventAccess<E, S>` bean guards it:
+    `boolean allows(S subscription, ClewEventContext ctx)`; false is -32024. An argument it depends on
+    must be required, or it must refuse a caller who leaves it out. Declare a `@Bean` method for it
+    with its class as the return type. Never guard an event with a rule on the `Mcp-Name` header.
+  - Write a `ClewEventSource<E, S, C>` only for events that already live somewhere else. `S` is the
+    `input` record, or `Void` (null) without one, and `C` the position, a `Long` or `String`.
+    `C head(S subscription, ClewEventContext ctx)` returns the feed's end.
+    `ClewEventPage<E, C> read(C after, S subscription, ClewEventReadContext ctx)` returns at most
+    `ctx.maxEvents()` events after a position, oldest first, each
+    `ClewEventOccurrence.of(id, timestamp, data)` with an id that never changes:
+    `ClewEventPage.of(events, next)` at the end, `ClewEventPage.more(events, next)` when more are
+    waiting (read one row more than `maxEvents()` to know), and `ClewEventPage.afterGap(events, next)`
+    when events after the position are no longer in the feed. For a position past the end return
+    `afterGap(List.of(), head)`. The source filters by the arguments itself; the event cannot have a
+    predicate, and still needs an access bean. Positions must follow commit order, so never use an
+    identity column or `updated_at`.
   - `clew.events.store` is `memory`, `jdbc`, `redis` or `kafka`. Unset: Redis, JDBC, Kafka, memory, by
     which `clew-event-*` module is present. Only `clew-event-jdbc` commits the event with the
     application's transaction: use it when an event must not be lost. Create its tables from the
     shipped `org/jwcarman/clew/event/jdbc/schema-<database>.sql`. Kafka needs a topic
     `clew.events.<name>` for each event, with one partition and
     `message.timestamp.type=LogAppendTime`. Redis must be 7.0 or later.
+    Applications that share a backend each need their own `clew.events.jdbc.table-prefix`,
+    `.redis.key-prefix` or `.kafka.topic-prefix`, or they serve each other's events. On PostgreSQL set
+    a `lock_timeout`.
   - Set `clew.encryption.active-key` with any store but memory, or each restart is a gap for every
     client.
   - Change a record only by adding `Optional` or `@Nullable` components; otherwise use a new name.
+    An event that no longer reads is skipped and the client is not told. Deploy a new enum constant
+    to every node before anything publishes it.
     Events are stored in plain text: publish ids, and let a tool give the details.
 - Two JSON mappers: clew's own writes only the MCP wire; everything user-typed (arguments,
   structured results, `ToolError` details, step results, elicited records, generated schemas) uses

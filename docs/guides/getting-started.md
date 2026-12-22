@@ -34,9 +34,10 @@ Import the BOM, then add the starter for the transport you serve:
 
 `clew-api` and `clew-model` are the contract you write against, and follow semver. Elsewhere, only
 the types these guides name as public are stable: the store classes (`RedisTaskStore`,
-`JdbcTaskStore`), `ClewOAuth2Configurer` and `JwtIdentityResolver`, `TaskStore` and
-`TaskStoreContract`, the override beans listed under [Configuring clew](#configuring-clew), and
-`ClewAuditEvents`. Everything else is internal.
+`JdbcTaskStore`, `JdbcEventStore`, `RedisEventStore`, `KafkaEventStore`), `ClewOAuth2Configurer`
+and `JwtIdentityResolver`, `TaskStore` and `TaskStoreContract`, `EventStore` and
+`EventStoreContract` (beta), the override beans listed under [Configuring clew](#configuring-clew),
+and `ClewAuditEvents`. Everything else is internal.
 
 Compile with `-parameters`, which Spring Boot's parent POM does, so an argument is named after its
 Java parameter. Without it, name each one with `@ClewParam(name = "...")`.
@@ -203,7 +204,7 @@ Nine beans are supported overrides:
   [Elicitation](elicitation.md#the-encryption-key));
 - a `TaskStore` bean, to keep tasks somewhere else (see [Tasks and Task Stores](tasks.md));
 - an `EventStore` bean, to keep published events somewhere else (beta; see
-  [Events](events.md#your-own-store));
+  [Events](events.md#choosing-a-store));
 - a `ClewIdentityResolver` bean, to say who is calling over HTTP, and an
   `IdentityAuthentications` bean, to say how a stored identity becomes a Spring `Authentication`
   (see [Security](security.md)).

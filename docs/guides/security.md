@@ -301,6 +301,9 @@ reaches the endpoint may read it.
 - **Do not guard an event with a rule on the `Mcp-Name` header**, in a `SecurityFilterChain` or a
   proxy. The header may hold the name in its `=?base64?...?=` form, which a rule for the plain name
   misses, so the rule lets the poll through. Use an access bean: it also works over stdio.
+- **To read an argument in the annotation**, write `#subscription`:
+  `@PreAuthorize("@teams.isMember(authentication, #subscription.team())")` on an `allows` that
+  returns true.
 - Access beans, predicates and sources run as the caller, on stdio too, where every caller is
   anonymous.
 

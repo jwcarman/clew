@@ -167,8 +167,11 @@ scripts also add a missing index). With `spring.sql.init`:
 
 ```properties
 spring.sql.init.mode=always
-spring.sql.init.schema-locations=classpath:org/jwcarman/clew/task/jdbc/schema-postgresql.sql
+spring.sql.init.schema-locations=optional:classpath:schema.sql,classpath:org/jwcarman/clew/task/jdbc/schema-postgresql.sql
 ```
+
+`schema-locations` replaces Spring Boot's default, `schema.sql`: list your own scripts too, as
+here. With `mode=always` your scripts, and a `data.sql`, also run at every startup.
 
 The store is created after Spring Boot's database initialization, so a table that Flyway,
 Liquibase or `spring.sql.init` creates is there in time; a migration you run some other way must be

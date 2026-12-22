@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are `CLEW_ENCRYPTION_ACTIVEKEY` and `CLEW_ENCRYPTION_PREVIOUSKEYS`. Startup fails while an old
   name is set. Keep the keys themselves: tokens sealed before the upgrade still open.
   `clew.replay.token-ttl` and `clew.replay.max-journal-size` keep their names.
+- With `clew-task-jdbc` and JPA, a journaled step or a due status write inside a transaction now
+  takes a second connection from the pool: the pool may need to grow. See `clew-task-jdbc` under
+  Fixed.
 - `clew-api` is split into a package per feature. Only the imports change; the types shared by
   every feature, such as `ClewParam`, `ClewIcon` and `ClewIdentity`, stay in
   `org.jwcarman.clew.api`.
@@ -55,6 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     application already keeps.
   - Four stores: in memory, and the new modules `clew-event-jdbc`, `clew-event-redis` and
     `clew-event-kafka`. With `clew-event-jdbc` an event commits with the application's transaction.
+    You create the JDBC tables, from the scripts in the module, and the Kafka topics, one for each
+    event. Redis must be 7.0 or later.
     `clew-event-tck` has the tests a store of your own must pass.
 - `@ClewBeta` marks the API types that may change in any minor version.
 - An `events` example (port 8101).
@@ -63,17 +68,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A startup failure could print an encryption key.** Since 0.1.0: when the indexes of
+  `previous-keys` had a gap, the startup failure printed a key. It now names the property only. If
+  a key of yours is in a log, replace it. An `active-key` given as a list now fails startup too; it
+  was ignored, and an ephemeral key was used.
 - `clew-task-jdbc`, since 0.1.0: when the application's transaction was JPA's, on the store's
   `DataSource`, the task store worked on that transaction's connection. In a `@Transactional` task
   tool, `ctx.step`, and `ctx.progress` when a status write was due, committed the tool's changes so
   far, so a later rollback did not undo them; a store write that failed rolled them back, and the
   transaction then committed nothing, without an error; and the store read uncommitted changes.
-  Applications with only JDBC transactions are not affected. The store now takes its own connection,
-  so a JPA application now needs a second pool connection while such a call runs inside a
-  transaction: the pool may need to grow.
-- Since 0.1.0: when the indexes of `previous-keys` had a gap, the startup failure printed a key. It
-  now names the property only. If a key of yours is in a log, replace it. An `active-key` given as
-  a list now fails startup too; it was ignored, and an ephemeral key was used.
+  Applications with only JDBC transactions are not affected. The store now takes its own connection.
 - Since 0.1.0, over HTTP and stdio: a handler's thread had the system class loader as its context
   class loader. In an executable jar (`java -jar`) and in a WAR in a servlet container, a library
   that loads classes by name there, such as the Kafka client, failed with "Class ... could not be

@@ -147,7 +147,7 @@ Kafka stores are in the next three sections.
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
-| `clew.events.enabled` | `boolean` | `false` | Beta: whether clew serves the application's @ClewEvent records to clients that poll. Off by default, because the extension it implements is a draft. |
+| `clew.events.enabled` | `boolean` | `false` | Beta: whether clew serves the application's @ClewEvent records to clients that poll. Off by default, because the extension it implements is itself a beta. |
 | `clew.events.store` | `memory, redis, jdbc or kafka` | none | Which store keeps the published events: memory, which is per node and lost on restart, redis, jdbc or kafka. When unset, Redis if clew-event-redis is on the classpath, else JDBC if clew-event-jdbc is, else Kafka if clew-event-kafka is, else memory. A blank value fails startup. Redis needs a Redis connection factory; JDBC needs a DataSource and its transaction manager; Kafka needs spring.kafka.* and a topic for each event. The application's own EventStore bean replaces it. |
 | `clew.events.retention` | `Duration` | `1h` | How long a published event is kept, unless its annotation says; must be positive and at least twice the event's poll interval. |
 | `clew.events.poll-interval` | `Duration` | `30s` | How long a client is asked to wait between polls, unless the event's annotation says; must be positive. |
