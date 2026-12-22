@@ -190,11 +190,12 @@ as well. On MySQL the table uses `utf8mb4_0900_bin`, so that IDs, owners and key
 as on the other databases. One MariaDB schema serves every version from 10.6: it uses
 `utf8mb4_nopad_bin`, so MariaDB compares exactly like MySQL and PostgreSQL.
 
-Each store call that writes runs in a transaction of its own, so a task created inside an
-application transaction is kept even if that transaction rolls back. A read, such as each
-`tasks/get` poll, is one `SELECT` outside any transaction: a caller's transaction is suspended, not
-joined. Either way the `DataSource` must be able to hand out a second connection to a thread that
-already holds one. Expired rows are deleted after a task is created, at most once a minute.
+Each store call works on a connection of its own, never on the one a caller's transaction holds. A
+call that writes runs in a transaction of its own, so a task created inside an application
+transaction is kept even if that transaction rolls back. A read, such as each `tasks/get` poll, is
+one `SELECT` outside any transaction. The `DataSource` must therefore be able to hand out a second
+connection to a thread that already holds one. Expired rows are deleted after a task is created, at
+most once a minute.
 
 ## Limits
 

@@ -51,6 +51,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An application may supply the encryption keys as an `EncryptionKeys` bean, made with
   `EncryptionKeys.of(active, previous)`; the `clew.encryption` properties are then not read.
 
+### Fixed
+
+- `clew-task-jdbc`, since 0.1.0: in an application that uses JPA, the task store worked on the
+  connection of the application's transaction. In a `@Transactional` task tool, `ctx.step` and
+  `ctx.progress` committed the tool's changes so far, so a later rollback did not undo them; a store
+  write that failed rolled them back, and the transaction then committed nothing, without an error;
+  and the store read uncommitted changes. The store now always uses a connection of its own, so the
+  `DataSource` must be able to hand out a second one to a thread that already holds one.
+
 ## [0.3.0] - 2026-12-22
 
 ### Breaking changes

@@ -53,6 +53,11 @@ class PostgresTaskStoreContractIT extends JdbcTaskStoreContract {
   }
 
   @Override
+  DataSource database() {
+    return dataSource;
+  }
+
+  @Override
   protected TaskStore store() {
     return store;
   }

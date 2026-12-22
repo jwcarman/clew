@@ -31,6 +31,11 @@ class JdbcTaskStoreH2ContractTest extends JdbcTaskStoreContract {
   }
 
   @Override
+  DataSource database() {
+    return DATA_SOURCE;
+  }
+
+  @Override
   protected TaskStore store() {
     return store;
   }
