@@ -20,35 +20,44 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class SkillFileTest {
 
-  @Test
-  void files_with_equal_paths_and_bytes_are_equal() {
-    SkillFile file = new SkillFile("a.txt", new byte[] {1, 2});
-    assertThat(file)
-        .isEqualTo(new SkillFile("a.txt", new byte[] {1, 2}))
-        .hasSameHashCodeAs(new SkillFile("a.txt", new byte[] {1, 2}))
-        .isNotEqualTo(new SkillFile("a.txt", new byte[] {1, 3}))
-        .isNotEqualTo(new SkillFile("b.txt", new byte[] {1, 2}))
-        .isNotEqualTo("a.txt");
+  @Nested
+  class Equality {
+
+    @Test
+    void files_with_equal_paths_and_bytes_are_equal() {
+      SkillFile file = new SkillFile("a.txt", new byte[] {1, 2});
+      assertThat(file)
+          .isEqualTo(new SkillFile("a.txt", new byte[] {1, 2}))
+          .hasSameHashCodeAs(new SkillFile("a.txt", new byte[] {1, 2}))
+          .isNotEqualTo(new SkillFile("a.txt", new byte[] {1, 3}))
+          .isNotEqualTo(new SkillFile("b.txt", new byte[] {1, 2}))
+          .isNotEqualTo("a.txt");
+    }
+
+    @Test
+    void files_that_differ_in_path_or_bytes_hash_differently() {
+      SkillFile file = new SkillFile("refs/notes.txt", new byte[] {1, 2, 3});
+
+      assertThat(file.hashCode())
+          .isNotEqualTo(new SkillFile("refs/other-notes.txt", new byte[] {1, 2, 3}).hashCode())
+          .isNotEqualTo(new SkillFile("refs/notes.txt", new byte[] {1, 2, 4}).hashCode())
+          .isNotZero();
+    }
   }
 
-  @Test
-  void files_that_differ_in_path_or_bytes_hash_differently() {
-    SkillFile file = new SkillFile("refs/notes.txt", new byte[] {1, 2, 3});
+  @Nested
+  class To_string {
 
-    assertThat(file.hashCode())
-        .isNotEqualTo(new SkillFile("refs/other-notes.txt", new byte[] {1, 2, 3}).hashCode())
-        .isNotEqualTo(new SkillFile("refs/notes.txt", new byte[] {1, 2, 4}).hashCode())
-        .isNotZero();
-  }
-
-  @Test
-  void to_string_shows_the_bytes() {
-    assertThat(new SkillFile("a.txt", new byte[] {1, 2}))
-        .hasToString("SkillFile[path=a.txt, content=[1, 2]]");
+    @Test
+    void shows_the_bytes() {
+      assertThat(new SkillFile("a.txt", new byte[] {1, 2}))
+          .hasToString("SkillFile[path=a.txt, content=[1, 2]]");
+    }
   }
 }
