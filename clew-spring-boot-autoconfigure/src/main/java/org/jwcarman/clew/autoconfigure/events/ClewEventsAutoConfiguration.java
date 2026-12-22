@@ -16,6 +16,7 @@
 package org.jwcarman.clew.autoconfigure.events;
 
 import java.time.Clock;
+import java.util.Locale;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.jwcarman.clew.engine.access.HandlerAccess;
@@ -68,20 +69,34 @@ public class ClewEventsAutoConfiguration {
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewEventsAutoConfiguration.class);
 
-  private static final String MEMORY = "memory";
+  private static final String STORE = "clew.events.store";
 
   private static final String TRANSACTIONS =
       "org.springframework.transaction.support.TransactionSynchronizationManager";
 
-  /** Where published events are kept: in memory, unless the application has its own store. */
+  /**
+   * Where published events are kept: in memory, unless a store module or the application supplies
+   * an {@link EventStore}. The store modules' auto-configurations run first, so when {@code
+   * clew.events.store} names a durable store, or is blank and so matches none, and this bean is
+   * still wanted, startup fails rather than hide the mistake behind memory.
+   */
   @Bean
   @ConditionalOnMissingBean
-  EventStore clewEventStore(ClewProperties properties, ObjectProvider<Clock> applicationClock) {
-    String store = properties.events().store();
-    if (store != null && !store.equalsIgnoreCase(MEMORY)) {
+  EventStore clewEventStore(
+      ClewProperties properties, Environment environment, ObjectProvider<Clock> applicationClock) {
+    String named = environment.getProperty(STORE);
+    if (named != null && named.isBlank()) {
       throw new IllegalStateException(
-          "clew.events.store is '%s', but clew has no such store; set it to memory, or remove it"
-              .formatted(store));
+          "clew.events.store is blank; set it to memory or jdbc, or remove it");
+    }
+    ClewProperties.EventStoreType store = properties.events().store();
+    if (store != null && store != ClewProperties.EventStoreType.MEMORY) {
+      String name = store.name().toLowerCase(Locale.ROOT);
+      throw new IllegalStateException(
+          ("clew.events.store is %s, but no clew-event-%s store is configured; add the"
+                  + " org.jwcarman.clew:clew-event-%s dependency (its auto-configuration not"
+                  + " excluded), or set clew.events.store=memory")
+              .formatted(name, name, name));
     }
     return new InMemoryEventStore(clock(applicationClock), properties.events().memory().capacity());
   }

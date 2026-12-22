@@ -1,0 +1,84 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.event.jdbc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.engine.event.NewEvent;
+import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.transaction.PlatformTransactionManager;
+
+/** What does not depend on the database: the names of the tables, and the choice of the SQL. */
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class JdbcEventStoreTest {
+
+  private static final DataSource H2 = JdbcEventFixture.h2("store").pool();
+
+  private final PlatformTransactionManager transactions = new JdbcTransactionManager(H2);
+  private final Clock clock = Clock.systemUTC();
+
+  @Test
+  void the_tables_start_with_the_prefix() {
+    JdbcEventFixture.applySchema(H2, "h2", "mcp_");
+    JdbcEventStore other = new JdbcEventStore(H2, transactions, "public.mcp_", clock);
+
+    other.append(List.of(new NewEvent("a", "id", Instant.EPOCH, "{}")));
+
+    assertThat(other.head("a")).isEqualTo("1");
+    assertThat(JdbcEventFixture.store(H2, clock).head("a")).isEqualTo("0");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "clew-", "a.b.c_", "clew_; DROP TABLE users; --"})
+  void a_prefix_that_is_not_an_identifier_is_refused(String prefix) {
+    assertThatThrownBy(() -> new JdbcEventStore(H2, transactions, prefix, clock))
+        .isExactlyInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("'" + prefix + "'");
+  }
+
+  @Test
+  void a_database_clew_has_no_sql_for_is_refused_naming_those_it_has() {
+    assertThatThrownBy(() -> new JdbcEventStatements("Oracle", "clew_"))
+        .isExactlyInstanceOf(IllegalStateException.class)
+        .hasMessage(
+            "clew-event-jdbc does not support the database 'Oracle'; use PostgreSQL, MySQL,"
+                + " MariaDB or H2, or define an EventStore bean of your own");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"PostgreSQL", "MySQL", "MariaDB", "H2"})
+  void every_supported_database_has_its_script(String product) {
+    String script = new JdbcEventStatements(product, "clew_").schemaScript;
+
+    assertThat(getClass().getClassLoader().getResource(script)).as(script).isNotNull();
+  }
+
+  @Test
+  void the_store_names_the_script_of_its_database() {
+    assertThat(JdbcEventFixture.store(H2, clock).schemaScript())
+        .isEqualTo("classpath:org/jwcarman/clew/event/jdbc/schema-h2.sql");
+  }
+}

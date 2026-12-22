@@ -532,14 +532,24 @@ class ClewEventsAutoConfigurationTest {
     }
 
     @Test
-    void another_store_fails_startup() {
+    void a_store_whose_module_is_not_configured_fails_startup() {
       runner
-          .withPropertyValues(ENABLED, "clew.events.store=redis")
+          .withPropertyValues(ENABLED, "clew.events.store=JDBC")
           .run(context ->
               assertRefused(
                   context,
-                  "clew.events.store is 'redis', but clew has no such store; set it to memory,"
-                      + " or remove it"));
+                  "clew.events.store is jdbc, but no clew-event-jdbc store is configured; add the"
+                      + " org.jwcarman.clew:clew-event-jdbc dependency (its auto-configuration not"
+                      + " excluded), or set clew.events.store=memory"));
+    }
+
+    @Test
+    void a_blank_store_fails_startup() {
+      runner
+          .withPropertyValues(ENABLED, "clew.events.store=  ")
+          .run(context ->
+              assertRefused(
+                  context, "clew.events.store is blank; set it to memory or jdbc, or remove it"));
     }
 
     @Test

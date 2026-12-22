@@ -59,6 +59,7 @@ import org.jwcarman.clew.api.resource.ClewResourceTemplate;
 import org.jwcarman.clew.api.tool.ClewTask;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.events.app.IncidentOpened;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfiguration;
@@ -83,6 +84,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.event.ApplicationStartedEvent;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration;
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
@@ -513,6 +515,22 @@ class ClewStartupBannerTest {
               "\n  events      2 events · in-memory (per node) store · beta (ext-events 537c03d)\n");
       assertThat(only(bannerLogs(serving.withBean("own", EventStore.class, OwnEventStore::new))))
           .contains("2 events · OwnEventStore store · beta");
+      assertThat(
+              only(
+                  bannerLogs(
+                      serving
+                          .withConfiguration(
+                              AutoConfigurations.of(
+                                  DataSourceAutoConfiguration.class,
+                                  DataSourceTransactionManagerAutoConfiguration.class,
+                                  DataSourceInitializationAutoConfiguration.class,
+                                  ClewJdbcEventStoreAutoConfiguration.class))
+                          .withPropertyValues(
+                              "clew.events.store=jdbc",
+                              "spring.sql.init.schema-locations="
+                                  + "classpath:org/jwcarman/clew/event/jdbc/schema-h2.sql"))))
+          .contains(
+              "\n  events      2 events · JdbcEventStore store · beta (ext-events 537c03d)\n");
       assertThat(only(bannerLogs(events))).doesNotContain("events");
     }
 

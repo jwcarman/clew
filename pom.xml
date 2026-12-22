@@ -52,6 +52,7 @@
         <module>clew-task-redis</module>
         <module>clew-task-jdbc</module>
         <module>clew-event-tck</module>
+        <module>clew-event-jdbc</module>
         <module>clew-http</module>
         <module>clew-stdio</module>
         <module>clew-oauth2</module>
@@ -205,6 +206,11 @@
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-event-tck</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-event-jdbc</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

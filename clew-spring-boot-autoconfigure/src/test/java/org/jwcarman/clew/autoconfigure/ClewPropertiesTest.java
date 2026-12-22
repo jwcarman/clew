@@ -128,7 +128,7 @@ class ClewPropertiesTest {
               .isEqualTo(
                   new ClewProperties.Events(
                       false,
-                      null,
+                      ClewProperties.EventStoreType.MEMORY, // which the test runner names
                       Duration.ofHours(1),
                       Duration.ofSeconds(30),
                       100,
@@ -156,7 +156,7 @@ class ClewPropertiesTest {
                   .isEqualTo(
                       new ClewProperties.Events(
                           true,
-                          "memory",
+                          ClewProperties.EventStoreType.MEMORY,
                           Duration.ofHours(2),
                           Duration.ofSeconds(5),
                           7,

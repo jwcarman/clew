@@ -31,6 +31,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties;
 import org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties;
 import org.jwcarman.clew.autoconfigure.stdio.ClewStdioProperties;
 import org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreProperties;
@@ -247,7 +248,8 @@ class ClewConfigurationMetadataTest {
                   "max-events", "1000",
                   "scan-limit", "10000",
                   "trim-interval", "1m",
-                  "memory.capacity", "10000"));
+                  "memory.capacity", "10000",
+                  "jdbc.table-prefix", "clew_"));
     }
 
     @Test
@@ -314,6 +316,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.skills.", ClewProperties.Skills.class);
       addComponents(expected, "clew.events.", ClewProperties.Events.class);
       addComponents(expected, "clew.events.memory.", ClewProperties.Events.Memory.class);
+      addComponents(expected, "clew.events.jdbc.", ClewJdbcEventStoreProperties.class);
       // Nested records are groups, not properties.
       expected.remove("clew.events.memory");
       expected.remove("clew.apps.defaults");
@@ -433,6 +436,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.skills.", ClewProperties.Skills.class);
       addTypes(expected, "clew.events.", ClewProperties.Events.class);
       addTypes(expected, "clew.events.memory.", ClewProperties.Events.Memory.class);
+      addTypes(expected, "clew.events.jdbc.", ClewJdbcEventStoreProperties.class);
       // Nested records are groups, not properties.
       expected.remove("clew.events.memory");
       expected.remove("clew.apps.defaults");

@@ -36,6 +36,11 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreProperties"
     },
     {
+      "name": "clew.events.jdbc",
+      "type": "org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties"
+    },
+    {
       "name": "clew.tools",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Tools",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
@@ -459,8 +464,8 @@
     },
     {
       "name": "clew.events.store",
-      "type": "java.lang.String",
-      "description": "Which store keeps the published events. memory, the default, is the only one clew has: it is per node and lost on restart. The application's own EventStore bean replaces it.",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$EventStoreType",
+      "description": "Which store keeps the published events: memory, which is per node and lost on restart, or jdbc. When unset, JDBC if clew-event-jdbc is on the classpath, else memory. A blank value fails startup. JDBC needs a DataSource and its transaction manager. The application's own EventStore bean replaces it.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events"
     },
     {
@@ -511,6 +516,13 @@
       "description": "The most events the in-memory store keeps of each name; at least 1. The oldest go first.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Memory",
       "defaultValue": 10000
+    },
+    {
+      "name": "clew.events.jdbc.table-prefix",
+      "type": "java.lang.String",
+      "description": "What the names of the two event tables start with, when clew-event-jdbc keeps the events: an identifier, optionally schema-qualified. Create the tables from the schema script for your database; clew never runs DDL.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties",
+      "defaultValue": "clew_"
     },
     {
       "name": "clew.oauth2.resource",
