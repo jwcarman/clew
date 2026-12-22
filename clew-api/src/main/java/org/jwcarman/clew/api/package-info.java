@@ -19,6 +19,7 @@
  * beneath it.
  *
  * <p><strong>Public API.</strong> Together with {@code clew-model} these packages are clew's semver
- * contract: incompatible changes come only in a major version.
+ * contract: incompatible changes come only in a major version. What {@link ClewBeta} marks is the
+ * exception: it may change between minor releases.
  */
 package org.jwcarman.clew.api;

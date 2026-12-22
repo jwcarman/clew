@@ -1,0 +1,103 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.api.event;
+
+import org.jwcarman.clew.api.ClewBeta;
+import org.jwcarman.clew.api.error.ClewExceptionTranslator;
+
+/**
+ * Supplies an event's occurrences from a feed the application already has, such as an outbox table,
+ * a Kafka topic or an upstream service's change history. Declare a bean of this type; clew matches
+ * it to the event by its generic types, and stores nothing for that event.
+ *
+ * <pre>{@code
+ * @Component
+ * class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSubscription, Long> {
+ *   @Override
+ *   public Long head(OrderSubscription subscription, ClewEventContext ctx) {
+ *     return outbox.latestSequence();
+ *   }
+ *
+ *   @Override
+ *   public ClewEventPage<OrderShipped, Long> read(
+ *       Long after, OrderSubscription subscription, ClewEventReadContext ctx) {
+ *     List<OutboxRow> rows =
+ *         outbox.after(after, subscription.customerId(), ctx.notBefore(), ctx.maxEvents());
+ *     return ClewEventPage.of(
+ *         rows.stream().map(OutboxRow::toOccurrence).toList(), lastSequence(rows, after));
+ *   }
+ * }
+ * }</pre>
+ *
+ * <p><strong>Positions must follow commit order.</strong> A position assigned before its
+ * transaction commits, such as an auto-increment id or an {@code updated_at} time, can become
+ * visible after a higher one. A client already past it then never gets that occurrence, and nothing
+ * reports the loss. Read from something ordered by commit: an outbox written in commit order, a
+ * Kafka topic, change data capture or an upstream change feed.
+ *
+ * <p><strong>The position type.</strong> Clew writes a {@code C} as JSON with the application's
+ * {@code JsonMapper}, seals it into the cursor the client holds, and reads it back for the next
+ * poll. So {@code C} must be a concrete type the mapper can write and read back; startup fails for
+ * a raw type, a wildcard or a type variable.
+ *
+ * <p><strong>Filtering and access.</strong> The source applies the subscriber's arguments, and any
+ * limit on what the caller may see, in its own query. A {@link ClewEventAccess} bean still decides
+ * who may subscribe. Startup fails if the event also has a {@link ClewEventPredicate}, if it has
+ * two sources, if {@code E} is not a {@link ClewEvent} type, or if {@code S} is not the event's
+ * input.
+ *
+ * <p><strong>Errors.</strong> An exception a source throws is handled as a handler's is: a {@link
+ * ClewExceptionTranslator} may turn it into an error the client sees, and otherwise it is logged
+ * and the client gets only "Internal error".
+ *
+ * <p><strong>Beta.</strong> This type implements {@code
+ * modelcontextprotocol/ext-events@537c03d0815f422ce2b347651185164d53abbd32} and may change between
+ * minor releases; see {@link ClewBeta}.
+ *
+ * @param <E> the event's payload type
+ * @param <S> the event's {@link ClewEvent#input()} record, or {@code Void} when it has none
+ * @param <C> the type of a position in the feed
+ */
+@ClewBeta
+public interface ClewEventSource<E, S, C> {
+
+  /**
+   * Returns the feed's current end, where a new subscription starts: a {@link #read} after it
+   * returns only what happens from now on. Clew also calls it when a client's cursor cannot be
+   * used, and tells the client it may have missed occurrences.
+   *
+   * @param subscription the subscriber's arguments; null when the event takes none
+   * @param ctx the poll, with the caller's identity
+   * @return the position of the feed's end; never null, so an empty feed needs a position too
+   */
+  C head(S subscription, ClewEventContext ctx);
+
+  /**
+   * Returns the occurrences after a position, in feed order, that match the subscriber's arguments.
+   *
+   * <p>Return at most {@link ClewEventReadContext#maxEvents()} of them, each with an id and a time.
+   * More than that, or an occurrence without either, is a bug in the source: clew logs it, naming
+   * the source, and the client gets an internal error. An occurrence older than {@link
+   * ClewEventReadContext#notBefore()} is dropped, and the client is told of the gap.
+   *
+   * @param after the position to read after: one {@link #head} returned, or an earlier page's
+   *     {@link ClewEventPage#next()}
+   * @param subscription the subscriber's arguments; null when the event takes none
+   * @param ctx the poll, with the caller's identity and the limits on what to return
+   * @return the page; never null
+   */
+  ClewEventPage<E, C> read(C after, S subscription, ClewEventReadContext ctx);
+}

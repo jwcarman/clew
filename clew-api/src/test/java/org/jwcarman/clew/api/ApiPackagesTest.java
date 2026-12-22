@@ -37,6 +37,7 @@ class ApiPackagesTest {
     void the_root_package_holds_only_shared_types() throws IOException, URISyntaxException {
       assertThat(topLevelTypesBeside(ClewParam.class))
           .containsExactlyInAnyOrder(
+              ClewBeta.class,
               ClewParam.class,
               ClewIcon.class,
               ClewIcons.class,

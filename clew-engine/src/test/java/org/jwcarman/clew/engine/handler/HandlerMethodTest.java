@@ -45,6 +45,8 @@ import org.jwcarman.clew.api.ClewInteractiveContext;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.ClewRequestContext;
 import org.jwcarman.clew.api.completion.ClewCompletionContext;
+import org.jwcarman.clew.api.event.ClewEventContext;
+import org.jwcarman.clew.api.event.ClewEventReadContext;
 import org.jwcarman.clew.api.prompt.ClewPromptContext;
 import org.jwcarman.clew.api.resource.ClewResourceContext;
 import org.jwcarman.clew.api.tool.ClewToolContext;
@@ -655,6 +657,14 @@ class HandlerMethodTest {
       return String.valueOf(ctx);
     }
 
+    public String event(ClewEventContext ctx) {
+      return String.valueOf(ctx);
+    }
+
+    public String eventRead(ClewEventReadContext ctx) {
+      return String.valueOf(ctx);
+    }
+
     public String request(ClewRequestContext ctx) {
       return String.valueOf(ctx);
     }
@@ -689,7 +699,7 @@ class HandlerMethodTest {
   }
 
   private static final List<String> CONTEXT_METHODS =
-      List.of("tool", "prompt", "resource", "completion", "request", "interactive");
+      List.of("tool", "prompt", "resource", "completion", "event", "request", "interactive");
 
   private static final Map<String, String> CONTEXT_TYPES =
       Map.of(
@@ -697,6 +707,7 @@ class HandlerMethodTest {
           "prompt", "ClewPromptContext",
           "resource", "ClewResourceContext",
           "completion", "ClewCompletionContext",
+          "event", "ClewEventContext",
           "request", "ClewRequestContext",
           "interactive", "ClewInteractiveContext");
 
@@ -744,11 +755,11 @@ class HandlerMethodTest {
       assertThatThrownBy(() -> HandlerMethod.of(m, ContextKinds.class, LABEL, kind))
           .isInstanceOf(IllegalStateException.class)
           .hasMessage(
-              "%s: parameter 0 is a %s; a %s takes a %s"
+              "%s: parameter 0 is a %s; %s takes a %s"
                   .formatted(
                       subject(name),
                       CONTEXT_TYPES.get(name),
-                      kindWord(kind),
+                      kind.noun(),
                       CONTEXT_TYPES.get(kindWord(kind))));
     }
 
@@ -782,6 +793,20 @@ class HandlerMethodTest {
           .hasMessageEndingWith(
               ", which wraps or implements %s; declare a plain ClewPromptContext parameter"
                   .formatted(found));
+    }
+
+    @Test
+    void an_event_method_declaring_a_sources_read_context_is_told_to_declare_the_event_context() {
+      var m = method(ContextKinds.class, "eventRead");
+
+      assertThatThrownBy(() -> HandlerMethod.of(m, ContextKinds.class, LABEL, HandlerKind.EVENT))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              subject("eventRead")
+                  + ": parameter 0 has type "
+                  + ClewEventReadContext.class.getName()
+                  + ", which wraps or implements ClewEventContext; declare a plain"
+                  + " ClewEventContext parameter");
     }
 
     @Test

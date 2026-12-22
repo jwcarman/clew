@@ -41,8 +41,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * The context of one request, bound to the thread that creates it: the handler's own. It is every
- * handler kind's context type, and each kind passes it as its own.
+ * The context of one request, bound to the thread that creates it: the handler's own. It is the
+ * context type of every handler kind but an event, and each of those passes it as its own.
  *
  * <p>{@link #progress} sends {@code notifications/progress} through the request's sink when the
  * request carried a {@code progressToken}, and does nothing otherwise. A value not greater than the
