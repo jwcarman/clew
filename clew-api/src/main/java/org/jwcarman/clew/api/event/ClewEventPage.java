@@ -24,9 +24,10 @@ import org.jwcarman.clew.api.ClewBeta;
  * from. Create one with {@link #of}, {@link #more} or {@link #afterGap}; use the constructor for a
  * page after a gap that also has more waiting.
  *
- * <p>{@code next} is the position of the last occurrence the source <em>read</em>, whether or not
- * it matched the subscriber's arguments, so that a narrow filter does not read the same ones again
- * on every poll. When there was nothing to read, it is the position the read started after.
+ * <p>{@code next} may be any position that leaves nothing behind: no occurrence at or before it
+ * matches the subscriber's arguments and is neither returned nor reported as a gap. The last
+ * occurrence the source read and the last one that matched are both right. When there was nothing
+ * to read, it is the position the read started after.
  *
  * <p><strong>Beta.</strong> This type implements {@code
  * modelcontextprotocol/ext-events@537c03d0815f422ce2b347651185164d53abbd32} and may change between
@@ -36,10 +37,11 @@ import org.jwcarman.clew.api.ClewBeta;
  * @param <C> the type of a position in the feed
  * @param events the occurrences, in feed order; an unmodifiable copy, possibly empty
  * @param next the position to read after next time; never null
- * @param hasMore whether more is waiting after {@code next}: the client then polls again at once
- *     instead of waiting for the poll interval
- * @param truncated whether occurrences after the position asked for are gone, because the feed no
- *     longer keeps them: the client is told it may have missed some
+ * @param hasMore whether more occurrences are waiting after {@code next}: the client then polls
+ *     again at once instead of waiting for the poll interval
+ * @param truncated whether occurrences after the position asked for were passed over, because the
+ *     feed no longer keeps them or because they are older than {@link
+ *     ClewEventReadContext#notBefore()}: the client is told it may have missed some
  */
 @ClewBeta
 public record ClewEventPage<E, C>(
@@ -56,7 +58,7 @@ public record ClewEventPage<E, C>(
   }
 
   /**
-   * Returns a page that reaches the end of the feed.
+   * Returns a page that reaches the end of the feed, with no gap before it.
    *
    * @param events the occurrences, in feed order
    * @param next the position to read after next time; never null
@@ -70,7 +72,8 @@ public record ClewEventPage<E, C>(
   }
 
   /**
-   * Returns a page with more waiting after it, so the client polls again at once.
+   * Returns a page with no gap before it and more waiting after it, so the client polls again at
+   * once.
    *
    * @param events the occurrences, in feed order
    * @param next the position to read after next time; never null
@@ -84,8 +87,9 @@ public record ClewEventPage<E, C>(
   }
 
   /**
-   * Returns a page that starts after a gap: occurrences the client had not read are gone from the
-   * feed. The client is told it may have missed some.
+   * Returns a page that starts after a gap and reaches the end of the feed. Occurrences the client
+   * had not read are gone from the feed, or were skipped because they are older than {@link
+   * ClewEventReadContext#notBefore()}; the client is told it may have missed some.
    *
    * @param events the occurrences, in feed order
    * @param next the position to read after next time; never null

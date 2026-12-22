@@ -43,16 +43,21 @@ import org.jwcarman.clew.api.ClewBeta;
  * {@code @SpringBootApplication} class and those beneath it.
  *
  * <p><strong>Publishing.</strong> Publish the payload with Spring's {@code
- * ApplicationEventPublisher}; clew stores it and serves it to the clients that poll:
+ * ApplicationEventPublisher}; clew stores it and serves it to the clients that poll, once {@code
+ * clew.events.enabled} is true. While it is false, the default, clew drops what is published and
+ * logs a warning:
  *
  * <pre>{@code
  * publisher.publishEvent(new IncidentOpened("INC-42", "payments", Severity.HIGH));
  * }</pre>
  *
  * <p>Clew gives the occurrence an id and a time; to supply them, publish a {@link
- * ClewEventOccurrence} around the payload. Inside a transaction, a rollback publishes nothing. An
- * event whose occurrences the application already keeps is served by a {@link ClewEventSource} bean
- * instead, and is not published.
+ * ClewEventOccurrence} around the payload. Inside a transaction, a rollback publishes nothing. The
+ * JDBC store saves the occurrence in that transaction; the others save it after the commit, when a
+ * failure to save can only be logged, and the occurrence is lost.
+ *
+ * <p>An event whose occurrences the application already keeps is served by a {@link
+ * ClewEventSource} bean instead, and is not published.
  *
  * <p><strong>Schemas.</strong> The payload's schema is generated from the record as a tool's output
  * schema is, and the arguments' schema from {@link #input()} as a tool's input schema is. Swagger's
@@ -103,19 +108,22 @@ public @interface ClewEvent {
    *
    * <p>With no {@link ClewEventPredicate} and no {@link ClewEventSource}, clew filters by it: each
    * component is compared, by equality, with the payload component of the same name and type. A
-   * required component always filters; an {@code Optional} one filters only when the client sends
-   * it, and an {@code Optional<T>} is compared with a payload component of type {@code T}. Startup
-   * fails if a component has no such payload component, or if its type is not a {@code String}, a
-   * boolean, an integral type, an enum or a {@code UUID}.
+   * required component always filters; an {@code Optional} or {@code @Nullable} one filters only
+   * when the client sends it, and an {@code Optional<T>} is compared with a payload component of
+   * type {@code T}. Startup fails if a component has no such payload component, or if its type is
+   * not a {@code String}, a boolean, an integral type, an enum or a {@code UUID}.
    */
   Class<?> input() default Void.class;
 
   /**
-   * How long clew keeps an occurrence, as a Spring Boot duration such as {@code "24h"}, or a {@code
-   * ${...}} placeholder for one; empty means {@code clew.events.retention}. Startup fails if it is
-   * less than twice the event's poll interval, since a client polling on time would miss
-   * occurrences, or if it is set on an event with a {@link ClewEventSource}, whose occurrences clew
-   * does not store.
+   * At most how long clew keeps an occurrence, as a Spring Boot duration such as {@code "24h"}, or
+   * a {@code ${...}} placeholder for one; empty means {@code clew.events.retention}. The store may
+   * keep less: the in-memory one holds a limited number of occurrences per event and loses them all
+   * on a restart. With the Kafka store, the topic's own {@code retention.ms} decides instead.
+   *
+   * <p>Startup fails if it is less than twice the event's poll interval, since a client polling on
+   * time would miss occurrences, or if it is set on an event with a {@link ClewEventSource}, whose
+   * occurrences clew does not store.
    */
   String retention() default "";
 

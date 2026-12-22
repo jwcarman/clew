@@ -22,13 +22,18 @@ import org.jwcarman.clew.api.ClewBeta;
  * matches it to the event by its generic types. It replaces clew's own equality filter (see {@link
  * ClewEvent#input()}) entirely, so the predicate alone says what the arguments mean.
  *
+ * <p>With the records {@link ClewEvent} shows, this one reads the severity as a minimum:
+ *
  * <pre>{@code
  * @Component
  * class AtLeastAsSevere implements ClewEventPredicate<IncidentOpened, IncidentSubscription> {
  *   @Override
  *   public boolean accepts(
  *       IncidentOpened event, IncidentSubscription subscription, ClewEventContext ctx) {
- *     return event.severity().compareTo(subscription.minimum()) >= 0;
+ *     return event.team().equals(subscription.team())
+ *         && subscription.severity()
+ *             .map(minimum -> event.severity().compareTo(minimum) >= 0)
+ *             .orElse(true);
  *   }
  * }
  * }</pre>

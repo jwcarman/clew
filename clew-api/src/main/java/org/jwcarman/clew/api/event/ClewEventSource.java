@@ -17,6 +17,7 @@ package org.jwcarman.clew.api.event;
 
 import org.jwcarman.clew.api.ClewBeta;
 import org.jwcarman.clew.api.error.ClewExceptionTranslator;
+import org.jwcarman.clew.api.error.ClewProtocolException;
 
 /**
  * Supplies an event's occurrences from a feed the application already has, such as an outbox table,
@@ -27,20 +28,34 @@ import org.jwcarman.clew.api.error.ClewExceptionTranslator;
  * @Component
  * class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSubscription, Long> {
  *   @Override
- *   public Long head(OrderSubscription subscription, ClewEventContext ctx) {
+ *   public Long head(OrderSubscription sub, ClewEventContext ctx) {
  *     return outbox.latestSequence();
  *   }
  *
  *   @Override
  *   public ClewEventPage<OrderShipped, Long> read(
- *       Long after, OrderSubscription subscription, ClewEventReadContext ctx) {
- *     List<OutboxRow> rows =
- *         outbox.after(after, subscription.customerId(), ctx.notBefore(), ctx.maxEvents());
- *     return ClewEventPage.of(
- *         rows.stream().map(OutboxRow::toOccurrence).toList(), lastSequence(rows, after));
+ *       Long after, OrderSubscription sub, ClewEventReadContext ctx) {
+ *     // The customer's last row before the first one at or after notBefore; 0 if there is none.
+ *     long floor =
+ *         ctx.notBefore().map(time -> outbox.lastBefore(time, sub.customerId())).orElse(0L);
+ *     long start = Math.max(after, floor);
+ *     List<OutboxRow> rows = outbox.after(start, sub.customerId(), ctx.maxEvents() + 1);
+ *     boolean more = rows.size() > ctx.maxEvents();
+ *     List<OutboxRow> page = more ? rows.subList(0, ctx.maxEvents()) : rows;
+ *     var events = page.stream().map(OutboxRow::toOccurrence).toList();
+ *     long next = page.isEmpty() ? start : page.getLast().sequence();
+ *     if (start > after) { // rows the client had not read were skipped
+ *       return new ClewEventPage<>(events, next, more, true);
+ *     }
+ *     return more ? ClewEventPage.more(events, next) : ClewEventPage.of(events, next);
  *   }
  * }
  * }</pre>
+ *
+ * <p><strong>Gaps.</strong> Only the source knows when it passed over occurrences the client had
+ * not read, because the feed no longer keeps them or because they are older than {@link
+ * ClewEventReadContext#notBefore()}. It must then return a {@linkplain ClewEventPage#truncated()
+ * truncated} page, or the client never learns that it missed some.
  *
  * <p><strong>Positions must follow commit order.</strong> A position assigned before its
  * transaction commits, such as an auto-increment id or an {@code updated_at} time, can become
@@ -59,9 +74,11 @@ import org.jwcarman.clew.api.error.ClewExceptionTranslator;
  * two sources, if {@code E} is not a {@link ClewEvent} type, or if {@code S} is not the event's
  * input.
  *
- * <p><strong>Errors.</strong> An exception a source throws is handled as a handler's is: a {@link
- * ClewExceptionTranslator} may turn it into an error the client sees, and otherwise it is logged
- * and the client gets only "Internal error".
+ * <p><strong>Errors.</strong> An exception a source throws is handled as a handler's is. A {@link
+ * ClewProtocolException} sends its own JSON-RPC error, and a {@link ClewExceptionTranslator} may
+ * turn another exception into one. A Spring Security access denial that no translator handles gets
+ * the error -32024 (forbidden). Any other exception is logged and the client gets only "Internal
+ * error".
  *
  * <p><strong>Beta.</strong> This type implements {@code
  * modelcontextprotocol/ext-events@537c03d0815f422ce2b347651185164d53abbd32} and may change between
@@ -90,8 +107,9 @@ public interface ClewEventSource<E, S, C> {
    *
    * <p>Return at most {@link ClewEventReadContext#maxEvents()} of them, each with an id and a time.
    * More than that, or an occurrence without either, is a bug in the source: clew logs it, naming
-   * the source, and the client gets an internal error. An occurrence older than {@link
-   * ClewEventReadContext#notBefore()} is dropped, and the client is told of the gap.
+   * the source, and the client gets an internal error. Clew drops an occurrence older than {@link
+   * ClewEventReadContext#notBefore()} and tells the client of the gap; a source that leaves such
+   * occurrences out itself must report the gap in the page.
    *
    * @param after the position to read after: one {@link #head} returned, or an earlier page's
    *     {@link ClewEventPage#next()}

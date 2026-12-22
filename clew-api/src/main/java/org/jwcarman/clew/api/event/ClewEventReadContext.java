@@ -40,7 +40,9 @@ public interface ClewEventReadContext extends ClewEventContext {
 
   /**
    * Returns the time before which the client wants no occurrences, when it sent a maximum age. A
-   * source that can read by time should start there; clew drops any older occurrence it returns.
+   * source that can read by time should start there. If that skips occurrences the client had not
+   * read, the page must say so ({@link ClewEventPage#truncated()}), because clew cannot tell. Clew
+   * drops any older occurrence the source does return, and reports that gap itself.
    *
    * @return the earliest time wanted, or empty when the client set no maximum age
    */

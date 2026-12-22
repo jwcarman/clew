@@ -351,9 +351,21 @@ class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSubscript
   public Long head(OrderSubscription sub, ClewEventContext ctx) { return outbox.latestSequence(); }
 
   @Override
-  public ClewEventPage<OrderShipped, Long> read(Long after, OrderSubscription sub, ClewEventReadContext ctx) {
-    List<OutboxRow> rows = outbox.after(after, sub.customerId(), ctx.notBefore(), ctx.maxEvents());
-    return ClewEventPage.of(rows.stream().map(OutboxRow::toOccurrence).toList(), lastSequence(rows, after));
+  public ClewEventPage<OrderShipped, Long> read(
+      Long after, OrderSubscription sub, ClewEventReadContext ctx) {
+    // The customer's last row before the first one at or after notBefore; 0 if there is none.
+    long floor =
+        ctx.notBefore().map(time -> outbox.lastBefore(time, sub.customerId())).orElse(0L);
+    long start = Math.max(after, floor);
+    List<OutboxRow> rows = outbox.after(start, sub.customerId(), ctx.maxEvents() + 1);
+    boolean more = rows.size() > ctx.maxEvents();
+    List<OutboxRow> page = more ? rows.subList(0, ctx.maxEvents()) : rows;
+    var events = page.stream().map(OutboxRow::toOccurrence).toList();
+    long next = page.isEmpty() ? start : page.getLast().sequence();
+    if (start > after) { // rows the client had not read were skipped
+      return new ClewEventPage<>(events, next, more, true);
+    }
+    return more ? ClewEventPage.more(events, next) : ClewEventPage.of(events, next);
   }
 }
 ```
