@@ -17,5 +17,9 @@
  * The Skills extension ({@code io.modelcontextprotocol/skills}, ext-skills v0.1.0): skills, their
  * resource manifests, and the {@code skills/list}, {@code skills/get} and {@code
  * resources/directory/read} results.
+ *
+ * <p>These types mirror ext-skills v0.1.0 and follow the extension as it changes. In particular,
+ * {@link org.jwcarman.clew.model.skill.Skill#resources()} is a list of files today and will change
+ * shape when dynamic skills ({@code "resources": "dynamic"}) are supported.
  */
 package org.jwcarman.clew.model.skill;

@@ -41,7 +41,9 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   quote it; `allowed-tools` is one space-separated string. `clew.skills.locations` (default
   `classpath*:skills/`, which ignores dependency jars; list a library's own folder to opt in, and
   setting it replaces the default) and `clew.skills.ttl` (`5m`; `0` in a `dev` profile). Skill
-  files are not in `resources/list`; anything confidential belongs behind tools.
+  files are not in `resources/list`; anything confidential belongs behind tools. The
+  `org.jwcarman.clew.model.skill` types mirror ext-skills v0.1.0; `Skill.resources` will change
+  shape when dynamic skills (`"resources": "dynamic"`) are supported.
 - Fail a tool visibly with `throw new ClewToolException("message")`, or
   `new ClewToolException(ToolError.of("Not found").withCode("NOT_FOUND").withDetails(info))`. Any
   other exception reaches the model only as "Tool execution failed" unless a

@@ -10,10 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - MCP Skills (`io.modelcontextprotocol/skills`, SEP-2640, ext-skills v0.1.0): every folder holding
-  a `SKILL.md` under `skills/` on the classpath is served as a skill at `skill://<path>/`, with a
-  manifest of its files' `sha256` digests and sizes. `skills/list`, `skills/get`,
-  `resources/directory/read` and the `server/discover` entry `{"directoryRead": true}` appear only
-  when a skill exists. Skill files are read with `resources/read` and left out of `resources/list`.
+  a `SKILL.md` under `skills/` on the classpath is served as a skill, its files at
+  `skill://<path>/<file>`, with a manifest of their `sha256` digests and sizes. `skills/list`,
+  `skills/get`, `resources/directory/read` and the `server/discover` entry
+  `{"directoryRead": true}` appear only when a skill exists. Skill files are read with
+  `resources/read` and left out of `resources/list`.
 - `clew.skills.locations` (default `classpath*:skills/`) says where skills are found; the default
   ignores dependency jars, and a library's own folder is listed to opt in. `clew.skills.ttl`
   (default `5m`) is how long a client may cache a skill result or file.
