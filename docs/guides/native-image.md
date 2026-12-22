@@ -113,9 +113,10 @@ built, even if a different one is used at run time.
 
 **Skills.** clew finds the skills under the `classpath:` and `classpath*:` locations of
 `clew.skills.locations` when the image is built, with the same rules as at run time (the jar rule
-included), and registers a hint for each skill file's exact path. The image holds those files and
-no other, so the classpath locations are fixed at build time: listing another at run time cannot
-add a skill. `file:` locations are read when the binary starts, as on the JVM, so skills an operator
+included), and registers a hint for each skill file's exact path. clew adds no other skill files,
+so the classpath locations are fixed at build time: listing another at run time cannot add a
+skill. A dependency whose own native resource configuration includes its `skills/` files is the
+exception: the image holds them and the default location serves them, where the JVM ignores them. `file:` locations are read when the binary starts, as on the JVM, so skills an operator
 mounts work with no rebuild. See [Skills](skills.md#native-images).
 
 **A native stdio binary.** A client runs it as the command itself; the `-Xlog` options in

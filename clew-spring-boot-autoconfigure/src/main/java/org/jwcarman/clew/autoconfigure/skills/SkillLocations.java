@@ -117,7 +117,8 @@ public final class SkillLocations {
   /**
    * The classpath root a class was loaded from, as the URL of its class file less the file's path:
    * {@code jar:file:/app/app.jar!/} for a plain jar. A native image has no class files, so there is
-   * none; its roots are {@code resource:} ones, which are the application's anyway.
+   * none; its roots are {@code resource:} ones, all accepted, since the image cannot tell which jar
+   * a resource came from (clew's hints add only the application's own skills).
    */
   private static Stream<String> rootOf(Class<?> type) {
     String classFile =
