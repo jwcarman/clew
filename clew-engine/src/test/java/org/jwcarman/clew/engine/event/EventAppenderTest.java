@@ -17,19 +17,27 @@ package org.jwcarman.clew.engine.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.event.ClewEventContext;
 import org.jwcarman.clew.api.event.ClewEventOccurrence;
 import org.jwcarman.clew.api.event.ClewEventPage;
@@ -48,6 +56,17 @@ class EventAppenderTest {
   record OrderShipped(String orderId) {}
 
   record Unlisted(String text) {}
+
+  record Reading(double value, Float precise, List<Double> history) {}
+
+  record Invoice(
+      BigDecimal amount,
+      BigDecimal exact,
+      BigDecimal huge,
+      Instant issuedAt,
+      LocalDate due,
+      Optional<String> note,
+      Optional<String> reference) {}
 
   /** A record whose accessor fails, with the value in its message. */
   record Unwritable(String secret) {
@@ -109,6 +128,8 @@ class EventAppenderTest {
               List.of(
                   event(IncidentOpened.class, "incident_opened", null),
                   event(Unwritable.class, "unwritable", null),
+                  event(Reading.class, "reading_taken", null),
+                  event(Invoice.class, "invoice_sent", null),
                   event(OrderShipped.class, "order_shipped", new OrderSource())),
               new ToolSchemaGenerator(binding),
               HandlerAccess.OPEN),
@@ -220,10 +241,74 @@ class EventAppenderTest {
           .hasRootCauseInstanceOf(IllegalStateException.class)
           .hasRootCauseMessage("cannot show s3cret");
     }
+
+    static Stream<Arguments> non_finite() {
+      return Stream.of(
+          arguments(new Reading(Double.NaN, 1f, List.of()), "NaN", "/value"),
+          arguments(new Reading(Double.NEGATIVE_INFINITY, 1f, List.of()), "-Infinity", "/value"),
+          arguments(new Reading(1, Float.POSITIVE_INFINITY, List.of()), "Infinity", "/precise"),
+          arguments(new Reading(1, 1f, List.of(2.0, Double.NaN)), "NaN", "/history/1"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("non_finite")
+    void a_non_finite_number_is_refused(Reading payload, String number, String at) {
+      assertThatThrownBy(() -> appender.toNewEvent(payload))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "Event 'reading_taken': the application's JsonMapper cannot write a payload of type "
+                  + Reading.class.getName())
+          .hasRootCauseMessage(
+              "a non-finite number (%s) at '%s' of its payload, which JSON cannot carry"
+                  .formatted(number, at));
+    }
+
+    @Test
+    void decimals_dates_and_optionals_read_back_as_they_were() {
+      Invoice invoice =
+          new Invoice(
+              new BigDecimal("1.10"),
+              new BigDecimal("12345678901234567.89"),
+              new BigDecimal("1.5E+400"),
+              T0,
+              LocalDate.of(2026, 1, 31),
+              Optional.of("thanks"),
+              Optional.empty());
+
+      String json = stored(invoice).json();
+
+      assertThat(json)
+          .isEqualTo(
+              "{\"amount\":1.10,\"exact\":12345678901234567.89,\"huge\":1.5E+400,"
+                  + "\"issued_at\":\"2026-01-01T00:00:00.123456789Z\",\"due\":\"2026-01-31\","
+                  + "\"note\":\"thanks\",\"reference\":null}")
+          .isEqualTo(binding.writeValueAsString(invoice));
+      assertThat(binding.readValue(json, Invoice.class)).isEqualTo(invoice);
+    }
   }
 
   @Nested
   class Which_types {
+
+    @Test
+    void a_payload_type_of_two_events_is_refused() {
+      EventCatalog catalog =
+          EventCatalog.of(
+              List.of(
+                  event(IncidentOpened.class, "incident_opened", null),
+                  event(IncidentOpened.class, "incident_raised", null)),
+              new ToolSchemaGenerator(binding),
+              HandlerAccess.OPEN);
+      Clock clock = Clock.systemUTC();
+
+      assertThatThrownBy(() -> new EventAppender(catalog, store, binding, clock))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "Payload type %s is declared for both event 'incident_opened' and event"
+                      .formatted(IncidentOpened.class.getName())
+                  + " 'incident_raised'; clew finds a published payload's event by its type, so"
+                  + " give each event a record of its own");
+    }
 
     @Test
     void a_sourced_or_unknown_type_is_not_appended() {

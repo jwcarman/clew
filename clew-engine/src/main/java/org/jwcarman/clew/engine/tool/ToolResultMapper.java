@@ -28,6 +28,7 @@ import java.util.stream.BaseStream;
 import org.jwcarman.clew.api.error.ToolError;
 import org.jwcarman.clew.api.tool.ToolResult;
 import org.jwcarman.clew.engine.handler.internal.UserValues;
+import org.jwcarman.clew.engine.internal.NonFiniteNumber;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.internal.SchemaViolation;
 import org.jwcarman.clew.model.ResultType;
@@ -74,6 +75,9 @@ public final class ToolResultMapper {
 
   /** What the client is told when a structured result breaks its tool's output schema. */
   static final String OUTPUT_MISMATCH = "Tool result does not match its output schema";
+
+  /** What a refused number is in, as the warning says it. */
+  private static final String STRUCTURED_CONTENT = "structured content";
 
   private static final Logger LOG = LoggerFactory.getLogger(ToolResultMapper.class);
 
@@ -295,40 +299,9 @@ public final class ToolResultMapper {
    */
   private static Object finite(Object value) {
     if (value instanceof JsonNode tree) {
-      requireFinite(tree, "");
+      NonFiniteNumber.refuse(tree, STRUCTURED_CONTENT);
     }
     return value;
-  }
-
-  private static void requireFinite(JsonNode node, String at) {
-    if ((node.isDouble() || node.isFloat()) && !Double.isFinite(node.doubleValue())) {
-      throw new NonFiniteNumber(at, node);
-    }
-    if (node.isArray()) {
-      for (int i = 0; i < node.size(); i++) {
-        requireFinite(node.get(i), at + "/" + i);
-      }
-    }
-    // An object's members; any other node has none.
-    node.properties()
-        .forEach(member -> requireFinite(member.getValue(), at + "/" + escaped(member.getKey())));
-  }
-
-  /** A member name as a JSON Pointer reference token (RFC 6901). */
-  private static String escaped(String name) {
-    return name.replace("~", "~0").replace("/", "~1");
-  }
-
-  /** Structured content holding a NaN or an infinity, which JSON cannot carry. */
-  static final class NonFiniteNumber extends IllegalArgumentException {
-
-    private static final long serialVersionUID = 1L;
-
-    NonFiniteNumber(String at, JsonNode number) {
-      super(
-          "a non-finite number (%s) at '%s' of its structured content, which JSON cannot carry"
-              .formatted(number.doubleValue(), at));
-    }
   }
 
   private CallToolResult structured(Object value) {
@@ -341,7 +314,7 @@ public final class ToolResultMapper {
 
   private CallToolResult structured(Object value, String text, Map<String, Object> meta) {
     JsonNode tree = binding.valueToTree(value);
-    requireFinite(tree, "");
+    NonFiniteNumber.refuse(tree, STRUCTURED_CONTENT);
     return new CallToolResult(
         meta,
         ResultType.COMPLETE,
