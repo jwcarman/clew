@@ -16,7 +16,6 @@
 package org.jwcarman.clew.engine.replay;
 
 import java.lang.reflect.Type;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -780,18 +779,8 @@ public final class Round {
       append(new JournalEntry(position, Kind.ELICIT, key, fingerprint, null));
     }
     checkCap();
-    Map<String, Object> requestedSchema =
-        services
-            .wire()
-            .convertValue(
-                schema,
-                services
-                    .wire()
-                    .getTypeFactory()
-                    .constructMapType(Map.class, String.class, Object.class));
     pendingInput =
-        new PendingInput(
-            key, ElicitRequest.of(ElicitRequestFormParams.of(message, requestedSchema)));
+        new PendingInput(key, ElicitRequest.of(ElicitRequestFormParams.of(message, schema)));
     suspended = true;
     stop = new InputRequiredSignal();
     return stop;

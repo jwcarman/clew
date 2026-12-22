@@ -17,7 +17,6 @@ package org.jwcarman.clew.model.skill;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -28,6 +27,7 @@ import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.resource.Resource;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class SkillWireTest {
@@ -38,10 +38,10 @@ class SkillWireTest {
   private static final String DIGEST = "sha256:" + "a".repeat(64);
 
   private static Skill weatherReports() {
-    Map<String, Object> frontmatter = new LinkedHashMap<>();
+    ObjectNode frontmatter = WIRE.createObjectNode();
     frontmatter.put("name", "weather-reports");
     frontmatter.put("description", "Writes weather reports");
-    frontmatter.put("license", null);
+    frontmatter.putNull("license");
     return new Skill(SKILL_MD, frontmatter, List.of(new SkillResource(SKILL_MD, DIGEST, 42)), null);
   }
 
@@ -62,7 +62,7 @@ class SkillWireTest {
 
     @Test
     void a_skill_writes_its_meta_as_underscore_meta() {
-      var skill = new Skill(SKILL_MD, Map.of(), List.of(), Map.of("k", "v"));
+      var skill = new Skill(SKILL_MD, WIRE.createObjectNode(), List.of(), Map.of("k", "v"));
       assertThat(WIRE.writeValueAsString(skill))
           .isEqualTo(
               "{\"uri\":\"skill://weather-reports/SKILL.md\",\"frontmatter\":{},"
@@ -142,10 +142,7 @@ class SkillWireTest {
     void a_skill_reads_back_from_its_wire_form() {
       var skill = WIRE.readValue(WEATHER_REPORTS_JSON, Skill.class);
       assertThat(skill.uri()).isEqualTo(SKILL_MD);
-      assertThat(skill.frontmatter())
-          .containsOnlyKeys("name", "description", "license")
-          .containsEntry("name", "weather-reports")
-          .containsEntry("license", null);
+      assertThat(skill.frontmatter()).isEqualTo(weatherReports().frontmatter());
       assertThat(skill.resources()).containsExactly(new SkillResource(SKILL_MD, DIGEST, 42));
       assertThat(skill.meta()).isNull();
     }

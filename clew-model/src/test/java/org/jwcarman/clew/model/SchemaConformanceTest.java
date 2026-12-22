@@ -62,6 +62,9 @@ import org.jwcarman.clew.model.tool.Tool;
 import org.jwcarman.clew.model.tool.ToolAnnotations;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.IntNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class SchemaConformanceTest {
@@ -70,6 +73,10 @@ class SchemaConformanceTest {
 
   private static List<Error> validate(String definition, String json) {
     return SpecSchema.definition(definition).validate(json, InputFormat.JSON);
+  }
+
+  private static ObjectNode json(String text) {
+    return (ObjectNode) MAPPER.readTree(text);
   }
 
   private static Map<String, Object> requestMeta() {
@@ -93,8 +100,8 @@ class SchemaConformanceTest {
         "get_weather",
         "Get weather",
         "Returns the weather",
-        Map.of("type", "object", "properties", Map.of("city", Map.of("type", "string"))),
-        Map.of("type", "object"),
+        json("{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}}}"),
+        json("{\"type\":\"object\"}"),
         new ToolAnnotations("Weather", true, false, true, false),
         List.of(icon()),
         Map.of("vendor/key", "value"));
@@ -178,7 +185,7 @@ class SchemaConformanceTest {
         Arguments.of(new ToolAnnotations(null, null, null, null, null)),
         Arguments.of(new ToolAnnotations("Weather", true, false, true, false)),
         Arguments.of(
-            new Tool("ping", null, null, Map.of("type", "object"), null, null, null, null)),
+            new Tool("ping", null, null, json("{\"type\":\"object\"}"), null, null, null, null)),
         Arguments.of(tool()),
         Arguments.of(new ListToolsResult(null, "complete", 0L, CacheScope.PUBLIC, List.of(), null)),
         Arguments.of(
@@ -187,9 +194,11 @@ class SchemaConformanceTest {
         Arguments.of(new CallToolRequestParams(requestMeta(), "ping", null, null, null)),
         Arguments.of(
             new CallToolRequestParams(
-                requestMeta(), "get_weather", Map.of("city", "Paris"), Map.of(), "state")),
-        Arguments.of(new ProgressNotificationParams(null, "token", 0, null, null)),
-        Arguments.of(new ProgressNotificationParams(Map.of(), 7, 50, 100.0, "Halfway")),
+                requestMeta(), "get_weather", json("{\"city\":\"Paris\"}"), json("{}"), "state")),
+        Arguments.of(
+            new ProgressNotificationParams(null, StringNode.valueOf("token"), 0, null, null)),
+        Arguments.of(
+            new ProgressNotificationParams(Map.of(), IntNode.valueOf(7), 50, 100.0, "Halfway")),
         Arguments.of(new CallToolResult(null, "complete", List.of(), null, null)),
         Arguments.of(
             new CallToolResult(
@@ -318,14 +327,10 @@ class SchemaConformanceTest {
   class Input_required {
 
     private InputRequiredResult result() {
-      Map<String, Object> schema =
-          Map.of(
-              "type",
-              "object",
-              "properties",
-              Map.of("name", Map.of("type", "string")),
-              "required",
-              List.of("name"));
+      ObjectNode schema =
+          json(
+              "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}},"
+                  + "\"required\":[\"name\"]}");
       ElicitRequest request =
           ElicitRequest.of(ElicitRequestFormParams.of("What is your name?", schema));
       return InputRequiredResult.of(Map.of("user_name", request), "abc");
@@ -459,7 +464,7 @@ class SchemaConformanceTest {
       assertThat(params)
           .isEqualTo(
               new CallToolRequestParams(
-                  requestMeta(), "get_weather", Map.of("city", "Paris"), null, null));
+                  requestMeta(), "get_weather", json("{\"city\":\"Paris\"}"), null, null));
     }
   }
 }

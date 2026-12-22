@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `ClewExceptionTranslator`, `TranslatedError`, `ProtocolError`, `ToolError`,
     `ClewProtocolException` and `ClewToolException` move to `org.jwcarman.clew.api.error`.
   - `ClewApp` and `AppVisibility` move to `org.jwcarman.clew.api.app`.
+- `clew-model` carries free-form JSON as Jackson trees instead of maps, and depends on
+  `jackson-databind`. These components are now `ObjectNode`: `Tool.inputSchema` and
+  `Tool.outputSchema`, `CallToolRequestParams.arguments` and `CallToolRequestParams.inputResponses`,
+  `ElicitRequestFormParams.requestedSchema`, `GetTaskResult.result` and `GetTaskResult.error`, and
+  `Skill.frontmatter`. `ProgressNotificationParams.progressToken` is now `JsonNode`. The JSON on the
+  wire is unchanged.
 
 ## [0.3.0] - 2026-12-22
 

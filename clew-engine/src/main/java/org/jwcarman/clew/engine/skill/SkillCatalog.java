@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.resource.StaticResource;
 import org.jwcarman.clew.model.CacheScope;
@@ -44,6 +45,7 @@ import org.jwcarman.clew.model.resource.ResourceContents;
 import org.jwcarman.clew.model.resource.TextResourceContents;
 import org.jwcarman.clew.model.skill.Skill;
 import org.jwcarman.clew.model.skill.SkillResource;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The skills a server serves, built once at startup: each skill's manifest, each file's descriptor
@@ -56,6 +58,8 @@ public final class SkillCatalog {
   private static final String DIRECTORY = "inode/directory";
   private static final String NAME = "name";
   private static final String DESCRIPTION = "description";
+
+  private static final JsonMapper WIRE = JsonRpcCodec.wireMapper();
 
   private static final SkillCatalog NONE =
       new SkillCatalog(List.of(), Map.of(), List.of(), Map.of(), 0L);
@@ -120,13 +124,7 @@ public final class SkillCatalog {
       String uri = skillMdUri(source.path());
       List<SkillResource> resources =
           manifests.get(source.path()).stream().map(FileEntry::manifestEntry).toList();
-      skillsByUri.put(
-          uri,
-          new Skill(
-              uri,
-              Collections.unmodifiableMap(new LinkedHashMap<>(source.frontmatter())),
-              resources,
-              null));
+      skillsByUri.put(uri, new Skill(uri, WIRE.valueToTree(source.frontmatter()), resources, null));
     }
 
     List<StaticResource> statics = new ArrayList<>();

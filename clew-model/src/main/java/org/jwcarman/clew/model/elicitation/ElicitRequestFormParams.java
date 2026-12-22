@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Spec type {@code ElicitRequestFormParams}: the parameters of a form-mode elicitation request.
@@ -31,10 +32,10 @@ public record ElicitRequestFormParams(
     @JsonProperty("_meta") Map<String, Object> meta,
     String mode,
     String message,
-    Map<String, Object> requestedSchema) {
+    ObjectNode requestedSchema) {
 
   /** Returns form parameters that show the message and collect the requested schema. */
-  public static ElicitRequestFormParams of(String message, Map<String, Object> requestedSchema) {
+  public static ElicitRequestFormParams of(String message, ObjectNode requestedSchema) {
     return new ElicitRequestFormParams(null, null, message, requestedSchema);
   }
 }

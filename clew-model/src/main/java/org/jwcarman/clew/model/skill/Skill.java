@@ -20,6 +20,7 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Extension type {@code Skill} (ext-skills v0.1.0): one skill a server serves.
@@ -36,6 +37,6 @@ import java.util.Map;
 @JsonInclude(Include.NON_NULL)
 public record Skill(
     String uri,
-    Map<String, Object> frontmatter,
+    ObjectNode frontmatter,
     List<SkillResource> resources,
     @JsonProperty("_meta") Map<String, Object> meta) {}

@@ -32,7 +32,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -167,9 +166,9 @@ class SkillLoaderTest {
           .containsExactly("labyrinth-guide", "labyrinth-guide/expedition-planning");
       Skill first = catalog.list().getFirst();
       assertThat(first.frontmatter())
-          .containsExactly(
-              Map.entry("name", "labyrinth-guide"),
-              Map.entry("description", "Guides an expedition through the labyrinth."));
+          .hasToString(
+              "{\"name\":\"labyrinth-guide\",\"description\":"
+                  + "\"Guides an expedition through the labyrinth.\"}");
       String root = resolver.getResource("classpath:skill-fixtures/nested/").getURL().toString();
       assertThat(infos)
           .containsExactly(
@@ -191,8 +190,8 @@ class SkillLoaderTest {
 
       assertThat(inner.reads()).isEqualTo(1);
       assertThat(outer.reads()).isEqualTo(1);
-      assertThat(catalog.get("skill://outer/inner/SKILL.md").orElseThrow().frontmatter())
-          .containsEntry("description", "Read 1 of inner.");
+      Skill nested = catalog.get("skill://outer/inner/SKILL.md").orElseThrow();
+      assertThat(nested.frontmatter().get("description").asString()).isEqualTo("Read 1 of inner.");
     }
 
     @Test

@@ -16,11 +16,9 @@
 package org.jwcarman.clew.model.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -30,9 +28,9 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.elicitation.ElicitRequest;
 import org.jwcarman.clew.model.elicitation.ElicitRequestFormParams;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class TaskModelTest {
@@ -43,7 +41,8 @@ class TaskModelTest {
   private static final Map<String, ElicitRequest> REQUESTS =
       Map.of(
           "name",
-          ElicitRequest.of(ElicitRequestFormParams.of("Your name?", Map.of("type", "object"))));
+          ElicitRequest.of(
+              ElicitRequestFormParams.of("Your name?", json("{\"type\":\"object\"}"))));
 
   private static CreateTaskResult created(String status) {
     return CreateTaskResult.of("t1", status, CREATED, UPDATED, 3_600_000L);
@@ -53,12 +52,8 @@ class TaskModelTest {
     return GetTaskResult.of("t1", status, CREATED, UPDATED, 3_600_000L);
   }
 
-  private static JsonNode json(String text) {
-    return MAPPER.readTree(text);
-  }
-
-  private static Map<String, Object> map(String text) {
-    return MAPPER.readValue(text, new TypeReference<LinkedHashMap<String, Object>>() {});
+  private static ObjectNode json(String text) {
+    return (ObjectNode) MAPPER.readTree(text);
   }
 
   private static List<String> keys(Object value) {
@@ -124,7 +119,7 @@ class TaskModelTest {
     @Test
     void a_completed_detailed_task_inlines_its_result() {
       GetTaskResult task =
-          detailed(TaskStatus.WORKING).withResult(map("{\"content\":[],\"isError\":false}"));
+          detailed(TaskStatus.WORKING).withResult(json("{\"content\":[],\"isError\":false}"));
 
       JsonNode tree = MAPPER.valueToTree(task);
       assertThat(tree.get("status").asString()).isEqualTo("completed");
@@ -136,7 +131,7 @@ class TaskModelTest {
     @Test
     void a_failed_detailed_task_inlines_its_error() {
       GetTaskResult task =
-          detailed(TaskStatus.WORKING).withError(map("{\"code\":-32603,\"message\":\"x\"}"));
+          detailed(TaskStatus.WORKING).withError(json("{\"code\":-32603,\"message\":\"x\"}"));
 
       JsonNode tree = MAPPER.valueToTree(task);
       assertThat(tree.get("status").asString()).isEqualTo("failed");
@@ -155,25 +150,10 @@ class TaskModelTest {
     }
 
     @Test
-    void result_and_error_are_copied_defensively() {
-      Map<String, Object> source = new LinkedHashMap<>(map("{\"a\":1}"));
-      GetTaskResult completed = detailed(TaskStatus.WORKING).withResult(source);
-      GetTaskResult failed = detailed(TaskStatus.WORKING).withError(source);
-      source.put("b", 2);
-
-      assertThat(completed.result()).containsOnlyKeys("a");
-      assertThat(failed.error()).containsOnlyKeys("a");
-      Map<String, Object> result = completed.result();
-
-      assertThatThrownBy(() -> result.put("c", 3))
-          .isInstanceOf(UnsupportedOperationException.class);
-    }
-
-    @Test
     void with_status_message_and_poll_interval_keep_the_payload() {
       GetTaskResult task =
           detailed(TaskStatus.WORKING)
-              .withResult(map("{}"))
+              .withResult(json("{}"))
               .withStatusMessage("done")
               .withPollIntervalMs(500L);
 

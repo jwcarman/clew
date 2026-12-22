@@ -24,13 +24,14 @@ import java.util.Map;
 import java.util.Objects;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.elicitation.ElicitRequest;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Spec type {@code DetailedTask} as returned by {@code tasks/get}: a task with its status-specific
  * payload inlined.
  *
- * <p>{@code result} and {@code error} are plain maps, like {@code _meta}, so the model needs no
- * JSON tree type.
+ * <p>{@code result} and {@code error} are the trees given, not copies: a caller must not change one
+ * after passing it here.
  *
  * <p>{@link #of} builds a task with no payload, which is valid only for the {@code working} and
  * {@code cancelled} statuses. {@link #withInputRequests}, {@link #withResult} and {@link
@@ -51,8 +52,8 @@ public record GetTaskResult(
     @JsonInclude(Include.ALWAYS) Long ttlMs,
     Long pollIntervalMs,
     Map<String, ElicitRequest> inputRequests,
-    Map<String, Object> result,
-    Map<String, Object> error) {
+    ObjectNode result,
+    ObjectNode error) {
 
   /**
    * Returns a task with the required members and no payload; the status must be {@code working} or
@@ -123,26 +124,22 @@ public record GetTaskResult(
   }
 
   /** Returns a {@code completed} copy carrying the given result. */
-  public GetTaskResult withResult(Map<String, Object> result) {
+  public GetTaskResult withResult(ObjectNode result) {
     Objects.requireNonNull(result, "result");
-    return withPayload(TaskStatus.COMPLETED, null, copy(result), null);
+    return withPayload(TaskStatus.COMPLETED, null, result, null);
   }
 
   /** Returns a {@code failed} copy carrying the given JSON-RPC error. */
-  public GetTaskResult withError(Map<String, Object> error) {
+  public GetTaskResult withError(ObjectNode error) {
     Objects.requireNonNull(error, "error");
-    return withPayload(TaskStatus.FAILED, null, null, copy(error));
-  }
-
-  private static Map<String, Object> copy(Map<String, Object> payload) {
-    return Collections.unmodifiableMap(new LinkedHashMap<>(payload));
+    return withPayload(TaskStatus.FAILED, null, null, error);
   }
 
   private GetTaskResult withPayload(
       String newStatus,
       Map<String, ElicitRequest> requests,
-      Map<String, Object> newResult,
-      Map<String, Object> newError) {
+      ObjectNode newResult,
+      ObjectNode newError) {
     return new GetTaskResult(
         meta,
         resultType,
