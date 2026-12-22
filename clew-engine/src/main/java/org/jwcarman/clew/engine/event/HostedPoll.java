@@ -16,7 +16,6 @@
 package org.jwcarman.clew.engine.event;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -24,8 +23,6 @@ import java.util.Optional;
 import org.jwcarman.clew.api.event.ClewEventContext;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
-import org.jwcarman.clew.engine.internal.NonFiniteNumber;
-import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.event.EventOccurrence;
@@ -33,13 +30,11 @@ import org.jwcarman.clew.model.event.PollEventsParams;
 import org.jwcarman.clew.model.event.PollEventsResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.node.JsonNodeFactory;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Serves a poll of an event clew stores: reads the store from the cursor's position, filters, and
@@ -63,6 +58,7 @@ public final class HostedPoll {
   private final EventCursors cursors;
   private final EventSettings settings;
   private final ObjectMapper binding;
+  private final EventData data;
   private final Clock clock;
   private final HandlerFailures failures;
 
@@ -91,6 +87,7 @@ public final class HostedPoll {
     this.cursors = Objects.requireNonNull(cursors, "cursors");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.binding = Objects.requireNonNull(binding, "binding");
+    this.data = new EventData(binding, failures);
     this.clock = Objects.requireNonNull(clock, "clock");
     this.failures = Objects.requireNonNull(failures, "failures").withoutExceptionMessages();
   }
@@ -145,50 +142,30 @@ public final class HostedPoll {
       return head(subscription.event(), true);
     }
     return read(
-        subscription.event(),
-        subscriber,
-        position.get(),
-        notBefore(params.maxAgeMs()),
-        maxEvents(params.maxEvents()));
+        subscription.event(), subscriber, position.get(), PollLimits.of(params, settings, clock));
   }
 
   private Page head(String name, boolean truncated) {
     return new Page(List.of(), store.head(name), truncated, false);
   }
 
-  /**
-   * The earliest append time to return, or null for no limit. A time before 1970 is no limit: every
-   * event was appended later, and a store's backend need not accept such a time.
-   */
-  private Instant notBefore(Long maxAgeMs) {
-    return maxAgeMs == null || maxAgeMs > clock.millis()
-        ? null
-        : clock.instant().minusMillis(maxAgeMs);
-  }
-
-  private int maxEvents(Long requested) {
-    return requested == null
-        ? settings.defaultMaxEvents()
-        : (int) Math.min(requested, settings.maxEvents());
-  }
-
   /** Reads batches until {@code maxEvents} match, the log ends or the scan limit is reached. */
-  private Page read(
-      String name, Subscription subscriber, String after, Instant notBefore, int maxEvents) {
-    int batchLimit = Math.max(maxEvents, LEAST_BATCH);
+  private Page read(String name, Subscription subscriber, String after, PollLimits limits) {
+    int batchLimit = Math.max(limits.maxEvents(), LEAST_BATCH);
     int unscanned = settings.scanLimit();
     List<EventOccurrence> matched = new ArrayList<>();
     String position = after;
     boolean truncated = false;
     while (true) {
-      EventRead batch = store.read(name, position, notBefore, Math.min(unscanned, batchLimit));
+      EventRead batch =
+          store.read(name, position, limits.notBefore(), Math.min(unscanned, batchLimit));
       truncated |= batch.truncated();
       int left = batch.events().size();
       unscanned -= left;
       for (StoredEvent stored : batch.events()) {
         left--;
         subscriber.occurrence(stored).ifPresent(matched::add);
-        if (matched.size() == maxEvents) {
+        if (matched.size() == limits.maxEvents()) {
           return new Page(matched, stored.position(), truncated, left > 0 || !batch.endOfLog());
         }
       }
@@ -244,7 +221,10 @@ public final class HostedPoll {
                   stored.eventId(),
                   name,
                   stored.occurredAt().toString(),
-                  data(stored, payload),
+                  data.write(
+                      name,
+                      payload,
+                      () -> "stored event '" + LogSafe.clientString(stored.eventId()) + "'"),
                   null));
     }
 
@@ -307,35 +287,6 @@ public final class HostedPoll {
       } catch (RuntimeException e) {
         throw failures.toProtocolFailure(label, e);
       }
-    }
-
-    /**
-     * The payload as the application's mapper writes it now, not as it was stored: a component
-     * hidden since then is left out.
-     */
-    private ObjectNode data(StoredEvent stored, Object payload) {
-      try {
-        ObjectNode data = binding.valueToTree(payload);
-        NonFiniteNumber.refuse(data, "payload");
-        return data;
-      } catch (NonFiniteNumber _) {
-        LOG.warn(
-            "Event '{}': the payload of stored event '{}' has a number that is not finite, which"
-                + " JSON cannot carry; the client was told only \"{}\"",
-            name,
-            LogSafe.clientString(stored.eventId()),
-            ErrorCodes.INTERNAL_ERROR_MESSAGE);
-        throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
-      } catch (RuntimeException e) {
-        throw failures.toProtocolFailure(label, thrownByAccessor(e));
-      }
-    }
-
-    /** What the record's accessor threw, without the mapper's wrapper, as a filter would see it. */
-    private static RuntimeException thrownByAccessor(RuntimeException e) {
-      return e instanceof JacksonException && e.getCause() instanceof RuntimeException cause
-          ? cause
-          : e;
     }
   }
 }

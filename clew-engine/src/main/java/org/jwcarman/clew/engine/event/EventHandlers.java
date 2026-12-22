@@ -51,6 +51,7 @@ public final class EventHandlers {
 
   private final EventCatalog events;
   private final HostedPoll hosted;
+  private final SourcedPoll sourced;
   private final ObjectMapper wire;
   private final ObjectMapper binding;
   private final HandlerFailures failures;
@@ -65,6 +66,7 @@ public final class EventHandlers {
    *
    * @param events the events the server offers
    * @param hosted serves the polls of the events clew stores
+   * @param sourced serves the polls of the events a source supplies
    * @param wire clew's own mapper, which writes the results
    * @param binding the application's mapper, which reads the arguments into an event's input
    * @param failures answers for an access bean that throws
@@ -73,11 +75,13 @@ public final class EventHandlers {
   public EventHandlers(
       EventCatalog events,
       HostedPoll hosted,
+      SourcedPoll sourced,
       ObjectMapper wire,
       ObjectMapper binding,
       HandlerFailures failures) {
     this.events = Objects.requireNonNull(events, "events");
     this.hosted = Objects.requireNonNull(hosted, "hosted");
+    this.sourced = Objects.requireNonNull(sourced, "sourced");
     this.wire = Objects.requireNonNull(wire, "wire");
     this.binding = Objects.requireNonNull(binding, "binding");
     this.failures = Objects.requireNonNull(failures, "failures").withoutExceptionMessages();
@@ -150,15 +154,13 @@ public final class EventHandlers {
             .filter(found -> found.gate().admits(ctx.identity()))
             .orElseThrow(EventHandlers::notFound);
     EventDeclaration declaration = event.declaration();
-    if (!event.hosted()) {
-      throw new UnsupportedOperationException(
-          "Event '%s' is served by source %s, which events/poll does not read yet"
-              .formatted(declaration.name(), declaration.source().getClass().getName()));
-    }
     Object input = input(declaration, request.arguments());
     ClewEventContext context = new PollContext(ctx.identity());
     requireAccess(declaration, input, context);
-    return wire.valueToTree(hosted.poll(event, request, input, context));
+    return wire.valueToTree(
+        event.hosted()
+            ? hosted.poll(event, request, input, context)
+            : sourced.poll(event, request, input, context));
   }
 
   private static JsonRpcException notFound() {

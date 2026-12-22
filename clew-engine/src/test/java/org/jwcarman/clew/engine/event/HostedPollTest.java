@@ -72,10 +72,7 @@ import org.jwcarman.clew.api.error.ProtocolError;
 import org.jwcarman.clew.api.event.ClewEventAccess;
 import org.jwcarman.clew.api.event.ClewEventContext;
 import org.jwcarman.clew.api.event.ClewEventOccurrence;
-import org.jwcarman.clew.api.event.ClewEventPage;
 import org.jwcarman.clew.api.event.ClewEventPredicate;
-import org.jwcarman.clew.api.event.ClewEventReadContext;
-import org.jwcarman.clew.api.event.ClewEventSource;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.access.HandlerGate;
@@ -152,19 +149,6 @@ class HostedPollTest {
       if (hours > 24) {
         throw new IllegalArgumentException("too many hours: " + hours);
       }
-    }
-  }
-
-  static final class OrderSource implements ClewEventSource<OrderShipped, Void, Long> {
-    @Override
-    public Long head(Void subscription, ClewEventContext ctx) {
-      return 0L;
-    }
-
-    @Override
-    public ClewEventPage<OrderShipped, Long> read(
-        Long after, Void subscription, ClewEventReadContext ctx) {
-      return ClewEventPage.of(List.of(), after);
     }
   }
 
@@ -307,7 +291,8 @@ class HostedPollTest {
     appender = new EventAppender(catalog, store, binding, clock);
     methods = new MethodRegistry();
     HostedPoll hosted = new HostedPoll(store, cursors, settings, binding, clock, failures);
-    new EventHandlers(catalog, hosted, wire, binding, failures).registerWith(methods);
+    SourcedPoll sourced = new SourcedPoll(cursors, settings, binding, clock, failures);
+    new EventHandlers(catalog, hosted, sourced, wire, binding, failures).registerWith(methods);
   }
 
   /** Serves the incident event, filtered by team, and the order event, which has no input. */
@@ -511,28 +496,6 @@ class HostedPollTest {
 
       assertNotFound(refusal(params(INCIDENT, PAYMENTS, null, "")));
       assertThat(poll(BOB, params(INCIDENT, PAYMENTS, null, "")).required("events")).isEmpty();
-    }
-
-    @Test
-    void an_event_served_by_a_source_fails_naming_it() {
-      serve(
-          new EventDeclaration(
-              OrderShipped.class,
-              ORDER,
-              null,
-              "It happened",
-              Void.class,
-              null,
-              Duration.ofSeconds(30),
-              null,
-              null,
-              null,
-              new OrderSource(),
-              Long.class));
-
-      assertThatThrownBy(() -> poll(ORDER, "null", null))
-          .isExactlyInstanceOf(UnsupportedOperationException.class)
-          .hasMessageContaining(ORDER);
     }
   }
 

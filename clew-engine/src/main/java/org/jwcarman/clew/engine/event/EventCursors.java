@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import org.jwcarman.clew.engine.replay.ExactJson;
 import org.jwcarman.clew.engine.replay.Sealer;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -73,15 +74,28 @@ public final class EventCursors {
    *
    * @param binding the subscription the cursor belongs to
    * @param position where the next poll starts
-   * @throws IllegalStateException if the cursor would be longer than {@link #MAX_LENGTH}, and so
-   *     would never open; only a source with a huge position can cause that
+   * @throws IllegalStateException if the cursor would never open, because it would be longer than
+   *     {@link #MAX_LENGTH} or its JSON does not read back; only a source's position can cause
+   *     that, and the message does not quote it
    */
   public String seal(CursorBinding binding, JsonNode position) {
     Objects.requireNonNull(position, "position");
     ObjectNode node = wire.createObjectNode();
     node.put(BINDING, binding.digest());
     node.set(POSITION, position);
-    String cursor = sealer.seal(VERSION, PURPOSE_BYTES, exact.write(node));
+    byte[] plaintext;
+    try {
+      plaintext = exact.write(node);
+      exact.read(plaintext);
+    } catch (JacksonException _) {
+      // The parser accepts less than the generator writes. Its message may quote the position.
+      throw new IllegalStateException(
+          "The cursor for event '"
+              + binding.event()
+              + "' would not read back; the position its event source returns has a number that is"
+              + " too long or a broken property name");
+    }
+    String cursor = sealer.seal(VERSION, PURPOSE_BYTES, plaintext);
     if (cursor.length() > MAX_LENGTH) {
       throw new IllegalStateException(
           "The cursor for event '"

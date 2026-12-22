@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -302,6 +303,34 @@ class EventCursorsTest {
 
       assertThat(cursors.open(binding, sealer.seal(EventCursors.VERSION, purpose, plaintext)))
           .isEmpty();
+    }
+  }
+
+  /** Positions the wire mapper writes but does not read: a cursor with one would never open. */
+  @Nested
+  class Unreadable_positions {
+
+    private void assertRefusedWithoutShowing(JsonNode unreadable) {
+      assertThatThrownBy(() -> cursors.seal(binding, unreadable))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "The cursor for event 'order.created' would not read back; the position its event"
+                  + " source returns has a number that is too long or a broken property name")
+          .hasNoCause();
+    }
+
+    @Test
+    void an_integer_of_1000_digits_opens_and_one_of_1001_is_refused() {
+      JsonNode longest = wire.getNodeFactory().numberNode(new BigInteger("7".repeat(1000)));
+
+      assertThat(cursors.open(binding, cursors.seal(binding, longest))).contains(longest);
+      assertRefusedWithoutShowing(
+          wire.getNodeFactory().numberNode(new BigInteger("7".repeat(1001))));
+    }
+
+    @Test
+    void a_lone_surrogate_in_a_property_name_is_refused() {
+      assertRefusedWithoutShowing(wire.createObjectNode().put("s3cret\uD800", 1));
     }
   }
 }

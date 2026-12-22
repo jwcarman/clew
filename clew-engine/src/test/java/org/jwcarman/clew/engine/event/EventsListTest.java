@@ -139,15 +139,13 @@ class EventsListTest {
     HandlerFailures failures =
         new HandlerFailures(new ExceptionTranslators(List.of()), wire, binding);
     Clock clock = Clock.systemUTC();
+    EventCursors cursors = new EventCursors(new Sealer(ReplayKeys.ephemeral()), wire);
+    EventSettings settings = new EventSettings(100, 1000, 10_000);
     HostedPoll hosted =
         new HostedPoll(
-            new InMemoryEventStore(clock, 1),
-            new EventCursors(new Sealer(ReplayKeys.ephemeral()), wire),
-            new EventSettings(100, 1000, 10_000),
-            binding,
-            clock,
-            failures);
-    new EventHandlers(catalog, hosted, wire, binding, failures).registerWith(methods);
+            new InMemoryEventStore(clock, 1), cursors, settings, binding, clock, failures);
+    SourcedPoll sourced = new SourcedPoll(cursors, settings, binding, clock, failures);
+    new EventHandlers(catalog, hosted, sourced, wire, binding, failures).registerWith(methods);
   }
 
   private String list(MethodHandler handler, ClewIdentity caller) {

@@ -66,7 +66,8 @@ import org.jwcarman.clew.api.error.ClewProtocolException;
  * <p><strong>The position type.</strong> Clew writes a {@code C} as JSON with the application's
  * {@code JsonMapper}, seals it into the cursor the client holds, and reads it back for the next
  * poll. So {@code C} must be a concrete type the mapper can write and read back; startup fails for
- * a raw type, a wildcard or a type variable.
+ * a raw type, a wildcard or a type variable. Changing {@code C} while clients hold cursors needs a
+ * type that the old JSON still reads into correctly, or a new event name.
  *
  * <p><strong>Filtering and access.</strong> The source applies the subscriber's arguments, and any
  * limit on what the caller may see, in its own query. A {@link ClewEventAccess} bean still decides

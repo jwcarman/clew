@@ -19,7 +19,8 @@
  * their schemas, and {@link org.jwcarman.clew.engine.event.EventAppender} stores what the
  * application publishes; {@link org.jwcarman.clew.engine.event.EventHandlers} answers {@code
  * events/list} and {@code events/poll}, reading stored events with {@link
- * org.jwcarman.clew.engine.event.HostedPoll}. The rest is the sealed cursors a client polls with,
+ * org.jwcarman.clew.engine.event.HostedPoll} and an application's own feed with {@link
+ * org.jwcarman.clew.engine.event.SourcedPoll}. The rest is the sealed cursors a client polls with,
  * and the event store SPI, {@link org.jwcarman.clew.engine.event.EventStore}, with an in-memory
  * implementation.
  *

@@ -19,12 +19,15 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import org.jwcarman.clew.api.event.ClewEventAccess;
 import org.jwcarman.clew.api.event.ClewEventContext;
+import org.jwcarman.clew.api.event.ClewEventPage;
 import org.jwcarman.clew.api.event.ClewEventPredicate;
+import org.jwcarman.clew.api.event.ClewEventReadContext;
+import org.jwcarman.clew.api.event.ClewEventSource;
 import org.jwcarman.methodical.MethodInvocationException;
 
 /**
- * Calls the application's code whose types are known only at startup: an event's access and
- * predicate beans, whose type arguments the catalog has checked, and the accessors of its records.
+ * Calls the application's code whose types are known only at startup: an event's access, predicate
+ * and source beans, whose type arguments the catalog has checked, and the accessors of its records.
  * What that code throws arrives as it was thrown, except that a checked exception is wrapped in a
  * {@link MethodInvocationException}, as clew's handler invoker wraps one.
  */
@@ -35,6 +38,10 @@ final class BeanCalls {
   private static final Method ACCEPTS =
       method(
           ClewEventPredicate.class, "accepts", Object.class, Object.class, ClewEventContext.class);
+  private static final Method HEAD =
+      method(ClewEventSource.class, "head", Object.class, ClewEventContext.class);
+  private static final Method READ =
+      method(ClewEventSource.class, "read", Object.class, Object.class, ClewEventReadContext.class);
 
   private BeanCalls() {}
 
@@ -47,6 +54,17 @@ final class BeanCalls {
   static boolean accepts(
       ClewEventPredicate<?, ?> predicate, Object payload, Object input, ClewEventContext context) {
     return (boolean) invoke(ACCEPTS, predicate, payload, input, context);
+  }
+
+  /** Asks {@code source} for the end of its feed; null if it breaks its contract. */
+  static Object head(ClewEventSource<?, ?, ?> source, Object input, ClewEventContext context) {
+    return invoke(HEAD, source, input, context);
+  }
+
+  /** Asks {@code source} for what follows {@code after}; null if it breaks its contract. */
+  static ClewEventPage<?, ?> read(
+      ClewEventSource<?, ?, ?> source, Object after, Object input, ClewEventReadContext context) {
+    return (ClewEventPage<?, ?>) invoke(READ, source, after, input, context);
   }
 
   /** Calls {@code method} on {@code target}. */
