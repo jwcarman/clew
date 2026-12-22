@@ -121,7 +121,7 @@ public final class ResourceHandlers {
     for (RegisteredResource resource : resources.resources()) {
       resourceEntries.add(
           new VisibleList.Entry(
-              resource.invoker(), appsOnly && ViewUris.isView(resource.signature().uri())));
+              resource.invoker().gate(), appsOnly && ViewUris.isView(resource.signature().uri())));
     }
     for (StaticResource content : listedStatics()) {
       resourceEntries.add(VisibleList.Entry.open(appsOnly && ViewUris.isView(content.uri())));

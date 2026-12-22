@@ -291,7 +291,8 @@ public final class ToolHandlers {
   private VisibleList.Entry listEntry(RegisteredTool tool) {
     AppLink link = tool.signature().app();
     return new VisibleList.Entry(
-        tool.invoker(), link != null && link.appOnly() && apps.listing() == AppListing.FILTERED);
+        tool.invoker().gate(),
+        link != null && link.appOnly() && apps.listing() == AppListing.FILTERED);
   }
 
   /**
