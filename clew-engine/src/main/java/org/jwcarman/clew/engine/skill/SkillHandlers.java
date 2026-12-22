@@ -83,17 +83,7 @@ public final class SkillHandlers {
           wire.valueToTree(
               new GetSkillResult(null, ResultType.COMPLETE, ttlMs, CacheScope.PUBLIC, skill)));
       for (SkillResource file : skill.resources()) {
-        for (String folder : folders(file.uri())) {
-          if (directoryResults.containsKey(folder)) {
-            break;
-          }
-          List<Resource> children = skills.directory(folder).orElseThrow();
-          directoryResults.put(
-              folder,
-              wire.valueToTree(
-                  new ReadResourceDirectoryResult(
-                      null, ResultType.COMPLETE, ttlMs, CacheScope.PUBLIC, children, null)));
-        }
+        putDirectoryResults(directoryResults, file.uri(), ttlMs);
       }
     }
     registry.register(
@@ -125,6 +115,24 @@ public final class SkillHandlers {
                   new JsonRpcException.InvalidParams(
                       LogSafe.clientString(uri) + " is not a directory resource"));
         });
+  }
+
+  /**
+   * Puts the {@code resources/directory/read} result of each folder holding the file at {@code
+   * uri}, innermost first, stopping at the first folder already put: its outer folders are put too.
+   */
+  private void putDirectoryResults(Map<String, JsonNode> results, String uri, long ttlMs) {
+    for (String folder : folders(uri)) {
+      if (results.containsKey(folder)) {
+        return;
+      }
+      List<Resource> children = skills.directory(folder).orElseThrow();
+      results.put(
+          folder,
+          wire.valueToTree(
+              new ReadResourceDirectoryResult(
+                  null, ResultType.COMPLETE, ttlMs, CacheScope.PUBLIC, children, null)));
+    }
   }
 
   /**

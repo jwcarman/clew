@@ -388,8 +388,15 @@ class ClewSkillsScannerTest {
       Path skill = Files.createDirectories(root.resolve("weather"));
       Files.write(
           skill.resolve("SKILL.md"),
-          ("---\r\nname: weather\r\ndescription: Reports the weather.\r\nlicense:\r\n---\r\n\r\n"
-                  + "# Weather\r\n")
+          """
+          ---\r
+          name: weather\r
+          description: Reports the weather.\r
+          license:\r
+          ---\r
+          \r
+          # Weather\r
+          """
               .getBytes(StandardCharsets.UTF_8));
       Files.write(
           skill.resolve("bom.txt"),

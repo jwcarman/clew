@@ -44,6 +44,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.util.ResourceUtils;
 import org.springframework.util.StringUtils;
@@ -58,8 +59,11 @@ import org.springframework.util.StringUtils;
  */
 public final class SkillLocations {
 
+  /** The folder the default location names, from the classpath roots. */
+  private static final String SKILLS_FOLDER = "skills/";
+
   /** The default value of {@code clew.skills.locations}. */
-  public static final String DEFAULT = ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX + "skills/";
+  public static final String DEFAULT = ResourceLoader.CLASSPATH_ALL_URL_PREFIX + SKILLS_FOLDER;
 
   private static final Logger LOG = LoggerFactory.getLogger(SkillLocations.class);
 
@@ -67,7 +71,7 @@ public final class SkillLocations {
 
   private static final String CLASSPATH = ResourceUtils.CLASSPATH_URL_PREFIX;
 
-  private static final String CLASSPATH_ALL = ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX;
+  private static final String CLASSPATH_ALL = ResourceLoader.CLASSPATH_ALL_URL_PREFIX;
 
   /** A root inside the boot jar's own classes, in either jar URL form. */
   private static final Pattern BOOT_CLASSES = Pattern.compile("jar:[^!]*!/?BOOT-INF/classes[/!].*");
@@ -95,7 +99,8 @@ public final class SkillLocations {
 
   /** Whether a normalised location is the default, to which the jar rule applies. */
   public static boolean isDefault(String normalised) {
-    return normalised.equals(CLASSPATH + "skills/") || normalised.equals(CLASSPATH_ALL + "skills/");
+    return normalised.equals(CLASSPATH + SKILLS_FOLDER)
+        || normalised.equals(CLASSPATH_ALL + SKILLS_FOLDER);
   }
 
   /**
@@ -139,25 +144,37 @@ public final class SkillLocations {
     for (Resource root : roots) {
       String rootUrl = urlOf(root);
       if (isDefault(normalised) && !isApplicationRoot(rootUrl)) {
-        LOG.warn(
-            "Ignoring the skills in {}: clew serves only the application's own skills from {};"
-                + " to serve a library's skills, list a location naming its folder in"
-                + " clew.skills.locations",
-            jarOf(rootUrl),
-            DEFAULT);
+        warnIgnored(rootUrl);
       } else {
         walked = true;
-        Map<String, Resource> files =
-            rootUrl.startsWith(ResourceUtils.FILE_URL_PREFIX)
-                ? walkFiles(location, root)
-                : walkJar(rootUrl);
-        found.addAll(skillsIn(rootUrl, classpathRoot, files));
+        found.addAll(skillsUnder(location, classpathRoot, root, rootUrl));
       }
     }
     if (walked && found.isEmpty()) {
       LOG.warn("clew.skills.locations: '{}' holds no skills", location);
     }
     return found;
+  }
+
+  private static void warnIgnored(String rootUrl) {
+    if (LOG.isWarnEnabled()) {
+      LOG.warn(
+          "Ignoring the skills in {}: clew serves only the application's own skills from {};"
+              + " to serve a library's skills, list a location naming its folder in"
+              + " clew.skills.locations",
+          jarOf(rootUrl),
+          DEFAULT);
+    }
+  }
+
+  /** The skills below one root of {@code location}. */
+  private List<FoundSkill> skillsUnder(
+      String location, String classpathRoot, Resource root, String rootUrl) {
+    Map<String, Resource> files =
+        rootUrl.startsWith(ResourceUtils.FILE_URL_PREFIX)
+            ? walkFiles(location, root)
+            : walkJar(rootUrl);
+    return skillsIn(rootUrl, classpathRoot, files);
   }
 
   private List<Resource> existing(String normalised) {

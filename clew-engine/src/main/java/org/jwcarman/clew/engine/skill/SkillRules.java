@@ -86,20 +86,22 @@ final class SkillRules {
     String subject = subject(source);
     Map<String, Object> frontmatter = source.frontmatter();
     String folder = lastSegment(source.path());
-    if (frontmatter.get(NAME) == null) {
+    Object nameValue = frontmatter.get(NAME);
+    if (nameValue == null) {
       throw new IllegalStateException(
           "%s: SKILL.md frontmatter has no name; add name: %s".formatted(subject, safe(folder)));
     }
-    if (frontmatter.get(DESCRIPTION) == null) {
+    Object descriptionValue = frontmatter.get(DESCRIPTION);
+    if (descriptionValue == null) {
       throw new IllegalStateException(
           ("%s: SKILL.md frontmatter has no description; add one saying what the skill does and"
                   + " when to use it")
               .formatted(subject));
     }
-    String name = string(subject, frontmatter, NAME);
-    String description = string(subject, frontmatter, DESCRIPTION);
-    String compatibility = string(subject, frontmatter, COMPATIBILITY);
-    string(subject, frontmatter, ALLOWED_TOOLS);
+    String name = string(subject, NAME, nameValue);
+    String description = string(subject, DESCRIPTION, descriptionValue);
+    String compatibility = optionalString(subject, frontmatter, COMPATIBILITY);
+    optionalString(subject, frontmatter, ALLOWED_TOOLS);
     if (!isName(name)) {
       throw new IllegalStateException(
           ("%s: name '%s' must be 1 to 64 characters of a-z, 0-9 and '-', with no leading,"
@@ -129,11 +131,16 @@ final class SkillRules {
    * Returns the string at {@code key}, or null when the key is absent. A key written with no value
    * is present and null, which is not a string.
    */
-  private static String string(String subject, Map<String, Object> frontmatter, String key) {
+  private static String optionalString(
+      String subject, Map<String, Object> frontmatter, String key) {
     if (!frontmatter.containsKey(key)) {
       return null;
     }
-    Object value = frontmatter.get(key);
+    return string(subject, key, frontmatter.get(key));
+  }
+
+  /** Returns {@code value} as a string, never null. */
+  private static String string(String subject, String key, Object value) {
     if (value instanceof String string) {
       return string;
     }
@@ -179,11 +186,17 @@ final class SkillRules {
             "%s: metadata.%s must be a string; quote it".formatted(subject, safe(key)));
       }
       if (key.startsWith(RESERVED_PREFIX)) {
-        LOG.warn(
-            "{}: metadata key '{}' is reserved for MCP extensions, which define none yet",
-            subject,
-            safe(key));
+        warnReserved(subject, key);
       }
+    }
+  }
+
+  private static void warnReserved(String subject, String key) {
+    if (LOG.isWarnEnabled()) {
+      LOG.warn(
+          "{}: metadata key '{}' is reserved for MCP extensions, which define none yet",
+          subject,
+          safe(key));
     }
   }
 

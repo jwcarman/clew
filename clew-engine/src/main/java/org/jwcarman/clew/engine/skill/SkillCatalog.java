@@ -230,20 +230,6 @@ public final class SkillCatalog {
     return path.substring(path.lastIndexOf('/') + 1);
   }
 
-  /** Decodes {@code content} as strict UTF-8, or returns null if it is not valid UTF-8. */
-  private static String decode(byte[] content) {
-    CharsetDecoder decoder =
-        StandardCharsets.UTF_8
-            .newDecoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT);
-    try {
-      return decoder.decode(ByteBuffer.wrap(content)).toString();
-    } catch (CharacterCodingException e) {
-      return null;
-    }
-  }
-
   /** One served file: its manifest entry, descriptor and contents. */
   private record FileEntry(
       String uri, SkillResource manifestEntry, Resource descriptor, ResourceContents contents) {
@@ -279,6 +265,20 @@ public final class SkillCatalog {
         return null;
       }
       return byPath.get(uri.substring(SCHEME.length(), uri.length() - suffix.length()));
+    }
+
+    /** Decodes {@code content} as strict UTF-8, or returns null if it is not valid UTF-8. */
+    private static String decode(byte[] content) {
+      CharsetDecoder decoder =
+          StandardCharsets.UTF_8
+              .newDecoder()
+              .onMalformedInput(CodingErrorAction.REPORT)
+              .onUnmappableCharacter(CodingErrorAction.REPORT);
+      try {
+        return decoder.decode(ByteBuffer.wrap(content)).toString();
+      } catch (CharacterCodingException _) {
+        return null;
+      }
     }
   }
 }

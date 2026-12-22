@@ -45,6 +45,8 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewApp;
 import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewIdentity;
@@ -435,8 +437,12 @@ class ClewStartupBannerTest {
 
       assertThat(banner)
           .contains(
-              "\n  templates   0\n  skills      2  labyrinth-guide,"
-                  + " labyrinth-guide/expedition-planning\n  completions 0\n");
+              """
+
+                templates   0
+                skills      2  labyrinth-guide, labyrinth-guide/expedition-planning
+                completions 0
+              """);
     }
 
     @Test
@@ -451,8 +457,12 @@ class ClewStartupBannerTest {
 
       assertThat(banner)
           .contains(
-              "\n  apps        2  labyrinth/map, weather\n  skills      2  labyrinth-guide,"
-                  + " labyrinth-guide/expedition-planning\n  completions 0\n");
+              """
+
+                apps        2  labyrinth/map, weather
+                skills      2  labyrinth-guide, labyrinth-guide/expedition-planning
+                completions 0
+              """);
     }
 
     @Test
@@ -466,25 +476,12 @@ class ClewStartupBannerTest {
       assertThat(banner).doesNotContain("apps");
     }
 
-    @Test
-    void has_no_skills_row_without_skills() {
+    @ParameterizedTest
+    @ValueSource(strings = {"skills", "apps", "tasks"})
+    void has_no_row_for_what_a_plain_tool_server_lacks(String row) {
       String banner = only(bannerLogs(engine.withBean(Weather.class)));
 
-      assertThat(banner).doesNotContain("skills");
-    }
-
-    @Test
-    void has_no_apps_row_without_views() {
-      String banner = only(bannerLogs(engine.withBean(Weather.class)));
-
-      assertThat(banner).doesNotContain("apps");
-    }
-
-    @Test
-    void has_no_tasks_row_without_task_tools() {
-      String banner = only(bannerLogs(engine.withBean(Weather.class)));
-
-      assertThat(banner).doesNotContain("tasks");
+      assertThat(banner).doesNotContain(row);
     }
 
     @Test

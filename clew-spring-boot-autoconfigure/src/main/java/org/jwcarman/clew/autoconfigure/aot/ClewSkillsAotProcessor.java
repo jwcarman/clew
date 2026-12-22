@@ -26,8 +26,8 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.Environment;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
-import org.springframework.core.io.support.ResourcePatternResolver;
 
 /**
  * Registers, at build time, a resource hint for each skill file under the {@code classpath:} and
@@ -57,8 +57,8 @@ final class ClewSkillsAotProcessor implements BeanFactoryInitializationAotProces
     List<String> classpathLocations =
         skills.locations().stream()
             .filter(location ->
-                location.startsWith(ResourcePatternResolver.CLASSPATH_URL_PREFIX)
-                    || location.startsWith(ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX))
+                location.startsWith(ResourceLoader.CLASSPATH_URL_PREFIX)
+                    || location.startsWith(ResourceLoader.CLASSPATH_ALL_URL_PREFIX))
             .toList();
     List<String> paths =
         new SkillLocations(
