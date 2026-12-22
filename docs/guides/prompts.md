@@ -23,8 +23,8 @@ ASCII. The `description` is required: blank fails startup.
 ## Arguments
 
 Each parameter is a prompt argument, named after the parameter (or `@ClewParam(name = "...")`) and
-described by `@Schema(description = "...")`, which is required. A `ClewContext` parameter is not an
-argument. An `Optional` parameter, or a non-primitive one with a known `@Nullable`, is an optional
+described by `@Schema(description = "...")`, which is required. A `ClewPromptContext` parameter is not an
+argument (see [handler contexts](getting-started.md#handler-contexts)). An `Optional` parameter, or a non-primitive one with a known `@Nullable`, is an optional
 argument; any other is required (see [Tools](tools.md)).
 
 Prompt arguments arrive as strings and are converted to the parameter's type: `String`, a

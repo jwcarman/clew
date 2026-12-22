@@ -34,7 +34,7 @@ a static `@ClewResource`, which has no arguments to complete.
 
 ## Parameters
 
-Each parameter, other than a `ClewContext`, names one of the prompt's arguments or the template's
+Each parameter, other than a `ClewCompletionContext`, names one of the prompt's arguments or the template's
 variables (`@ClewParam(name = "...")` renames one), or startup fails.
 
 - The parameter named by `argument` receives the partial value the user has typed so far.

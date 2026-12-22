@@ -155,7 +155,7 @@ yours to fill.
 The everything example's map view works this way: `show_map` sends the model a text map of every
 room and the view the rooms to draw, and the same result goes to every client.
 
-For the rare tool that must behave differently when the client renders views, `ClewContext` has
+For the rare tool that must behave differently when the client renders views, `ClewToolContext` has
 `supportsApps()`. It is true when the request's client capabilities declare
 `extensions["io.modelcontextprotocol/ui"]` as an object whose `mimeTypes` holds
 `text/html;profile=mcp-app`; any other shape counts as false. Inside a [task](tasks.md) it answers

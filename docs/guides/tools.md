@@ -27,8 +27,9 @@ startup.
 ## Arguments
 
 Each parameter is an argument, named after the Java parameter (this needs `-parameters`, which
-Spring Boot's parent POM sets) or by `@ClewParam(name = "...")`. A `ClewContext` parameter is never
-an argument: clew passes in the running request.
+Spring Boot's parent POM sets) or by `@ClewParam(name = "...")`. A `ClewToolContext` parameter is never
+an argument: clew passes in the running request (see
+[handler contexts](getting-started.md#handler-contexts)).
 
 Two annotations do two different jobs:
 
@@ -360,7 +361,7 @@ clew.tools.validate-output=false
 
 ## Progress and cancellation
 
-Declare a `ClewContext` parameter and call `ctx.progress(Progress.of(50).withTotal(100)
+Declare a `ClewToolContext` parameter and call `ctx.progress(Progress.of(50).withTotal(100)
 .withMessage("Halfway"))` on the handler's own thread. It is sent as `notifications/progress`
 only when the request carries a `progressToken`, and a value not greater than the last is dropped.
 `ctx.isCancelled()` turns true once the call was cancelled (its client disconnected, its exchange

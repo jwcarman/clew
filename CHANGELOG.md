@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- `ClewContext` is replaced by per-handler context types: `ClewToolContext` for `@ClewTool`
+  (task tools included), `ClewPromptContext` for `@ClewPrompt`, `ClewResourceContext` for
+  `@ClewResource` and `@ClewResourceTemplate`, and `ClewCompletionContext` (caller identity
+  only) for `@ClewCompletion`. A handler that declares another kind's type fails startup.
+
 ### Added
 
 - MCP Skills (`io.modelcontextprotocol/skills`, SEP-2640, ext-skills v0.1.0): every folder holding

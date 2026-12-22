@@ -88,11 +88,24 @@ annotation on an interface method alone is not seen, and the scanner warns about
 | A long-running call a client polls | `@ClewTask` | [Tasks and Task Stores](tasks.md) |
 | Instructions an agent loads when a task calls for them | a `skills/<name>/SKILL.md` folder, no annotation | [Skills](skills.md) |
 
-A handler that takes a `ClewContext` can also report progress (`ctx.progress(Progress.of(50)
-.withTotal(100).withMessage("Halfway"))`), read who is calling (`ctx.identity()`), check whether
-it was cancelled (`ctx.isCancelled()`), and run journaled steps that replay safely (see
-[Elicitation](elicitation.md)). `ClewContext` is never an argument and never in a schema. Use it
-only on the handler's own thread.
+### Handler contexts
+
+A handler can declare one context parameter, of the type its kind takes. A tool, a prompt or a
+resource can report progress (`ctx.progress(Progress.of(50).withTotal(100).withMessage("Halfway"))`),
+read who is calling (`ctx.identity()`), check whether it was cancelled (`ctx.isCancelled()`), and
+run journaled steps that replay safely (see [Elicitation](elicitation.md)). A completion's context
+has the caller's identity only, because the spec forbids input-required results on
+`completion/complete`.
+
+| Handler | Context type | Methods |
+| --- | --- | --- |
+| `@ClewTool` (a task tool too) | `ClewToolContext` | `identity`, `progress`, `isCancelled`, `step`, `stepWithKey`, `elicit`, `supportsApps` |
+| `@ClewPrompt` | `ClewPromptContext` | `identity`, `progress`, `isCancelled`, `step`, `stepWithKey`, `elicit` |
+| `@ClewResource`, `@ClewResourceTemplate` | `ClewResourceContext` | `identity`, `progress`, `isCancelled`, `step`, `stepWithKey`, `elicit` |
+| `@ClewCompletion` | `ClewCompletionContext` | `identity` |
+
+A handler that declares another kind's context type fails startup. A context is never an argument
+and never in a schema. Use it only on the handler's own thread.
 
 ## Describing the server
 

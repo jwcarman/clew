@@ -16,7 +16,7 @@ public SurveyReport surveyTrail(
     @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
     @Schema(description = "How many checkpoints to walk, 1 to 10") @Positive @Max(10)
         int checkpoints,
-    ClewContext ctx) {
+    ClewToolContext ctx) {
   List<String> notes = new ArrayList<>();
   for (int n = 1; n <= checkpoints; n++) {
     int checkpoint = n;
@@ -31,7 +31,7 @@ For a client that declares the extension, the tool runs synchronously until its 
 `ctx.step`. That step hands the call off to a task: the client gets a `CreateTaskResult` to poll,
 and the handler resumes in the background from the top, with earlier answers and step results
 replayed rather than run again. A tool that returns before any step gives an ordinary result and
-no task, and a tool with no `ClewContext` parameter, which cannot step, becomes a task before it
+no task, and a tool with no `ClewToolContext` parameter, which cannot step, becomes a task before it
 runs. An elicitation before the first step is answered in ordinary rounds (see
 [Elicitation](elicitation.md)). The task keeps the call's execution ID, so `StepKey`s are the same
 across the handoff.
