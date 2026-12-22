@@ -108,7 +108,7 @@ final class TestEngines {
     /** Reports the identity the handler's context carries, claims included. */
     @ClewTool(description = "Who is")
     public String whoIs(ClewToolContext ctx) {
-      return ctx.identity() + " " + ctx.identity().claims();
+      return ctx.identity() + " " + ctx.identity().claims().getString("email").orElse("no email");
     }
 
     /** Fails with an interrupt in its cause chain although nothing interrupted the thread. */

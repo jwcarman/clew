@@ -44,6 +44,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.completion.ClewCompletion;
 import org.jwcarman.clew.api.completion.ClewCompletionContext;
@@ -555,7 +556,7 @@ class CompletionHandlersTest {
                   json.readTree(
                       "{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"greeting\"},"
                           + "\"argument\":{\"name\":\"name\",\"value\":\"x\"}}")),
-              CTX.withIdentity(new ClewIdentity(null, "bob", Map.of())),
+              CTX.withIdentity(new ClewIdentity(null, "bob", ClewClaims.NONE)),
               sink);
 
       JsonRpcError error = onlyError();

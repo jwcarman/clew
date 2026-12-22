@@ -45,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
@@ -483,21 +484,22 @@ public abstract class TaskStoreContract {
           new ClewIdentity(
               "https://issuer.example",
               "Zoë 李 \"1\",[x]",
-              Map.of(
-                  "email",
-                  "z@example.com",
-                  "level",
-                  3L,
-                  "big",
-                  5_000_000_000L,
-                  "score",
-                  0.25,
-                  "admin",
-                  true,
-                  "groups",
-                  List.of("a"),
-                  "whole",
-                  2.0));
+              ClewClaims.of(
+                  Map.of(
+                      "email",
+                      "z@example.com",
+                      "level",
+                      3L,
+                      "big",
+                      5_000_000_000L,
+                      "score",
+                      0.25,
+                      "admin",
+                      true,
+                      "groups",
+                      List.of("a"),
+                      "whole",
+                      2.0)));
       TaskRecord working = working(TASK_ID, caller.key());
       TaskRequest request =
           working.request().toBuilder().attributes(TaskIdentity.attributes(caller, WIRE)).build();
@@ -513,11 +515,11 @@ public abstract class TaskStoreContract {
       TaskRequest read = store().get(TASK_ID).orElseThrow().request();
       assertThat(read.owner()).isEqualTo(caller.key());
       assertThat(TaskIdentity.of(read)).isEqualTo(caller);
-      assertThat(TaskIdentity.of(read).claims()).isEqualTo(caller.claims());
-      assertThat(TaskIdentity.of(read).claims().get("big")).isInstanceOf(Long.class);
-      assertThat(TaskIdentity.of(read).claims().get("score")).isInstanceOf(Double.class);
-      assertThat(TaskIdentity.of(read).claims().get("whole")).isInstanceOf(Double.class);
-      assertThat(TaskIdentity.of(read).claims().get("whole")).isEqualTo(2.0);
+      ClewClaims claims = TaskIdentity.of(read).claims();
+      assertThat(claims).isEqualTo(caller.claims());
+      assertThat(claims.getLong("big")).contains(5_000_000_000L);
+      assertThat(claims.getDouble("score")).contains(0.25);
+      assertThat(claims.getDouble("whole")).contains(2.0);
       assertThat(TaskIdentity.of(store().get(ANONYMOUS_TASK_ID).orElseThrow().request()))
           .isSameAs(ClewIdentity.ANONYMOUS);
     }

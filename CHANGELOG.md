@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ElicitRequestFormParams.requestedSchema`, `GetTaskResult.result` and `GetTaskResult.error`, and
   `Skill.frontmatter`. `ProgressNotificationParams.progressToken` is now `JsonNode`. The JSON on the
   wire is unchanged.
+- `ClewIdentity.claims()` is a `ClewClaims`, read by kind, instead of a `Map<String, Object>`.
+  Before: `(String) ctx.identity().claims().get("email")`, null when absent. Now:
+  `ctx.identity().claims().getString("email")`, an `Optional`, empty when the claim is absent or of
+  another kind; `getBoolean`, `getLong` and `getDouble` are alike, and `getStrings` returns a list.
+  A `ClewIdentityResolver` that builds an identity passes `ClewClaims.of(map)` or
+  `ClewClaims.NONE`.
 
 ## [0.3.0] - 2026-12-22
 

@@ -33,6 +33,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.app.ClewApp;
 import org.jwcarman.clew.api.completion.ClewCompletion;
@@ -112,6 +114,14 @@ class ClewHandlerAotProcessorTest {
     @ClewCompletion(prompt = "greeting", argument = "name")
     public List<String> names(String value) {
       return List.of(value);
+    }
+  }
+
+  public static class CallerHandlers {
+
+    @ClewTool(description = "Caller")
+    public ClewIdentity caller(ClewToolContext context) {
+      return context.identity();
     }
   }
 
@@ -454,6 +464,14 @@ class ClewHandlerAotProcessorTest {
           .matches(REFLECTION.onMethodInvocation(Note.class, "text"))
           .matches(REFLECTION.onType(Total.class))
           .matches(REFLECTION.onMethodInvocation(Total.class, "cents"));
+    }
+
+    @Test
+    void a_returned_identity_s_claims_can_be_written_and_read() {
+      assertThat(hintsFor(CallerHandlers.class))
+          .matches(REFLECTION.onMethodInvocation(ClewIdentity.class, "claims"))
+          .matches(REFLECTION.onMethodInvocation(ClewClaims.class, "asMap"))
+          .matches(REFLECTION.onMethodInvocation(ClewClaims.class, "of"));
     }
 
     @Test

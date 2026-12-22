@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -39,10 +40,10 @@ import tools.jackson.databind.node.ObjectNode;
  * }</pre>
  *
  * <p>{@code issuer} is null when the identity has none; {@code claims} is an object, written in key
- * order. A claim holds one of the kinds {@link ClewIdentity} allows, and each kind has one JSON
- * form that every store gives back as the same kind: a {@code String} is a string, a {@code
- * Boolean} a boolean, a {@code Long} an integral number (read back as a {@code Long}), a {@code
- * Double} a fractional number (read back as a {@code Double}, {@code 2.0} included), and a {@code
+ * order. A claim holds one of the kinds {@link ClewClaims} allows, and each kind has one JSON form
+ * that every store gives back as the same kind: a {@code String} is a string, a {@code Boolean} a
+ * boolean, a {@code Long} an integral number (read back as a {@code Long}), a {@code Double} a
+ * fractional number (read back as a {@code Double}, {@code 2.0} included), and a {@code
  * List<String>} an array of strings. An anonymous task has no {@code identity} attribute. Reading
  * tolerates a missing {@code issuer} or {@code claims}, and drops claims whose value is null; any
  * other shape is malformed.
@@ -81,7 +82,7 @@ public final class TaskIdentity {
     node.put(ISSUER, identity.issuer());
     node.put(SUBJECT, identity.subject());
     ObjectNode claims = node.putObject(CLAIMS);
-    new TreeMap<>(identity.claims()).forEach((name, value) -> put(claims, name, value));
+    new TreeMap<>(identity.claims().asMap()).forEach((name, value) -> put(claims, name, value));
     return attributes;
   }
 
@@ -103,7 +104,7 @@ public final class TaskIdentity {
     return identity;
   }
 
-  /** Writes a claim, whose value {@link ClewIdentity} has already put in its kind. */
+  /** Writes a claim, whose value {@link ClewClaims} has already put in its kind. */
   private static void put(ObjectNode claims, String name, Object value) {
     switch (value) {
       case String text -> claims.put(name, text);
@@ -144,7 +145,9 @@ public final class TaskIdentity {
         });
     try {
       return new ClewIdentity(
-          issuer.isString() ? issuer.stringValue() : null, subject.stringValue(), values);
+          issuer.isString() ? issuer.stringValue() : null,
+          subject.stringValue(),
+          ClewClaims.of(values));
     } catch (IllegalArgumentException e) {
       throw new IllegalStateException(MALFORMED, e);
     }

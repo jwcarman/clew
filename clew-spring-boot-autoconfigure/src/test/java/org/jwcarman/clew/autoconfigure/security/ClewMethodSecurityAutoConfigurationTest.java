@@ -22,7 +22,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -34,6 +33,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.completion.ClewCompletion;
 import org.jwcarman.clew.api.error.ClewExceptionTranslator;
@@ -104,7 +104,7 @@ class ClewMethodSecurityAutoConfigurationTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
-  private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", Map.of());
+  private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", ClewClaims.NONE);
 
   private static final String SECRET = "the secret reason";
 

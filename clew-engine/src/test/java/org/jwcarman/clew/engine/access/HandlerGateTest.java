@@ -22,12 +22,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.completion.ClewCompletion;
 import org.jwcarman.clew.api.prompt.ClewPrompt;
@@ -60,7 +60,7 @@ import tools.jackson.databind.json.JsonMapper;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class HandlerGateTest {
 
-  private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", Map.of());
+  private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", ClewClaims.NONE);
   private static final DefaultStringConverter STRINGS = new DefaultStringConverter();
 
   private final JsonMapper mapper = JsonMapper.builder().build();

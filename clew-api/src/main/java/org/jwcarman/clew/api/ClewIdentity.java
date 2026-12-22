@@ -15,10 +15,6 @@
  */
 package org.jwcarman.clew.api;
 
-import java.math.BigInteger;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import tools.jackson.core.io.JsonStringEncoder;
 
 /**
@@ -40,26 +36,18 @@ import tools.jackson.core.io.JsonStringEncoder;
  * @param subject the caller's subject at the issuer, such as a token's {@code sub}, or the
  *     principal's name; never blank, and null only when anonymous, which has no issuer and no
  *     claims
- * @param claims a snapshot of selected claims, copied into an immutable map; null is empty. Each
- *     value is held in one kind: a {@code String} or {@code Boolean} as it is; a {@code Long},
- *     {@code Integer}, {@code Short} or {@code Byte} as a {@code Long}, and a {@code BigInteger}
- *     too when it fits one; a finite {@code Double} or {@code Float} as a {@code Double}; a {@code
- *     List} of non-null strings as an immutable {@code List<String>}. Any other value, null, a
- *     non-finite number or an integer beyond {@code Long} among them, is rejected, so that a
- *     handler sees the same claims whether it runs on the request or as a task on another node
+ * @param claims a snapshot of selected claims; null is {@link ClewClaims#NONE}
  */
-public record ClewIdentity(String issuer, String subject, Map<String, Object> claims) {
+public record ClewIdentity(String issuer, String subject, ClewClaims claims) {
 
   /** The unauthenticated caller: no issuer, no subject and no claims. */
-  public static final ClewIdentity ANONYMOUS = new ClewIdentity(null, null, Map.of());
+  public static final ClewIdentity ANONYMOUS = new ClewIdentity(null, null, ClewClaims.NONE);
 
   /**
-   * Checks the subject and copies the claims, each in the kind the {@code claims} component names,
-   * into an immutable map.
+   * Checks the issuer and the subject.
    *
-   * @throws IllegalArgumentException if the subject or the issuer is blank; if there is an issuer
-   *     or a claim but no subject; or if a claim has a null name, or a value no claim may hold (the
-   *     message names the claim and the value's type, never the value)
+   * @throws IllegalArgumentException if the subject or the issuer is blank, or if there is an
+   *     issuer or a claim but no subject
    */
   public ClewIdentity {
     if (subject == null) {
@@ -76,61 +64,7 @@ public record ClewIdentity(String issuer, String subject, Map<String, Object> cl
       throw new IllegalArgumentException(
           "An identity's issuer must not be blank; use null for none");
     }
-    claims = claims == null ? Map.of() : normalize(claims);
-  }
-
-  /** The claims, each in its kind, in an immutable map. */
-  private static Map<String, Object> normalize(Map<String, Object> claims) {
-    Map<String, Object> normalized = HashMap.newHashMap(claims.size());
-    claims.forEach((name, value) -> {
-      if (name == null) {
-        throw new IllegalArgumentException("A claim's name must not be null");
-      }
-      Object kind = kindOf(value);
-      if (kind == null) {
-        throw new IllegalArgumentException(
-            ("The claim '%s' holds %s, which no claim may hold: claims are strings, booleans,"
-                    + " integers within a long, finite numbers and lists of strings")
-                .formatted(name, value == null ? "null" : "a " + value.getClass().getName()));
-      }
-      normalized.put(name, kind);
-    });
-    return Map.copyOf(normalized);
-  }
-
-  /**
-   * Returns {@code value} in the kind a claim holds, or null when no claim may hold it. This is the
-   * one rule for claim values; clew's JWT resolver and its task stores build identities through the
-   * constructor, so they go by it too.
-   *
-   * <ul>
-   *   <li>a {@code String} or a {@code Boolean} stays as it is;
-   *   <li>a {@code Long}, {@code Integer}, {@code Short} or {@code Byte} becomes a {@code Long},
-   *       and a {@code BigInteger} too when it fits one;
-   *   <li>a finite {@code Double} or {@code Float} becomes a {@code Double};
-   *   <li>a {@code List} of non-null strings becomes an immutable copy, a {@code List<String>}.
-   * </ul>
-   *
-   * Anything else, null, a non-finite number, a {@code BigInteger} beyond {@code Long}, a {@code
-   * BigDecimal}, a set, a map or a list holding anything but strings among them, gives null.
-   *
-   * @param value a candidate claim value
-   * @return the value in its claim kind; null when it is none
-   */
-  private static Object kindOf(Object value) {
-    return switch (value) {
-      case String text -> text;
-      case Boolean flag -> flag;
-      case Long number -> number;
-      case Integer number -> number.longValue();
-      case Short number -> number.longValue();
-      case Byte number -> number.longValue();
-      case BigInteger big when big.bitLength() < Long.SIZE -> big.longValue();
-      case Double number when Double.isFinite(number) -> number;
-      case Float number when Float.isFinite(number) -> number.doubleValue();
-      case List<?> list when list.stream().allMatch(String.class::isInstance) -> List.copyOf(list);
-      case null, default -> null;
-    };
+    claims = claims == null ? ClewClaims.NONE : claims;
   }
 
   /** Returns whether this is an unauthenticated caller, which has no subject. */

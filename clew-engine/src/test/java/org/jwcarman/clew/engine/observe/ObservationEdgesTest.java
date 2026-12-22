@@ -26,12 +26,12 @@ import io.micrometer.common.KeyValues;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
@@ -52,7 +52,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ObservationEdgesTest {
 
-  private static final ClewIdentity ADA = new ClewIdentity(null, "ada", Map.of());
+  private static final ClewIdentity ADA = new ClewIdentity(null, "ada", ClewClaims.NONE);
 
   private final ObservationRegistry registry = ObservationRegistry.create();
   private final ObservedServer.Recorder recorder = new ObservedServer.Recorder();

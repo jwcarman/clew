@@ -43,6 +43,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.tool.ClewTask;
 import org.jwcarman.clew.api.tool.ClewTool;
@@ -172,7 +173,7 @@ class KeycloakIT {
   }
 
   /** Who called a tool, as its handler sees them. */
-  public record Caller(String issuer, String subject, Map<String, Object> claims) {}
+  public record Caller(String issuer, String subject, ClewClaims claims) {}
 
   /** The tools under test. */
   public static class Tools {

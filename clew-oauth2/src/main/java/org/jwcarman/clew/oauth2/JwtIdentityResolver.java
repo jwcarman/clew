@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.http.ClewIdentityResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
@@ -39,8 +40,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  * iss} is the issuer, its {@code sub} the subject, and the claims are a snapshot of the configured
  * claim names only. The token itself is never copied.
  *
- * <p>A claim is copied only when the token has it with a value that {@link ClewIdentity} accepts,
- * in the kind it holds it as: a {@code String}, a {@code Boolean}, a {@code Long} for an integral
+ * <p>A claim is copied only when the token has it with a value that {@link ClewClaims} accepts, in
+ * the kind it holds it as: a {@code String}, a {@code Boolean}, a {@code Long} for an integral
  * number, a {@code Double} for a fractional one, or a {@code List<String>}. An integer beyond
  * {@code Long}'s range is left out. Before that rule, three of Spring's shapes are put back as the
  * token had them: an instant (Spring turns {@code exp}, {@code iat} and {@code nbf} into instants)
@@ -58,9 +59,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 public final class JwtIdentityResolver implements ClewIdentityResolver {
 
   private static final AuthenticationTrustResolver TRUST = new AuthenticationTrustResolverImpl();
-
-  /** The subject of the throwaway identity that checks one claim value. */
-  private static final String CLAIM_PROBE = "claim";
 
   private final List<String> identityClaims;
 
@@ -81,18 +79,17 @@ public final class JwtIdentityResolver implements ClewIdentityResolver {
       return ClewIdentity.ANONYMOUS;
     }
     if (!(principal instanceof JwtAuthenticationToken authentication)) {
-      return new ClewIdentity(null, principal.getName(), Map.of());
+      return new ClewIdentity(null, principal.getName(), ClewClaims.NONE);
     }
     Jwt jwt = authentication.getToken();
     Map<String, Object> claims = new HashMap<>();
     for (String name : identityClaims) {
-      Object value = snapshot(name, jwt.getClaims().get(name));
-      if (value != null) {
-        claims.put(name, value);
-      }
+      claims.putAll(snapshot(name, jwt.getClaims().get(name)).asMap());
     }
     return new ClewIdentity(
-        jwt.getClaimAsString(JwtClaimNames.ISS), jwt.getClaimAsString(JwtClaimNames.SUB), claims);
+        jwt.getClaimAsString(JwtClaimNames.ISS),
+        jwt.getClaimAsString(JwtClaimNames.SUB),
+        ClewClaims.of(claims));
   }
 
   /**
@@ -110,26 +107,25 @@ public final class JwtIdentityResolver implements ClewIdentityResolver {
   }
 
   /**
-   * The claim's value in the kind {@link ClewIdentity} holds it as; null when it holds none. The
-   * identity's own constructor decides, so that there is one rule for claim values: a value it
-   * rejects is left out.
+   * The one claim {@code name}, in the kind {@link ClewClaims} holds it as; none when {@code value}
+   * is null or of no such kind. {@link ClewClaims#of} decides, so that there is one rule for claim
+   * values: a value it refuses is left out.
    */
-  private static Object snapshot(String name, Object value) {
+  private static ClewClaims snapshot(String name, Object value) {
+    if (value == null) {
+      return ClewClaims.NONE;
+    }
     Object converted =
         switch (value) {
-          case null -> null;
           case Instant instant -> instant.getEpochSecond();
           case BigDecimal decimal -> decimal.doubleValue();
           case Collection<?> values when !(values instanceof List) -> new ArrayList<>(values);
           default -> value;
         };
-    if (converted == null) {
-      return null;
-    }
     try {
-      return new ClewIdentity(null, CLAIM_PROBE, Map.of(name, converted)).claims().get(name);
+      return ClewClaims.of(Map.of(name, converted));
     } catch (IllegalArgumentException _) {
-      return null;
+      return ClewClaims.NONE;
     }
   }
 }

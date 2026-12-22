@@ -43,6 +43,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -995,7 +996,8 @@ class ClewHttpControllerTest {
   class Identity_in_the_handler_context {
 
     private final ClewIdentity resolved =
-        new ClewIdentity("https://kc/realms/a", "u1", Map.of("email", "u1@example.com"));
+        new ClewIdentity(
+            "https://kc/realms/a", "u1", ClewClaims.of(Map.of("email", "u1@example.com")));
 
     private String whoIs(MockMvc mvc, MockHttpServletRequestBuilder request) throws Exception {
       MockHttpServletResponse response = exchange(mvc, request);
@@ -1009,7 +1011,7 @@ class ClewHttpControllerTest {
                   new ClewHttpController(engine, codec, DEFAULTS, request -> resolved))
               .build();
 
-      assertThat(whoIs(mvc, tool("who_is"))).isEqualTo(resolved + " " + resolved.claims());
+      assertThat(whoIs(mvc, tool("who_is"))).isEqualTo(resolved + " u1@example.com");
     }
 
     @Test
@@ -1029,7 +1031,7 @@ class ClewHttpControllerTest {
     void by_default_a_tool_sees_the_servlet_principal_as_its_subject() throws Exception {
       String text = whoIs(mvc(), tool("who_is").principal(() -> "alice"));
 
-      assertThat(text).isEqualTo(new ClewIdentity(null, "alice", Map.of()) + " {}");
+      assertThat(text).isEqualTo(new ClewIdentity(null, "alice", ClewClaims.NONE) + " no email");
     }
 
     @Test
@@ -1052,7 +1054,7 @@ class ClewHttpControllerTest {
 
     @Test
     void by_default_an_anonymous_request_gives_the_anonymous_identity() throws Exception {
-      assertThat(whoIs(mvc(), tool("who_is"))).isEqualTo(ClewIdentity.ANONYMOUS + " {}");
+      assertThat(whoIs(mvc(), tool("who_is"))).isEqualTo(ClewIdentity.ANONYMOUS + " no email");
     }
   }
 

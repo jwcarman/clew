@@ -105,9 +105,12 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   `aud`. With your own `SecurityFilterChain`, inject `ClewOAuth2Configurer`, call
   `http.with(configurer, withDefaults())` and exempt `clew.http.path` from CSRF; startup fails if
   the chain serving the MCP path does not apply it. Never forward the incoming token downstream.
-- `ClewIdentity(issuer, subject, claims)` holds claims as `String`, `Boolean`, `Long`, `Double` or
-  `List<String>` only; any other value is rejected. A task keeps the creator's identity as a
-  snapshot in the store in plain text.
+- `ClewIdentity(issuer, subject, claims)` holds its claims as `ClewClaims`: each is a `String`,
+  `Boolean`, `Long`, `Double` or `List<String>`. Read one with `getString`, `getBoolean`, `getLong`
+  or `getDouble`, which return an `Optional`, or `getStrings`, which returns a list (a single string
+  is a list of one). An absent claim, or one of another kind, reads as empty; an access check treats
+  empty as "no". `ClewClaims.of(map)` makes them (`ClewClaims.NONE` for none) and rejects any other
+  value. A task keeps the creator's identity as a snapshot in the store in plain text.
 - Method security: with Spring Security on the classpath, declare `@EnableMethodSecurity` (with
   `securedEnabled` or `jsr250Enabled` for those families); its proxy enforces `@PreAuthorize`,
   `@PostAuthorize`, `@PreFilter`, `@PostFilter`, `@Secured`, JSR-250 and

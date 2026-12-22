@@ -17,7 +17,7 @@ package org.jwcarman.clew.http;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
-import java.util.Map;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 
 /**
@@ -29,11 +29,11 @@ import org.jwcarman.clew.api.ClewIdentity;
  * resolver bean in the application context replaces it. A resolver must never put a credential (a
  * token, password or key) into the identity.
  *
- * <p>The claims a resolver puts into the identity are held in the kinds {@link ClewIdentity} allows
- * ({@code String}, {@code Boolean}, {@code Long}, {@code Double} and {@code List<String>}; see
- * {@link ClewIdentity}), which are the kinds a task stores and gives back, so a handler sees the
- * same claims on a plain call and in a task. Any other value is rejected when the identity is
- * built; leave such a claim out, or convert it first.
+ * <p>A resolver makes the identity's claims with {@link ClewClaims#of}, which holds them in the
+ * kinds {@link ClewClaims} allows ({@code String}, {@code Boolean}, {@code Long}, {@code Double}
+ * and {@code List<String>}). These are the kinds a task stores and gives back, so a handler sees
+ * the same claims on a plain call and in a task. Any other value is rejected there; leave such a
+ * claim out, or convert it first.
  */
 @FunctionalInterface
 public interface ClewIdentityResolver {
@@ -57,7 +57,7 @@ public interface ClewIdentityResolver {
       Principal principal = request.getUserPrincipal();
       return principal == null
           ? ClewIdentity.ANONYMOUS
-          : new ClewIdentity(null, principal.getName(), Map.of());
+          : new ClewIdentity(null, principal.getName(), ClewClaims.NONE);
     };
   }
 }

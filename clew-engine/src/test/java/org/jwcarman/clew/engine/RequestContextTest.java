@@ -23,6 +23,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import tools.jackson.databind.node.JsonNodeFactory;
 
@@ -32,7 +33,7 @@ class RequestContextTest {
   private static final RequestMeta META =
       new RequestMeta("2026-07-28", JsonNodeFactory.instance.objectNode(), null);
 
-  private static final ClewIdentity ADA = new ClewIdentity(null, "ada", Map.of());
+  private static final ClewIdentity ADA = new ClewIdentity(null, "ada", ClewClaims.NONE);
 
   @Nested
   class Construction {
@@ -87,7 +88,7 @@ class RequestContextTest {
 
     @Test
     void the_principal_is_the_identity_key() {
-      ClewIdentity identity = new ClewIdentity("https://kc/realms/a", "u1", Map.of());
+      ClewIdentity identity = new ClewIdentity("https://kc/realms/a", "u1", ClewClaims.NONE);
 
       RequestContext ctx = RequestContext.of(META).withIdentity(identity);
 

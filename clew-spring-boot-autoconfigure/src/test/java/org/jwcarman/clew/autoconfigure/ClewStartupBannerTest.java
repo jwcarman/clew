@@ -39,7 +39,6 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -47,6 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.app.ClewApp;
 import org.jwcarman.clew.api.completion.ClewCompletion;
@@ -266,7 +266,7 @@ class ClewStartupBannerTest {
   public static class FixedCallerResolver implements ClewIdentityResolver {
     @Override
     public ClewIdentity resolve(HttpServletRequest request) {
-      return new ClewIdentity(null, "fixed", Map.of());
+      return new ClewIdentity(null, "fixed", ClewClaims.NONE);
     }
   }
 

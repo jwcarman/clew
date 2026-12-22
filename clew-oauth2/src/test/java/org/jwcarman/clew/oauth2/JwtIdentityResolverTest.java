@@ -32,6 +32,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -70,7 +71,7 @@ class JwtIdentityResolverTest {
 
   private static Map<String, Object> claims(
       List<String> identityClaims, Consumer<Jwt.Builder> claims) {
-    return new JwtIdentityResolver(identityClaims).resolve(requestWith(claims)).claims();
+    return new JwtIdentityResolver(identityClaims).resolve(requestWith(claims)).claims().asMap();
   }
 
   @Nested
@@ -88,7 +89,7 @@ class JwtIdentityResolverTest {
       request.setUserPrincipal(() -> "bob");
 
       assertThat(new JwtIdentityResolver(List.of("email")).resolve(request))
-          .isEqualTo(new ClewIdentity(null, "bob", Map.of()));
+          .isEqualTo(new ClewIdentity(null, "bob", ClewClaims.NONE));
     }
   }
 
@@ -107,7 +108,8 @@ class JwtIdentityResolverTest {
 
       assertThat(
               resolveFromTheContext(new JwtAuthenticationToken(jwt, AuthorityUtils.NO_AUTHORITIES)))
-          .isEqualTo(new ClewIdentity(ISSUER, "alice", Map.of("email", "a@example.com")));
+          .isEqualTo(
+              new ClewIdentity(ISSUER, "alice", ClewClaims.of(Map.of("email", "a@example.com"))));
     }
 
     @Test
@@ -116,7 +118,8 @@ class JwtIdentityResolverTest {
           UsernamePasswordAuthenticationToken.authenticated(
               "bob", "n/a", AuthorityUtils.createAuthorityList("ROLE_USER"));
 
-      assertThat(resolveFromTheContext(login)).isEqualTo(new ClewIdentity(null, "bob", Map.of()));
+      assertThat(resolveFromTheContext(login))
+          .isEqualTo(new ClewIdentity(null, "bob", ClewClaims.NONE));
     }
 
     @Test
@@ -144,7 +147,7 @@ class JwtIdentityResolverTest {
       ClewIdentity identity =
           new JwtIdentityResolver(List.of()).resolve(requestWith(jwt -> jwt.issuer(ISSUER)));
 
-      assertThat(identity).isEqualTo(new ClewIdentity(ISSUER, "alice", Map.of()));
+      assertThat(identity).isEqualTo(new ClewIdentity(ISSUER, "alice", ClewClaims.NONE));
       assertThat(identity.key()).isEqualTo("[\"" + ISSUER + "\",\"alice\"]");
     }
 
@@ -178,7 +181,7 @@ class JwtIdentityResolverTest {
               resolver
                   .resolve(requestWith(jwt -> jwt.claim("email", "e").claim("secret", "s")))
                   .claims())
-          .containsOnly(entry("email", "e"));
+          .isEqualTo(ClewClaims.of(Map.of("email", "e")));
     }
   }
 

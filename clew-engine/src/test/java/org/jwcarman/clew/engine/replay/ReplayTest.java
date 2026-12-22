@@ -51,6 +51,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.elicit.ElicitForm;
 import org.jwcarman.clew.api.elicit.ElicitResult;
@@ -207,7 +208,9 @@ class ReplayTest {
     ObjectNode capabilities = (ObjectNode) JSON.readTree("{\"elicitation\":{}}");
     return new RequestContext(
         new RequestMeta("2026-07-28", capabilities, null),
-        principal == null ? ClewIdentity.ANONYMOUS : new ClewIdentity(null, principal, Map.of()),
+        principal == null
+            ? ClewIdentity.ANONYMOUS
+            : new ClewIdentity(null, principal, ClewClaims.NONE),
         Map.of(),
         Map.of());
   }
@@ -334,7 +337,7 @@ class ReplayTest {
                   TOOLS_CALL,
                   GREET,
                   JSON.readTree(ARGS),
-                  new ClewIdentity(null, PRINCIPAL, Map.of()).key(),
+                  new ClewIdentity(null, PRINCIPAL, ClewClaims.NONE).key(),
                   clock.instant(),
                   outcome.round().executionId(),
                   outcome.round().journal()));

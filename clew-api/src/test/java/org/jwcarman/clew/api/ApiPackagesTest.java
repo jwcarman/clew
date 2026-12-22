@@ -42,6 +42,7 @@ class ApiPackagesTest {
               ClewIcon.class,
               ClewIcons.class,
               Theme.class,
+              ClewClaims.class,
               ClewIdentity.class,
               ClewRequestContext.class,
               ClewInteractiveContext.class,

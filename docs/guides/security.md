@@ -138,9 +138,21 @@ for scope hierarchies binds whoever makes that decision, which is the applicatio
 @ClewTool(description = "Says who is calling")
 public String whoami(ClewToolContext ctx) {
   ClewIdentity me = ctx.identity();
-  return me.subject() + " at " + me.issuer() + ", " + me.claims().get("email");
+  String email = me.claims().getString("email").orElse("no email");
+  return me.subject() + " at " + me.issuer() + ", " + email;
 }
 ```
+
+`claims()` is a `ClewClaims`, read by kind. A claim that is absent, or of another kind, reads as
+empty; it never throws. In an access check, treat empty as "no".
+
+| Getter | Returns |
+| --- | --- |
+| `getString(name)` | `Optional<String>` |
+| `getBoolean(name)` | `Optional<Boolean>` |
+| `getLong(name)` | `Optional<Long>` |
+| `getDouble(name)` | `Optional<Double>` |
+| `getStrings(name)` | `List<String>`; a single string is a list of one, since `aud` may be either |
 
 A claim is copied when it has one of these kinds: `String`, `Boolean`, `Long`, `Double`,
 `List<String>`. An `Instant` such as `exp`, `iat` or `nbf` becomes its epoch second as a `Long`.
@@ -149,11 +161,12 @@ Anything else is left out: `null`, a non-finite number, a set or a map, and an i
 caller is the request's user principal or, without one, the authenticated `Authentication` in
 Spring Security's context.
 
-These kinds are `ClewIdentity`'s own contract, so a `ClewIdentityResolver` bean of your own gets the
-same claims on a plain call and in a task. `ClewIdentity`'s constructor turns `Integer`, `Short`
-and `Byte` into `Long` and `Float` into `Double`, copies a `List<String>` into an immutable list,
-and rejects any other value with `IllegalArgumentException`. It also rejects a blank subject or
-issuer (no issuer is null), and claims or an issuer without a subject.
+These kinds are `ClewClaims`' own contract, so a `ClewIdentityResolver` bean of your own gets the
+same claims on a plain call and in a task. Such a resolver makes them with `ClewClaims.of(map)`, or
+`ClewClaims.NONE` for none. It turns `Integer`, `Short` and `Byte` into `Long`, a `BigInteger` that
+fits into `Long` and `Float` into `Double`, copies a `List<String>` into an immutable list, and
+rejects any other value with `IllegalArgumentException`. `ClewIdentity`'s constructor rejects a
+blank subject or issuer (no issuer is null), and claims or an issuer without a subject.
 
 A task belongs to the caller's issuer and subject, so a second user cannot read, update or cancel
 it. A task's `ctx.identity()` is the snapshot taken when it was created, claims included, on every

@@ -181,9 +181,9 @@ The survey's result shows it: `fernhollow-loop surveyed by trailhead-ranger with
 SCOPE_trails:write`, and `SecuredExampleIT` asserts it. Without `scope` in the list, the run's
 caller would have no `SCOPE_` authorities and the proxy would fail the task with -32001.
 
-`azp` is listed so that `ctx.identity().claims().get("azp")` names the client in `trail_report`
-and in the survey. The claims are kept in the task store until the task expires, so list only the
-ones your tools need.
+`azp` is listed so that `ctx.identity().claims().getString("azp")` names the client in
+`trail_report` and in the survey. The claims are kept in the task store until the task expires, so
+list only the ones your tools need.
 
 ## Server instructions go to everyone
 

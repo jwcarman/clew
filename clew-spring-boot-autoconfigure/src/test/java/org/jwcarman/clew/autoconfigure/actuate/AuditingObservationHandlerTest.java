@@ -28,6 +28,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.error.ClewProtocolException;
 import org.jwcarman.clew.api.error.ClewToolException;
@@ -80,7 +81,7 @@ class AuditingObservationHandlerTest {
   private static final String DURATION = "mcp.server.operation.duration";
   private static final String LOGIN = "{\"name\":\"login\",\"arguments\":{\"password\":\"x\"}}";
   private static final String ISSUER = "https://issuer.example.com";
-  private static final ClewIdentity ALICE = new ClewIdentity(ISSUER, "alice", Map.of());
+  private static final ClewIdentity ALICE = new ClewIdentity(ISSUER, "alice", ClewClaims.NONE);
   private static final String PLAIN = "{}";
 
   /** Tools, a prompt and resources to call. */
@@ -302,7 +303,7 @@ class AuditingObservationHandlerTest {
       runner.run(context -> {
         send(
             context,
-            new ClewIdentity(null, "bob", Map.of()),
+            new ClewIdentity(null, "bob", ClewClaims.NONE),
             PLAIN,
             "tools/call",
             "{\"name\":\"refuse\"}");

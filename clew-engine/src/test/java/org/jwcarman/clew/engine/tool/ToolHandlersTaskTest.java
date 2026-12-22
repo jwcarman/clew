@@ -41,6 +41,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.StepKey;
 import org.jwcarman.clew.api.elicit.ElicitResult;
@@ -101,8 +102,8 @@ class ToolHandlersTaskTest {
   private static final String TASKS = "\"extensions\":{\"io.modelcontextprotocol/tasks\":{}}";
   private static final String DECLARING = "{" + TASKS + ",\"elicitation\":{\"form\":{}}}";
   private static final String NOT_DECLARING = "{\"elicitation\":{\"form\":{}}}";
-  private static final ClewIdentity ALICE_ID = new ClewIdentity(null, "alice", Map.of());
-  private static final ClewIdentity BOB_ID = new ClewIdentity(null, "bob", Map.of());
+  private static final ClewIdentity ALICE_ID = new ClewIdentity(null, "alice", ClewClaims.NONE);
+  private static final ClewIdentity BOB_ID = new ClewIdentity(null, "bob", ClewClaims.NONE);
   private static final String ALICE = ALICE_ID.key();
   private static final String BOB = BOB_ID.key();
   private static final String SLOW = "{\"name\":\"slow\"}";
@@ -146,9 +147,14 @@ class ToolHandlersTaskTest {
     @ClewTool(description = "Who am i")
     @ClewTask
     public String whoAmI(ClewToolContext ctx) {
-      String before = ctx.identity() + " " + ctx.identity().claims();
+      String before =
+          ctx.identity() + " " + ctx.identity().claims().getString("email").orElse("no email");
       ctx.step("work", Integer.class, work::incrementAndGet);
-      return before + " then " + ctx.identity() + " " + ctx.identity().claims();
+      return before
+          + " then "
+          + ctx.identity()
+          + " "
+          + ctx.identity().claims().getString("email").orElse("no email");
     }
 
     @ClewTool(description = "Quick")
@@ -458,19 +464,21 @@ class ToolHandlersTaskTest {
 
       TaskRecord done = settled(result.get("taskId").asString());
       assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
-      assertThat(text(done.phase().outcome())).isEqualTo(ALICE_ID + " {} then " + ALICE_ID + " {}");
+      assertThat(text(done.phase().outcome()))
+          .isEqualTo(ALICE_ID + " no email then " + ALICE_ID + " no email");
       assertThat(done.request().owner()).isEqualTo(ALICE);
     }
 
     @Test
     void a_task_sees_the_callers_issuer_and_claims() throws Exception {
       ClewIdentity caller =
-          new ClewIdentity("https://kc/realms/a", "alice", Map.of("email", "alice@example.com"));
+          new ClewIdentity(
+              "https://kc/realms/a", "alice", ClewClaims.of(Map.of("email", "alice@example.com")));
 
       JsonNode result = call(client(DECLARING, caller), "{\"name\":\"who_am_i\"}");
 
       TaskRecord done = settled(result.get("taskId").asString());
-      String seen = caller + " " + caller.claims();
+      String seen = caller + " alice@example.com";
       assertThat(text(done.phase().outcome())).isEqualTo(seen + " then " + seen);
       assertThat(done.request().owner()).isEqualTo(caller.key());
       assertThat(done.request().attributes())
@@ -487,7 +495,8 @@ class ToolHandlersTaskTest {
       TaskRecord done = settled(result.get("taskId").asString());
       assertThat(done.phase().state()).isEqualTo(TaskState.COMPLETED);
       assertThat(text(done.phase().outcome()))
-          .isEqualTo(ClewIdentity.ANONYMOUS + " {} then " + ClewIdentity.ANONYMOUS + " {}");
+          .isEqualTo(
+              ClewIdentity.ANONYMOUS + " no email then " + ClewIdentity.ANONYMOUS + " no email");
       assertThat(done.request().owner()).isNull();
       assertThat(done.request().attributes()).isEmpty();
     }

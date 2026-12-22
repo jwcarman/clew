@@ -28,7 +28,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadFactory;
@@ -42,6 +41,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.api.tool.TakeoverPolicy;
@@ -191,7 +191,7 @@ class TaskHandlersTest {
 
   /** The identity of the caller named {@code name}, or anonymous for null. */
   private static ClewIdentity identity(String name) {
-    return name == null ? ClewIdentity.ANONYMOUS : new ClewIdentity(null, name, Map.of());
+    return name == null ? ClewIdentity.ANONYMOUS : new ClewIdentity(null, name, ClewClaims.NONE);
   }
 
   private static RequestContext ctx(String capabilities, String principal) {
@@ -398,8 +398,8 @@ class TaskHandlersTest {
 
     @Test
     void same_subject_other_issuer_is_a_stranger() {
-      ClewIdentity atA = new ClewIdentity("https://a.example", "alice", Map.of());
-      ClewIdentity atB = new ClewIdentity("https://b.example", "alice", Map.of());
+      ClewIdentity atA = new ClewIdentity("https://a.example", "alice", ClewClaims.NONE);
+      ClewIdentity atB = new ClewIdentity("https://b.example", "alice", ClewClaims.NONE);
       TaskRecord waiting =
           store.create(
               ownedBy(ID, atA)

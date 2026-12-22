@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.api.tool.ClewToolContext;
@@ -70,7 +71,8 @@ class ClewHttpAutoConfigurationTest {
 
   /** A user resolver's identity, distinct from anything the default resolver could give. */
   private static final ClewIdentity USER_IDENTITY =
-      new ClewIdentity("https://kc/realms/a", "u1", Map.of("email", "u1@example.com"));
+      new ClewIdentity(
+          "https://kc/realms/a", "u1", ClewClaims.of(Map.of("email", "u1@example.com")));
 
   private static final AutoConfigurations CLEW =
       AutoConfigurations.of(ClewEngineAutoConfiguration.class, ClewHttpAutoConfiguration.class);
@@ -233,7 +235,7 @@ class ClewHttpAutoConfigurationTest {
 
       web.run(context ->
           assertThat(context.getBean(ClewIdentityResolver.class).resolve(request))
-              .isEqualTo(new ClewIdentity(null, "bob", Map.of())));
+              .isEqualTo(new ClewIdentity(null, "bob", ClewClaims.NONE)));
     }
 
     @Test
@@ -257,7 +259,7 @@ class ClewHttpAutoConfigurationTest {
           .withBean(ClewIdentityResolver.class, () -> request -> USER_IDENTITY)
           .run(context ->
               assertThat(whoIs(MockMvcBuilders.webAppContextSetup(context).build()))
-                  .isEqualTo(USER_IDENTITY + " " + USER_IDENTITY.claims()));
+                  .isEqualTo(USER_IDENTITY + " u1@example.com"));
     }
 
     private static String whoIs(MockMvc mvc) throws Exception {
@@ -294,7 +296,7 @@ class ClewHttpAutoConfigurationTest {
   public static class WhoIs {
     @ClewTool(description = "Reports the caller")
     public String whoIs(ClewToolContext ctx) {
-      return ctx.identity() + " " + ctx.identity().claims();
+      return ctx.identity() + " " + ctx.identity().claims().getString("email").orElse("no email");
     }
   }
 }

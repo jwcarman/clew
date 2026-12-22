@@ -38,6 +38,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.jwcarman.clew.api.ClewClaims;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.api.tool.ToolResult;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -79,6 +81,15 @@ class ToolHandlersReturnsTest {
   record Reading(double t) {}
 
   public static class Tools {
+
+    @ClewTool(description = "Caller")
+    public ClewIdentity caller() {
+      return new ClewIdentity(
+          "https://kc/realms/a",
+          "u1",
+          ClewClaims.of(
+              Map.of("groups", List.of("a", "b"), "level", 5_000_000_000L, "whole", 2.0)));
+    }
 
     @ClewTool(description = "Scalar")
     public int scalar() {
@@ -312,6 +323,43 @@ class ToolHandlersReturnsTest {
     List<String> texts = new ArrayList<>();
     result.get("content").forEach(block -> texts.add(block.path("text").asString()));
     return texts;
+  }
+
+  @Nested
+  class Caller_identities {
+
+    @Test
+    void the_schema_describes_the_claims_as_an_object() {
+      assertThat(listed("caller").get("outputSchema"))
+          .isEqualTo(
+              json.readTree(
+                  """
+                  {
+                    "type": "object",
+                    "properties": {
+                      "claims": {"type": "object"},
+                      "issuer": {"type": "string"},
+                      "subject": {"type": "string"}
+                    },
+                    "required": ["claims", "issuer", "subject"]
+                  }
+                  """));
+    }
+
+    @Test
+    void the_claims_are_sent_as_an_object() {
+      assertThat(call("caller").get("structuredContent"))
+          .isEqualTo(
+              json.readTree(
+                  """
+                  {
+                    "issuer": "https://kc/realms/a",
+                    "subject": "u1",
+                    "claims": {"groups": ["a", "b"], "level": 5000000000, "whole": 2.0},
+                    "anonymous": false
+                  }
+                  """));
+    }
   }
 
   @Nested
