@@ -1,6 +1,6 @@
 # clew Events extension design
 
-Status: draft · Date: 2026-12-22 · Author: James Carman · Target: 0.4.0 (beta, opt-in) ·
+Status: approved 2026-12-22 · Date: 2026-12-22 · Author: James Carman · Target: 0.4.0 (beta, opt-in) ·
 Reviewed: builder check, Fable (2026-12-22)
 
 ## 1. Intent and why
