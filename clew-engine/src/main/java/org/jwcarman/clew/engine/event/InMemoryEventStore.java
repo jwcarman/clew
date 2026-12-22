@@ -80,10 +80,6 @@ public final class InMemoryEventStore implements EventStore {
     return logs.computeIfAbsent(name, key -> new EventLog());
   }
 
-  private String format(long number) {
-    return prefix + number;
-  }
-
   /** The events of one name. Their numbers have no gaps, so they follow from the index. */
   private final class EventLog {
 
@@ -145,6 +141,10 @@ public final class InMemoryEventStore implements EventStore {
       } finally {
         lock.unlock();
       }
+    }
+
+    private String format(long number) {
+      return prefix + number;
     }
 
     /** The number of a position, or -1, which no log has, if this store did not make it. */

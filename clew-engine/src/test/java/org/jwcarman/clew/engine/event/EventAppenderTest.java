@@ -414,7 +414,7 @@ class EventAppenderTest {
     @ParameterizedTest
     @MethodSource("payloads")
     void is_refused_and_not_stored(Record payload) {
-      EventAppender appender =
+      EventAppender scalarAppender =
           new EventAppender(
               EventCatalog.of(
                   List.of(event(payload.getClass(), "scalar", null)),
@@ -424,7 +424,7 @@ class EventAppenderTest {
               binding,
               Clock.systemUTC());
 
-      assertThatThrownBy(() -> appender.toNewEvent(payload))
+      assertThatThrownBy(() -> scalarAppender.toNewEvent(payload))
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessage(
               "Event 'scalar': the application's JsonMapper cannot write a payload of type %s as a"
