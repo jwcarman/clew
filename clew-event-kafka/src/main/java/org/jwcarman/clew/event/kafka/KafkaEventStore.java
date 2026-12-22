@@ -17,14 +17,16 @@ package org.jwcarman.clew.event.kafka;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.BlockingQueue;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
@@ -44,7 +46,10 @@ import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
 import org.jwcarman.clew.engine.event.StoredEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.core.NestedRuntimeException;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
@@ -58,6 +63,9 @@ import org.springframework.kafka.support.SendResult;
  * <p>A position is the offset after an event's record, and the append time is the record's
  * timestamp, which the broker sets. Kafka drops old events by the topic's own retention, so {@link
  * #trim} does nothing.
+ *
+ * <p>Only clew may write to the topics. A read skips a record that is not in that format, and logs
+ * one warning, because it is no event, and failing would stop every reader there.
  *
  * <p>An event is stored at once and never joins the caller's transaction.
  *
@@ -74,6 +82,8 @@ import org.springframework.kafka.support.SendResult;
  *       min.insync.replicas} is 1, that may be one broker, and the event is lost with it.
  *   <li>A topic that is deleted and created again starts its positions again. A client whose
  *       position is past the new head is told that it missed events; any other client is not.
+ *   <li>With {@code unclean.leader.election.enable}, a new leader may lack the newest events, and
+ *       later ones take their positions. A client that has read past those is not told.
  *   <li>If a topic is deleted while the application runs, a broker with {@code
  *       auto.create.topics.enable} creates it again, with the broker's defaults, for the next
  *       append. Turn that setting off, or restart the application, which checks the topics.
@@ -82,6 +92,8 @@ import org.springframework.kafka.support.SendResult;
  * </ul>
  */
 public final class KafkaEventStore implements EventStore, AutoCloseable {
+
+  private static final Logger LOG = LoggerFactory.getLogger(KafkaEventStore.class);
 
   /** How long a read may take, a wait for a consumer included. */
   private static final Duration READ_LIMIT = Duration.ofSeconds(30);
@@ -104,7 +116,9 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
   /** One permit for each consumer that may be in use. */
   private final Semaphore permits;
 
-  private final BlockingQueue<Consumer<String, String>> idle = new LinkedBlockingQueue<>();
+  /** The last one used goes out first, so its connection stays warm. */
+  private final Deque<Consumer<String, String>> idle = new ConcurrentLinkedDeque<>();
+
   private volatile boolean closed;
 
   /**
@@ -151,6 +165,9 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
    */
   @Override
   public void append(List<NewEvent> events) {
+    if (closed) {
+      throw new IllegalStateException("The Kafka event store is closed");
+    }
     try {
       List<CompletableFuture<SendResult<String, String>>> sent =
           events.stream()
@@ -160,7 +177,7 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
               .toList();
       producer.flush();
       sent.forEach(CompletableFuture::join);
-    } catch (CompletionException | org.springframework.kafka.KafkaException e) {
+    } catch (CompletionException | NestedRuntimeException e) {
       // Kafka's own exception says what is wrong; those around it only that a send failed.
       throw NestedExceptionUtils.getMostSpecificCause(e) instanceof KafkaException cause
           ? cause
@@ -240,6 +257,7 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
     private final String name;
     private final TopicPartition partition;
     private final long deadline = System.nanoTime() + readLimit.toNanos();
+    private boolean warned;
 
     Log(String name) {
       this.name = name;
@@ -287,13 +305,12 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
       }
       long kept = Math.max(from, begin);
       long floor = notBefore == null || kept >= end ? kept : floor(notBefore, end);
-      boolean truncated = begin > from || !records(kept, floor, 1).isEmpty();
-      List<ConsumerRecord<String, String>> found = records(Math.max(kept, floor), end, limit + 1L);
-      List<StoredEvent> events = found.stream().limit(limit).map(this::event).toList();
-      String next = truncated ? Long.toString(end) : after;
+      boolean truncated = begin > from || !events(kept, floor, 1).isEmpty();
+      List<StoredEvent> found = events(Math.max(kept, floor), end, limit + 1L);
+      List<StoredEvent> events = found.stream().limit(limit).toList();
       return new EventRead(
           events,
-          events.isEmpty() ? next : events.getLast().position(),
+          events.isEmpty() ? Long.toString(end) : events.getLast().position(),
           truncated,
           found.size() <= limit);
     }
@@ -306,25 +323,25 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
     }
 
     /**
-     * The records from one offset up to but not including another, at most {@code most}. A poll
-     * that gives none says nothing: only the consumer's position tells that the end is reached.
+     * The events from one offset up to but not including another, at most {@code most}. A poll that
+     * gives none says nothing: only the consumer's position tells that the end is reached.
      */
-    private List<ConsumerRecord<String, String>> records(long start, long end, long most) {
+    private List<StoredEvent> events(long start, long end, long most) {
       if (start >= end) {
         return List.of();
       }
       return withConsumer(consumer -> {
         consumer.assign(List.of(partition));
         consumer.seek(partition, start);
-        List<ConsumerRecord<String, String>> records = new ArrayList<>();
-        while (records.size() < most && consumer.position(partition, left()) < end) {
+        List<StoredEvent> events = new ArrayList<>();
+        while (events.size() < most && consumer.position(partition, left()) < end) {
           for (ConsumerRecord<String, String> polled : poll(consumer)) {
-            if (polled.offset() < end && records.size() < most) {
-              records.add(polled);
+            if (polled.offset() < end && events.size() < most) {
+              event(polled).ifPresent(events::add);
             }
           }
         }
-        return records;
+        return events;
       });
     }
 
@@ -342,20 +359,31 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
       }
     }
 
-    private StoredEvent event(ConsumerRecord<String, String> stored) {
+    /** The event in a record, or empty if clew did not write it: that is one more gap. */
+    private Optional<StoredEvent> event(ConsumerRecord<String, String> stored) {
       Matcher value = VALUE.matcher(Objects.requireNonNullElse(stored.value(), ""));
-      if (stored.key() == null || !value.matches()) {
-        throw new IllegalStateException(
-            ("Event '%s': Kafka topic '%s' holds a record that clew did not write; only clew may"
-                    + " write to it")
-                .formatted(name, partition.topic()));
+      if (stored.key() != null && value.matches()) {
+        try {
+          return Optional.of(
+              new StoredEvent(
+                  Long.toString(stored.offset() + 1),
+                  stored.key(),
+                  Instant.parse(value.group(1)),
+                  Instant.ofEpochMilli(stored.timestamp()),
+                  value.group(2)));
+        } catch (DateTimeParseException _) {
+          // Its message would quote the record.
+        }
       }
-      return new StoredEvent(
-          Long.toString(stored.offset() + 1),
-          stored.key(),
-          Instant.parse(value.group(1)),
-          Instant.ofEpochMilli(stored.timestamp()),
-          value.group(2));
+      if (!warned) {
+        warned = true;
+        LOG.warn(
+            "Event '{}': skipped records in Kafka topic '{}' that clew did not write; only clew may"
+                + " write to it",
+            name,
+            partition.topic());
+      }
+      return Optional.empty();
     }
 
     /** Lends a consumer, which serves one thread at a time. One that failed is not used again. */
@@ -393,7 +421,7 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
 
     private void giveBack(Consumer<String, String> consumer, boolean usable) {
       if (usable) {
-        idle.add(consumer);
+        idle.push(consumer);
       } else {
         close(consumer);
       }

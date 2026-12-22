@@ -16,16 +16,21 @@
 package org.jwcarman.clew.event.kafka;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.Config;
+import org.apache.kafka.clients.admin.ConfigEntry;
 import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.config.ConfigResource;
 import org.apache.kafka.common.config.TopicConfig;
 import org.apache.kafka.common.errors.InvalidTopicException;
+import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.jwcarman.clew.engine.event.EventDeclaration;
 import org.slf4j.Logger;
@@ -35,14 +40,20 @@ import org.springframework.context.SmartLifecycle;
 /**
  * Checks, as the context starts, that each event kept in Kafka has a topic that a {@link
  * KafkaEventStore} can use, and fails startup if not, or if Kafka does not answer. It creates
- * nothing. Topics that Spring Kafka creates from the application's {@code NewTopic} beans are there
- * by then.
+ * nothing. Spring Kafka has created the topics of the application's {@code NewTopic} beans by then,
+ * but a broker may be a moment late to know a new topic, so a missing one is asked for again for
+ * two seconds.
  */
 public final class KafkaTopicCheck implements SmartLifecycle {
 
   private static final Logger LOG = LoggerFactory.getLogger(KafkaTopicCheck.class);
 
   private static final String LOG_APPEND_TIME = "LogAppendTime";
+
+  /** How long all missing topics together are waited for. */
+  private static final Duration WAIT = Duration.ofSeconds(2);
+
+  private static final Duration PAUSE = Duration.ofMillis(100);
 
   private final Admin admin;
   private final String topicPrefix;
@@ -66,11 +77,33 @@ public final class KafkaTopicCheck implements SmartLifecycle {
   /**
    * Checks the topics.
    *
-   * @throws IllegalStateException naming the first event whose topic cannot be used, and why
+   * @throws IllegalStateException naming each event whose topic cannot be used, and why; events
+   *     after one for which Kafka does not answer are not checked
    */
   @Override
   public void start() {
-    hosted.get().forEach(event -> check(event, topicPrefix + event.name()));
+    long deadline = System.nanoTime() + WAIT.toNanos();
+    List<IllegalStateException> problems = new ArrayList<>();
+    for (EventDeclaration event : hosted.get()) {
+      try {
+        checkOnceKnown(event, deadline);
+      } catch (IllegalStateException e) {
+        problems.add(e);
+        if (e.getCause() instanceof TimeoutException) {
+          break;
+        }
+      }
+    }
+    if (problems.size() == 1) {
+      throw problems.getFirst();
+    }
+    if (!problems.isEmpty()) {
+      IllegalStateException all =
+          new IllegalStateException(
+              problems.stream().map(Throwable::getMessage).collect(Collectors.joining("\n")));
+      problems.forEach(all::addSuppressed);
+      throw all;
+    }
     running = true;
   }
 
@@ -90,6 +123,21 @@ public final class KafkaTopicCheck implements SmartLifecycle {
     return Integer.MIN_VALUE;
   }
 
+  private void checkOnceKnown(EventDeclaration event, long deadline) {
+    while (true) {
+      try {
+        check(event, topicPrefix + event.name());
+        return;
+      } catch (IllegalStateException e) {
+        if (!(e.getCause() instanceof UnknownTopicOrPartitionException)
+            || System.nanoTime() - deadline > 0) {
+          throw e;
+        }
+        LockSupport.parkNanos(PAUSE.toNanos());
+      }
+    }
+  }
+
   private void check(EventDeclaration event, String topic) {
     String name = event.name();
     int partitions =
@@ -104,14 +152,21 @@ public final class KafkaTopicCheck implements SmartLifecycle {
     ConfigResource resource = new ConfigResource(ConfigResource.Type.TOPIC, topic);
     Config config =
         get(admin.describeConfigs(List.of(resource)).values().get(resource), name, topic);
-    if (!LOG_APPEND_TIME.equals(config.get(TopicConfig.MESSAGE_TIMESTAMP_TYPE_CONFIG).value())) {
+    if (!setting(config, TopicConfig.MESSAGE_TIMESTAMP_TYPE_CONFIG, "").equals(LOG_APPEND_TIME)) {
       throw new IllegalStateException(
           "Event '%s': set message.timestamp.type=LogAppendTime on topic '%s'"
               .formatted(name, topic));
     }
+    if (setting(config, TopicConfig.CLEANUP_POLICY_CONFIG, "")
+        .contains(TopicConfig.CLEANUP_POLICY_COMPACT)) {
+      throw new IllegalStateException(
+          ("Event '%s': set cleanup.policy=delete on topic '%s'; compaction drops an event when"
+                  + " another with its ID is stored")
+              .formatted(name, topic));
+    }
     // Negative for a topic that keeps its records for ever.
     Duration kept =
-        Duration.ofMillis(Long.parseLong(config.get(TopicConfig.RETENTION_MS_CONFIG).value()));
+        Duration.ofMillis(Long.parseLong(setting(config, TopicConfig.RETENTION_MS_CONFIG, "-1")));
     if (!kept.isNegative() && kept.compareTo(event.retention()) < 0) {
       LOG.warn(
           "Event '{}': topic '{}' keeps {}, shorter than the event's retention {}; clients will see"
@@ -121,6 +176,12 @@ public final class KafkaTopicCheck implements SmartLifecycle {
           kept,
           event.retention());
     }
+  }
+
+  /** A setting's value, or {@code missing} if the broker does not report it. */
+  private static String setting(Config config, String name, String missing) {
+    ConfigEntry entry = config.get(name);
+    return entry == null || entry.value() == null ? missing : entry.value();
   }
 
   private static <T> T get(KafkaFuture<T> answer, String name, String topic) {

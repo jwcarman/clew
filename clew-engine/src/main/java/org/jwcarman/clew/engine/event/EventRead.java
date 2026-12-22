@@ -24,8 +24,9 @@ import java.util.Objects;
  * @param events the events, in position order
  * @param next the position to continue from: every event after the requested start and up to {@code
  *     next} was returned, or is covered by {@code truncated}. It is the last event's position when
- *     there are events; the requested start when there are none and nothing was missed; and
- *     otherwise past everything that was missed, so that a read from it is not truncated again
+ *     there are events; the requested start, or a later position with no event between, when there
+ *     are none and nothing was missed; and otherwise past everything that was missed, so that a
+ *     read from it is not truncated again
  * @param truncated whether the reader missed events: at least one after the requested start was
  *     dropped from the log or skipped as too old, or the start is not a position of this log
  * @param endOfLog whether the log held nothing after {@code next} when it was read

@@ -15,7 +15,9 @@
  */
 package org.jwcarman.clew.event.kafka;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -33,15 +35,33 @@ import org.springframework.kafka.core.KafkaTemplate;
  */
 public final class KafkaEventClients {
 
+  /** Kafka refuses a producer whose last value is less than the sum of the others. */
+  private static final List<String> SEND_TIMES =
+      List.of(
+          ProducerConfig.LINGER_MS_CONFIG,
+          ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG,
+          ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG);
+
   private KafkaEventClients() {}
 
   /**
    * Returns the producer of a store, which closes it.
    *
+   * <p>A publisher waits for the producer, so it gives up on a broker that does not answer sooner
+   * than Kafka's own defaults: after 10 seconds without the topic's metadata, and 30 seconds after
+   * a record was sent. {@code max.block.ms} replaces the first; any of {@code linger.ms}, {@code
+   * request.timeout.ms} and {@code delivery.timeout.ms} the second, and Kafka's defaults then hold
+   * for the rest of them.
+   *
    * @param settings a Kafka producer's configuration: how to connect, and any tuning
    */
   public static KafkaTemplate<String, String> producer(Map<String, Object> settings) {
     Map<String, Object> config = new HashMap<>(settings);
+    config.putIfAbsent(ProducerConfig.MAX_BLOCK_MS_CONFIG, 10_000);
+    if (Collections.disjoint(config.keySet(), SEND_TIMES)) {
+      config.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, 10_000);
+      config.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, 30_000);
+    }
     config.put(ProducerConfig.ACKS_CONFIG, "all");
     // Keeps the records in order when one is sent again. Kafka refuses it beside some values of the
     // two settings removed.

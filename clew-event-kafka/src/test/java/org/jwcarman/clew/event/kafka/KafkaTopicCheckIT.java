@@ -23,16 +23,31 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AdminClientConfig;
+import org.apache.kafka.clients.admin.Config;
+import org.apache.kafka.clients.admin.ConfigEntry;
+import org.apache.kafka.clients.admin.DescribeConfigsOptions;
+import org.apache.kafka.clients.admin.DescribeConfigsResult;
+import org.apache.kafka.clients.admin.DescribeTopicsOptions;
+import org.apache.kafka.clients.admin.DescribeTopicsResult;
+import org.apache.kafka.clients.admin.ForwardingAdmin;
+import org.apache.kafka.common.KafkaFuture;
+import org.apache.kafka.common.TopicCollection;
+import org.apache.kafka.common.config.ConfigResource;
+import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -44,7 +59,7 @@ import org.testcontainers.kafka.KafkaContainer;
 
 @Testcontainers
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
-class KafkaTopicCheckTest {
+class KafkaTopicCheckIT {
 
   @Container private static final KafkaContainer KAFKA = KafkaFixture.container();
 
@@ -65,21 +80,24 @@ class KafkaTopicCheckTest {
 
   private record Payload(String id) {}
 
-  private static KafkaTopicCheck check(Admin admin, String name) {
-    EventDeclaration event =
-        new EventDeclaration(
-            Payload.class,
-            name,
-            null,
-            "An event",
-            Void.class,
-            Duration.ofHours(1),
-            Duration.ofSeconds(30),
-            null,
-            null,
-            null,
-            null);
-    return new KafkaTopicCheck(admin, KafkaFixture.PREFIX, () -> List.of(event));
+  private static KafkaTopicCheck check(Admin admin, String... names) {
+    List<EventDeclaration> events = Stream.of(names).map(KafkaTopicCheckIT::event).toList();
+    return new KafkaTopicCheck(admin, KafkaFixture.PREFIX, () -> events);
+  }
+
+  private static EventDeclaration event(String name) {
+    return new EventDeclaration(
+        Payload.class,
+        name,
+        null,
+        "An event",
+        Void.class,
+        Duration.ofHours(1),
+        Duration.ofSeconds(30),
+        null,
+        null,
+        null,
+        null);
   }
 
   private void createTopic(int partitions, String type, String retention) {
@@ -91,6 +109,10 @@ class KafkaTopicCheckTest {
   }
 
   private List<String> warnings() {
+    return warnings(admin);
+  }
+
+  private List<String> warnings(Admin admin) {
     Logger logger = (Logger) LoggerFactory.getLogger(KafkaTopicCheck.class);
     ListAppender<ILoggingEvent> logs = new ListAppender<>();
     logs.start();
@@ -114,18 +136,55 @@ class KafkaTopicCheckTest {
   }
 
   @Test
-  void a_missing_topic_is_refused_and_not_created() {
+  void a_missing_topic_is_refused_and_not_created() throws Exception {
     KafkaTopicCheck check = check(admin, name);
 
-    for (int attempt = 0; attempt < 2; attempt++) {
-      assertThatThrownBy(check::start)
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessage(
-              "Event '%s': Kafka topic '%s' does not exist; create it with one partition and"
-                  + " message.timestamp.type=LogAppendTime",
-              name, topic);
-    }
+    assertThatThrownBy(check::start)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(missing(name));
+
     assertThat(check.isRunning()).isFalse();
+    assertThat(admin.listTopics().names().get()).doesNotContain(topic);
+  }
+
+  private static String missing(String name) {
+    return ("Event '%s': Kafka topic '%s' does not exist; create it with one partition and"
+            + " message.timestamp.type=LogAppendTime")
+        .formatted(name, KafkaFixture.PREFIX + name);
+  }
+
+  @Test
+  void every_topic_that_cannot_be_used_is_named_at_once() {
+    createTopic(1, "CreateTime", "-1");
+
+    assertThatThrownBy(check(admin, name + "-1", name, name + "-2")::start)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(
+            "%s\nEvent '%s': set message.timestamp.type=LogAppendTime on topic '%s'\n%s",
+            missing(name + "-1"), name, topic, missing(name + "-2"));
+  }
+
+  /** As when a broker is a moment late to know a topic that has just been created. */
+  @Test
+  void a_topic_that_is_known_a_moment_later_passes() {
+    AtomicBoolean asked = new AtomicBoolean();
+    try (Admin late =
+        new ForwardingAdmin(KafkaFixture.settings(KAFKA)) {
+          @Override
+          public DescribeTopicsResult describeTopics(
+              TopicCollection topics, DescribeTopicsOptions options) {
+            DescribeTopicsResult result = super.describeTopics(topics, options);
+            if (!asked.getAndSet(true)) {
+              assertThatThrownBy(result.allTopicNames()::get)
+                  .hasCauseInstanceOf(UnknownTopicOrPartitionException.class);
+              createTopic(1, "LogAppendTime", "-1");
+            }
+            return result;
+          }
+        }) {
+      assertThatCode(check(late, name)::start).doesNotThrowAnyException();
+    }
+    assertThat(asked).isTrue();
   }
 
   @Test
@@ -147,6 +206,62 @@ class KafkaTopicCheckTest {
         .isInstanceOf(IllegalStateException.class)
         .hasMessage(
             "Event '%s': set message.timestamp.type=LogAppendTime on topic '%s'", name, topic);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"compact", "compact,delete"})
+  void a_compacted_topic_is_refused(String policy) {
+    KafkaFixture.createTopic(
+        admin,
+        topic,
+        1,
+        Map.of("message.timestamp.type", "LogAppendTime", "cleanup.policy", policy));
+
+    assertThatThrownBy(check(admin, name)::start)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(
+            "Event '%s': set cleanup.policy=delete on topic '%s'; compaction drops an event when"
+                + " another with its ID is stored",
+            name, topic);
+  }
+
+  /** Some brokers that speak Kafka's protocol do not report every setting. */
+  @Nested
+  class Settings_that_the_broker_does_not_report {
+
+    private Admin reporting(ConfigEntry... entries) {
+      createTopic(1, "LogAppendTime", "-1");
+      return new ForwardingAdmin(KafkaFixture.settings(KAFKA)) {
+        @Override
+        public DescribeConfigsResult describeConfigs(
+            Collection<ConfigResource> resources, DescribeConfigsOptions options) {
+          return new DescribeConfigsResult(
+              Map.of(
+                  resources.iterator().next(),
+                  KafkaFuture.completedFuture(new Config(List.of(entries))))) {};
+        }
+      };
+    }
+
+    @Test
+    void the_timestamp_type_is_asked_for() {
+      try (Admin silent = reporting()) {
+        assertThatThrownBy(check(silent, name)::start)
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage(
+                "Event '%s': set message.timestamp.type=LogAppendTime on topic '%s'", name, topic);
+      }
+    }
+
+    @Test
+    void nothing_is_said_of_the_others() {
+      try (Admin silent =
+          reporting(
+              new ConfigEntry("message.timestamp.type", "LogAppendTime"),
+              new ConfigEntry("retention.ms", null))) {
+        assertThat(warnings(silent)).isEmpty();
+      }
+    }
   }
 
   @Test
@@ -190,13 +305,14 @@ class KafkaTopicCheckTest {
             AdminClientConfig.DEFAULT_API_TIMEOUT_MS_CONFIG,
             1000);
     try (Admin unreachable = Admin.create(nobody)) {
-      KafkaTopicCheck check = check(unreachable, name);
+      KafkaTopicCheck check = check(unreachable, name, "not-asked-for");
 
       assertThatThrownBy(check::start)
           .isInstanceOf(IllegalStateException.class)
           .hasMessageStartingWith(
               "Event '%s': Kafka did not describe topic '%s'; check that Kafka is running",
-              name, topic);
+              name, topic)
+          .hasMessageNotContaining("not-asked-for");
     }
   }
 

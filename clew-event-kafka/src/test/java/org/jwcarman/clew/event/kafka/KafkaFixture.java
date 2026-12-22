@@ -15,13 +15,21 @@
  */
 package org.jwcarman.clew.event.kafka;
 
+import static org.awaitility.Awaitility.await;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.admin.OffsetSpec;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.testcontainers.kafka.KafkaContainer;
 
 /** A Kafka broker in a container, and what the tests need to use it. */
@@ -55,11 +63,15 @@ final class KafkaFixture {
     return more;
   }
 
-  /** Creates a topic of one partition, as an application should, and returns once it is there. */
+  /** Creates a topic of one partition, as an application should. */
   static void createTopic(Admin admin, String topic) {
     createTopic(admin, topic, 1, LOG_APPEND_TIME);
   }
 
+  /**
+   * Creates a topic and waits until the broker serves it, which may be a moment after it has said
+   * that the topic is created.
+   */
   static void createTopic(Admin admin, String topic, int partitions, Map<String, String> config) {
     NewTopic created = new NewTopic(topic, Optional.of(partitions), Optional.empty());
     admin
@@ -68,5 +80,16 @@ final class KafkaFixture {
         .toCompletionStage()
         .toCompletableFuture()
         .join();
+    Map<TopicPartition, OffsetSpec> ends =
+        IntStream.range(0, partitions)
+            .boxed()
+            .collect(
+                Collectors.toMap(
+                    partition -> new TopicPartition(topic, partition), _ -> OffsetSpec.latest()));
+    await()
+        .ignoreExceptionsMatching(e ->
+            e instanceof ExecutionException
+                && e.getCause() instanceof UnknownTopicOrPartitionException)
+        .until(() -> admin.listOffsets(ends).all().get().size() == partitions);
   }
 }

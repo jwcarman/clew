@@ -35,7 +35,7 @@ import org.testcontainers.kafka.KafkaContainer;
 
 /** The contract on one Kafka broker, whose own clock gives the append times. */
 @Testcontainers
-class KafkaEventStoreContractTest extends EventStoreContract {
+class KafkaEventStoreContractIT extends EventStoreContract {
 
   /** A topic of the test's own, whose append times tell the broker's time. */
   private static final String CLOCK = "clock";

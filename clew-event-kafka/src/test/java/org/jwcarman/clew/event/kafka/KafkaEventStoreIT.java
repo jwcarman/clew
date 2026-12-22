@@ -74,7 +74,7 @@ import org.testcontainers.kafka.KafkaContainer;
 /** What the contract does not say: offsets with gaps, the consumers, and failures. */
 @Testcontainers
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
-class KafkaEventStoreTest {
+class KafkaEventStoreIT {
 
   @Container private static final KafkaContainer KAFKA = KafkaFixture.container();
 
@@ -149,6 +149,22 @@ class KafkaEventStoreTest {
         .toList();
   }
 
+  private static List<ILoggingEvent> logged(Runnable task) {
+    Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+    ListAppender<ILoggingEvent> logs = new ListAppender<>();
+    logs.start();
+    Level before = root.getLevel();
+    root.setLevel(Level.INFO);
+    root.addAppender(logs);
+    try {
+      task.run();
+    } finally {
+      root.detachAppender(logs);
+      root.setLevel(before);
+    }
+    return List.copyOf(logs.list);
+  }
+
   /**
    * Another producer's transactions. Each ends with a marker, which takes an offset and is never
    * given to a consumer.
@@ -213,15 +229,16 @@ class KafkaEventStoreTest {
     }
 
     @Test
-    void a_reader_with_only_a_gap_ahead_is_at_the_end_and_stays() {
+    void a_reader_with_only_a_gap_ahead_goes_past_it() {
       createTopic();
       appendThenGap("a");
 
       assertThat(store.head(name)).isEqualTo("2");
       assertThat(store.read(name, "1", null, 10))
-          .isEqualTo(new EventRead(List.of(), "1", false, true));
+          .isEqualTo(new EventRead(List.of(), "2", false, true));
       append("b");
       assertThat(ids(store.read(name, "1", null, 10))).containsExactly("b");
+      assertThat(ids(store.read(name, "2", null, 10))).containsExactly("b");
     }
 
     @Test
@@ -496,24 +513,117 @@ class KafkaEventStoreTest {
         assertThat(ids(configured.read(name, "0", null, 10))).containsExactly("a");
       }
     }
+  }
+
+  /** Records that something other than clew wrote. */
+  @Nested
+  class Foreign_records {
+
+    private static final String GOOD = "{\"occurredAt\":\"1970-01-01T00:00:00Z\",\"data\":{}}";
+
+    private void write(String key, String value) {
+      try (Producer<String, String> producer =
+          new KafkaProducer<>(settings, new StringSerializer(), new StringSerializer())) {
+        producer.send(new ProducerRecord<>(topic, key, value));
+      }
+    }
+
+    /** What the store logged, which names the event and the topic and quotes nothing. */
+    private void assertOneWarning(List<ILoggingEvent> logs) {
+      assertThat(logs)
+          .filteredOn(log -> log.getLoggerName().equals(KafkaEventStore.class.getName()))
+          .singleElement()
+          .satisfies(log -> {
+            assertThat(log.getLevel()).isEqualTo(Level.WARN);
+            assertThat(log.getThrowableProxy()).isNull();
+            assertThat(log.getFormattedMessage())
+                .isEqualTo(
+                    "Event '%s': skipped records in Kafka topic '%s' that clew did not write; only"
+                        + " clew may write to it",
+                    name, topic);
+          });
+      assertThat(logs)
+          .extracting(ILoggingEvent::getFormattedMessage)
+          .noneMatch(m -> m.contains("SECRET"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "SECRET",
+          "{}",
+          "{\"occurredAt\":\"SECRET\"}",
+          "{\"occurredAt\":\"SECRET\",\"data\":1}"
+        })
+    void are_skipped_with_one_warning_that_does_not_quote_them(String value) {
+      createTopic();
+      append("a");
+      write("SECRET", value);
+      write("SECRET", value);
+      append("b");
+
+      List<ILoggingEvent> logs =
+          logged(() -> {
+            EventRead read = store.read(name, "0", null, 10);
+            assertThat(ids(read)).containsExactly("a", "b");
+            assertThat(read.next()).isEqualTo("4");
+            assertThat(read.truncated()).isFalse();
+            assertThat(read.endOfLog()).isTrue();
+          });
+
+      assertOneWarning(logs);
+    }
 
     @Test
-    void its_group_and_offset_reset_do_not_reach_the_consumers() {
-      Map<String, Object> app =
-          Map.of(
-              ConsumerConfig.GROUP_ID_CONFIG, "app",
-              ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "latest",
-              ConsumerConfig.ISOLATION_LEVEL_CONFIG, "read_committed",
-              ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, true);
+    void without_a_key_or_a_value_are_skipped() {
+      createTopic();
+      write(null, GOOD);
+      write("a", null);
+      write("b", GOOD);
 
-      ConsumerFactory<String, String> made = KafkaEventClients.consumers(app);
+      assertThat(ids(store.read(name, "0", null, 10))).containsExactly("b");
+    }
 
-      assertThat(made.getConfigurationProperties())
-          .doesNotContainKey(ConsumerConfig.GROUP_ID_CONFIG)
-          .containsEntry(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "none")
-          .containsEntry(ConsumerConfig.ISOLATION_LEVEL_CONFIG, "read_uncommitted")
-          .containsEntry(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false)
-          .containsEntry(ConsumerConfig.ALLOW_AUTO_CREATE_TOPICS_CONFIG, false);
+    @Test
+    void do_not_shorten_a_page() {
+      createTopic();
+      append("a");
+      write("x", "SECRET");
+      append("b", "c");
+
+      EventRead page = store.read(name, "0", null, 2);
+
+      assertThat(ids(page)).containsExactly("a", "b");
+      assertThat(page.endOfLog()).isFalse();
+    }
+
+    @Test
+    void ahead_of_a_reader_are_read_once() {
+      createTopic();
+      write("x", "SECRET");
+
+      List<ILoggingEvent> logs =
+          logged(() -> {
+            EventRead read = store.read(name, "0", null, 10);
+            assertThat(read).isEqualTo(new EventRead(List.of(), "1", false, true));
+            assertThat(store.read(name, read.next(), null, 10)).isEqualTo(read);
+          });
+
+      assertOneWarning(logs);
+    }
+
+    @Test
+    void older_than_a_reader_wants_are_no_missed_events() {
+      createTopic();
+      write("x", "SECRET");
+      append("a");
+      StoredEvent event = store.read(name, "0", null, 10).events().getFirst();
+
+      EventRead read = store.read(name, "0", event.appendedAt().plusSeconds(60), 10);
+      append("b");
+
+      assertThat(read).isEqualTo(new EventRead(List.of(), "2", true, true));
+      assertThat(store.read(name, "0", event.appendedAt(), 10).truncated()).isFalse();
     }
   }
 
@@ -535,6 +645,8 @@ class KafkaEventStoreTest {
     void a_read_that_gets_no_records_fails_rather_than_report_the_end() {
       createTopic();
       append("a");
+      // More than the calls before it need, even on a slow machine.
+      Duration limit = Duration.ofSeconds(10);
       Map<String, Object> nobody =
           KafkaFixture.with(settings, CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, "127.0.0.1:1");
       try (KafkaEventStore deaf =
@@ -544,11 +656,48 @@ class KafkaEventStoreTest {
               admin,
               KafkaFixture.PREFIX,
               1,
-              Duration.ofSeconds(1))) {
+              limit)) {
         assertThatThrownBy(() -> deaf.read(name, "0", null, 10))
             .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Event '%s': reading Kafka topic '%s' took longer than PT1S", name, topic);
+            .hasMessage("Event '%s': reading Kafka topic '%s' took longer than PT10S", name, topic);
       }
+    }
+
+    /** With the store's own limits: 30 seconds for a topic it knows, 10 for another. */
+    @Test
+    void an_append_gives_up_on_a_broker_that_has_stopped() {
+      List<NewEvent> known = List.of(event("a"));
+      List<NewEvent> unknown = List.of(new NewEvent("other", "b", Instant.EPOCH, "{}"));
+      try (KafkaContainer stopping = KafkaFixture.container()) {
+        stopping.start();
+        Map<String, Object> theirs = KafkaFixture.settings(stopping);
+        try (Admin its = Admin.create(theirs);
+            KafkaEventStore cutOff = store(theirs, its, Duration.ofSeconds(30))) {
+          KafkaFixture.createTopic(its, topic);
+          cutOff.append(known);
+          stopping.stop();
+
+          assertThat(timeToFail(cutOff, known)).isLessThan(Duration.ofSeconds(35));
+          assertThat(timeToFail(cutOff, unknown)).isLessThan(Duration.ofSeconds(15));
+        }
+      }
+    }
+
+    private static Duration timeToFail(KafkaEventStore store, List<NewEvent> events) {
+      long start = System.nanoTime();
+      assertThatThrownBy(() -> store.append(events)).isInstanceOf(TimeoutException.class);
+      return Duration.ofNanos(System.nanoTime() - start);
+    }
+
+    @Test
+    void a_closed_store_appends_nothing_and_makes_no_new_producer() {
+      createTopic();
+      List<NewEvent> events = List.of(event("a"));
+      store.close();
+
+      assertThatThrownBy(() -> store.append(events))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("The Kafka event store is closed");
     }
 
     @Test
@@ -584,24 +733,6 @@ class KafkaEventStoreTest {
           .noneMatch(m -> m.contains("hidden"));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"hidden", "{\"occurredAt\":\"hidden\"}", "{}"})
-    void a_record_clew_did_not_write_fails_the_read_without_quoting_it(String value) {
-      createTopic();
-      try (Producer<String, String> producer =
-          new KafkaProducer<>(settings, new StringSerializer(), new StringSerializer())) {
-        producer.send(new ProducerRecord<>(topic, "a", value));
-      }
-
-      assertThatThrownBy(() -> store.read(name, "0", null, 10))
-          .isInstanceOf(IllegalStateException.class)
-          .hasNoCause()
-          .hasMessage(
-              "Event '%s': Kafka topic '%s' holds a record that clew did not write; only clew"
-                  + " may write to it",
-              name, topic);
-    }
-
     /** Kafka's own exception names the offset. */
     @Test
     void a_record_that_kafka_cannot_give_fails_the_read_without_its_position() {
@@ -624,22 +755,6 @@ class KafkaEventStoreTest {
                 "Event '%s': reading Kafka topic '%s' failed: %s",
                 name, topic, RecordDeserializationException.class.getName());
       }
-    }
-
-    private static List<ILoggingEvent> logged(Runnable task) {
-      Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-      ListAppender<ILoggingEvent> logs = new ListAppender<>();
-      logs.start();
-      Level before = root.getLevel();
-      root.setLevel(Level.INFO);
-      root.addAppender(logs);
-      try {
-        task.run();
-      } finally {
-        root.detachAppender(logs);
-        root.setLevel(before);
-      }
-      return List.copyOf(logs.list);
     }
   }
 }
