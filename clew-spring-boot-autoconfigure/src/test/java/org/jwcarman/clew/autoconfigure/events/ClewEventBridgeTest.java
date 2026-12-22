@@ -17,6 +17,7 @@ package org.jwcarman.clew.autoconfigure.events;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -24,9 +25,15 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
-import javax.sql.DataSource;
+import java.util.stream.Stream;
+import org.h2.jdbcx.JdbcConnectionPool;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -60,9 +67,10 @@ import org.springframework.context.event.SimpleApplicationEventMulticaster;
 import org.springframework.context.support.AbstractApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -74,11 +82,17 @@ class ClewEventBridgeTest {
   private static final String KEY = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
   private static final Instant EARLIER = Instant.parse("2026-01-01T00:00:00Z");
 
-  private final DataSource database =
-      new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1");
+  private final JdbcConnectionPool database =
+      JdbcConnectionPool.create(
+          "jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
   private final JdbcTemplate jdbc = new JdbcTemplate(database);
   private final PlatformTransactionManager transactions =
       new DataSourceTransactionManager(database);
+
+  @AfterEach
+  void close_the_pool() {
+    database.dispose();
+  }
 
   // ---------------------------------------------------------------- fixtures
 
@@ -102,14 +116,14 @@ class ClewEventBridgeTest {
 
     @Override
     public void append(List<NewEvent> events) {
-      if (failure != null) {
-        throw failure;
-      }
       appends.add(
           new Append(
               events.stream().map(NewEvent::name).toList(),
               TransactionSynchronizationManager.isActualTransactionActive(),
               Thread.currentThread()));
+      if (failure != null) {
+        throw failure;
+      }
       for (NewEvent event : events) {
         if (joins) {
           jdbc.update("insert into event (id) values (?)", event.eventId());
@@ -170,6 +184,21 @@ class ClewEventBridgeTest {
     @Override
     public void afterPropertiesSet() {
       publisher.publishEvent(removed("early"));
+    }
+  }
+
+  /** What a listener hears of after the commit. */
+  record OrderPlaced(int id) {}
+
+  @Configuration(proxyBeanMethods = false)
+  @EnableTransactionManagement
+  static class AfterCommitListener {
+    private Runnable service;
+
+    /** Its phase is AFTER_COMMIT. */
+    @TransactionalEventListener
+    public void placed(OrderPlaced event) {
+      service.run();
     }
   }
 
@@ -263,6 +292,11 @@ class ClewEventBridgeTest {
             work.run();
           }
         });
+  }
+
+  /** Late events are stored on threads of their own, in any order. */
+  private static void awaitStored(TestStore store, String... ids) {
+    await().untilAsserted(() -> assertThat(store.stored()).containsExactlyInAnyOrder(ids));
   }
 
   private static List<String> logged(Level level, Runnable work) {
@@ -474,7 +508,7 @@ class ClewEventBridgeTest {
   class While_a_transaction_ends {
 
     @Test
-    void from_a_later_before_commit_a_joining_store_still_writes_in_the_transaction() {
+    void from_a_later_before_commit_a_joining_store_writes_after_the_commit() {
       TestStore store = new TestStore(true);
       run(
           store,
@@ -484,8 +518,10 @@ class ClewEventBridgeTest {
               beforeCommit(() -> publisher.publishEvent(removed("r-2")));
             });
 
-            assertThat(store.stored()).containsExactly("r-1", "r-2");
-            assertThat(store.appends).extracting(Append::inTransaction).containsExactly(true, true);
+            awaitStored(store, "r-1", "r-2");
+            assertThat(store.appends)
+                .extracting(Append::inTransaction)
+                .containsExactly(true, false);
           });
     }
 
@@ -527,7 +563,7 @@ class ClewEventBridgeTest {
                     });
 
             assertThatThrownBy(() -> inTransaction(failing)).isSameAs(refused);
-            assertThat(store.stored()).containsExactly("r-1");
+            awaitStored(store, "r-1");
           });
     }
 
@@ -545,13 +581,94 @@ class ClewEventBridgeTest {
             inTransaction(() -> afterCommit(() -> publisher.publishEvent(removed("r-3"))));
             inTransaction(() -> afterCompletion(() -> publisher.publishEvent(removed("r-4"))));
 
-            assertThat(store.stored()).containsExactly("r-1", "r-2", "r-3", "r-4");
+            awaitStored(store, "r-1", "r-2", "r-3", "r-4");
             if (joins) {
               assertThat(store.appends)
                   .extracting(Append::inTransaction)
-                  .containsExactly(true, false, false, false);
+                  .containsExactlyInAnyOrder(true, false, false, false);
             }
           });
+    }
+
+    private static void meet(CyclicBarrier barrier) {
+      try {
+        barrier.await(3, TimeUnit.SECONDS);
+      } catch (InterruptedException | BrokenBarrierException | TimeoutException e) {
+        throw new IllegalStateException("the other publishers did not come", e);
+      }
+    }
+
+    @Test
+    void late_events_do_not_wait_for_a_connection() {
+      TestStore store = new TestStore(true);
+      int connections = 3;
+      database.setMaxConnections(connections);
+      database.setLoginTimeout(10);
+      CyclicBarrier everyConnectionTaken = new CyclicBarrier(connections);
+      CyclicBarrier everyEventPublished = new CyclicBarrier(connections);
+      List<String> returned = new CopyOnWriteArrayList<>();
+      run(
+          store,
+          publisher -> {
+            Consumer<String> publishLate =
+                id ->
+                    inTransaction(() ->
+                        afterCompletion(() -> {
+                          meet(everyConnectionTaken);
+                          publisher.publishEvent(removed(id));
+                          meet(everyEventPublished);
+                          returned.add(id);
+                        }));
+            Stream.of("r-1", "r-2", "r-3")
+                .forEach(id -> Thread.startVirtualThread(() -> publishLate.accept(id)));
+
+            awaitStored(store, "r-1", "r-2", "r-3");
+            await()
+                .untilAsserted(
+                    () -> assertThat(returned).containsExactlyInAnyOrder("r-1", "r-2", "r-3"));
+          });
+    }
+
+    /** The service joins the transaction that has ended, so nobody tells it how that ended. */
+    private List<String> publishFromAnAfterCommitListener(TestStore store) {
+      jdbc.execute("create table business (id int)");
+      return logged(
+          Level.WARN,
+          () ->
+              serving(store)
+                  .withUserConfiguration(AfterCommitListener.class)
+                  .run(context -> {
+                    context.getBean(AfterCommitListener.class).service =
+                        () ->
+                            inTransaction(() -> {
+                              jdbc.update("insert into business values (1)");
+                              context.publishEvent(removed("r-1"));
+                            });
+
+                    inTransaction(() -> context.publishEvent(new OrderPlaced(1)));
+                  }));
+    }
+
+    @Test
+    void with_an_unknown_outcome_an_event_is_logged_and_not_stored() {
+      TestStore store = new TestStore(false);
+
+      assertThat(publishFromAnAfterCommitListener(store))
+          .containsExactly(
+              "ERROR Event 'removed' (id r-1) was not stored: the transaction's outcome is"
+                  + " unknown; to publish from an AFTER_COMMIT listener, use a REQUIRES_NEW"
+                  + " transaction");
+      assertThat(store.appends).isEmpty();
+    }
+
+    @Test
+    void with_an_unknown_outcome_a_joining_store_keeps_the_event_with_the_services_change() {
+      TestStore store = new TestStore(true);
+
+      assertThat(publishFromAnAfterCommitListener(store)).isEmpty();
+      assertThat(store.appends).extracting(Append::inTransaction).containsExactly(true);
+      assertThat(jdbc.queryForList("select id from business", Integer.class)).containsExactly(1);
+      assertThat(store.stored()).containsExactly("r-1");
     }
 
     @Test
@@ -644,9 +761,14 @@ class ClewEventBridgeTest {
                   () ->
                       run(
                           store,
-                          publisher ->
-                              inTransaction(() ->
-                                  afterCommit(() -> publisher.publishEvent(removed("r-1")))))))
+                          publisher -> {
+                            inTransaction(
+                                () -> afterCommit(() -> publisher.publishEvent(removed("r-1"))));
+                            await()
+                                .until(() ->
+                                    store.appends.stream()
+                                        .anyMatch(append -> !append.thread().isAlive()));
+                          })))
           .containsExactly(
               "ERROR Event 'removed' (id r-1) was not stored: java.lang.IllegalStateException");
     }

@@ -19,80 +19,63 @@ import java.util.ArrayList;
 import java.util.List;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.event.EventAppender;
-import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Writes an event when the caller's transaction commits, and at once outside one. A transaction's
  * events go to the store in one batch: in the transaction, just before it commits, if the store
- * {@linkplain EventStore#joinsTransactions joins} it, so that a store that fails fails the
+ * {@linkplain EventAppender#joinsTransactions joins} it, so that a store that fails fails the
  * transaction; else after the commit, when a failure can only be logged.
  *
- * <p>An event published while the transaction ends, by another synchronization, is written in the
- * transaction if the batch has just been, and otherwise after the commit.
+ * <p>An event that another synchronization publishes after that batch, while the transaction ends,
+ * is written after the commit. If the store joins transactions, that happens on another thread,
+ * which nobody waits for: the event may be stored after the caller returns, in any order among such
+ * events, and is lost if the JVM ends first.
  */
 final class TransactionalEventWriter implements EventWriter {
 
   private static final Logger LOG = LoggerFactory.getLogger(TransactionalEventWriter.class);
-
-  private final ObjectProvider<EventStore> store;
-
-  TransactionalEventWriter(ObjectProvider<EventStore> store) {
-    this.store = store;
-  }
 
   @Override
   public void write(EventAppender appender, NewEvent event) {
     if (!TransactionSynchronizationManager.isActualTransactionActive()) {
       appender.append(List.of(event));
     } else if (TransactionSynchronizationManager.isSynchronizationActive()) {
-      current(appender).add(event);
+      current(appender).held.add(event);
     } else {
       // Spring is calling the afterCompletion callbacks: it takes no more synchronizations.
-      appendAfterwards(appender, List.of(event), joins());
+      appendAfterwards(appender, List.of(event));
     }
   }
 
-  private boolean joins() {
-    return store.getObject().joinsTransactions();
-  }
-
   /** The current transaction's events. Spring sets them aside while another transaction runs. */
-  private TransactionEvents current(EventAppender appender) {
+  private static TransactionEvents current(EventAppender appender) {
     for (TransactionSynchronization found :
         TransactionSynchronizationManager.getSynchronizations()) {
       if (found instanceof TransactionEvents events) {
         return events;
       }
     }
-    TransactionEvents events = new TransactionEvents(appender, joins());
+    TransactionEvents events = new TransactionEvents(appender);
     TransactionSynchronizationManager.registerSynchronization(events);
     return events;
   }
 
   /**
-   * Appends events once the transaction has ended, and logs a failure. The transaction's resources
-   * are still bound to this thread, and nothing written to them now is sure to be committed, so a
-   * store that would join them is called on a thread of its own.
+   * Appends events once the transaction has ended, and logs a failure. The transaction's connection
+   * is still bound to this thread, and nothing written to it now is sure to be committed, so a
+   * store that would join it is called on a thread of its own. Waiting for that thread, which needs
+   * a second connection, could exhaust the pool.
    */
-  private static void appendAfterwards(
-      EventAppender appender, List<NewEvent> events, boolean joins) {
-    if (!joins) {
+  private static void appendAfterwards(EventAppender appender, List<NewEvent> events) {
+    if (appender.joinsTransactions()) {
+      Thread.ofVirtual().name("clew-event-append").start(() -> appendOrLog(appender, events));
+    } else {
       appendOrLog(appender, events);
-      return;
-    }
-    Thread thread =
-        Thread.ofVirtual().name("clew-event-append").start(() -> appendOrLog(appender, events));
-    try {
-      thread.join();
-    } catch (InterruptedException _) {
-      // The append goes on without its caller.
-      Thread.currentThread().interrupt();
     }
   }
 
@@ -100,63 +83,54 @@ final class TransactionalEventWriter implements EventWriter {
     try {
       appender.append(events);
     } catch (RuntimeException e) {
-      for (NewEvent event : events) {
-        LOG.error(
-            "Event '{}' (id {}) was not stored: {}",
-            event.name(),
-            LogSafe.clientString(event.eventId()),
-            e.getClass().getName());
-      }
+      logNotStored(events, e.getClass().getName());
       // The message may quote a payload, so it stays out of the error.
       LOG.debug("The store refused {} events after the commit", events.size(), e);
     }
   }
 
-  /**
-   * The events of one transaction. Spring calls it last among the synchronizations without an
-   * order, so the locks a store takes are held only briefly.
-   */
+  private static void logNotStored(List<NewEvent> events, String reason) {
+    for (NewEvent event : events) {
+      LOG.error(
+          "Event '{}' (id {}) was not stored: {}",
+          event.name(),
+          LogSafe.clientString(event.eventId()),
+          reason);
+    }
+  }
+
+  /** The events of one transaction that are not written yet. */
   private static final class TransactionEvents implements TransactionSynchronization {
 
     private final EventAppender appender;
-    private final boolean joins;
     private final List<NewEvent> held = new ArrayList<>();
 
-    /** Whether the batch is written and the transaction still takes more. */
-    private boolean writing;
-
-    TransactionEvents(EventAppender appender, boolean joins) {
+    TransactionEvents(EventAppender appender) {
       this.appender = appender;
-      this.joins = joins;
-    }
-
-    void add(NewEvent event) {
-      if (writing) {
-        appender.append(List.of(event));
-      } else {
-        held.add(event);
-      }
     }
 
     @Override
     public void beforeCommit(boolean readOnly) {
-      if (joins) {
+      if (appender.joinsTransactions()) {
         appender.append(held);
         held.clear();
-        writing = true;
       }
-    }
-
-    @Override
-    public void beforeCompletion() {
-      writing = false;
     }
 
     /** Not {@code afterCommit}, which Spring skips when another synchronization's throws. */
     @Override
     public void afterCompletion(int status) {
-      if (status == STATUS_COMMITTED && !held.isEmpty()) {
-        appendAfterwards(appender, held, joins);
+      if (held.isEmpty()) {
+        return;
+      }
+      if (status == STATUS_COMMITTED) {
+        appendAfterwards(appender, held);
+      } else if (status == STATUS_UNKNOWN) {
+        // Also what Spring reports to a transaction that joined one that had already ended.
+        logNotStored(
+            held,
+            "the transaction's outcome is unknown; to publish from an AFTER_COMMIT listener, use a"
+                + " REQUIRES_NEW transaction");
       }
     }
   }

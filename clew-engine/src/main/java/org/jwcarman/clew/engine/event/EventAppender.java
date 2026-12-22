@@ -106,6 +106,13 @@ public final class EventAppender {
     }
   }
 
+  /**
+   * Returns whether {@link #append} {@linkplain EventStore#joinsTransactions joins} a transaction.
+   */
+  public boolean joinsTransactions() {
+    return store.joinsTransactions();
+  }
+
   /** Returns whether {@code type} is the payload of an event whose occurrences clew stores. */
   public boolean hosts(Class<?> type) {
     return hosted(type).isPresent();

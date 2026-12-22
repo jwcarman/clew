@@ -130,9 +130,8 @@ public class ClewEventsAutoConfiguration {
   /** Stores what the application publishes when the publisher's transaction, if any, commits. */
   @Bean
   @ConditionalOnClass(name = TRANSACTIONS)
-  ClewEventBridge clewTransactionalEventBridge(
-      ObjectProvider<EventAppender> appender, ObjectProvider<EventStore> store) {
-    return new ClewEventBridge(appender, new TransactionalEventWriter(store));
+  ClewEventBridge clewTransactionalEventBridge(ObjectProvider<EventAppender> appender) {
+    return new ClewEventBridge(appender, new TransactionalEventWriter());
   }
 
   @Bean
