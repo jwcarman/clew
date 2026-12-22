@@ -16,7 +16,6 @@
 package org.jwcarman.clew.engine.event;
 
 import java.time.Clock;
-import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -148,17 +147,14 @@ public final class HostedPoll {
     return new Page(List.of(), store.head(name), truncated, false);
   }
 
-  /** The earliest append time to return, or null for no limit. */
+  /**
+   * The earliest append time to return, or null for no limit. A time before 1970 is no limit: every
+   * event was appended later, and a store's backend need not accept such a time.
+   */
   private Instant notBefore(Long maxAgeMs) {
-    if (maxAgeMs == null) {
-      return null;
-    }
-    try {
-      return clock.instant().minusMillis(maxAgeMs);
-    } catch (DateTimeException | ArithmeticException _) {
-      // Before the first Instant there is, so before every event.
-      return null;
-    }
+    return maxAgeMs == null || maxAgeMs > clock.millis()
+        ? null
+        : clock.instant().minusMillis(maxAgeMs);
   }
 
   private int maxEvents(Long requested) {

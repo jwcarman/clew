@@ -1034,19 +1034,28 @@ class HostedPollTest {
       assertFlags(pollOrders(cursor, ",\"maxAgeMs\":300000"), false, false);
     }
 
+    /** The last reaches back to one millisecond before 1970. */
     @ParameterizedTest
-    @ValueSource(strings = {"9223372036854775807", "99999999999999999999999"})
-    void an_age_past_every_instant_is_no_floor(String maxAgeMs) {
-      clock.now = Instant.MIN.plusSeconds(1);
+    @ValueSource(strings = {"99999999999999999999999", "9223372036854775807", "1767225600001"})
+    void an_age_reaching_back_before_1970_is_no_floor(String maxAgeMs) {
       serveBoth();
       String cursor = startOrders();
-      store(ORDER, "E-1", "{\"orderId\":\"O-1\"}");
+      publishOrders(1, 1);
 
       JsonNode result = pollOrders(cursor, ",\"maxAgeMs\":" + maxAgeMs);
 
       assertThat(orderIds(result)).containsExactly("O-1");
       assertFlags(result, false, false);
-      assertThat(store.floors).containsOnlyNulls();
+      assertThat(store.floors).hasSize(1).containsOnlyNulls();
+    }
+
+    @Test
+    void an_age_reaching_back_to_1970_is_a_floor() {
+      serveBoth();
+
+      pollOrders(startOrders(), ",\"maxAgeMs\":1767225600000");
+
+      assertThat(store.floors).containsExactly(Instant.EPOCH);
     }
 
     @Test
