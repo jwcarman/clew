@@ -171,6 +171,19 @@ public final class BindingIntrospection {
   }
 
   /**
+   * The primitive components of the record {@code type} that {@code binding} reads, each as the
+   * names it is read by.
+   */
+  public static List<Set<String>> primitivesRead(ObjectMapper binding, Class<?> type) {
+    Set<String> dropped = droppedOnRead(binding, type);
+    return creatorProperties(binding, type).values().stream()
+        .filter(read -> read.getRawPrimaryType().isPrimitive())
+        .filter(read -> !dropped.contains(read.getInternalName()))
+        .map(BindingIntrospection::readNames)
+        .toList();
+  }
+
+  /**
    * Whether {@code binding} writes {@code type} with a serializer of its own or through a property
    * filter: either may leave out a property that the introspection of the type says is written.
    */

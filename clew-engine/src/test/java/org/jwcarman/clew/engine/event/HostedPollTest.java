@@ -90,12 +90,16 @@ import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
@@ -1151,6 +1155,64 @@ class HostedPollTest {
       store("renamed", "E-1", "{\"team\":\"payments\"}");
 
       assertThat(values(poll("renamed", "null", cursor), "owner")).containsExactly("payments");
+    }
+
+    record Acknowledged(String name, boolean acknowledged) {}
+
+    @JsonSerialize(using = NameOnly.class)
+    record AcknowledgedOwnSerializer(String name, boolean acknowledged) {}
+
+    @JsonDeserialize(using = NeverAcknowledged.class)
+    record AcknowledgedOwnDeserializer(String name, boolean acknowledged) {}
+
+    @JsonFilter("brief")
+    record AcknowledgedFiltered(String name, @JsonAlias("seen") boolean acknowledged) {}
+
+    static final class NeverAcknowledged extends ValueDeserializer<AcknowledgedOwnDeserializer> {
+      @Override
+      public AcknowledgedOwnDeserializer deserialize(
+          JsonParser parser, DeserializationContext context) {
+        parser.skipChildren();
+        return new AcknowledgedOwnDeserializer("n", false);
+      }
+    }
+
+    static Stream<Arguments> nulls_for_a_primitive() {
+      return mappers()
+          .flatMap(mapper ->
+              Stream.of(
+                      Acknowledged.class,
+                      AcknowledgedOwnSerializer.class,
+                      AcknowledgedOwnDeserializer.class,
+                      AcknowledgedFiltered.class)
+                  .map(type -> arguments(mapper, type)));
+    }
+
+    /** As when a {@code Boolean} became a {@code boolean}: false was never published. */
+    @ParameterizedTest
+    @MethodSource("nulls_for_a_primitive")
+    void a_null_stored_for_what_is_now_a_primitive_is_skipped(JsonMapper mapper, Class<?> type) {
+      binding = mapper;
+      serve(event(type, "acknowledged", Void.class, null, null));
+      String cursor = start("acknowledged", "null");
+      String name = type == AcknowledgedFiltered.class ? "seen" : "acknowledged";
+      for (String value : List.of("null", "false")) {
+        String stored = "{\"name\":\"n\",\"%s\":%s}".formatted(name, value);
+        store(
+            "acknowledged",
+            "E-" + value,
+            mapper.isEnabled(DeserializationFeature.UNWRAP_ROOT_VALUE)
+                ? "{\"%s\":%s}".formatted(type.getSimpleName(), stored)
+                : stored);
+      }
+
+      JsonNode result = poll("acknowledged", "null", cursor);
+
+      assertThat(result.required("events").valueStream())
+          .extracting(event -> event.required("eventId").stringValue())
+          .containsExactly("E-false");
+      assertFlags(result, false, false);
+      assertThat(loudLogs()).contains("E-null");
     }
 
     static Stream<Arguments> predicates() {

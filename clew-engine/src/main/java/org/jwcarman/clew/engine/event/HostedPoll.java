@@ -224,7 +224,7 @@ public final class HostedPoll {
               .readerFor(event.declaration().payloadType())
               .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
               // A mapper with NON_DEFAULT inclusion leaves out a primitive's zero, which must read
-              // back as zero; RequiredMembers finds a primitive that is missing for another reason.
+              // back as zero; RequiredMembers finds one missing or null for another reason.
               .without(
                   DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
                   // What follows is for what clients send. Here it would drop events the same
@@ -249,15 +249,15 @@ public final class HostedPoll {
     }
 
     /**
-     * The payload read back into its record; empty if it no longer reads, or lacks a member the
-     * record now requires, because the record changed since it was stored. Failing the poll instead
-     * would stop the subscriber at this event until it is trimmed.
+     * The payload read back into its record; empty if it no longer reads, or does not have the
+     * {@link RequiredMembers}, because the record changed since it was stored. Failing the poll
+     * instead would stop the subscriber at this event until it is trimmed.
      */
     private Optional<Object> payload(StoredEvent stored) {
       RuntimeException failure = null;
       try {
         RequiredMembers required = event.requiredMembers();
-        if (required.isEmpty() || required.allIn(payloads.readTree(stored.json()))) {
+        if (required.isEmpty() || required.metBy(tree(stored.json()))) {
           Object payload = payloads.readValue(stored.json());
           if (payload != null) {
             return Optional.of(payload);
@@ -282,9 +282,19 @@ public final class HostedPoll {
           "Event '{}': stored event '{}' {}",
           name,
           eventId,
-          failure == null ? "is null or lacks a required member" : "does not read",
+          failure == null
+              ? "is null, lacks a required member or has a null for a primitive"
+              : "does not read",
           failure);
       return Optional.empty();
+    }
+
+    /** The payload's members as stored, without the root wrapper a mapper may add. */
+    private JsonNode tree(String json) {
+      JsonNode root = payloads.without(DeserializationFeature.UNWRAP_ROOT_VALUE).readTree(json);
+      return payloads.isEnabled(DeserializationFeature.UNWRAP_ROOT_VALUE) && root.size() == 1
+          ? root.iterator().next()
+          : root;
     }
 
     private boolean matches(Object payload) {
