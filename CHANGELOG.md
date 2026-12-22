@@ -74,12 +74,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Since 0.1.0: when the indexes of `previous-keys` had a gap, the startup failure printed a key. It
   now names the property only. If a key of yours is in a log, replace it. An `active-key` given as
   a list now fails startup too; it was ignored, and an ephemeral key was used.
-- Since 0.1.0, over HTTP and stdio: in an application run as an executable jar (`java -jar`),
-  whatever a handler loaded through the thread's context class loader was not found, because that
-  was the system class loader. A handler now has the loader of the thread that received the request.
-- Since 0.1.0, over HTTP and stdio: a request whose handler threw an `Error` got no response, and
-  over HTTP the client waited for `clew.http.request-timeout`. It now gets an internal error
-  (-32603) at once, and the `Error` is logged at ERROR.
+- Since 0.1.0, over HTTP and stdio: a handler's thread had the system class loader as its context
+  class loader. In an executable jar (`java -jar`) and in a WAR in a servlet container, a library
+  that loads classes by name there, such as the Kafka client, failed with "Class ... could not be
+  found" or a `ClassNotFoundException`; with DevTools it got a second copy of the application's
+  classes. A handler now has the loader of the thread that received the request.
+- Since 0.1.0: a request whose handler threw an `Error` got no response. Over HTTP the client waited
+  for `clew.http.request-timeout`; over stdio, or with that timeout at `0`, without limit. It now
+  gets an internal error (-32603) at once. The `Error`, which was printed on stderr as `Exception in
+  thread "clew-request-N"`, is now an ERROR log entry: change any alert on that text.
 
 ## [0.3.0] - 2026-12-22
 

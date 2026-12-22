@@ -26,6 +26,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxy;
+import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.InputFormat;
 import io.micrometer.context.ContextRegistry;
@@ -39,6 +41,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -1181,9 +1184,14 @@ class ClewHttpControllerTest {
   @Nested
   class Errors_that_end_the_request_thread {
 
-    private void assertLoggedOnce() {
+    /** Waits for the request's thread to end, after which it cannot log again. */
+    private void assertLoggedOnce() throws InterruptedException {
       // Awaitility would rethrow the Error, which reaches the JVM's default handler.
-      await().dontCatchUncaughtExceptions().until(() -> !logs.list.isEmpty());
+      ILoggingEvent first =
+          await().dontCatchUncaughtExceptions().until(this::firstEvent, Objects::nonNull);
+      ThrowableProxy proxy = (ThrowableProxy) first.getThrowableProxy();
+      TestEngines.Broken error = (TestEngines.Broken) proxy.getThrowable();
+      assertThat(error.thread.join(Duration.ofSeconds(5))).isTrue();
       assertThat(logs.list)
           .singleElement()
           .satisfies(event -> {
@@ -1192,6 +1200,13 @@ class ClewHttpControllerTest {
             assertThat(event.getThrowableProxy().getClassName())
                 .isEqualTo(TestEngines.Broken.class.getName());
           });
+    }
+
+    /** Reads under the appender's lock, which {@code doAppend} holds while it adds. */
+    private ILoggingEvent firstEvent() {
+      synchronized (logs) {
+        return logs.list.isEmpty() ? null : logs.list.getFirst();
+      }
     }
 
     private void assertInternalError(JsonNode answer) {
@@ -1303,6 +1318,24 @@ class ClewHttpControllerTest {
         assertThat(uncaught.poll(5, TimeUnit.SECONDS)).isInstanceOf(TestEngines.Broken.class);
       } finally {
         Thread.setDefaultUncaughtExceptionHandler(original);
+      }
+    }
+
+    @Test
+    void the_error_reaches_the_jvms_default_handler_even_if_logging_fails() throws Exception {
+      AppenderBase<ILoggingEvent> failing =
+          new AppenderBase<>() {
+            @Override
+            protected void append(ILoggingEvent event) {
+              throw new AssertionError("no memory to log with");
+            }
+          };
+      failing.start();
+      controllerLogger.addAppender(failing);
+      try {
+        the_error_still_reaches_the_jvms_default_handler();
+      } finally {
+        controllerLogger.detachAppender(failing);
       }
     }
   }

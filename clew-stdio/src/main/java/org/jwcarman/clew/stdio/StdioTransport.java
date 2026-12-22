@@ -261,10 +261,14 @@ public final class StdioTransport {
    * handler if the application set one, since a thread with a handler of its own bypasses it.
    */
   private static void uncaught(JsonRpcRequest request, Thread thread, Throwable thrown) {
-    LOG.error("Request thread for {} failed", LogSafe.clientString(request.method()), thrown);
-    Thread.UncaughtExceptionHandler applications = Thread.getDefaultUncaughtExceptionHandler();
-    if (applications != null) {
-      applications.uncaughtException(thread, thrown);
+    try {
+      LOG.error("Request thread for {} failed", LogSafe.clientString(request.method()), thrown);
+    } finally {
+      // Also when logging fails, as it may after an OutOfMemoryError.
+      Thread.UncaughtExceptionHandler applications = Thread.getDefaultUncaughtExceptionHandler();
+      if (applications != null) {
+        applications.uncaughtException(thread, thrown);
+      }
     }
   }
 

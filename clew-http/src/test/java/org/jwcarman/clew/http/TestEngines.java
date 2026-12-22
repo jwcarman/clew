@@ -91,6 +91,9 @@ final class TestEngines {
   static final class Broken extends LinkageError {
     private static final long serialVersionUID = 1L;
 
+    /** The request's thread, for a test to wait for its end. */
+    final transient Thread thread = Thread.currentThread();
+
     Broken() {
       super("a secret detail");
     }

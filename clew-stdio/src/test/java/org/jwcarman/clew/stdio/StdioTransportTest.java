@@ -21,6 +21,8 @@ import static org.awaitility.Awaitility.await;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxy;
+import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
@@ -85,6 +87,9 @@ class StdioTransportTest {
   /** An error a handler dies of, with a message no client may see. */
   static final class Broken extends LinkageError {
     private static final long serialVersionUID = 1L;
+
+    /** The request's thread, for a test to wait for its end. */
+    final transient Thread thread = Thread.currentThread();
 
     Broken() {
       super("a secret detail");
@@ -1174,15 +1179,22 @@ class StdioTransportTest {
       return await().dontCatchUncaughtExceptions();
     }
 
-    private void assertLoggedOnce(String method) {
+    /** Waits for the request's thread to end, after which it cannot log again. */
+    private void assertLoggedOnce(String method) throws InterruptedException {
       awaitDespiteErrors()
           .until(() -> logged(Level.ERROR, "Request thread for " + method + " failed"));
+      Broken error = (Broken) ((ThrowableProxy) onlyWarning().getThrowableProxy()).getThrowable();
+      awaitEnd(error.thread);
+      onlyWarning();
+    }
+
+    /** The one event at WARN or above; more or none fail the test. */
+    private ILoggingEvent onlyWarning() {
       synchronized (logs) {
-        assertThat(logs.list)
+        return assertThat(logs.list)
             .filteredOn(event -> event.getLevel().isGreaterOrEqual(Level.WARN))
             .singleElement()
-            .extracting(event -> event.getThrowableProxy().getClassName())
-            .isEqualTo(Broken.class.getName());
+            .actual();
       }
     }
 
@@ -1193,7 +1205,8 @@ class StdioTransportTest {
     }
 
     @Test
-    void the_client_gets_one_internal_error_and_the_next_request_works() {
+    void the_client_gets_one_internal_error_and_the_next_request_works()
+        throws InterruptedException {
       in.line(request(1, "test/broken"));
       Thread reader = runInBackground(transport());
       awaitDespiteErrors().until(() -> out.lines().size() == 1);
@@ -1207,7 +1220,7 @@ class StdioTransportTest {
     }
 
     @Test
-    void after_a_notification_the_internal_error_is_the_last_line() {
+    void after_a_notification_the_internal_error_is_the_last_line() throws InterruptedException {
       in.line(request(1, "test/progress-then-broken", WIRE.createObjectNode().put("count", 1)))
           .end();
 
@@ -1221,7 +1234,7 @@ class StdioTransportTest {
     }
 
     @Test
-    void after_the_response_nothing_more_is_sent() {
+    void after_the_response_nothing_more_is_sent() throws InterruptedException {
       ObservationRegistry observations = ObservationRegistry.create();
       observations
           .observationConfig()
@@ -1280,6 +1293,25 @@ class StdioTransportTest {
         assertThat(uncaught.poll(5, TimeUnit.SECONDS)).isInstanceOf(Broken.class);
       } finally {
         Thread.setDefaultUncaughtExceptionHandler(original);
+      }
+    }
+
+    @Test
+    void the_error_reaches_the_jvms_default_handler_even_if_logging_fails()
+        throws InterruptedException {
+      AppenderBase<ILoggingEvent> failing =
+          new AppenderBase<>() {
+            @Override
+            protected void append(ILoggingEvent event) {
+              throw new AssertionError("no memory to log with");
+            }
+          };
+      failing.start();
+      clewLogger.addAppender(failing);
+      try {
+        the_error_still_reaches_the_jvms_default_handler();
+      } finally {
+        clewLogger.detachAppender(failing);
       }
     }
   }

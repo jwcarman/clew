@@ -315,12 +315,16 @@ public class ClewHttpController {
    * handler if the application set one, since a thread with a handler of its own bypasses it.
    */
   private static void uncaught(JsonRpcRequest request, Thread thread, Throwable thrown) {
-    if (LOG.isErrorEnabled()) {
-      LOG.error("Request {} failed", LogSafe.clientString(String.valueOf(request.id())), thrown);
-    }
-    Thread.UncaughtExceptionHandler applications = Thread.getDefaultUncaughtExceptionHandler();
-    if (applications != null) {
-      applications.uncaughtException(thread, thrown);
+    try {
+      if (LOG.isErrorEnabled()) {
+        LOG.error("Request {} failed", LogSafe.clientString(String.valueOf(request.id())), thrown);
+      }
+    } finally {
+      // Also when logging fails, as it may after an OutOfMemoryError.
+      Thread.UncaughtExceptionHandler applications = Thread.getDefaultUncaughtExceptionHandler();
+      if (applications != null) {
+        applications.uncaughtException(thread, thrown);
+      }
     }
   }
 

@@ -56,8 +56,10 @@ import tools.jackson.databind.node.ObjectNode;
  * the store each time it grows. When the work ends, the execution settles the task with one store
  * write that also releases the lease: {@code completed} with the tool result, {@code failed} with a
  * protocol error (or {@code -32603} for anything unexpected, logged at WARN), or {@code
- * input_required} for an unanswered elicit. An {@link Error} also fails the task, and is then
- * rethrown; what escapes an execution's thread is logged at ERROR.
+ * input_required} for an unanswered elicit. An {@link Error} settles nothing: it ends the thread,
+ * logged at ERROR, and the task stays working until its lease expires. The next read then takes it
+ * over, so a task that ends in an {@code Error} every time is failed as reads arrive: as lost under
+ * the FAIL policy, otherwise at its attempt limit.
  *
  * <p>Every store write of an execution is fenced by its own lease: it applies only while the task
  * is working and the stored lease is the one this execution runs under. A cancelled task, one
