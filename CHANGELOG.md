@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A huge decimal in the body value of an integer `Mcp-Param` header (`1e400`, `1e100000000`) is a
-  header mismatch, as any other wrong value is; it threw or hung.
+  header mismatch like any other wrong value, not a crash or hang.
 
 ## [0.2.0] - 2026-12-21
 

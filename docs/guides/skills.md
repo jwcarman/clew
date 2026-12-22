@@ -265,7 +265,7 @@ Skill 'weather-reports' (file:/app/target/classes/skills/weather-reports/): 530 
 
 clew holds every skill file in memory for the life of the server, several times over (its bytes,
 its text and the prebuilt answer to a read). Keep large assets out of skills: a skill is
-instructions, and a host reads all of it it needs.
+instructions, and a host reads whatever it needs of it.
 
 ## Locations
 
