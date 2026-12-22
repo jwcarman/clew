@@ -231,7 +231,8 @@ publisher.publishEvent(ClewEventOccurrence.of("PD-7781", openedAt, new IncidentO
 - `eventId` defaults to a UUIDv7; `timestamp` to the publish time from clew's `Clock` (an injectable bean, for
   tests). The wrapper supplies either when the event mirrors an upstream one, so client-side dedupe works across
   re-publishes.
-- The payload is written to JSON once, at publish, with the app's `JsonMapper`; stores hold JSON text.
+- The payload is written to JSON once, at publish, with the app's `JsonMapper`; stores hold JSON text. clew also reads
+  it back and writes the result, as a poll will: a payload for which that fails is refused, and `publishEvent` throws.
 - Publishing a payload type that has a `ClewEventSource` (§5.8), or publishing while `clew.events.enabled` is
   false: clew logs one WARN per type and drops it. *(Not an exception: an after-commit listener cannot fail the
   publisher, and a type may legitimately be published for other listeners too.)*
@@ -260,7 +261,9 @@ Every `events/poll`, in order:
    seeks to the time floor itself, so older events are never read and never reach a filter. If the floor or the
    store's retention moved past the cursor, `truncated: true`.
 7. **Filter** each stored event: read it back into the payload record (one that no longer reads, because the record
-   changed since it was stored, is skipped with a WARN naming the event and id, and the cursor moves past it); then the
+   changed since it was stored, is skipped, and the cursor moves past it; a poll logs one WARN for the first and one with
+   the count). clew uses the mapper's own settings and does not detect older versions of a record: the guide says to
+   make compatible changes only, or to give the event a new name. Then the
    predicate's `accepts`, or the automatic filter when there is no predicate.
 8. **Stop** at `maxEvents` matches, at the end of the log, or at the scan limit (`clew.events.scan-limit`, default
    10 000 stored events per poll). The next cursor is the position of the last event **read** (matched or not), so a
@@ -336,13 +339,12 @@ class OrderShippedAccess implements ClewEventAccess<OrderShipped, OrderSubscript
 - An event with no access bean is visible to every caller who reaches the endpoint. The guide does **not** suggest
   guarding events with a `SecurityFilterChain` rule on the `Mcp-Name` header: clew decodes `=?base64?...?=` before
   comparing, so a rule on the raw header fails open (the builder check found this), and it does nothing on stdio.
-- **Error codes.** `events/*` answers -32024 for a denial; tools, prompts and resources keep -32001. The public
-  `ClewExceptionTranslator` sees only the exception, and the engine has no Spring Security dependency, so the
-  engine's `HandlerAccess` SPI gains a method that says whether a throwable is an access denial (autoconfigure's
-  implementation recognises `AccessDeniedException`; the open default says no). The events handler answers a denial
-  with -32024 when the app has registered no translator for that exception type; an app's own
-  `ClewExceptionTranslator<AccessDeniedException>` still wins. No public API changes. *(My call, from the builder
-  check.)*
+- **Error codes.** `events/*` answers -32024 for a denial, whether the access bean, a predicate or a source throws it;
+  tools, prompts and resources keep -32001. clew's own translator for Spring Security's `AccessDeniedException` carries
+  an internal marker, and event polls answer -32024 for what it would translate; an app's own
+  `ClewExceptionTranslator<AccessDeniedException>` still wins.
+- **As the caller.** The access bean, the predicate and the source run with the caller in `SecurityContextHolder`, on
+  stdio too, as a tool does.
 
 ### 5.8 App-managed events: `ClewEventSource`
 
@@ -447,8 +449,8 @@ Contract (signatures are the builder's):
 - `events/list`: every event visible to the caller (§5.7), one page, no `nextCursor`. Descriptor: `name`, `title`
   (when set), `description`, `delivery: ["poll"]`, `inputSchema`, `payloadSchema`.
 - Methods `events/list` and `events/poll` are registered, and the discover entry `{}` added, only when
-  `clew.events.enabled=true` **and** at least one event exists. Events found while disabled: one INFO line naming the
-  property.
+  `clew.events.enabled=true` **and** at least one event exists. While disabled, clew does not look for events: the scan
+  costs up to half a second at each start. Publishing one logs a WARN (§5.4).
 - Properties (`clew.events.*`, nested records in `ClewProperties` with `@DefaultValue`, plus metadata):
   `enabled` (false), `store`, `retention` (1h), `poll-interval` (30s), `default-max-events` (100), `max-events`
   (1000), `scan-limit` (10000), `trim-interval` (1m), `memory.capacity` (10000), and each store module's own
