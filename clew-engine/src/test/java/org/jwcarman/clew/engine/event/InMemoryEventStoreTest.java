@@ -25,6 +25,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,13 @@ class InMemoryEventStoreTest {
   private final SettableClock clock = new SettableClock();
   private final InMemoryEventStore store = new InMemoryEventStore(clock, 3);
 
+  private String start;
+
+  @BeforeEach
+  void remember_the_start() {
+    start = store.head(NAME);
+  }
+
   private void append(String... eventIds) {
     store.append(Stream.of(eventIds).map(id -> new NewEvent(NAME, id, T0, "{}")).toList());
   }
@@ -50,26 +58,43 @@ class InMemoryEventStoreTest {
   }
 
   @Test
-  void positions_count_from_one() {
-    assertThat(store.head(NAME)).isEqualTo("0");
+  void positions_count_from_one_after_the_stores_prefix() {
+    assertThat(start).matches("[0-9a-f]{8}-0");
+    String prefix = start.substring(0, 9);
 
     append("a", "b");
 
-    assertThat(read("0").events()).extracting(StoredEvent::position).containsExactly("1", "2");
-    assertThat(store.head(NAME)).isEqualTo("2");
+    assertThat(read(start).events())
+        .extracting(StoredEvent::position)
+        .containsExactly(prefix + "1", prefix + "2");
+    assertThat(store.head(NAME)).isEqualTo(prefix + "2");
+  }
+
+  @Test
+  void a_position_from_another_instance_reads_truncated() {
+    append("a");
+    String old = store.head(NAME);
+    InMemoryEventStore restarted = new InMemoryEventStore(clock, 3);
+    restarted.append(List.of(new NewEvent(NAME, "b", T0, "{}"), new NewEvent(NAME, "c", T0, "{}")));
+
+    EventRead read = restarted.read(NAME, old, null, 10);
+
+    assertThat(read).isEqualTo(new EventRead(List.of(), restarted.head(NAME), true, true));
   }
 
   @Test
   void an_event_past_the_capacity_evicts_the_oldest() {
     append("a", "b", "c");
-    assertThat(read("0").truncated()).isFalse();
+    String first = read(start).events().getFirst().position();
+    assertThat(read(start).truncated()).isFalse();
 
     append("d");
 
-    assertThat(read("0").events()).extracting(StoredEvent::eventId).containsExactly("b", "c", "d");
-    assertThat(read("0").truncated()).isTrue();
-    assertThat(read("1").truncated()).isFalse();
-    assertThat(store.head(NAME)).isEqualTo("4");
+    assertThat(read(start).events())
+        .extracting(StoredEvent::eventId)
+        .containsExactly("b", "c", "d");
+    assertThat(read(start).truncated()).isTrue();
+    assertThat(read(first).truncated()).isFalse();
   }
 
   @Test
@@ -78,7 +103,7 @@ class InMemoryEventStoreTest {
 
     store.append(List.of(new NewEvent("other", "d", T0, "{}")));
 
-    assertThat(read("0").truncated()).isFalse();
+    assertThat(read(start).truncated()).isFalse();
   }
 
   @Test
@@ -89,7 +114,7 @@ class InMemoryEventStoreTest {
     clock.now = T0.plusSeconds(1);
     append("c");
 
-    assertThat(read("0").events())
+    assertThat(read(start).events())
         .extracting(StoredEvent::appendedAt)
         .containsExactly(T0, T0, T0.plusSeconds(1));
   }
@@ -100,11 +125,11 @@ class InMemoryEventStoreTest {
     clock.now = T0.plusSeconds(1);
     append("c");
 
-    assertThat(store.read(NAME, "0", T0, 10).events()).hasSize(3);
+    assertThat(store.read(NAME, start, T0, 10).events()).hasSize(3);
     store.trim(NAME, T0);
-    assertThat(read("0").events()).hasSize(3);
+    assertThat(read(start).events()).hasSize(3);
     store.trim(NAME, T0.plusSeconds(1));
-    assertThat(read("0").events()).extracting(StoredEvent::eventId).containsExactly("c");
+    assertThat(read(start).events()).extracting(StoredEvent::eventId).containsExactly("c");
   }
 
   @ParameterizedTest
@@ -117,7 +142,7 @@ class InMemoryEventStoreTest {
 
   @Test
   void a_limit_below_one_is_refused() {
-    assertThatThrownBy(() -> store.read(NAME, "0", null, 0))
+    assertThatThrownBy(() -> store.read(NAME, start, null, 0))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("limit must be at least 1, not 0");
   }

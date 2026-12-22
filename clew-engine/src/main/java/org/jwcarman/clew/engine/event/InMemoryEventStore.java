@@ -20,17 +20,21 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * An {@link EventStore} in this JVM's memory: each node has its own logs, and a restart empties
- * them. Positions are numbers, the first event's being 1. A log holds a limited number of events:
- * one more evicts the oldest, which readers see as a trim.
+ * them. A position is a number, the first event's being 1, after a random prefix made once per
+ * store: a position from another node, or from before a restart, is never taken for one of this
+ * store's. A log holds a limited number of events: one more evicts the oldest, which readers see as
+ * a trim.
  */
 public final class InMemoryEventStore implements EventStore {
 
+  private final String prefix = UUID.randomUUID().toString().substring(0, 8) + "-";
   private final Clock clock;
   private final int capacity;
   private final ConcurrentMap<String, EventLog> logs = new ConcurrentHashMap<>();
@@ -76,22 +80,29 @@ public final class InMemoryEventStore implements EventStore {
     return logs.computeIfAbsent(name, key -> new EventLog());
   }
 
-  /** The number a position stands for, or -1, which no log has, if it is not one. */
-  private static long parse(String position) {
+  private String format(long number) {
+    return prefix + number;
+  }
+
+  /** The number of a position, or -1, which no log has, if this store did not make it. */
+  private long parse(String position) {
+    if (!position.startsWith(prefix)) {
+      return -1;
+    }
     try {
-      return Long.parseLong(position);
+      return Long.parseLong(position.substring(prefix.length()));
     } catch (NumberFormatException _) {
       return -1;
     }
   }
 
-  /** The events of one name. Their positions have no gaps, so they follow from the index. */
+  /** The events of one name. Their numbers have no gaps, so they follow from the index. */
   private final class EventLog {
 
     private final ReentrantLock lock = new ReentrantLock();
     private final List<StoredEvent> events = new ArrayList<>();
 
-    /** The position of the last event dropped, or 0. */
+    /** The number of the last event dropped, or 0. */
     private long dropped;
 
     private Instant lastAppended = Instant.MIN;
@@ -103,7 +114,7 @@ public final class InMemoryEventStore implements EventStore {
         lastAppended = now.isAfter(lastAppended) ? now : lastAppended;
         events.add(
             new StoredEvent(
-                Long.toString(position(events.size()) + 1),
+                format(position(events.size()) + 1),
                 event.eventId(),
                 event.occurredAt(),
                 lastAppended,
@@ -119,7 +130,7 @@ public final class InMemoryEventStore implements EventStore {
     String head() {
       lock.lock();
       try {
-        return Long.toString(position(events.size()));
+        return format(position(events.size()));
       } finally {
         lock.unlock();
       }
@@ -130,7 +141,7 @@ public final class InMemoryEventStore implements EventStore {
       try {
         int size = events.size();
         if (after < 0 || after > position(size)) {
-          return new EventRead(List.of(), Long.toString(position(size)), true, true);
+          return new EventRead(List.of(), format(position(size)), true, true);
         }
         int start = (int) Math.max(0, after - dropped);
         if (notBefore != null) {
@@ -139,7 +150,7 @@ public final class InMemoryEventStore implements EventStore {
         int end = start + Math.min(limit, size - start);
         return new EventRead(
             events.subList(start, end),
-            Long.toString(position(end)),
+            format(position(end)),
             position(start) > after,
             end == size);
       } finally {
@@ -156,7 +167,9 @@ public final class InMemoryEventStore implements EventStore {
       }
     }
 
-    /** The position reached once the first {@code count} events held have been read. */
+    /**
+     * The number of the position reached once the first {@code count} events held have been read.
+     */
     private long position(int count) {
       return dropped + count;
     }

@@ -80,8 +80,9 @@ public interface EventStore {
    *
    * <p>A position that is past the head, or that the store cannot parse, comes from a store that
    * has since been replaced. The read then returns no events, is truncated and at the end of the
-   * log, and continues from the head. No string makes it throw. A replaced store's position that
-   * also exists in this log cannot be told apart, and is read as this log's.
+   * log, and continues from the head. No string makes it throw. Only one case goes undetected: when
+   * a backend's log was dropped and created again, an old position that the new log has also
+   * reached is read as the new log's.
    *
    * @param name the event name
    * @param after the position to read after, from {@link #head} or an earlier read

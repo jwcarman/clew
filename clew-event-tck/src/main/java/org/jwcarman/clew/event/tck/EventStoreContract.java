@@ -515,6 +515,8 @@ public abstract class EventStoreContract {
   class Concurrency {
 
     private static final int PAGE = 37;
+    private static final int BATCHES = 100;
+    private static final int BATCH = 20;
 
     /** Starts writers that each append {@code count} events, one by one, named by its number. */
     private List<Future<?>> startWriters(
@@ -598,6 +600,88 @@ public abstract class EventStoreContract {
               }
               assertComplete(events, 4, 500);
               assertThat(events).isEqualTo(readAll(name, start).events());
+            }
+          });
+    }
+
+    /** Appends one batch of events, numbered on from those of the batches before. */
+    private void appendBatch(String name, int batch) {
+      append(
+          name,
+          IntStream.range(batch * BATCH, (batch + 1) * BATCH)
+              .mapToObj(Integer::toString)
+              .toArray(String[]::new));
+      advance(STEP);
+    }
+
+    /** Follows the log until {@code writer} is done, keeping only the batch it read last. */
+    private void trimBehind(String name, String start, Future<?> writer) {
+      String position = start;
+      boolean finished = false;
+      while (!finished) {
+        boolean written = writer.isDone();
+        EventRead page = store().read(name, position, null, BATCH);
+        if (!page.events().isEmpty()) {
+          trim(name, page.events().getLast().appendedAt());
+        }
+        position = page.next();
+        finished = written && page.endOfLog();
+      }
+    }
+
+    /**
+     * Reads numbered events in small pages until the log ends, once {@code running} is done, and
+     * asserts that numbers are missing only where a read said so. A truncated read with no events
+     * speaks for the gap before the next one.
+     */
+    private void assertGapsReported(String name, String start, List<Future<?>> running) {
+      String position = start;
+      int expected = 0;
+      boolean reported = false;
+      boolean finished = false;
+      while (!finished) {
+        boolean done = running.stream().allMatch(Future::isDone);
+        EventRead page = store().read(name, position, null, 3);
+        reported |= page.truncated();
+        for (String id : ids(page)) {
+          int number = Integer.parseInt(id);
+          assertThat(number).isGreaterThanOrEqualTo(expected);
+          if (number > expected) {
+            assertThat(reported).as("events %d to %d are missing", expected, number - 1).isTrue();
+          }
+          expected = number + 1;
+        }
+        reported &= page.events().isEmpty();
+        position = page.next();
+        finished = done && page.endOfLog();
+      }
+      assertThat(expected).as("events read or reported missing").isEqualTo(BATCHES * BATCH);
+    }
+
+    /** The first batch is gone before the race starts, so at least one gap is always met. */
+    @Test
+    void a_trim_racing_reads_never_hides_a_gap() {
+      String name = eventLog();
+      String start = store().head(name);
+      appendBatch(name, 0);
+      String second = store().head(name);
+      appendBatch(name, 1);
+      trim(name, readAll(name, second).events().getFirst().appendedAt());
+      EventRead first = store().read(name, start, null, 1);
+      assertThat(ids(first)).containsExactly(Integer.toString(BATCH));
+      assertThat(first.truncated()).isTrue();
+
+      assertTimeoutPreemptively(
+          TIMEOUT,
+          () -> {
+            try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+              Future<?> writer =
+                  executor.submit(
+                      () -> IntStream.range(2, BATCHES).forEach(n -> appendBatch(name, n)));
+              Future<?> trimmer = executor.submit(() -> trimBehind(name, second, writer));
+              assertGapsReported(name, start, List.of(writer, trimmer));
+              writer.get();
+              trimmer.get();
             }
           });
     }
