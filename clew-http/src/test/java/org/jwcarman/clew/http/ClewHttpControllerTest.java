@@ -17,6 +17,7 @@ package org.jwcarman.clew.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,10 +33,15 @@ import io.micrometer.context.ThreadLocalAccessor;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
+import jakarta.servlet.AsyncEvent;
+import jakarta.servlet.AsyncListener;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +62,7 @@ import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockAsyncContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
@@ -1168,6 +1175,135 @@ class ClewHttpControllerTest {
           .hasRootCauseInstanceOf(IllegalStateException.class)
           .hasRootCauseMessage("not clew's");
       assertThat(logs.list).isEmpty();
+    }
+  }
+
+  @Nested
+  class Errors_that_end_the_request_thread {
+
+    private void assertLoggedOnce() {
+      // Awaitility would rethrow the Error, which reaches the JVM's default handler.
+      await().dontCatchUncaughtExceptions().until(() -> !logs.list.isEmpty());
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(event.getFormattedMessage()).isEqualTo("Request 1 failed");
+            assertThat(event.getThrowableProxy().getClassName())
+                .isEqualTo(TestEngines.Broken.class.getName());
+          });
+    }
+
+    private void assertInternalError(JsonNode answer) {
+      assertThat(answer.path("id").asInt()).isEqualTo(1);
+      assertThat(answer.path("error"))
+          .hasToString("{\"code\":-32603,\"message\":\"Internal error\"}");
+    }
+
+    @Test
+    void before_any_output_the_client_gets_one_internal_error_and_the_next_request_works()
+        throws Exception {
+      MockMvc mvc = mvc();
+
+      MockHttpServletResponse response = exchange(mvc, tool("broken"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(response.getContentType()).startsWith("application/json");
+      assertInternalError(body(response));
+      assertLoggedOnce();
+      assertThat(body(exchange(mvc, greet())).path("result").toString()).contains("Hello, Ada");
+    }
+
+    @Test
+    void on_an_event_stream_the_internal_error_is_its_last_event() throws Exception {
+      String params =
+          "\"name\":\"progress_then_broken\","
+              + META.replace("\"_meta\":{", "\"_meta\":{\"progressToken\":7,");
+      MockHttpServletResponse response =
+          exchange(
+              mcp("tools/call", requestBody("tools/call", params))
+                  .header("Mcp-Name", "progress_then_broken"));
+
+      List<String> events = List.of(response.getContentAsString().split("\n\n"));
+      assertThat(events).hasSize(2);
+      assertThat(events.get(0)).contains("notifications/progress");
+      assertInternalError(
+          TestEngines.JSON.readTree(events.get(1).substring("event: message\ndata: ".length())));
+      assertLoggedOnce();
+    }
+
+    @Test
+    void after_the_response_nothing_more_is_sent() throws Exception {
+      ObservationRegistry registry = ObservationRegistry.create();
+      registry
+          .observationConfig()
+          .observationHandler(
+              new ObservationHandler<>() {
+                @Override
+                public void onStop(Observation.Context context) {
+                  throw new TestEngines.Broken();
+                }
+
+                @Override
+                public boolean supportsContext(Observation.Context context) {
+                  return true;
+                }
+              });
+      ClewEngine observed = TestEngines.create(new ClewObservations(registry));
+
+      MockHttpServletResponse response =
+          exchange(
+              MockMvcBuilders.standaloneSetup(controller(observed, DEFAULTS)).build(), greet());
+
+      assertThat(body(response).path("result").toString()).contains("Hello, Ada");
+      assertLoggedOnce();
+    }
+
+    @Test
+    void a_request_that_timed_out_is_not_answered_again() throws Exception {
+      CountDownLatch started = new CountDownLatch(1);
+      ClewEngine blocking =
+          TestEngines.create(methods ->
+              methods.register(
+                  "test/block",
+                  (params, ctx, sink) -> {
+                    started.countDown();
+                    try {
+                      new CountDownLatch(1).await();
+                    } catch (InterruptedException _) {
+                      throw new TestEngines.Broken();
+                    }
+                    return null;
+                  }));
+      MockMvc mvc = MockMvcBuilders.standaloneSetup(controller(blocking, DEFAULTS)).build();
+      MvcResult result = mvc.perform(call("test/block")).andReturn();
+      assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+
+      MockAsyncContext exchange = (MockAsyncContext) result.getRequest().getAsyncContext();
+      for (AsyncListener listener : exchange.getListeners()) {
+        listener.onTimeout(new AsyncEvent(exchange));
+      }
+      assertLoggedOnce();
+
+      // Spring's own answer to a request that timed out.
+      MockHttpServletResponse response =
+          mvc.perform(asyncDispatch(result)).andReturn().getResponse();
+      assertThat(response.getStatus()).isEqualTo(503);
+      assertThat(response.getContentAsString()).isEmpty();
+    }
+
+    @Test
+    void the_error_still_reaches_the_jvms_default_handler() throws Exception {
+      BlockingQueue<Throwable> uncaught = new LinkedBlockingQueue<>();
+      Thread.UncaughtExceptionHandler original = Thread.getDefaultUncaughtExceptionHandler();
+      Thread.setDefaultUncaughtExceptionHandler((_, thrown) -> uncaught.add(thrown));
+      try {
+        exchange(tool("broken"));
+
+        assertThat(uncaught.poll(5, TimeUnit.SECONDS)).isInstanceOf(TestEngines.Broken.class);
+      } finally {
+        Thread.setDefaultUncaughtExceptionHandler(original);
+      }
     }
   }
 

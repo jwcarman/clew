@@ -87,6 +87,15 @@ final class TestEngines {
   /** What the {@code ask} tool asks for. */
   public record Name(String name) {}
 
+  /** An error a tool dies of, with a message no client may see. */
+  static final class Broken extends LinkageError {
+    private static final long serialVersionUID = 1L;
+
+    Broken() {
+      super("a secret detail");
+    }
+  }
+
   /** Tools the transport tests call. */
   public static class Tools {
     @ClewTool(description = "Greet")
@@ -97,6 +106,18 @@ final class TestEngines {
     @ClewTool(description = "Boom")
     public String boom() {
       throw new ClewToolException("kaboom");
+    }
+
+    @ClewTool(description = "Broken")
+    public String broken() {
+      throw new Broken();
+    }
+
+    /** Reports progress, which starts the event stream, then dies of an error. */
+    @ClewTool(description = "Progress then broken")
+    public String progressThenBroken(ClewToolContext ctx) {
+      ctx.progress(Progress.of(1));
+      throw new Broken();
     }
 
     /** Reports the propagated caller and the name of the thread the tool runs on. */

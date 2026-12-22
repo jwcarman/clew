@@ -34,10 +34,13 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.awaitility.core.ConditionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -76,6 +79,15 @@ class StdioTransportTest {
   public static class Unserializable {
     public String getValue() {
       throw new IllegalStateException("cannot read the value");
+    }
+  }
+
+  /** An error a handler dies of, with a message no client may see. */
+  static final class Broken extends LinkageError {
+    private static final long serialVersionUID = 1L;
+
+    Broken() {
+      super("a secret detail");
     }
   }
 
@@ -1126,6 +1138,149 @@ class StdioTransportTest {
           .satisfies(r ->
               assertThat(r.path("error").path("code").asInt())
                   .isEqualTo(ErrorCodes.INVALID_REQUEST));
+    }
+  }
+
+  @Nested
+  class Errors_that_end_the_request_thread {
+
+    @BeforeEach
+    void registerBroken() {
+      registry
+          .register(
+              "test/broken",
+              (params, ctx, sink) -> {
+                throw new Broken();
+              })
+          .register(
+              "test/progress-then-broken",
+              (params, ctx, sink) -> {
+                progress(params, sink);
+                throw new Broken();
+              })
+          .register(
+              "test/block-then-broken",
+              (params, ctx, sink) -> {
+                try {
+                  return block(sink);
+                } catch (IllegalStateException _) {
+                  throw new Broken();
+                }
+              });
+    }
+
+    /** Awaitility would rethrow the Error, which reaches the JVM's default handler. */
+    private static ConditionFactory awaitDespiteErrors() {
+      return await().dontCatchUncaughtExceptions();
+    }
+
+    private void assertLoggedOnce(String method) {
+      awaitDespiteErrors()
+          .until(() -> logged(Level.ERROR, "Request thread for " + method + " failed"));
+      synchronized (logs) {
+        assertThat(logs.list)
+            .filteredOn(event -> event.getLevel().isGreaterOrEqual(Level.WARN))
+            .singleElement()
+            .extracting(event -> event.getThrowableProxy().getClassName())
+            .isEqualTo(Broken.class.getName());
+      }
+    }
+
+    private static void assertInternalError(JsonNode answer) {
+      assertThat(answer.path("id").asInt()).isEqualTo(1);
+      assertThat(answer.path("error"))
+          .hasToString("{\"code\":-32603,\"message\":\"Internal error\"}");
+    }
+
+    @Test
+    void the_client_gets_one_internal_error_and_the_next_request_works() {
+      in.line(request(1, "test/broken"));
+      Thread reader = runInBackground(transport());
+      awaitDespiteErrors().until(() -> out.lines().size() == 1);
+      in.line(request(2, "test/echo")).end();
+      awaitDespiteErrors().until(() -> !reader.isAlive());
+
+      assertThat(outputLines()).hasSize(2);
+      assertInternalError(outputLines().get(0));
+      assertThat(outputLines().get(1).path("result").path("ok").asBoolean()).isTrue();
+      assertLoggedOnce("test/broken");
+    }
+
+    @Test
+    void after_a_notification_the_internal_error_is_the_last_line() {
+      in.line(request(1, "test/progress-then-broken", WIRE.createObjectNode().put("count", 1)))
+          .end();
+
+      transport().run();
+
+      assertThat(outputLines()).hasSize(2);
+      assertThat(outputLines().get(0).path("method").asString())
+          .isEqualTo("notifications/progress");
+      assertInternalError(outputLines().get(1));
+      assertLoggedOnce("test/progress-then-broken");
+    }
+
+    @Test
+    void after_the_response_nothing_more_is_sent() {
+      ObservationRegistry observations = ObservationRegistry.create();
+      observations
+          .observationConfig()
+          .observationHandler(
+              new ObservationHandler<>() {
+                @Override
+                public void onStop(Observation.Context context) {
+                  throw new Broken();
+                }
+
+                @Override
+                public boolean supportsContext(Observation.Context context) {
+                  return true;
+                }
+              });
+      in.line(request(1, "test/echo")).end();
+
+      new StdioTransport(
+              new ClewEngine(registry, null, new ClewObservations(observations)),
+              WIRE,
+              in,
+              out,
+              DEFAULTS)
+          .run();
+
+      assertThat(outputLines())
+          .singleElement()
+          .satisfies(response -> assertThat(response.has("result")).isTrue());
+      assertLoggedOnce("test/echo");
+    }
+
+    @Test
+    void a_cancelled_request_is_not_answered() throws InterruptedException {
+      StdioTransport transport = transport();
+      Thread reader = runInBackground(transport);
+      in.line(request(1, "test/block-then-broken"));
+      awaitQuietly(entered);
+
+      transport.close();
+
+      awaitEnd(reader);
+      assertLoggedOnce("test/block-then-broken");
+      assertThat(out.lines()).isEmpty();
+    }
+
+    @Test
+    void the_error_still_reaches_the_jvms_default_handler() throws InterruptedException {
+      BlockingQueue<Throwable> uncaught = new LinkedBlockingQueue<>();
+      Thread.UncaughtExceptionHandler original = Thread.getDefaultUncaughtExceptionHandler();
+      Thread.setDefaultUncaughtExceptionHandler((_, thrown) -> uncaught.add(thrown));
+      try {
+        in.line(request(1, "test/broken")).end();
+
+        transport().run();
+
+        assertThat(uncaught.poll(5, TimeUnit.SECONDS)).isInstanceOf(Broken.class);
+      } finally {
+        Thread.setDefaultUncaughtExceptionHandler(original);
+      }
     }
   }
 

@@ -165,6 +165,17 @@ final class HttpResponseSink implements ResponseSink {
     return false;
   }
 
+  /**
+   * Ends the exchange of a request whose thread an {@link Error} is ending: sends {@code answer},
+   * unless a response was sent or the request was closed, and completes the response.
+   */
+  void end(JsonRpcResponse answer) {
+    if (!responded) {
+      respond(answer);
+    }
+    complete();
+  }
+
   private static int statusOf(JsonRpcResponse r) {
     return r instanceof JsonRpcError e ? ErrorStatus.httpStatus(e.code()) : 200;
   }

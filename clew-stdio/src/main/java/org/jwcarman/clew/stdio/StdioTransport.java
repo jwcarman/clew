@@ -55,10 +55,12 @@ import tools.jackson.databind.json.JsonMapper;
  * handler never stalls the reader, and the lines of concurrent requests never interleave. Each
  * request gets exactly one response, unless the transport cancelled it: the engine's, or, if an
  * exception leaves the engine, an internal error (-32603) with the request's id, which the request
- * thread writes after logging the exception at ERROR. A line that is not JSON gets -32700, and one
- * that is not a valid request, or is longer than {@link StdioSettings#maxMessageBytes()}, gets
- * -32600; both without an id, since none could be read. A blank line is ignored, and a JSON-RPC
- * response from the client is dropped, since this server sends no requests of its own.
+ * thread writes after logging the exception at ERROR. An {@link Error} is not caught: its request
+ * gets the same answer as the thread ends, and the thread's uncaught exception handler logs it at
+ * ERROR. A line that is not JSON gets -32700, and one that is not a valid request, or is longer
+ * than {@link StdioSettings#maxMessageBytes()}, gets -32600; both without an id, since none could
+ * be read. A blank line is ignored, and a JSON-RPC response from the client is dropped, since this
+ * server sends no requests of its own.
  *
  * <p>Every request is anonymous: one process serves the one client that launched it, and there is
  * no credential to resolve. stdio carries no headers, so a tool's {@code Mcp-Param-*} header
@@ -188,7 +190,7 @@ public final class StdioTransport {
       return;
     }
     switch (message) {
-      case JsonRpcRequest request -> start(() -> serve(request));
+      case JsonRpcRequest request -> start(request);
       // Nothing in a notification needs the server, notifications/cancelled included.
       case JsonRpcNotification notification -> ignore(notification);
       case JsonRpcResponse _ ->
@@ -203,12 +205,12 @@ public final class StdioTransport {
   }
 
   /** Runs a request on a new virtual thread, tracked as in flight until it ends. */
-  private void start(Runnable task) {
+  private void start(JsonRpcRequest request) {
     AtomicBoolean cancelled = new AtomicBoolean();
     Thread thread =
         threads.newThread(() -> {
           try {
-            task.run();
+            serve(request);
           } finally {
             inFlight.remove(Thread.currentThread());
           }
@@ -216,6 +218,7 @@ public final class StdioTransport {
     // A thread that inherits no thread-locals gets the system class loader, which cannot see the
     // application's classes in an executable jar.
     thread.setContextClassLoader(Thread.currentThread().getContextClassLoader());
+    thread.setUncaughtExceptionHandler((ended, thrown) -> uncaught(request, ended, thrown));
     inFlight.put(thread, cancelled);
     thread.start();
   }
@@ -224,7 +227,8 @@ public final class StdioTransport {
    * Serves one request on its own thread, the stdio transport's one edge: an exception that leaves
    * the engine is logged here, through SLF4J, and the request is answered with an internal error
    * unless it already was. One that leaves a request the transport cancelled is logged at DEBUG
-   * only, and nothing is written.
+   * only, and nothing is written. An {@link Error} is answered alike, and goes on to {@link
+   * #uncaught}.
    */
   private void serve(JsonRpcRequest request) {
     StdioResponseSink sink = new StdioResponseSink(writer, codec, cancelledFlag());
@@ -234,10 +238,11 @@ public final class StdioTransport {
       if (sink.cancelRequested()) {
         LOG.debug(
             "Request {} cancelled; no response sent", LogSafe.clientString(request.method()), e);
-        return;
+      } else {
+        LOG.error("Request thread for {} failed", LogSafe.clientString(request.method()), e);
       }
-      LOG.error("Request thread for {} failed", LogSafe.clientString(request.method()), e);
-      if (!sink.responded()) {
+    } finally {
+      if (!sink.responded() && !sink.cancelRequested()) {
         // An interrupt the request was left with would fail the write.
         Thread.interrupted();
         sink.respond(
@@ -248,6 +253,18 @@ public final class StdioTransport {
                     ErrorCodes.INTERNAL_ERROR_MESSAGE,
                     null)));
       }
+    }
+  }
+
+  /**
+   * Logs the {@link Error} that ended a request's thread, then passes it to the JVM's default
+   * handler if the application set one, since a thread with a handler of its own bypasses it.
+   */
+  private static void uncaught(JsonRpcRequest request, Thread thread, Throwable thrown) {
+    LOG.error("Request thread for {} failed", LogSafe.clientString(request.method()), thrown);
+    Thread.UncaughtExceptionHandler applications = Thread.getDefaultUncaughtExceptionHandler();
+    if (applications != null) {
+      applications.uncaughtException(thread, thrown);
     }
   }
 

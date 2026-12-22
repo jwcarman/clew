@@ -64,6 +64,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Since 0.1.0, over HTTP and stdio: in an application run as an executable jar (`java -jar`),
   whatever a handler loaded through the thread's context class loader was not found, because that
   was the system class loader. A handler now has the loader of the thread that received the request.
+- Since 0.1.0, over HTTP and stdio: a request whose handler threw an `Error` got no response, and
+  over HTTP the client waited for `clew.http.request-timeout`. It now gets an internal error
+  (-32603) at once, and the `Error` is logged at ERROR.
 
 ## [0.3.0] - 2026-12-22
 

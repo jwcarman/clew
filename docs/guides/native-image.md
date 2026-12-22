@@ -79,7 +79,8 @@ the JVM (on its class and as a meta-annotation, it needs nothing). What remains 
 
   A record without hints fails with GraalVM's own error, `UnsupportedFeatureError: Record components
   not available for record class <Type>`, which names it. That is an `Error`, which clew does not
-  catch: it ends the request's thread, and the request goes unanswered. A plain class (not a record) used as error data fails silently instead: it is
+  catch: it ends the request's thread, the client gets an internal error (-32603), and the log
+  names the class. A plain class (not a record) used as error data fails silently instead: it is
   written as `{}`.
 - **Templates outside `prompts/**`.** A native image holds only the resources registered at build
   time. Register other paths yourself (`load` says so when a template is missing in an image):
