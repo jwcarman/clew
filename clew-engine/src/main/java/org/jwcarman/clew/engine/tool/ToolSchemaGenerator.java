@@ -683,23 +683,6 @@ public final class ToolSchemaGenerator {
   }
 
   /**
-   * Returns the components of the record {@code type} that the binding mapper is certain to write
-   * as a member of the root, unless {@link #resultSchema} leaves them out of {@code required}: each
-   * as the names it is read by, its written name among them.
-   */
-  public List<Set<String>> alwaysWritten(Class<?> type) {
-    return BindingIntrospection.alwaysWritten(mapper, type);
-  }
-
-  /**
-   * Returns the primitive components of the record {@code type} that the binding mapper reads, each
-   * as the names it is read by.
-   */
-  public List<Set<String>> primitivesRead(Class<?> type) {
-    return BindingIntrospection.primitivesRead(mapper, type);
-  }
-
-  /**
    * Returns whether the binding mapper writes {@code type} with a serializer of its own or through
    * a property filter, so that it may leave out what {@link #resultSchema} says is there.
    */

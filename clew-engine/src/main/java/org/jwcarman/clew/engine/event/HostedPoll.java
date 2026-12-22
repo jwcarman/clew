@@ -30,7 +30,6 @@ import org.jwcarman.clew.model.event.PollEventsParams;
 import org.jwcarman.clew.model.event.PollEventsResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ObjectReader;
@@ -195,21 +194,7 @@ public final class HostedPoll {
       this.context = context;
       this.name = event.declaration().name();
       this.label = "event '" + name + "'";
-      // Exactly, so that a decimal in a component of no fixed type keeps its digits too.
-      this.payloads =
-          binding
-              .readerFor(event.declaration().payloadType())
-              .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
-              // A mapper with NON_DEFAULT inclusion leaves out a primitive's zero, which must read
-              // back as zero; RequiredMembers finds one missing or null for another reason.
-              .without(
-                  DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
-                  // What follows is for what clients send. Here it would drop events the same
-                  // mapper has just written, with a getter no component reads or without a null.
-                  DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
-                  DeserializationFeature.FAIL_ON_IGNORED_PROPERTIES,
-                  DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
-                  DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES);
+      this.payloads = EventData.reader(binding, event.declaration().payloadType());
     }
 
     /** The event as the subscriber gets it, or empty if it does not. */
@@ -229,19 +214,16 @@ public final class HostedPoll {
     }
 
     /**
-     * The payload read back into its record; empty if it no longer reads, or does not have the
-     * {@link RequiredMembers}, because the record changed since it was stored. Failing the poll
-     * instead would stop the subscriber at this event until it is trimmed.
+     * The payload read back into its record; empty if it no longer reads, because the record
+     * changed since it was stored. Failing the poll instead would stop the subscriber at this event
+     * until it is trimmed.
      */
     private Optional<Object> payload(StoredEvent stored) {
       RuntimeException failure = null;
       try {
-        RequiredMembers required = event.requiredMembers();
-        if (required.isEmpty() || required.metBy(tree(stored.json()))) {
-          Object payload = payloads.readValue(stored.json());
-          if (payload != null) {
-            return Optional.of(payload);
-          }
+        Object payload = payloads.readValue(stored.json());
+        if (payload != null) {
+          return Optional.of(payload);
         }
       } catch (RuntimeException e) {
         // Not only Jackson's: a mapper may be set not to wrap what the record's constructor throws.
@@ -262,19 +244,9 @@ public final class HostedPoll {
           "Event '{}': stored event '{}' {}",
           name,
           eventId,
-          failure == null
-              ? "is null, lacks a required member or has a null for a primitive"
-              : "does not read",
+          failure == null ? "reads as null" : "does not read",
           failure);
       return Optional.empty();
-    }
-
-    /** The payload's members as stored, without the root wrapper a mapper may add. */
-    private JsonNode tree(String json) {
-      JsonNode root = payloads.without(DeserializationFeature.UNWRAP_ROOT_VALUE).readTree(json);
-      return payloads.isEnabled(DeserializationFeature.UNWRAP_ROOT_VALUE) && root.size() == 1
-          ? root.iterator().next()
-          : root;
     }
 
     private boolean matches(Object payload) {

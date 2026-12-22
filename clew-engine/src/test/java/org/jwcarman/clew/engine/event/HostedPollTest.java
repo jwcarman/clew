@@ -25,22 +25,14 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
-import com.fasterxml.jackson.annotation.JsonAlias;
-import com.fasterxml.jackson.annotation.JsonAnyGetter;
-import com.fasterxml.jackson.annotation.JsonFilter;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import com.fasterxml.jackson.annotation.JsonView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -57,7 +49,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
-import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -86,23 +77,10 @@ import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.slf4j.LoggerFactory;
-import tools.jackson.core.JsonGenerator;
-import tools.jackson.core.JsonParser;
-import tools.jackson.databind.DeserializationContext;
-import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
-import tools.jackson.databind.SerializationContext;
-import tools.jackson.databind.SerializationFeature;
-import tools.jackson.databind.ValueDeserializer;
-import tools.jackson.databind.ValueSerializer;
-import tools.jackson.databind.annotation.JsonDeserialize;
-import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.node.ObjectNode;
-import tools.jackson.databind.ser.std.SimpleBeanPropertyFilter;
-import tools.jackson.databind.ser.std.SimpleFilterProvider;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class HostedPollTest {
@@ -899,310 +877,104 @@ class HostedPollTest {
     }
   }
 
-  /** Events the present code publishes must all arrive, whatever the mapper leaves out of them. */
   @Nested
-  class Members_left_out {
+  class Ordinary_payloads {
 
-    record Plain(
+    enum Severity {
+      LOW,
+      HIGH
+    }
+
+    record Line(String sku, int cents, boolean paid) {}
+
+    record Everything(
         String text,
-        List<String> list,
-        Map<String, String> map,
+        int number,
+        long big,
+        double ratio,
+        boolean flag,
         Integer boxed,
-        int primitive,
         BigDecimal decimal,
-        Optional<String> optional,
-        OptionalInt optionalInt,
-        boolean flag) {}
+        Severity severity,
+        UUID id,
+        Instant at,
+        LocalDate day,
+        Duration took,
+        Optional<String> note,
+        OptionalInt count,
+        Line line,
+        List<Line> lines,
+        Map<String, Line> bySku) {}
 
-    record PerComponent(
-        @JsonInclude(JsonInclude.Include.NON_NULL) String nonNull,
-        @JsonInclude(JsonInclude.Include.NON_EMPTY) String nonEmpty,
-        @JsonInclude(JsonInclude.Include.NON_DEFAULT) String nonDefault,
-        @JsonInclude(JsonInclude.Include.NON_ABSENT) Optional<String> nonAbsent,
-        @JsonInclude(JsonInclude.Include.ALWAYS) String always,
-        @JsonInclude(content = JsonInclude.Include.NON_NULL) Map<String, String> content) {}
-
-    @JsonInclude(JsonInclude.Include.NON_EMPTY)
-    record PerClass(String text, List<String> list, int number) {}
-
-    record WriteOnly(
-        String name, @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String hidden) {}
-
-    record ReadOnly(
-        String name, @JsonProperty(access = JsonProperty.Access.READ_ONLY) String shown) {}
-
-    @JsonIgnoreProperties("hidden")
-    record Ignoring(String name, String hidden) {}
-
-    @JsonIgnoreProperties(value = "hidden", allowSetters = true)
-    record AllowingSetters(String name, String hidden) {}
-
-    interface Internal {}
-
-    record Viewed(String name, @JsonView(Internal.class) String hidden) {}
-
-    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME)
-    record Typed(String name) {}
-
-    record WithOthers(String name, @JsonAnyGetter Map<String, Object> others) {}
-
-    record Inner(String text) {}
-
-    record Unwrapped(String name, @JsonUnwrapped Inner inner) {}
-
-    @JsonFilter("brief")
-    record Filtered(String name, String hidden) {}
-
-    @JsonSerialize(using = NameOnly.class)
-    record OwnSerializer(String name, String hidden) {}
-
-    record RegisteredSerializer(String name, String hidden) {}
-
-    /** The mapper writes {@code isUrgent} and {@code label} too, which no component reads. */
-    record Derived(int severity) {
-      public boolean isUrgent() {
-        return severity == 0;
-      }
-
-      @JsonProperty
-      String label() {
-        return "S" + severity;
-      }
-    }
-
-    record Omitting(
-        @JsonIgnore int ignored,
-        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) int writeOnly,
-        @JsonProperty(access = JsonProperty.Access.READ_ONLY) int readOnly) {}
-
-    @JsonFilter("brief")
-    record FilteredNumber(String name, int hidden) {}
-
-    @JsonSerialize(using = NameOnly.class)
-    record OwnSerializerNumber(String name, int hidden) {}
-
-    record Line(int cents, boolean paid) {}
-
-    record Nested(Line line, List<Line> lines) {}
-
-    record NestedOmitting(Omitting omitting, FilteredNumber filtered, OwnSerializerNumber own) {}
-
-    /** Writes only a name, whatever else the record has. */
-    static final class NameOnly extends ValueSerializer<Record> {
-      @Override
-      public void serialize(Record value, JsonGenerator json, SerializationContext context) {
-        json.writeStartObject();
-        json.writeStringProperty("name", "n");
-        json.writeEndObject();
-      }
-    }
-
-    private static JsonMapper.Builder mapper(JsonInclude.Include inclusion) {
-      return JsonMapper.builder()
-          .changeDefaultPropertyInclusion(
-              value -> value.withValueInclusion(inclusion).withContentInclusion(inclusion))
-          .filterProvider(
-              new SimpleFilterProvider()
-                  .addFilter("brief", SimpleBeanPropertyFilter.serializeAllExcept("hidden")))
-          .addModule(new SimpleModule().addSerializer(RegisteredSerializer.class, new NameOnly()));
-    }
-
-    /** Strict with what a client sends, as an application may be. */
-    private static JsonMapper strict(JsonInclude.Include inclusion) {
-      return mapper(inclusion)
-          .enable(
-              DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
-              DeserializationFeature.FAIL_ON_IGNORED_PROPERTIES,
-              DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
-              DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
-          .build();
-    }
-
-    static Stream<JsonMapper> mappers() {
+    static Stream<Everything> payloads() {
+      Line line = new Line("S", 0, false);
       return Stream.of(
-          strict(JsonInclude.Include.ALWAYS),
-          strict(JsonInclude.Include.NON_NULL),
-          strict(JsonInclude.Include.NON_DEFAULT),
-          mapper(JsonInclude.Include.ALWAYS).build(),
-          mapper(JsonInclude.Include.NON_NULL).build(),
-          mapper(JsonInclude.Include.NON_ABSENT).build(),
-          mapper(JsonInclude.Include.NON_EMPTY).build(),
-          mapper(JsonInclude.Include.NON_DEFAULT).build(),
-          mapper(JsonInclude.Include.ALWAYS)
-              .enable(SerializationFeature.WRAP_ROOT_VALUE)
-              .enable(DeserializationFeature.UNWRAP_ROOT_VALUE)
-              .build());
-    }
-
-    private static List<Record> published() {
-      return List.of(
-          new Plain(null, null, null, null, 0, null, null, null, false),
-          new Plain(
+          new Everything(
+              "t",
+              1,
+              Long.MAX_VALUE,
+              0.1,
+              true,
+              2,
+              new BigDecimal("1.10"),
+              Severity.HIGH,
+              UUID.randomUUID(),
+              T0,
+              LocalDate.of(2026, 1, 31),
+              Duration.ofSeconds(5),
+              Optional.of("n"),
+              OptionalInt.of(3),
+              line,
+              List.of(line),
+              Map.of("S", line)),
+          new Everything(
               "",
-              List.of(),
-              Map.of(),
               0,
+              0,
+              0,
+              false,
               0,
               BigDecimal.ZERO,
+              Severity.LOW,
+              new UUID(0, 0),
+              Instant.EPOCH,
+              LocalDate.EPOCH,
+              Duration.ZERO,
               Optional.empty(),
               OptionalInt.empty(),
-              false),
-          new PerComponent(null, null, null, null, null, null),
-          new PerComponent("", "", "", Optional.empty(), "", Map.of()),
-          new PerClass(null, null, 0),
-          new PerClass("", List.of(), 0),
-          new WriteOnly("n", "h"),
-          new ReadOnly("n", "s"),
-          new Ignoring("n", "h"),
-          new AllowingSetters("n", "h"),
-          new Viewed("n", "h"),
-          new Typed("n"),
-          new WithOthers("n", Map.of("k", 1)),
-          new Unwrapped("n", null),
-          new Unwrapped("n", new Inner("t")),
-          new Filtered("n", "h"),
-          new OwnSerializer("n", "h"),
-          new RegisteredSerializer("n", "h"),
-          new Derived(0),
-          new Omitting(7, 7, 7),
-          new FilteredNumber("n", 7),
-          new OwnSerializerNumber("n", 7),
-          new Nested(new Line(0, false), List.of(new Line(0, false))),
-          new NestedOmitting(
-              new Omitting(7, 7, 7), new FilteredNumber("n", 7), new OwnSerializerNumber("n", 7)));
+              new Line(null, 0, false),
+              List.of(),
+              Map.of()),
+          new Everything(
+              null,
+              0,
+              0,
+              0,
+              false,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              Optional.empty(),
+              OptionalInt.empty(),
+              null,
+              null,
+              null));
     }
 
     @ParameterizedTest
-    @MethodSource("mappers")
-    void every_event_published_now_arrives(JsonMapper mapper) {
-      binding = mapper;
-      assertThat(published())
-          .allSatisfy(payload -> {
-            serve(event(payload.getClass(), "published", Void.class, null, null));
-            String cursor = start("published", "null");
-            publish(payload);
+    @MethodSource("payloads")
+    void an_ordinary_payload_arrives_as_published(Everything payload) {
+      serve(event(Everything.class, "published", Void.class, null, null));
+      String cursor = start("published", "null");
+      publish(payload);
 
-            JsonNode result = poll("published", "null", cursor);
-
-            assertThat(result.required("events")).hasSize(1);
-            assertFlags(result, false, false);
-          });
-    }
-
-    @ParameterizedTest
-    @MethodSource("mappers")
-    void an_event_with_a_component_since_removed_arrives(JsonMapper mapper) {
-      binding = mapper;
-      serve(event(OrderShipped.class, ORDER, Void.class, null, null));
-      String cursor = startOrders();
-      String stored = "{\"orderId\":\"O-1\",\"carrier\":\"C\"}";
-      store(
-          ORDER,
-          "E-1",
-          mapper.isEnabled(DeserializationFeature.UNWRAP_ROOT_VALUE)
-              ? "{\"OrderShipped\":" + stored + "}"
-              : stored);
-
-      JsonNode result = pollOrders(cursor, "");
-
-      assertThat(result.required("events")).hasSize(1);
-      assertFlags(result, false, false);
-    }
-
-    record Renamed(@JsonAlias("team") String owner) {}
-
-    @Test
-    void a_member_stored_under_an_alias_is_there() {
-      serve(event(Renamed.class, "renamed", Void.class, null, null));
-      String cursor = start("renamed", "null");
-      store("renamed", "E-1", "{\"team\":\"payments\"}");
-
-      assertThat(values(poll("renamed", "null", cursor), "owner")).containsExactly("payments");
-    }
-
-    record Acknowledged(String name, boolean acknowledged) {}
-
-    @JsonSerialize(using = NameOnly.class)
-    record AcknowledgedOwnSerializer(String name, boolean acknowledged) {}
-
-    @JsonDeserialize(using = NeverAcknowledged.class)
-    record AcknowledgedOwnDeserializer(String name, boolean acknowledged) {}
-
-    @JsonFilter("brief")
-    record AcknowledgedFiltered(String name, @JsonAlias("seen") boolean acknowledged) {}
-
-    static final class NeverAcknowledged extends ValueDeserializer<AcknowledgedOwnDeserializer> {
-      @Override
-      public AcknowledgedOwnDeserializer deserialize(
-          JsonParser parser, DeserializationContext context) {
-        parser.skipChildren();
-        return new AcknowledgedOwnDeserializer("n", false);
-      }
-    }
-
-    static Stream<Arguments> nulls_for_a_primitive() {
-      return mappers()
-          .flatMap(mapper ->
-              Stream.of(
-                      Acknowledged.class,
-                      AcknowledgedOwnSerializer.class,
-                      AcknowledgedOwnDeserializer.class,
-                      AcknowledgedFiltered.class)
-                  .map(type -> arguments(mapper, type)));
-    }
-
-    /** As when a {@code Boolean} became a {@code boolean}: false was never published. */
-    @ParameterizedTest
-    @MethodSource("nulls_for_a_primitive")
-    void a_null_stored_for_what_is_now_a_primitive_is_skipped(JsonMapper mapper, Class<?> type) {
-      binding = mapper;
-      serve(event(type, "acknowledged", Void.class, null, null));
-      String cursor = start("acknowledged", "null");
-      String name = type == AcknowledgedFiltered.class ? "seen" : "acknowledged";
-      for (String value : List.of("null", "false")) {
-        String stored = "{\"name\":\"n\",\"%s\":%s}".formatted(name, value);
-        store(
-            "acknowledged",
-            "E-" + value,
-            mapper.isEnabled(DeserializationFeature.UNWRAP_ROOT_VALUE)
-                ? "{\"%s\":%s}".formatted(type.getSimpleName(), stored)
-                : stored);
-      }
-
-      JsonNode result = poll("acknowledged", "null", cursor);
-
-      assertThat(result.required("events").valueStream())
-          .extracting(event -> event.required("eventId").stringValue())
-          .containsExactly("E-false");
-      assertFlags(result, false, false);
-      assertThat(loudLogs()).contains("E-null");
-    }
-
-    static Stream<Arguments> predicates() {
-      ClewEventPredicate<IncidentOpened, Void> dereferences =
-          (event, subscription, ctx) -> !event.team().isEmpty();
-      return Stream.of(
-          arguments(Named.of("no predicate", null)),
-          arguments(Named.of("a predicate", dereferences)));
-    }
-
-    @ParameterizedTest
-    @MethodSource("predicates")
-    void an_event_stored_before_a_required_string_was_added_is_skipped_and_passed(
-        ClewEventPredicate<IncidentOpened, Void> predicate) {
-      serve(event(IncidentOpened.class, INCIDENT, Void.class, null, predicate));
-      String before = start(INCIDENT, "null");
-      store(INCIDENT, "E-1", "{\"id\":\"INC-1\",\"severity\":1}");
-
-      JsonNode skipped = poll(INCIDENT, "null", before);
-      publish(new IncidentOpened("INC-2", "payments", 1));
-
-      assertThat(skipped.required("events")).isEmpty();
-      assertFlags(skipped, false, false);
-      assertThat(loudLogs()).contains(INCIDENT, "E-1").doesNotContain("INC-1");
-      logs.list.clear();
-      assertThat(values(poll(INCIDENT, "null", cursor(skipped)), "id")).containsExactly("INC-2");
-      assertThat(loudLogs()).isEmpty();
+      assertThat(poll("published", "null", cursor).required("events").valueStream())
+          .extracting(event -> wire.writeValueAsString(event.required("data")))
+          .containsExactly(binding.writeValueAsString(payload));
     }
   }
 

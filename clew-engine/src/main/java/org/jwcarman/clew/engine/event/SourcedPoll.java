@@ -35,7 +35,6 @@ import org.jwcarman.clew.model.event.PollEventsParams;
 import org.jwcarman.clew.model.event.PollEventsResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ObjectReader;
@@ -124,10 +123,7 @@ public final class SourcedPoll {
       this.context = context;
       this.subscription = CursorBinding.of(event.name(), params.arguments(), context.identity());
       this.source = event.source().getClass().getName();
-      this.positions =
-          binding
-              .readerFor(binding.constructType(event.cursorType()))
-              .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+      this.positions = EventData.reader(binding, event.cursorType());
     }
 
     PollEventsResult serve() {

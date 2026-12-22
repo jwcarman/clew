@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.event;
 
+import java.lang.reflect.Type;
 import java.util.Objects;
 import java.util.function.Supplier;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -24,10 +25,15 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Writes the {@code data} of the events a poll returns, with the application's mapper. */
+/**
+ * How events pass through the application's mapper: read back from the JSON it wrote, and written
+ * as the {@code data} a poll returns.
+ */
 final class EventData {
 
   private static final Logger LOG = LoggerFactory.getLogger(EventData.class);
@@ -44,6 +50,17 @@ final class EventData {
   EventData(ObjectMapper binding, HandlerFailures failures) {
     this.binding = Objects.requireNonNull(binding, "binding");
     this.failures = Objects.requireNonNull(failures, "failures").withoutExceptionMessages();
+  }
+
+  /**
+   * Returns the reader of what {@code binding} wrote as a {@code type}: a payload or a position. It
+   * has the mapper's own settings, and reads decimals exactly, also into a component of no fixed
+   * type.
+   */
+  static ObjectReader reader(ObjectMapper binding, Type type) {
+    return binding
+        .readerFor(binding.constructType(type))
+        .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
   }
 
   /**

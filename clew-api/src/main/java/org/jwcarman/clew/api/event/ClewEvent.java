@@ -56,6 +56,11 @@ import org.jwcarman.clew.api.ClewBeta;
  * JDBC store saves the occurrence in that transaction; the others save it after the commit, when a
  * failure to save can only be logged, and the occurrence is lost.
  *
+ * <p><strong>Changing the payload.</strong> Occurrences already stored are read into the record as
+ * it is now, and one that does not read is skipped. So make compatible changes only (add optional
+ * components, do not rename or retype any), or give the event a new name. Publishing fails for a
+ * payload that the application's {@code JsonMapper} writes but does not read back.
+ *
  * <p>An event whose occurrences the application already keeps is served by a {@link
  * ClewEventSource} bean instead, and is not published.
  *

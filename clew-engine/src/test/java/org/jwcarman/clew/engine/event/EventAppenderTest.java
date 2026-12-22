@@ -19,6 +19,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -45,7 +48,13 @@ import org.jwcarman.clew.api.event.ClewEventReadContext;
 import org.jwcarman.clew.api.event.ClewEventSource;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -284,6 +293,94 @@ class EventAppenderTest {
                   + "\"note\":\"thanks\",\"reference\":null}")
           .isEqualTo(binding.writeValueAsString(invoice));
       assertThat(binding.readValue(json, Invoice.class)).isEqualTo(invoice);
+    }
+  }
+
+  /** A stored payload that does not read back would never reach a subscriber. */
+  @Nested
+  class Reading_the_payload_back {
+
+    record Ignored(String name, @JsonIgnore int hidden) {}
+
+    record Derived(int severity) {
+      public boolean isUrgent() {
+        return severity > 5;
+      }
+    }
+
+    /** Leaves out {@code hidden} when it is 7, as in the record the other constructor makes. */
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    record DefaultsOfItsOwn(String name, int hidden) {
+      DefaultsOfItsOwn() {
+        this("x", 7);
+      }
+    }
+
+    record CustomInclusion(
+        String name,
+        @JsonInclude(value = JsonInclude.Include.CUSTOM, valueFilter = Seven.class) int hidden) {}
+
+    /** Equals what is to be left out. */
+    static final class Seven {
+      @Override
+      public boolean equals(Object other) {
+        return Integer.valueOf(7).equals(other);
+      }
+
+      @Override
+      public int hashCode() {
+        return 7;
+      }
+    }
+
+    record AsText(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount) {}
+
+    @JsonSerialize(using = AsNull.class)
+    record WrittenAsNull(String name) {}
+
+    static final class AsNull extends ValueSerializer<WrittenAsNull> {
+      @Override
+      public void serialize(WrittenAsNull value, JsonGenerator json, SerializationContext context) {
+        json.writeNull();
+      }
+    }
+
+    static Stream<Arguments> unreadable() {
+      JsonMapper plain = JsonMapper.builder().build();
+      JsonMapper strict =
+          JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+      JsonMapper uncoerced =
+          JsonMapper.builder().disable(MapperFeature.ALLOW_COERCION_OF_SCALARS).build();
+      return Stream.of(
+          arguments(plain, new Ignored("n", 7)),
+          arguments(strict, new Derived(7)),
+          arguments(plain, new DefaultsOfItsOwn("n", 7)),
+          arguments(plain, new CustomInclusion("n", 7)),
+          arguments(uncoerced, new AsText(new BigDecimal("7.10"))),
+          arguments(plain, new WrittenAsNull("n")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("unreadable")
+    void a_payload_that_does_not_read_back_is_refused_and_not_stored(
+        JsonMapper mapper, Record payload) {
+      EventAppender strict =
+          new EventAppender(
+              EventCatalog.of(
+                  List.of(event(payload.getClass(), "unreadable", null)),
+                  new ToolSchemaGenerator(mapper),
+                  HandlerAccess.OPEN),
+              store,
+              mapper,
+              Clock.systemUTC());
+
+      assertThatThrownBy(() -> strict.toNewEvent(payload))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "Event 'unreadable': the application's JsonMapper does not read back the payload of"
+                  + " type %s that it writes; make the record readable by that mapper"
+                      .formatted(payload.getClass().getName()));
+      assertThat(store.batches).isEmpty();
     }
   }
 

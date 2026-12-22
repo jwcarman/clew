@@ -125,13 +125,10 @@ public final class EventCatalog {
     }
     requireObject(subject, declaration.payloadType(), schemas);
     ObjectNode inputSchema = inputSchema(subject, declaration, schemas);
-    ObjectNode payloadSchema =
-        objectSchema(subject, "payload", declaration.payloadType(), schemas::resultSchema);
     return new EventType(
         declaration,
         inputSchema,
-        payloadSchema,
-        RequiredMembers.of(declaration.payloadType(), payloadSchema, schemas),
+        objectSchema(subject, "payload", declaration.payloadType(), schemas::resultSchema),
         autoFilter(declaration, inputSchema, schemas),
         gate(subject, declaration, access));
   }

@@ -78,9 +78,10 @@ public final class EventAppender {
    *
    * @param published a payload, or a {@link ClewEventOccurrence} of one
    * @return the event, or empty if clew does not {@linkplain #hosts host} the payload's type
-   * @throws IllegalArgumentException if the mapper cannot write the payload, or writes a number
-   *     that is not finite, which would break the event's payload schema. The message names the
-   *     event and the type only; the cause's may quote the payload
+   * @throws IllegalArgumentException if the mapper cannot write the payload, writes a number that
+   *     is not finite, which would break the event's payload schema, or does not read back what it
+   *     wrote, so that no poll could return it. The message names the event and the type only; the
+   *     cause's may quote the payload
    */
   public Optional<NewEvent> toNewEvent(Object published) {
     ClewEventOccurrence<?> occurrence =
@@ -131,6 +132,7 @@ public final class EventAppender {
 
   private NewEvent newEvent(String name, ClewEventOccurrence<?> occurrence) {
     String json = write(name, occurrence.data());
+    requireReadable(name, occurrence.data().getClass(), json);
     String eventId = occurrence.eventId();
     Instant timestamp = occurrence.timestamp();
     return new NewEvent(
@@ -138,6 +140,22 @@ public final class EventAppender {
         eventId == null ? ids.next().toString() : eventId,
         (timestamp == null ? clock.instant() : timestamp).truncatedTo(ChronoUnit.MILLIS),
         json);
+  }
+
+  private void requireReadable(String name, Class<?> type, String json) {
+    RuntimeException failure = null;
+    try {
+      if (EventData.reader(binding, type).readValue(json) != null) {
+        return;
+      }
+    } catch (RuntimeException e) {
+      failure = e;
+    }
+    throw new IllegalArgumentException(
+        ("Event '%s': the application's JsonMapper does not read back the payload of type %s that"
+                + " it writes; make the record readable by that mapper")
+            .formatted(name, type.getName()),
+        failure);
   }
 
   private String write(String name, Object payload) {
