@@ -25,6 +25,8 @@ import tools.jackson.databind.node.ObjectNode;
  * @param declaration the event as declared
  * @param inputSchema the JSON Schema of a subscriber's arguments
  * @param payloadSchema the JSON Schema of an occurrence's data
+ * @param autoFilter clew's equality filter; null when there is nothing for it to do: the event
+ *     takes no arguments, or a predicate or source decides what they mean
  * @param gate who may see the event and subscribe to it, as far as that is decided without the
  *     arguments
  */
@@ -32,9 +34,10 @@ public record EventType(
     EventDeclaration declaration,
     ObjectNode inputSchema,
     ObjectNode payloadSchema,
+    AutoFilter autoFilter,
     HandlerGate gate) {
 
-  /** Requires every component. */
+  /** Requires every component except the filter. */
   public EventType {
     Objects.requireNonNull(declaration, "declaration");
     Objects.requireNonNull(inputSchema, "inputSchema");

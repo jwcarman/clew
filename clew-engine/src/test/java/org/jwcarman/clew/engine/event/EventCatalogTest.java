@@ -18,6 +18,8 @@ package org.jwcarman.clew.engine.event;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonTypeName;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -39,6 +41,7 @@ import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.event.ClewEventAccess;
 import org.jwcarman.clew.api.event.ClewEventContext;
 import org.jwcarman.clew.api.event.ClewEventPage;
+import org.jwcarman.clew.api.event.ClewEventPredicate;
 import org.jwcarman.clew.api.event.ClewEventReadContext;
 import org.jwcarman.clew.api.event.ClewEventSource;
 import org.jwcarman.clew.api.tool.ClewTool;
@@ -63,6 +66,7 @@ class EventCatalogTest {
   record IncidentOpened(
       @Schema(description = "The incident's id") String incidentId,
       String team,
+      Severity severity,
       Optional<String> summary) {}
 
   record IncidentSubscription(
@@ -70,6 +74,18 @@ class EventCatalogTest {
       Optional<Severity> severity) {}
 
   record OrderShipped(String orderId) {}
+
+  record IncidentClosed(String team, Optional<Severity> severity) {}
+
+  record ByOwner(String owner) {}
+
+  /** A record the mapper builds through a factory that leaves a component out. */
+  record Partial(String team, Optional<Severity> severity) {
+    @JsonCreator
+    static Partial of(@JsonProperty("team") String team) {
+      return new Partial(team, Optional.empty());
+    }
+  }
 
   record Comment(String text, List<Comment> replies, @Nullable Comment quoted) {}
 
@@ -117,6 +133,9 @@ class EventCatalogTest {
       return true;
     }
   }
+
+  /** Its subscription type is known only where the bean is declared. */
+  static class OpenAccess<E, S> extends AnyAccess<E, S> {}
 
   static class InheritedAccess extends AnyAccess<IncidentOpened, IncidentSubscription> {}
 
@@ -174,6 +193,40 @@ class EventCatalogTest {
     public ClewEventPage<OrderShipped, Long> read(
         Long after, Void subscription, ClewEventReadContext ctx) {
       return ClewEventPage.of(List.of(), after);
+    }
+  }
+
+  /** Its subscription type is known only where the bean is declared. */
+  static class RawSource<S> implements ClewEventSource<OrderShipped, S, Long> {
+    @Override
+    public Long head(S subscription, ClewEventContext ctx) {
+      return 0L;
+    }
+
+    @Override
+    public ClewEventPage<OrderShipped, Long> read(
+        Long after, S subscription, ClewEventReadContext ctx) {
+      return ClewEventPage.of(List.of(), after);
+    }
+  }
+
+  static final class OwnerSource extends RawSource<ByOwner> {}
+
+  static class IncidentPredicate
+      implements ClewEventPredicate<IncidentOpened, IncidentSubscription> {
+    @Override
+    public boolean accepts(
+        IncidentOpened event, IncidentSubscription subscription, ClewEventContext ctx) {
+      return true;
+    }
+  }
+
+  static class IncidentPredicateProxy extends IncidentPredicate {}
+
+  static final class OrderPredicate implements ClewEventPredicate<OrderShipped, Void> {
+    @Override
+    public boolean accepts(OrderShipped event, Void subscription, ClewEventContext ctx) {
+      return true;
     }
   }
 
@@ -253,6 +306,26 @@ class EventCatalogTest {
         null);
   }
 
+  private static EventDeclaration served(
+      Class<?> input,
+      ClewEventAccess<?, ?> access,
+      ClewEventPredicate<?, ?> predicate,
+      ClewEventSource<?, ?, ?> source) {
+    return new EventDeclaration(
+        OrderShipped.class,
+        "order_shipped",
+        null,
+        "It shipped",
+        input,
+        source == null ? HOUR : null,
+        POLL,
+        access,
+        access == null ? null : access.getClass(),
+        predicate,
+        source,
+        source == null ? null : Long.class);
+  }
+
   private EventCatalog catalog(EventDeclaration... declarations) {
     return EventCatalog.of(List.of(declarations), schemas, recording);
   }
@@ -308,7 +381,7 @@ class EventCatalogTest {
     @Test
     void one_input_record_serves_several_events() {
       EventDeclaration other =
-          event(OrderShipped.class, "order_shipped", IncidentSubscription.class);
+          event(IncidentClosed.class, "incident_closed", IncidentSubscription.class);
 
       assertThat(catalog(incident, other).all())
           .extracting(EventType::inputSchema)
@@ -445,10 +518,11 @@ class EventCatalogTest {
                     "type": "object",
                     "properties": {
                       "incidentId": {"type": "string", "description": "The incident's id"},
+                      "severity": {"type": "string", "enum": ["LOW", "HIGH"]},
                       "summary": {"type": ["string", "null"]},
                       "team": {"type": "string"}
                     },
-                    "required": ["incidentId", "team"]
+                    "required": ["incidentId", "severity", "team"]
                   }
                   """));
       ToolSignature tool = ToolSignature.of(Tools.class.getMethod("incident"), Tools.class);
@@ -458,7 +532,7 @@ class EventCatalogTest {
     @Test
     void input_schema_follows_tool_argument_rules() {
       ObjectNode schema =
-          only(event(OrderShipped.class, "order_shipped", IncidentSubscription.class))
+          only(event(IncidentOpened.class, "incident_opened", IncidentSubscription.class))
               .inputSchema();
 
       assertThat(schema).isEqualTo(schemas.argumentSchema(IncidentSubscription.class));
@@ -476,7 +550,7 @@ class EventCatalogTest {
 
     @Test
     void a_recursive_record_keeps_an_object_at_the_root() {
-      EventType type = only(event(Comment.class, "commented", Comment.class));
+      EventType type = only(describedTwice(Comment.class, "commented"));
 
       assertRecursiveObject(type.inputSchema());
       assertRecursiveObject(type.payloadSchema());
@@ -485,7 +559,7 @@ class EventCatalogTest {
     @ParameterizedTest
     @ValueSource(classes = {Shape.class, Point.class})
     void a_polymorphic_record_keeps_an_object_at_the_root(Class<?> record) {
-      EventType type = only(event(record, "drawn", record));
+      EventType type = only(describedTwice(record, "drawn"));
 
       for (ObjectNode schema : List.of(type.inputSchema(), type.payloadSchema())) {
         assertThat(schema.has("$ref")).isFalse();
@@ -497,6 +571,13 @@ class EventCatalogTest {
             .hasSize(record == Point.class ? 0 : 1);
         assertThat(validator.validate(shape(type.declaration().name(), "1"))).hasSize(2);
       }
+    }
+
+    /** The record as payload and input, with a predicate, since equality cannot compare a list. */
+    private EventDeclaration describedTwice(Class<?> record, String name) {
+      ClewEventPredicate<Object, Object> predicate = (event, subscription, ctx) -> true;
+      return new EventDeclaration(
+          record, name, null, "It happened", record, HOUR, POLL, null, null, predicate, null, null);
     }
 
     private JsonNode shape(String kind, String label) {
@@ -516,6 +597,157 @@ class EventCatalogTest {
     private JsonNode comment(String reply) {
       return json.readTree(
           "{\"text\": \"a\", \"quoted\": null, \"replies\": [%s]}".formatted(reply));
+    }
+  }
+
+  @Nested
+  class Automatic_filter {
+
+    @Test
+    void an_event_with_input_gets_the_equality_filter() {
+      AutoFilter filter =
+          only(event(IncidentOpened.class, "incident_opened", IncidentSubscription.class))
+              .autoFilter();
+      IncidentOpened opened =
+          new IncidentOpened("INC-1", "payments", Severity.HIGH, Optional.empty());
+
+      assertThat(filter.matches(opened, new IncidentSubscription("payments", Optional.empty())))
+          .isTrue();
+      assertThat(filter.matches(opened, new IncidentSubscription("search", Optional.empty())))
+          .isFalse();
+    }
+
+    @Test
+    void an_event_without_input_has_no_filter() {
+      assertThat(only(event(OrderShipped.class, "order_shipped", Void.class)).autoFilter())
+          .isNull();
+    }
+
+    @Test
+    void an_input_component_without_a_payload_twin_is_refused() {
+      assertRefused(
+          ("Event 'order_shipped': input component 'owner' (java.lang.String) has no payload"
+                  + " component of the same name and type in %s; rename it, or add a"
+                  + " ClewEventPredicate to define what it means")
+              .formatted(OrderShipped.class.getName()),
+          event(OrderShipped.class, "order_shipped", ByOwner.class));
+    }
+
+    @Test
+    void with_a_predicate_no_auto_filter_and_no_matching_checks() {
+      ClewEventPredicate<OrderShipped, ByOwner> predicate = (event, subscription, ctx) -> true;
+
+      assertThat(only(served(ByOwner.class, null, predicate, null)).autoFilter()).isNull();
+    }
+
+    @Test
+    void with_a_source_no_auto_filter_and_no_matching_checks() {
+      assertThat(only(served(ByOwner.class, null, null, new OwnerSource())).autoFilter()).isNull();
+    }
+  }
+
+  @Nested
+  class Input_records {
+
+    private static final String MESSAGE =
+        "Event '%s': input is the record %s, but its creator does not take severity; remove the"
+            + " extra creator, or make it take every component";
+
+    @Test
+    void a_creator_that_leaves_a_component_out_is_refused() {
+      assertRefused(
+          MESSAGE.formatted("incident_opened", Partial.class.getName()),
+          event(IncidentOpened.class, "incident_opened", Partial.class));
+    }
+
+    @Test
+    void a_creator_that_leaves_a_component_out_is_refused_with_a_predicate_or_source() {
+      ClewEventPredicate<OrderShipped, Partial> predicate = (event, subscription, ctx) -> true;
+      String message = MESSAGE.formatted("order_shipped", Partial.class.getName());
+
+      assertRefused(message, served(Partial.class, null, predicate, null));
+      assertRefused(message, served(Partial.class, null, null, new RawSource<>()));
+    }
+  }
+
+  @Nested
+  class Bean_rules {
+
+    @Test
+    void a_source_and_a_predicate_together_are_refused() {
+      assertRefused(
+          ("Event 'order_shipped' has both a ClewEventSource (%s) and a ClewEventPredicate (%s); a"
+                  + " source filters in its own query, so remove the predicate")
+              .formatted(OrderSource.class.getName(), OrderPredicate.class.getName()),
+          served(Void.class, null, new OrderPredicate(), new OrderSource()));
+    }
+
+    @Test
+    void an_access_bean_for_another_input_is_refused() {
+      assertRefused(
+          wrongInput("ClewEventAccess", IncidentAccess.class, IncidentSubscription.class),
+          served(Void.class, new IncidentAccess(), null, null));
+    }
+
+    @Test
+    void the_access_class_is_named_rather_than_its_proxy() {
+      assertRefused(
+          ("ClewEventAccess %s is for subscription type java.lang.Void, but event"
+                  + " 'incident_opened' takes input %s")
+              .formatted(OrderAccess.class.getName(), IncidentSubscription.class.getName()),
+          guarded(new IncidentAccessProxy(), OrderAccess.class));
+    }
+
+    @Test
+    void a_predicate_for_another_input_is_refused() {
+      assertRefused(
+          wrongInput("ClewEventPredicate", IncidentPredicate.class, IncidentSubscription.class),
+          served(Void.class, null, new IncidentPredicate(), null));
+    }
+
+    @Test
+    void a_source_for_another_input_is_refused() {
+      assertRefused(
+          wrongInput("ClewEventSource", OwnerSource.class, ByOwner.class),
+          served(Void.class, null, null, new OwnerSource()));
+    }
+
+    @Test
+    void beans_for_the_events_input_are_accepted() {
+      EventDeclaration order = served(Void.class, new OrderAccess(), new OrderPredicate(), null);
+      EventDeclaration incident =
+          new EventDeclaration(
+              IncidentOpened.class,
+              "incident_opened",
+              null,
+              "It opened",
+              IncidentSubscription.class,
+              HOUR,
+              POLL,
+              null,
+              null,
+              new IncidentPredicateProxy(),
+              null,
+              null);
+
+      assertThat(catalog(order, incident).all())
+          .extracting(EventType::declaration)
+          .containsExactly(incident, order);
+    }
+
+    @Test
+    void a_bean_whose_subscription_type_cannot_be_read_is_accepted() {
+      ClewEventAccess<OrderShipped, ByOwner> access = (subscription, ctx) -> true;
+      ClewEventPredicate<OrderShipped, ByOwner> predicate = (event, subscription, ctx) -> true;
+
+      assertThat(only(served(ByOwner.class, access, predicate, null)).declaration().predicate())
+          .isSameAs(predicate);
+      assertThat(only(served(ByOwner.class, null, null, new RawSource<>())).hosted()).isFalse();
+    }
+
+    private static String wrongInput(String kind, Class<?> bean, Class<?> subscription) {
+      return "%s %s is for subscription type %s, but event 'order_shipped' takes input java.lang.Void"
+          .formatted(kind, bean.getName(), subscription.getName());
     }
   }
 
@@ -635,9 +867,9 @@ class EventCatalogTest {
                   + " subscription type must be the event's input")
               .formatted(
                   IncidentOpened.class.getName(),
-                  OrderAccess.class.getName(),
+                  OpenAccess.class.getName(),
                   IncidentSubscription.class.getName()),
-          guarded(new IncidentAccess(), OrderAccess.class));
+          guarded(new IncidentAccess(), OpenAccess.class));
     }
 
     @Test

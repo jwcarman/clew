@@ -28,6 +28,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jwcarman.clew.api.event.ClewEventAccess;
 import org.jwcarman.clew.api.event.ClewEventContext;
+import org.jwcarman.clew.api.event.ClewEventPredicate;
+import org.jwcarman.clew.api.event.ClewEventSource;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.HandlerKind;
@@ -58,7 +60,7 @@ public final class EventCatalog {
   }
 
   /**
-   * Checks the declarations, then builds each event's schemas and gate.
+   * Checks the declarations, then builds each event's schemas, filter and gate.
    *
    * @param declarations every event found at startup
    * @param schemas describes the payload and input records
@@ -66,7 +68,10 @@ public final class EventCatalog {
    * @throws IllegalStateException naming the first problem: a payload or input that is not a
    *     record, or that has no object schema; a name that is taken or cannot travel in the {@code
    *     Mcp-Name} header; a retention shorter than two poll intervals, or set on an event with a
-   *     source; or an access bean {@code access} refuses, or a lambda of another interface
+   *     source; an input whose creator leaves a component out, or, with neither a predicate nor a
+   *     source, one that cannot be compared with the payload; a predicate beside a source; a bean
+   *     for another subscription type; or an access bean {@code access} refuses, or a lambda of
+   *     another interface
    */
   public static EventCatalog of(
       List<EventDeclaration> declarations, ToolSchemaGenerator schemas, HandlerAccess access) {
@@ -109,10 +114,16 @@ public final class EventCatalog {
         "Event '%s' (%s)".formatted(declaration.name(), declaration.payloadType().getName());
     requireInput(subject, declaration.inputType());
     requireRetention(subject, declaration);
+    requireBeans(declaration);
+    if (declaration.inputType() != Void.class) {
+      schemas.requireEveryComponent(
+          declaration.inputType(), "Event '%s': input".formatted(declaration.name()));
+    }
     return new EventType(
         declaration,
         inputSchema(subject, declaration.inputType(), schemas),
         objectSchema(subject, "payload", declaration.payloadType(), schemas::resultSchema),
+        autoFilter(declaration, schemas),
         gate(subject, declaration, access));
   }
 
@@ -151,6 +162,68 @@ public final class EventCatalog {
                   + " shorten the poll interval")
               .formatted(subject, retention, pollInterval));
     }
+  }
+
+  /**
+   * Refuses a predicate beside a source, and a bean whose subscription type is not the event's
+   * input: it would fail with a {@code ClassCastException} on the first poll.
+   */
+  private static void requireBeans(EventDeclaration declaration) {
+    ClewEventSource<?, ?, ?> source = declaration.source();
+    ClewEventPredicate<?, ?> predicate = declaration.predicate();
+    if (source != null && predicate != null) {
+      throw new IllegalStateException(
+          ("Event '%s' has both a ClewEventSource (%s) and a ClewEventPredicate (%s); a source"
+                  + " filters in its own query, so remove the predicate")
+              .formatted(
+                  declaration.name(), source.getClass().getName(), predicate.getClass().getName()));
+    }
+    if (declaration.access() != null) {
+      requireSubscription(declaration, ClewEventAccess.class, declaration.accessClass());
+    }
+    if (predicate != null) {
+      requireSubscription(declaration, ClewEventPredicate.class, predicate.getClass());
+    }
+    if (source != null) {
+      requireSubscription(declaration, ClewEventSource.class, source.getClass());
+    }
+  }
+
+  /**
+   * Checks the {@code S} that {@code beanClass} gives {@code kind}. A class that does not say, such
+   * as a lambda's or a generic class's, passes: only where the bean is declared is its {@code S}
+   * known.
+   */
+  private static void requireSubscription(
+      EventDeclaration declaration, Class<?> kind, Class<?> beanClass) {
+    TypeRef.of(beanClass)
+        .typeArgument(kind, 1)
+        .filter(subscription -> !subscription.isTypeVariable())
+        .map(TypeRef::erasure)
+        .filter(subscription -> subscription != declaration.inputType())
+        .ifPresent(subscription -> {
+          throw new IllegalStateException(
+              "%s %s is for subscription type %s, but event '%s' takes input %s"
+                  .formatted(
+                      kind.getSimpleName(),
+                      beanClass.getName(),
+                      subscription.getName(),
+                      declaration.name(),
+                      declaration.inputType().getName()));
+        });
+  }
+
+  /** The equality filter, or null when a predicate or source decides, or there is no input. */
+  private static AutoFilter autoFilter(EventDeclaration declaration, ToolSchemaGenerator schemas) {
+    if (declaration.predicate() != null || declaration.source() != null) {
+      return null;
+    }
+    return AutoFilter.of(
+            declaration.payloadType(),
+            declaration.inputType(),
+            schemas,
+            "Event '%s'".formatted(declaration.name()))
+        .orElse(null);
   }
 
   /** An event with no input gets the schema of a tool with no arguments. */

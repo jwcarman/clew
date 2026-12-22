@@ -84,6 +84,24 @@ public final class BindingIntrospection {
     return List.copyOf(outside);
   }
 
+  /**
+   * Requires {@code binding} to supply every component of the record {@code type} by name from a
+   * creator parameter, as it does through the canonical constructor. A creator that leaves a
+   * component out would build the record with a value the client never sent.
+   *
+   * @param subject what takes the record, to start the message with
+   * @throws IllegalStateException if a component is left out
+   */
+  public static void requireEveryComponent(ObjectMapper binding, Class<?> type, String subject) {
+    List<String> outside = outsideCanonicalConstructor(binding, type);
+    if (!outside.isEmpty()) {
+      throw new IllegalStateException(
+          ("%s is the record %s, but its creator does not take %s; remove the extra creator, or"
+                  + " make it take every component")
+              .formatted(subject, type.getName(), String.join(", ", outside)));
+    }
+  }
+
   /** The creator properties of {@code type} as {@code binding} reads it, by internal name. */
   public static Map<String, BeanPropertyDefinition> creatorProperties(
       ObjectMapper binding, Class<?> type) {

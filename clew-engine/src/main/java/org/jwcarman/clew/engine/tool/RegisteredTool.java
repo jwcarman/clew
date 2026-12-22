@@ -16,7 +16,6 @@
 
 package org.jwcarman.clew.engine.tool;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.jwcarman.clew.api.tool.ClewTask;
@@ -114,9 +113,7 @@ public record RegisteredTool(
 
   /**
    * Checks each argument that is itself a record, or an {@code Optional} of one (not records nested
-   * inside other types): the binding mapper must supply every component by name from a creator
-   * parameter, as it does through the canonical constructor. A creator that leaves a component out
-   * would build the record with a value the client never sent.
+   * inside other types), with {@link BindingIntrospection#requireEveryComponent}.
    */
   private static void requireCanonicalRecords(ToolSignature signature, ObjectMapper binding) {
     for (HandlerParameter parameter : signature.parameters()) {
@@ -133,17 +130,8 @@ public record RegisteredTool(
     if (!type.isRecord()) {
       return;
     }
-    List<String> outside = BindingIntrospection.outsideCanonicalConstructor(binding, type);
-    if (!outside.isEmpty()) {
-      throw new IllegalStateException(
-          ("%s: parameter '%s' is the record %s, but its creator does not take %s; remove the"
-                  + " extra creator, or make it take every component")
-              .formatted(
-                  signature.subject(),
-                  parameter.name(),
-                  type.getName(),
-                  String.join(", ", outside)));
-    }
+    BindingIntrospection.requireEveryComponent(
+        binding, type, "%s: parameter '%s'".formatted(signature.subject(), parameter.name()));
   }
 
   /** The type an argument is bound as: an {@code Optional}'s element, otherwise the type. */

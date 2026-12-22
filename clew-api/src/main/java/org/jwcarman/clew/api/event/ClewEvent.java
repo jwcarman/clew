@@ -79,9 +79,9 @@ import org.jwcarman.clew.api.ClewBeta;
  *
  * <p><strong>Startup.</strong> Startup fails, naming the type, if the annotated type is not a
  * record, if two events share a name, if the name breaks the rule for tool names (printable ASCII,
- * with no space at either end), if {@link #input()} is not a record, if clew cannot generate a
- * schema for either record or the schema is not an object's, or if {@link #retention()} or {@link
- * #pollInterval()} cannot be resolved or is not positive.
+ * with no space at either end), if {@link #input()} is not a record or cannot be used as described
+ * there, if clew cannot generate a schema for either record or the schema is not an object's, or if
+ * {@link #retention()} or {@link #pollInterval()} cannot be resolved or is not positive.
  *
  * <p><strong>Beta.</strong> This type implements {@code
  * modelcontextprotocol/ext-events@537c03d0815f422ce2b347651185164d53abbd32} and may change between
@@ -110,11 +110,17 @@ public @interface ClewEvent {
    * event takes no arguments. Several events may share one input record.
    *
    * <p>With no {@link ClewEventPredicate} and no {@link ClewEventSource}, clew filters by it: each
-   * component is compared, by equality, with the payload component of the same name and type. A
+   * component is compared, by equality, with the payload component of the same name and type. On
+   * either side an {@code Optional<T>} counts as a {@code T}, and a primitive as its wrapper. A
    * required component always filters; an {@code Optional} or {@code @Nullable} one filters only
-   * when the client sends it, and an {@code Optional<T>} is compared with a payload component of
-   * type {@code T}. Startup fails if a component has no such payload component, or if its type is
-   * not a {@code String}, a boolean, an integral type, an enum or a {@code UUID}.
+   * when the client sends a value for it. An occurrence whose own value is null or empty does not
+   * match a value the client sends. Startup fails if a component has no such payload component, or
+   * if its type is not a {@code String}, a boolean, an integral type, an enum or a {@code UUID}. A
+   * component the application's {@code JsonMapper} ignores, as under {@code @JsonIgnore}, is not an
+   * argument and does not filter.
+   *
+   * <p>Startup also fails, whatever filters the event, if the record has a {@code @JsonCreator}
+   * that leaves a component out, since what the client sent for it would be lost.
    */
   Class<?> input() default Void.class;
 

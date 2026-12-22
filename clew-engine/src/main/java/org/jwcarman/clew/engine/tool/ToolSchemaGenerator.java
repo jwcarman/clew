@@ -28,6 +28,8 @@ import com.github.victools.jsonschema.generator.SchemaVersion;
 import com.github.victools.jsonschema.module.jackson.JacksonOption;
 import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.Type;
 import java.math.BigInteger;
@@ -240,6 +242,9 @@ public final class ToolSchemaGenerator {
 
   private final ObjectMapper mapper;
 
+  /** Decides which fields of an argument are required. */
+  private final RequiredFields requiredOnRead;
+
   /** Resolves the placeholders in {@code @Schema} titles and descriptions. */
   private final AnnotationText text;
 
@@ -283,6 +288,7 @@ public final class ToolSchemaGenerator {
   public ToolSchemaGenerator(ObjectMapper binding, AnnotationText text) {
     this.mapper = binding;
     this.text = text;
+    this.requiredOnRead = new RequiredFields(binding, false);
     Function<FieldScope, String> readName =
         field ->
             readNames
@@ -300,11 +306,9 @@ public final class ToolSchemaGenerator {
                     describedType(field), t -> BindingIntrospection.droppedOnRead(binding, t))
                 .contains(field.getDeclaredName());
     this.inputGenerator =
-        generator(
-            binding, text, readName, droppedOnReading, new RequiredFields(binding, false), true);
+        generator(binding, text, readName, droppedOnReading, requiredOnRead, true);
     this.argumentGenerator =
-        generator(
-            binding, text, readName, droppedOnReading, new RequiredFields(binding, false), false);
+        generator(binding, text, readName, droppedOnReading, requiredOnRead, false);
     this.outputGenerator =
         generator(
             binding,
@@ -641,6 +645,34 @@ public final class ToolSchemaGenerator {
     } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
       throw new IllegalArgumentException(type.getName() + ": " + e.getMessage(), e);
     }
+  }
+
+  /**
+   * Returns the components of the record {@code type} that {@link #argumentSchema} has a property
+   * for, by component name and in component order, each with whether the schema lists it as {@code
+   * required}. A component the binding mapper ignores when reading is left out.
+   */
+  public Map<String, Boolean> argumentComponents(Class<?> type) {
+    Set<String> dropped = BindingIntrospection.droppedOnRead(mapper, type);
+    Map<String, Boolean> components = new LinkedHashMap<>();
+    for (Field field : type.getDeclaredFields()) {
+      // A record's only instance fields are its components.
+      if (!Modifier.isStatic(field.getModifiers()) && !dropped.contains(field.getName())) {
+        components.put(field.getName(), !requiredOnRead.isOptional(type, field));
+      }
+    }
+    return components;
+  }
+
+  /**
+   * Requires the binding mapper to supply every component of the record {@code type}, as is
+   * required of a tool's record argument.
+   *
+   * @param subject what takes the record, to start the message with
+   * @throws IllegalStateException if the record's creator leaves a component out
+   */
+  public void requireEveryComponent(Class<?> type, String subject) {
+    BindingIntrospection.requireEveryComponent(mapper, type, subject);
   }
 
   /**
