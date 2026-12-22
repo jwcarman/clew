@@ -90,10 +90,11 @@ annotation on an interface method alone is not seen, and the scanner warns about
 
 ### Handler contexts
 
-A handler can declare one context parameter, of the type its kind takes. A tool, a prompt or a
+A handler can declare a context parameter, of the type its kind takes. A tool, a prompt or a
 resource can report progress
-(`ctx.progress(Progress.of(50).withTotal(100).withMessage("Halfway"))`), read who is calling (`ctx.identity()`), check whether it was cancelled (`ctx.isCancelled()`), and
-run journaled steps that replay safely (see [Elicitation](elicitation.md)). A completion's context
+(`ctx.progress(Progress.of(50).withTotal(100).withMessage("Halfway"))`), read who is calling
+(`ctx.identity()`), check whether it was cancelled (`ctx.isCancelled()`), and run journaled steps
+that replay safely (see [Elicitation](elicitation.md)). A completion's context
 has the caller's identity only, because the spec forbids input-required results on
 `completion/complete`.
 

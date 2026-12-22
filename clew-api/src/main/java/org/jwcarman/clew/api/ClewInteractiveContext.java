@@ -23,7 +23,9 @@ import org.jwcarman.specular.TypeRef;
 /**
  * The running request of a handler that may run long and ask the user for input: a tool, a prompt
  * or a resource. Its handlers take the narrower {@link ClewToolContext}, {@link ClewPromptContext}
- * or {@link ClewResourceContext}; this type holds what the three share.
+ * or {@link ClewResourceContext}; this type holds what the three share. It is a shared base: a
+ * handler never declares it (that fails startup), but a helper method may take it to accept the
+ * context of any of the three.
  *
  * <pre>{@code
  * @ClewTool
@@ -208,8 +210,7 @@ public interface ClewInteractiveContext extends ClewRequestContext {
    *     ElicitResult#orElseThrow()} gives the value or fails the call
    * @throws IllegalArgumentException if the name is invalid or an earlier elicit in this execution
    *     used it, or if the type cannot be elicited
-   * @throws IllegalStateException if called from another thread or inside a step's work, or where
-   *     elicitation is not available
+   * @throws IllegalStateException if called from another thread or inside a step's work
    */
   <T> ElicitResult<T> elicit(String name, String message, Class<T> type);
 
@@ -237,8 +238,7 @@ public interface ClewInteractiveContext extends ClewRequestContext {
    *     used it, if the type cannot be elicited, or if the form names a component the record does
    *     not have, puts choices on a component that cannot take them, or gives a default that does
    *     not fit; the message names the record and the component
-   * @throws IllegalStateException if called from another thread or inside a step's work, or where
-   *     elicitation is not available
+   * @throws IllegalStateException if called from another thread or inside a step's work
    */
   <T> ElicitResult<T> elicit(String name, String message, Class<T> type, Consumer<ElicitForm> form);
 }

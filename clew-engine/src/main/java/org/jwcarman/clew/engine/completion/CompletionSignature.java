@@ -112,15 +112,15 @@ public record CompletionSignature(CompletionRef ref, String argument, HandlerMet
       }
       if (parameter.type().erasure().isPrimitive()) {
         throw new IllegalStateException(
-            ("%s has the primitive context parameter '%s', whose absent value could not be told"
-                    + " from one the client sent; declare it Optional or @Nullable (on the boxed"
+            ("%s has the primitive parameter '%s', read from context.arguments, whose absent value"
+                    + " could not be told from one the client sent; declare it Optional or @Nullable (on the boxed"
                     + " type); clients need not send context.arguments")
                 .formatted(subject, parameter.name()));
       }
       if (parameter.required()) {
         throw new IllegalStateException(
-            ("%s has the required context parameter '%s'; declare it Optional or @Nullable;"
-                    + " clients need not send context.arguments")
+            ("%s has the required parameter '%s', read from context.arguments; declare it Optional or"
+                    + " @Nullable; clients need not send context.arguments")
                 .formatted(subject, parameter.name()));
       }
     }

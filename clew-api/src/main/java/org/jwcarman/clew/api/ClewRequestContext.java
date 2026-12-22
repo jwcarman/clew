@@ -26,6 +26,11 @@ package org.jwcarman.clew.api;
  * Optional<ClewToolContext>}), a type of your own that extends one, or the context type of another
  * handler kind, fails startup.
  *
+ * <p>This type, and {@link ClewInteractiveContext} beneath it, are shared bases: they hold what the
+ * four context types have in common. A handler never declares a base type; doing so fails startup,
+ * and the message names the type its kind takes. A base is for helper methods that accept the
+ * context of any such handler.
+ *
  * <p>Clew implements this interface; do not implement it yourself, since later versions add methods
  * to it.
  */

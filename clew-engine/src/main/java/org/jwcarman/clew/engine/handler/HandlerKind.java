@@ -29,10 +29,10 @@ import org.jwcarman.clew.api.ClewToolContext;
  * resource template a {@link ClewResourceContext} and a completion a {@link ClewCompletionContext}.
  */
 public enum HandlerKind {
-  TOOL("tool", ClewToolContext.class),
-  PROMPT("prompt", ClewPromptContext.class),
-  RESOURCE("resource", ClewResourceContext.class),
-  COMPLETION("completion", ClewCompletionContext.class);
+  TOOL("a tool", ClewToolContext.class),
+  PROMPT("a prompt", ClewPromptContext.class),
+  RESOURCE("a resource", ClewResourceContext.class),
+  COMPLETION("a completion", ClewCompletionContext.class);
 
   /**
    * Every context type in clew's API, the most specific first, so the first a type is assignable to
@@ -55,7 +55,7 @@ public enum HandlerKind {
     this.contextType = contextType;
   }
 
-  /** Names the kind in a startup error, such as {@code "tool"}. */
+  /** Names the kind with its article, for a startup error: {@code "a tool"}. */
   public String noun() {
     return noun;
   }

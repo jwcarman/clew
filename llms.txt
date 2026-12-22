@@ -59,7 +59,10 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   (`@ClewTool`), `ClewPromptContext`, `ClewResourceContext` (`@ClewResource`,
   `@ClewResourceTemplate`) or `ClewCompletionContext`. All give `ctx.identity()`; all but
   the completion context add `ctx.progress(Progress.of(50).withTotal(100))`, `ctx.isCancelled()`,
-  `ctx.step`, `ctx.stepWithKey` and `ctx.elicit`. Use it only on the handler's own thread; never implement it.
+  `ctx.step`, `ctx.stepWithKey` and `ctx.elicit`; `supportsApps()` is on `ClewToolContext` only.
+  Declaring another kind's context type, or the base `ClewRequestContext` or
+  `ClewInteractiveContext`, fails startup. Use it only on the handler's own thread; never
+  implement it.
 - A handler that steps or elicits replays from the top on every round. Keep code between journaled
   calls deterministic. A step can run twice after a crash: use `ctx.stepWithKey("book", T.class,
   key -> book(key.value()))` and pass the key downstream as an idempotency key. A step name or

@@ -35,7 +35,6 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Flow;
 import java.util.concurrent.Future;
 import org.jwcarman.clew.api.ClewParam;
-import org.jwcarman.clew.api.ClewRequestContext;
 import org.jwcarman.clew.engine.internal.SchemaAnnotations;
 import org.jwcarman.specular.TypeRef;
 
@@ -243,7 +242,7 @@ public record HandlerMethod(
     Class<?> declared = context.type().erasure();
     if (declared != kind.contextType()) {
       throw new IllegalStateException(
-          "%s: parameter %d is a %s; a %s takes a %s"
+          "%s: parameter %d is a %s; %s takes a %s"
               .formatted(
                   subject,
                   position,
@@ -279,11 +278,9 @@ public record HandlerMethod(
   }
 
   private static Optional<Class<?>> contextInClass(Class<?> type, Set<Class<?>> visited) {
-    if (ClewRequestContext.class.isAssignableFrom(type)) {
-      for (Class<?> context : HandlerKind.CONTEXT_TYPES) {
-        if (context.isAssignableFrom(type)) {
-          return Optional.of(context);
-        }
+    for (Class<?> context : HandlerKind.CONTEXT_TYPES) {
+      if (context.isAssignableFrom(type)) {
+        return Optional.of(context);
       }
     }
     if (type.isArray()) {

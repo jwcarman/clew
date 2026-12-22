@@ -346,7 +346,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
    * a context.
    */
   private void warnIfEphemeralKey(List<Found> found) {
-    if (replayKeys.isEphemeral() && anyTakesContext(found)) {
+    if (replayKeys.isEphemeral() && anyTakesInteractiveContext(found)) {
       LOG.warn(
           "No clew.replay.active-key is configured; using an ephemeral key. Requests waiting for"
               + " input will not survive a restart or work across nodes. Set"
@@ -354,7 +354,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
   }
 
-  private static boolean anyTakesContext(List<Found> found) {
+  private static boolean anyTakesInteractiveContext(List<Found> found) {
     return found.stream()
         .anyMatch(handler ->
             Arrays.stream(handler.method().getParameterTypes())

@@ -19,6 +19,7 @@ package org.jwcarman.clew.autoconfigure;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashSet;
@@ -33,6 +34,7 @@ import org.jwcarman.clew.api.ClewTool;
 import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.autoconfigure.apps.ConventionViews;
 import org.jwcarman.clew.engine.apps.AppLink;
+import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerNames;
 import org.springframework.aot.generate.GenerationContext;
@@ -148,10 +150,7 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
   }
 
   private static boolean isContext(Class<?> type) {
-    return type == ClewToolContext.class
-        || type == ClewPromptContext.class
-        || type == ClewResourceContext.class
-        || type == ClewCompletionContext.class;
+    return Arrays.stream(HandlerKind.values()).anyMatch(kind -> kind.contextType() == type);
   }
 
   private void register(RuntimeHints hints, Method handler, Class<?> userClass) {
