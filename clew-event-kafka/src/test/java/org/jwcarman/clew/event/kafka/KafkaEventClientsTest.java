@@ -101,4 +101,20 @@ class KafkaEventClientsTest {
         .containsEntry(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false)
         .containsEntry(ConsumerConfig.ALLOW_AUTO_CREATE_TOPICS_CONFIG, false);
   }
+
+  @Test
+  void consumers_fetch_less_than_kafkas_own_unless_the_application_says_how_much() {
+    String fetch = ConsumerConfig.MAX_PARTITION_FETCH_BYTES_CONFIG;
+
+    assertThat(KafkaEventClients.consumers(NOBODY).getConfigurationProperties())
+        .hasEntrySatisfying(
+            fetch,
+            bytes ->
+                assertThat((Integer) bytes)
+                    .isLessThan(ConsumerConfig.DEFAULT_MAX_PARTITION_FETCH_BYTES));
+    assertThat(
+            KafkaEventClients.consumers(KafkaFixture.with(NOBODY, fetch, "2097152"))
+                .getConfigurationProperties())
+        .containsEntry(fetch, "2097152");
+  }
 }

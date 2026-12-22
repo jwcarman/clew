@@ -81,10 +81,14 @@ public final class KafkaEventClients {
   /**
    * Returns what makes the consumers of a store, which closes them.
    *
+   * <p>Every read seeks and fetches anew, and Kafka sends up to {@code max.partition.fetch.bytes}
+   * for it, mostly events past the page, so the default here is 128 KB instead of Kafka's 1 MB.
+   *
    * @param settings a Kafka consumer's configuration: how to connect, and any tuning
    */
   public static ConsumerFactory<String, String> consumers(Map<String, Object> settings) {
     Map<String, Object> config = new HashMap<>(settings);
+    config.putIfAbsent(ConsumerConfig.MAX_PARTITION_FETCH_BYTES_CONFIG, 128 * 1024);
     config.remove(ConsumerConfig.GROUP_ID_CONFIG);
     config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
     config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "none");
