@@ -1,0 +1,580 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.jwcarman.clew.event.multinode;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import com.redis.testcontainers.RedisContainer;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.IntConsumer;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import org.apache.kafka.clients.CommonClientConfigs;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.admin.RecordsToDelete;
+import org.apache.kafka.common.KafkaFuture;
+import org.apache.kafka.common.TopicPartition;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayNameGeneration;
+import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.engine.event.EventStore;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.slf4j.bridge.SLF4JBridgeHandler;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Two clew nodes in one JVM, on random ports, sharing one event store: PostgreSQL, Redis or Kafka.
+ * Events are published and polled over HTTP, and each scenario starts its own nodes. All scenarios
+ * share one log per store, so each client starts from the log's head.
+ */
+@Testcontainers
+@DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
+class EventMultiNodeIT {
+
+  private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final HttpClient HTTP =
+      HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+
+  private static final String HOST = "127.0.0.1";
+  private static final String JDBC = "jdbc";
+  private static final String REDIS = "redis";
+  private static final String KAFKA = "kafka";
+
+  private static final String SHARED_KEY = active(newKey());
+
+  /** Only reached when a test fails: every wait ends as soon as what it waits for happens. */
+  private static final Duration DEADLINE = Duration.ofSeconds(30);
+
+  private static final String BOB = "bob";
+  private static final String ERROR = "error";
+  private static final String NAME = "name";
+  private static final String TOPIC = "clew.events." + EventMultiNodeApp.INCIDENT_OPENED;
+
+  @Container
+  private static final PostgreSQLContainer POSTGRES =
+      new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"))
+          .withInitScript("org/jwcarman/clew/event/jdbc/schema-postgresql.sql");
+
+  @Container
+  private static final RedisContainer REDIS_SERVER =
+      new RedisContainer(DockerImageName.parse("redis:8-alpine"));
+
+  @Container
+  private static final KafkaContainer KAFKA_BROKER = new KafkaContainer("apache/kafka:4.4.0");
+
+  private static Admin admin;
+
+  private final List<Node> nodes = new ArrayList<>();
+
+  /** Runs a scenario once over each store. */
+  @Target(ElementType.METHOD)
+  @Retention(RetentionPolicy.RUNTIME)
+  @ParameterizedTest(name = "over {0}")
+  @ValueSource(strings = {JDBC, REDIS, KAFKA})
+  @interface OverEachStore {}
+
+  /** A started node: its port and its application context. */
+  private record Node(int port, ConfigurableApplicationContext context) {
+
+    void close() {
+      context.close();
+    }
+  }
+
+  /**
+   * Alice, who follows the payments team's incidents and may send each poll to another node. She
+   * keeps only what a real client does: the cursor of her last poll, and what she was told.
+   */
+  private static final class Client {
+
+    private final List<String> received = new ArrayList<>();
+    private String cursor;
+    private int gaps;
+
+    private Client(String cursor) {
+      this.cursor = cursor;
+    }
+
+    /** A client that starts from now, by a first poll of {@code node}. */
+    static Client startingOn(Node node) {
+      Client client = new Client(null);
+      assertThat(client.poll(node)).isEmpty();
+      return client;
+    }
+
+    /** Another client that goes on from where this one is now. */
+    Client copy() {
+      return new Client(cursor);
+    }
+
+    /** Polls once and returns the IDs of the incidents this poll gave. */
+    List<String> poll(Node node) {
+      JsonNode page = result(EventMultiNodeIT.poll(node, EventMultiNodeApp.ALICE, cursor));
+      List<String> ids =
+          page.required("events")
+              .valueStream()
+              .map(event -> event.required("data").required("id").stringValue())
+              .toList();
+      received.addAll(ids);
+      cursor = page.required("cursor").stringValue();
+      if (page.required("truncated").booleanValue()) {
+        gaps++;
+      }
+      return ids;
+    }
+  }
+
+  @BeforeAll
+  static void prepare() {
+    // Tomcat logs through java.util.logging; route it to logback, where the test config mutes it.
+    SLF4JBridgeHandler.removeHandlersForRootLogger();
+    SLF4JBridgeHandler.install();
+    admin =
+        Admin.create(
+            Map.of(
+                CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, KAFKA_BROKER.getBootstrapServers()));
+    NewTopic topic = new NewTopic(TOPIC, Optional.of(1), Optional.empty());
+    join(
+        admin
+            .createTopics(List.of(topic.configs(Map.of("message.timestamp.type", "LogAppendTime"))))
+            .all());
+  }
+
+  @AfterAll
+  static void release() {
+    admin.close();
+    HTTP.close();
+    SLF4JBridgeHandler.uninstall();
+  }
+
+  /** Closes every node, even when one fails to close, then rethrows the first failure. */
+  @AfterEach
+  void stopNodes() {
+    RuntimeException failure = null;
+    for (Node node : nodes) {
+      try {
+        node.close();
+      } catch (RuntimeException e) {
+        if (failure == null) {
+          failure = e;
+        } else {
+          failure.addSuppressed(e);
+        }
+      }
+    }
+    nodes.clear();
+    if (failure != null) {
+      throw failure;
+    }
+  }
+
+  private static String newKey() {
+    byte[] bytes = new byte[32];
+    new SecureRandom().nextBytes(bytes);
+    return Base64.getEncoder().encodeToString(bytes);
+  }
+
+  private static String active(String key) {
+    return "clew.encryption.active-key=" + key;
+  }
+
+  private static String previous(String key) {
+    return "clew.encryption.previous-keys[0]=" + key;
+  }
+
+  /** The PostgreSQL URL, reached at {@link #HOST}. */
+  private static String jdbcUrl() {
+    return POSTGRES.getJdbcUrl().replace("//" + POSTGRES.getHost() + ":", "//" + HOST + ":");
+  }
+
+  /** Starts a node that keeps its events in {@code store}, with the given encryption keys. */
+  private Node start(String store, String... keys) {
+    List<String> properties =
+        new ArrayList<>(
+            List.of(
+                "spring.main.banner-mode=off",
+                "spring.main.log-startup-info=false",
+                "server.address=" + HOST,
+                "server.port=0",
+                "clew.events.enabled=true",
+                "clew.events.store=" + store,
+                "spring.data.redis.host=" + HOST,
+                "spring.data.redis.port=" + REDIS_SERVER.getMappedPort(6379),
+                "spring.datasource.url=" + jdbcUrl(),
+                "spring.datasource.username=" + POSTGRES.getUsername(),
+                "spring.datasource.password=" + POSTGRES.getPassword(),
+                "spring.kafka.bootstrap-servers=" + KAFKA_BROKER.getBootstrapServers()));
+    properties.addAll(List.of(keys));
+    ConfigurableApplicationContext context =
+        new SpringApplicationBuilder(EventMultiNodeApp.class)
+            .web(WebApplicationType.SERVLET)
+            .properties(properties.toArray(String[]::new))
+            .run();
+    Node node = new Node(((WebServerApplicationContext) context).getWebServer().getPort(), context);
+    nodes.add(node);
+    return node;
+  }
+
+  /**
+   * Sends one JSON-RPC request from {@code user} to {@code node} and returns the whole answer. The
+   * {@code Mcp-Name} header is the params' {@code name}, if there is one.
+   */
+  private static JsonNode send(Node node, String user, String method, ObjectNode params) {
+    ObjectNode meta = params.putObject("_meta");
+    meta.put("io.modelcontextprotocol/protocolVersion", ProtocolVersion.CURRENT);
+    meta.putObject("io.modelcontextprotocol/clientCapabilities");
+    ObjectNode body = JSON.createObjectNode();
+    body.put("jsonrpc", "2.0");
+    body.put("id", 1);
+    body.put("method", method);
+    body.set("params", params);
+    HttpRequest.Builder request =
+        HttpRequest.newBuilder(URI.create("http://" + HOST + ":" + node.port() + "/mcp"))
+            .timeout(DEADLINE)
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)
+            .header("Mcp-Method", method)
+            .header(EventMultiNodeApp.USER_HEADER, user)
+            .POST(BodyPublishers.ofString(JSON.writeValueAsString(body)));
+    if (params.has(NAME)) {
+      request.header("Mcp-Name", params.required(NAME).stringValue());
+    }
+    try {
+      return JSON.readTree(HTTP.send(request.build(), BodyHandlers.ofString()).body());
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private static JsonNode result(JsonNode answer) {
+    assertThat(answer.has(ERROR)).as(answer.toString()).isFalse();
+    return answer.required("result");
+  }
+
+  /** Publishes an incident of the payments team with the node's own tool. */
+  private static void publish(Node node, String id) {
+    ObjectNode params = JSON.createObjectNode();
+    params.put(NAME, "publish");
+    params.putObject("arguments").put("id", id).put("team", EventMultiNodeApp.PAYMENTS);
+    JsonNode result = result(send(node, EventMultiNodeApp.ALICE, "tools/call", params));
+    assertThat(result.path("isError").asBoolean(false)).as(result.toString()).isFalse();
+  }
+
+  /** One {@code events/poll} for the payments team's incidents; a null cursor means from now. */
+  private static JsonNode poll(Node node, String user, String cursor) {
+    ObjectNode params = JSON.createObjectNode();
+    params.put(NAME, EventMultiNodeApp.INCIDENT_OPENED);
+    params.putObject("arguments").put("team", EventMultiNodeApp.PAYMENTS);
+    params.put("cursor", cursor);
+    return send(node, user, "events/poll", params);
+  }
+
+  /** Drops every event through one node; for Kafka, as the topic's own retention would. */
+  private static void trimAll(String store, Node node) {
+    if (store.equals(KAFKA)) {
+      // -1 is the end of the log.
+      join(
+          admin
+              .deleteRecords(Map.of(new TopicPartition(TOPIC, 0), RecordsToDelete.beforeOffset(-1)))
+              .all());
+    } else {
+      node.context()
+          .getBean(EventStore.class)
+          .trim(EventMultiNodeApp.INCIDENT_OPENED, Instant.now().plus(DEADLINE));
+    }
+  }
+
+  private static void join(KafkaFuture<Void> answer) {
+    answer.toCompletionStage().toCompletableFuture().join();
+  }
+
+  /** Runs each work on a thread of its own, {@code rounds} times, starting every round together. */
+  private static CompletableFuture<Void> inStep(int rounds, IntConsumer... works) {
+    CyclicBarrier barrier = new CyclicBarrier(works.length);
+    return CompletableFuture.allOf(
+        Stream.of(works)
+            .map(work ->
+                CompletableFuture.runAsync(
+                    () ->
+                        IntStream.range(0, rounds)
+                            .forEach(round -> {
+                              meet(barrier);
+                              work.accept(round);
+                            }),
+                    task -> Thread.ofVirtual().start(task)))
+            .toArray(CompletableFuture[]::new));
+  }
+
+  private static void meet(CyclicBarrier barrier) {
+    try {
+      barrier.await(DEADLINE.toMillis(), TimeUnit.MILLISECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    } catch (BrokenBarrierException | TimeoutException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Nested
+  class Delivery {
+
+    @OverEachStore
+    void publish_on_one_node_poll_on_the_other_with_its_cursor(String store) {
+      Node a = start(store, SHARED_KEY);
+      Node b = start(store, SHARED_KEY);
+      Client client = Client.startingOn(a);
+
+      publish(a, "INC-1");
+      assertThat(client.poll(b)).containsExactly("INC-1");
+      publish(b, "INC-2");
+      assertThat(client.poll(a)).containsExactly("INC-2");
+
+      assertThat(client.poll(b)).isEmpty();
+      assertThat(client.gaps).isZero();
+    }
+
+    /**
+     * In every round both nodes publish at once, while the client polls one node after the other.
+     * An event whose publisher has returned is in the next poll on either node, so the last two
+     * polls, made once both publishers are done, leave nothing out. All the events fit in the 100
+     * that a poll returns by default.
+     */
+    @OverEachStore
+    void events_published_on_both_nodes_at_once_arrive_once_and_in_one_order(String store) {
+      int rounds = 40;
+      Node a = start(store, SHARED_KEY);
+      Node b = start(store, SHARED_KEY);
+      Client client = Client.startingOn(a);
+      Client laterOnA = client.copy();
+      Client laterOnB = client.copy();
+
+      CompletableFuture<Void> publishing =
+          inStep(rounds, round -> publish(a, "a-" + round), round -> publish(b, "b-" + round));
+      await()
+          .atMost(DEADLINE)
+          .pollDelay(Duration.ZERO)
+          .pollInterval(Duration.ofMillis(1))
+          .until(() -> {
+            boolean published = publishing.isDone();
+            client.poll(a);
+            client.poll(b);
+            return published;
+          });
+      publishing.join();
+
+      assertThat(client.received).hasSize(2 * rounds);
+      assertThat(client.received)
+          .filteredOn(id -> id.startsWith("a-"))
+          .containsExactlyElementsOf(ids("a-", rounds));
+      assertThat(client.received)
+          .filteredOn(id -> id.startsWith("b-"))
+          .containsExactlyElementsOf(ids("b-", rounds));
+      assertThat(client.gaps).isZero();
+      assertThat(laterOnA.poll(a)).isEqualTo(client.received);
+      assertThat(laterOnB.poll(b)).isEqualTo(client.received);
+    }
+
+    private static List<String> ids(String prefix, int count) {
+      return IntStream.range(0, count).mapToObj(i -> prefix + i).toList();
+    }
+
+    /** The store plays no part in this. */
+    @Test
+    void both_nodes_list_the_event_and_refuse_the_same_caller() {
+      Node a = start(REDIS, SHARED_KEY);
+      Node b = start(REDIS, SHARED_KEY);
+
+      assertThat(List.of(a, b))
+          .allSatisfy(node -> {
+            JsonNode listed = result(send(node, BOB, "events/list", JSON.createObjectNode()));
+            JsonNode refused = poll(node, BOB, null);
+
+            assertThat(listed.at("/events/0/name").stringValue())
+                .isEqualTo(EventMultiNodeApp.INCIDENT_OPENED);
+            assertThat(refused.at("/error/code").intValue()).isEqualTo(ErrorCodes.EVENT_FORBIDDEN);
+          });
+    }
+  }
+
+  @Nested
+  class Trimming {
+
+    /** Both nodes drop every event at once; one more is then published. */
+    @OverEachStore
+    void a_client_that_is_behind_when_both_nodes_trim_is_told_once(String store) {
+      Node a = start(store, SHARED_KEY);
+      Node b = start(store, SHARED_KEY);
+      Client behind = Client.startingOn(a);
+      Client current = behind.copy();
+      for (int i = 0; i < 10; i++) {
+        publish(a, "a-" + i);
+        publish(b, "b-" + i);
+      }
+      assertThat(current.poll(b)).hasSize(20);
+
+      inStep(1, _ -> trimAll(store, a), _ -> trimAll(store, b)).join();
+      publish(a, "kept");
+
+      assertThat(behind.poll(b)).containsExactly("kept");
+      assertThat(behind.gaps).isEqualTo(1);
+      assertThat(behind.poll(a)).isEmpty();
+      assertThat(behind.poll(b)).isEmpty();
+      assertThat(behind.gaps).isEqualTo(1);
+      assertThat(current.poll(b)).containsExactly("kept");
+      assertThat(current.gaps).isZero();
+    }
+  }
+
+  @Nested
+  class Keys {
+
+    @OverEachStore
+    void a_cursor_survives_a_node_restart_with_a_configured_key(String store) {
+      Node node = start(store, SHARED_KEY);
+      Client client = Client.startingOn(node);
+      publish(node, "before");
+      node.close();
+
+      Node restarted = start(store, SHARED_KEY);
+      publish(restarted, "after");
+
+      assertThat(client.poll(restarted)).containsExactly("before", "after");
+      assertThat(client.gaps).isZero();
+    }
+
+    /**
+     * Each node seals with a random key of its own, so only the node that sealed a cursor opens it.
+     */
+    @OverEachStore
+    void without_a_shared_key_the_other_node_reports_truncated(String store) {
+      Node a = start(store);
+      Node b = start(store);
+      Client moved = Client.startingOn(a);
+      Client stayed = moved.copy();
+      publish(a, "missed");
+
+      assertThat(moved.poll(b)).isEmpty();
+      assertThat(moved.gaps).isEqualTo(1);
+      assertThat(stayed.poll(a)).containsExactly("missed");
+      assertThat(stayed.gaps).isZero();
+
+      publish(a, "seen");
+      assertThat(moved.poll(b)).containsExactly("seen");
+      assertThat(moved.gaps).isEqualTo(1);
+    }
+
+    /**
+     * The two rollouts of docs/guides/elicitation.md, one node at a time: the new key is accepted
+     * everywhere before any node seals with it. Keys work alike over every store, so one is enough.
+     */
+    @Test
+    void a_cursor_from_before_a_key_rotation_works_on_both_nodes_at_every_step() {
+      String oldKey = newKey();
+      String newKey = newKey();
+      String[] accepting = {active(oldKey), previous(newKey)};
+      String[] rotated = {active(newKey), previous(oldKey)};
+      Node a = start(REDIS, active(oldKey));
+      Node b = start(REDIS, active(oldKey));
+      Client follower = Client.startingOn(a);
+      Rotation rotation = new Rotation(follower.copy(), follower);
+
+      rotation.check(a, b);
+      for (String[] keys : List.of(accepting, rotated)) {
+        a.close();
+        a = start(REDIS, keys);
+        rotation.check(a, b);
+        b.close();
+        b = start(REDIS, keys);
+        rotation.check(a, b);
+      }
+    }
+
+    /**
+     * What must hold at every step.
+     *
+     * @param before a client that has not polled since before the rotation
+     * @param follower a client that goes on polling, so its cursors come from both nodes
+     */
+    private record Rotation(Client before, Client follower) {
+
+      void check(Node a, Node b) {
+        publish(a, "INC-" + follower.received.size());
+
+        // Each node opens a cursor that the other has just sealed.
+        assertThat(follower.poll(b)).hasSize(1);
+        assertThat(follower.poll(a)).isEmpty();
+        assertThat(follower.poll(b)).isEmpty();
+        assertThat(follower.poll(a)).isEmpty();
+        assertThat(follower.gaps).isZero();
+        assertThat(List.of(a, b))
+            .allSatisfy(node -> {
+              Client late = before.copy();
+              assertThat(late.poll(node)).isEqualTo(follower.received);
+              assertThat(late.gaps).isZero();
+            });
+      }
+    }
+  }
+}

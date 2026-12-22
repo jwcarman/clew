@@ -66,6 +66,7 @@
         <module>clew-native-smoke</module>
         <module>clew-benchmarks</module>
         <module>clew-task-multinode</module>
+        <module>clew-event-multinode</module>
         <module>examples</module>
     </modules>
 
