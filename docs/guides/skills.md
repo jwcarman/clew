@@ -419,8 +419,8 @@ guards.
 Classpath locations are resolved when the image is built: clew walks them with the same rules,
 the jar rule included, and registers a resource hint for each skill file's exact path, so clew's
 hints never add a dependency's `skills/`. They add no other classpath skill files, so set the
-classpath locations before building the image: changing them at run time cannot add a skill. A native
-image cannot tell which jar a resource came from, so if a dependency's own native resource
+classpath locations before building the image: changing them at run time cannot add a skill. A
+native image cannot tell which jar a resource came from, so if a dependency's own native resource
 configuration includes its `skills/` files, the default location serves them there, where the JVM
 ignores them with a warning. `file:` locations are read at startup, as on the JVM. See
 [Native Image](native-image.md).
