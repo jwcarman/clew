@@ -15,13 +15,13 @@
 #
 
 # GraalVM native images of clew's fixture apps, each run against the tests its JVM build passes.
-# Five legs: conformance, smoke on jdbc, smoke on redis, stdio, and everything (clew everything's
-# HTTP and stdio images, then their JVM-vs-native startup and RSS), each run by
-# ./native-acceptance.sh --leg <leg> (the same script contributors run locally; the redis leg starts
-# its own redis:8-alpine container on the runner). Not on pull requests and not on every push: each
-# leg builds the modules it needs and a native image, which is slow and memory-hungry. It runs
-# weekly, on Monday at 06:00 UTC, and on demand (workflow_dispatch); a regression is caught within
-# a week.
+# Six legs: conformance, smoke on jdbc, smoke on redis, stdio, everything (clew everything's HTTP
+# and stdio images, then their JVM-vs-native startup and RSS), and events (examples/events on each
+# of its four stores), each run by ./native-acceptance.sh --leg <leg> (the same script contributors
+# run locally; the redis and events legs start their own containers on the runner). Not on pull
+# requests and not on every push: each leg builds the modules it needs and a native image, which is
+# slow and memory-hungry. It runs weekly, on Monday at 06:00 UTC, and on demand
+# (workflow_dispatch); a regression is caught within a week.
 
 name: Native
 
@@ -41,12 +41,13 @@ concurrency:
 jobs:
   native:
     runs-on: ubuntu-latest
-    # The everything leg builds two images and starts each app six more times.
+    # The everything leg builds two images and starts each app six more times; the events leg builds
+    # four.
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        leg: [conformance, jdbc, redis, stdio, everything]
+        leg: [conformance, jdbc, redis, stdio, everything, events]
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,5 +83,6 @@ jobs:
             clew-stdio-it/target/failsafe-reports
             examples/everything/everything-http/target/failsafe-reports
             examples/everything/everything-stdio/target/failsafe-reports
+            examples/events/target/failsafe-reports
           if-no-files-found: ignore
           retention-days: 5

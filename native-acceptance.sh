@@ -16,7 +16,7 @@
 #
 
 # clew's native acceptance suite: builds each GraalVM native image and runs it against the tests
-# its JVM build passes. The same five legs run weekly in .github/workflows/native.yml.
+# its JVM build passes. The same six legs run weekly in .github/workflows/native.yml.
 #
 #   conformance  the conformance app, against the full MCP conformance suite
 #   jdbc         the secured smoke app on the JDBC task store (in-memory H2)
@@ -26,23 +26,28 @@
 #   everything   clew everything over HTTP (EverythingHttpRemoteIT against the binary on port
 #                8098) and over stdio (EverythingStdioIT); then each app's startup and peak RSS,
 #                on the JVM and native, median of three runs
+#   events       examples/events, one image per event store (memory, jdbc, redis, kafka), each
+#                running EventsRemoteIT on port 8101; the script starts PostgreSQL (port 5443),
+#                Redis (6391) and Kafka (29092) in clew-acceptance-events-* containers, one at a
+#                time, and stops each
 #
-# Usage: ./native-acceptance.sh [--leg conformance|jdbc|redis|stdio|everything]... [--host <ssh-host>] [--no-mise]
+# Usage: ./native-acceptance.sh [--leg conformance|jdbc|redis|stdio|everything|events]... [--host <ssh-host>]
+#        [--no-mise]
 #
-#   --leg <name>   Run only this leg; repeatable. All five legs run by default.
+#   --leg <name>   Run only this leg; repeatable. All six legs run by default.
 #   --host <host>  Run on another machine over ssh (key-based: BatchMode is on). The committed
 #                  HEAD travels as a git bundle, which is cloned into a temporary directory under
 #                  the remote home and deleted afterwards. The working tree must be clean. The
-#                  remote needs git, mise and, for the redis leg, docker.
+#                  remote needs git, mise and, for the redis and events legs, docker.
 #   --no-mise      Use the native-image, Java and npx already on the path instead of mise's
 #                  toolchain. For CI, whose runners install GraalVM and Node.js themselves. npx is
 #                  needed only for the conformance leg.
 #
 # Needs mise (the toolchain is Liberica NIK 25 and Node.js LTS, installed by mise but never written
-# into any mise config), curl, openssl, and, for the redis leg, a running Docker daemon.
+# into any mise config), curl, openssl, and, for the redis and events legs, a running Docker daemon.
 # Network access is needed the first time. One log per leg lands in target/native-acceptance/. Set
-# CLEW_CONFORMANCE_PORT (default 8081), CLEW_SMOKE_PORT (default 8092) or CLEW_EVERYTHING_PORT
-# (default 8098) when those ports are taken.
+# CLEW_CONFORMANCE_PORT (default 8081), CLEW_SMOKE_PORT (default 8092), CLEW_EVERYTHING_PORT
+# (default 8098) or CLEW_EVENTS_PORT (default 8101) when those ports are taken.
 #
 # The reactor modules the legs need are installed once (clean, no tests) into target/native-m2,
 # never into ~/.m2; each leg then builds its own image with -Pnative and no -am. Exits non-zero if any leg fails.
@@ -54,7 +59,7 @@ NODE_SPEC="node@lts"
 REDIS_NAME="clew-acceptance-redis"
 REDIS_PORT=6390
 REDIS_IMAGE="redis:8-alpine"
-ALL_LEGS=(conformance jdbc redis stdio everything)
+ALL_LEGS=(conformance jdbc redis stdio everything events)
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 ROOT="$(dirname "${SELF}")"
@@ -78,8 +83,8 @@ while [[ $# -gt 0 ]]; do
     --leg)
       [[ $# -ge 2 ]] || die "--leg needs a value"
       case "$2" in
-        conformance | jdbc | redis | stdio | everything) LEGS+=("$2") ;;
-        *) die "unknown leg '$2' (conformance, jdbc, redis, stdio or everything)" ;;
+        conformance | jdbc | redis | stdio | everything | events) LEGS+=("$2") ;;
+        *) die "unknown leg '$2' (conformance, jdbc, redis, stdio, everything or events)" ;;
       esac
       shift 2
       ;;
@@ -180,11 +185,11 @@ if [[ "${USE_MISE}" == true && -z "${CLEW_NATIVE_ACCEPTANCE_IN_MISE:-}" ]]; then
   command -v mise >/dev/null 2>&1 || missing+=("mise (https://mise.jdx.dev)")
   command -v curl >/dev/null 2>&1 || missing+=("curl")
   command -v openssl >/dev/null 2>&1 || missing+=("openssl")
-  if has_leg redis; then
+  if has_leg redis || has_leg events; then
     if ! command -v docker >/dev/null 2>&1; then
-      missing+=("docker (the redis leg starts ${REDIS_IMAGE})")
+      missing+=("docker (the redis and events legs start containers)")
     elif ! docker info >/dev/null 2>&1; then
-      missing+=("a reachable Docker daemon (the redis leg starts ${REDIS_IMAGE}); is Docker running?")
+      missing+=("a reachable Docker daemon (the redis and events legs start containers); is Docker running?")
     fi
   fi
   if [[ ${#missing[@]} -gt 0 ]]; then
@@ -205,8 +210,8 @@ if [[ "${USE_MISE}" == false ]]; then
   for tool in curl openssl; do
     command -v "${tool}" >/dev/null 2>&1 || die "${tool} is required"
   done
-  if has_leg redis && ! docker info >/dev/null 2>&1; then
-    die "the redis leg needs a reachable Docker daemon"
+  if { has_leg redis || has_leg events; } && ! docker info >/dev/null 2>&1; then
+    die "the redis and events legs need a reachable Docker daemon"
   fi
 fi
 
@@ -220,8 +225,11 @@ OUT="${ROOT}/target/native-acceptance"
 export MAVEN_ARGS="-Dmaven.repo.local=${ROOT}/target/native-m2 -Dmaven.repo.local.tail=${HOME}/.m2/repository${MAVEN_ARGS:+ ${MAVEN_ARGS}}"
 INSTALL_TMP="$(mktemp)"
 REDIS_STARTED=false
-# The everything leg's HTTP binary, and the process a measurement started, while they run.
+# The everything leg's HTTP binary, the events leg's binary and container, and the process a
+# measurement started, while they run.
 EVERYTHING_PID=""
+EVENTS_PID=""
+EVENTS_CONTAINER=""
 MEASURE_PID=""
 RES_LEG=()
 RES_STATUS=()
@@ -233,7 +241,7 @@ RES_SIZE=()
 cleanup() {
   rm -f "${INSTALL_TMP}"
   local pid
-  for pid in "${EVERYTHING_PID}" "${MEASURE_PID}"; do
+  for pid in "${EVERYTHING_PID}" "${EVENTS_PID}" "${MEASURE_PID}"; do
     if [[ -n "${pid}" ]]; then
       pkill -9 -P "${pid}" 2>/dev/null || true
       kill -9 "${pid}" 2>/dev/null || true
@@ -243,6 +251,7 @@ cleanup() {
     docker stop "${REDIS_NAME}" >/dev/null 2>&1 || true
     REDIS_STARTED=false
   fi
+  stop_events_store
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
@@ -564,6 +573,12 @@ add_counts() {
   printf '%d/%d' $((${a%/*} + ${b%/*})) $((${a#*/} + ${b#*/}))
 }
 
+# Adds the count $2 to the running total $1; fails unless all_passed holds for $2.
+add_counts_to() {
+  all_passed "$2" || return 1
+  printf '%d/%d' $((${1%/*} + ${2%/*})) $((${1#*/} + ${2#*/}))
+}
+
 # Prints the failsafe counts of the log lines from line $1 on.
 counts_since() {
   local part
@@ -634,6 +649,147 @@ leg_everything() {
   measure_app stdio stdio "${stdio_jars[0]}" "${stdio_binary}"
 }
 
+# ---------------------------------------------------------------------------------------------
+# The events leg: one image per event store, since AOT fixes the store at build time.
+# ---------------------------------------------------------------------------------------------
+EVENTS_MODULE="examples/events"
+EVENTS_PORT="${CLEW_EVENTS_PORT:-8101}"
+EVENTS_URL="http://127.0.0.1:${EVENTS_PORT}/mcp"
+EVENTS_STORES=(memory jdbc redis kafka)
+POSTGRES_IMAGE="postgres:17-alpine"
+KAFKA_IMAGE="apache/kafka:4.4.0"
+EVENTS_POSTGRES_PORT=5443
+EVENTS_REDIS_PORT=6391
+EVENTS_KAFKA_PORT=29092
+# Set by start_events_store: the arguments that point the app at its container.
+EVENTS_STORE_ARGS=()
+
+# Runs a command until it succeeds, for at most 60 seconds.
+await_command() {
+  local _
+  for _ in $(seq 1 60); do
+    if "$@" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "Not ready after 60s: $*" >&2
+  return 1
+}
+
+# Starts the container of a store, if it has one. A container of that name that is already there
+# makes docker run fail, and is left alone.
+start_events_store() {
+  local store="$1" name="clew-acceptance-events-$1"
+  EVENTS_STORE_ARGS=()
+  case "${store}" in
+    jdbc)
+      # The database, user and password of application-jdbc.properties: a throwaway database.
+      docker run -d --rm --name "${name}" -p "127.0.0.1:${EVENTS_POSTGRES_PORT}:5432" \
+        -e POSTGRES_DB=events -e POSTGRES_USER=events -e POSTGRES_PASSWORD=events \
+        "${POSTGRES_IMAGE}" >/dev/null || return 1
+      EVENTS_CONTAINER="${name}"
+      # Over TCP, which the server opens only once the image has initialized the database.
+      await_command docker exec "${name}" pg_isready -h 127.0.0.1 -U events || return 1
+      EVENTS_STORE_ARGS=("--spring.datasource.url=jdbc:postgresql://127.0.0.1:${EVENTS_POSTGRES_PORT}/events")
+      ;;
+    redis)
+      docker run -d --rm --name "${name}" -p "127.0.0.1:${EVENTS_REDIS_PORT}:6379" "${REDIS_IMAGE}" \
+        >/dev/null || return 1
+      EVENTS_CONTAINER="${name}"
+      await_command docker exec "${name}" redis-cli ping || return 1
+      EVENTS_STORE_ARGS=("--spring.data.redis.port=${EVENTS_REDIS_PORT}")
+      ;;
+    kafka)
+      # A one-node broker that advertises the published port, the same inside and outside.
+      docker run -d --rm --name "${name}" -p "127.0.0.1:${EVENTS_KAFKA_PORT}:${EVENTS_KAFKA_PORT}" \
+        -e KAFKA_NODE_ID=1 -e KAFKA_PROCESS_ROLES=broker,controller \
+        -e "KAFKA_LISTENERS=PLAINTEXT://:${EVENTS_KAFKA_PORT},CONTROLLER://:9093" \
+        -e "KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://localhost:${EVENTS_KAFKA_PORT}" \
+        -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
+        -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
+        -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 \
+        -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
+        "${KAFKA_IMAGE}" >/dev/null || return 1
+      EVENTS_CONTAINER="${name}"
+      local topics=(docker exec "${name}" /opt/kafka/bin/kafka-topics.sh --bootstrap-server "localhost:${EVENTS_KAFKA_PORT}")
+      await_command "${topics[@]}" --list || return 1
+      "${topics[@]}" --create --topic clew.events.incident_opened --partitions 1 \
+        --config message.timestamp.type=LogAppendTime || return 1
+      EVENTS_STORE_ARGS=("--spring.kafka.bootstrap-servers=localhost:${EVENTS_KAFKA_PORT}")
+      ;;
+  esac
+}
+
+stop_events_store() {
+  if [[ -n "${EVENTS_CONTAINER}" ]]; then
+    docker stop "${EVENTS_CONTAINER}" >/dev/null 2>&1 || true
+    EVENTS_CONTAINER=""
+  fi
+}
+
+# Starts the image on its store, runs EventsRemoteIT against it and stops it.
+run_events_image() {
+  local store="$1" binary="$2" status=0
+  start_events_store "${store}" >>"${LOG}" 2>&1 || return 1
+  if curl -s --max-time 2 -o /dev/null "${EVENTS_URL}"; then
+    echo "Port ${EVENTS_PORT} is already in use; stop whatever is listening there first." >>"${LOG}"
+    return 1
+  fi
+  CLEW_ENCRYPTION_ACTIVEKEY="$(openssl rand -base64 32)" "${binary}" \
+    --spring.profiles.active="${store}" --server.port="${EVENTS_PORT}" --server.address=127.0.0.1 \
+    ${EVENTS_STORE_ARGS[@]+"${EVENTS_STORE_ARGS[@]}"} >"${OUT}/events-${store}-app.log" 2>&1 &
+  EVENTS_PID=$!
+  # Any HTTP answer means the server is up: an unauthenticated request gets 401.
+  local deadline=$((SECONDS + READY_TIMEOUT_SECONDS))
+  until curl -s --max-time 2 -o /dev/null "${EVENTS_URL}"; do
+    if ! kill -0 "${EVENTS_PID}" 2>/dev/null || ((SECONDS >= deadline)); then
+      echo "The ${store} image did not start; see ${OUT}/events-${store}-app.log" >>"${LOG}"
+      status=1
+      break
+    fi
+    sleep 1
+  done
+  if [[ ${status} -eq 0 ]]; then
+    logged ./mvnw -B -pl "${EVENTS_MODULE}" verify -Dit.test=EventsRemoteIT -Dtest=none \
+      -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false \
+      -Dexamples.skipITs=false -Dclew.events.url="${EVENTS_URL}" || status=1
+  fi
+  stop_process "${EVENTS_PID}" 2>>"${LOG}" || status=1
+  EVENTS_PID=""
+  return "${status}"
+}
+
+leg_events() {
+  local binary="${ROOT}/${EVENTS_MODULE}/target/clew-events-example"
+  local status=0 store from start counts build=0 total="0/0"
+  LEG_BINARY=""
+  for store in "${EVENTS_STORES[@]}"; do
+    start=${SECONDS}
+    if ! logged ./mvnw -B -Pnative -Dnative.store="${store}" -pl "${EVENTS_MODULE}" clean package -DskipTests; then
+      build=$((build + SECONDS - start))
+      echo "-- the ${store} image did not build" >>"${LOG}"
+      status=1
+      continue
+    fi
+    build=$((build + SECONDS - start))
+    LEG_SIZE="${LEG_SIZE}${LEG_SIZE:+, }${store} $(size_of "${binary}")"
+    from=$(($(wc -l <"${LOG}") + 1))
+    run_events_image "${store}" "${binary}" || status=1
+    stop_events_store
+    counts="$(counts_since "${from}")"
+    echo "-- tests on ${store}: ${counts}" >>"${LOG}"
+    if ! total="$(add_counts_to "${total}" "${counts}")"; then
+      echo "-- ${store} ran no tests, or skipped or failed some" >>"${LOG}"
+      total="0/0"
+      status=1
+    fi
+  done
+  LEG_BUILD=$(duration "${build}")
+  [[ ${status} -eq 0 ]] && LEG_TESTS="${total}"
+  return "${status}"
+}
+
 # conformance: passed/total over the active and draft passes ("Total: N passed, M failed") and the
 # tasks scenarios ("Passed: n/m, ..."). Failures the expected-failures files list count as failed.
 conformance_counts() {
@@ -659,6 +815,7 @@ run_leg() {
     redis) leg_smoke redis || status=$? ;;
     stdio) leg_stdio || status=$? ;;
     everything) leg_everything || status=$? ;;
+    events) leg_events || status=$? ;;
     *) die "unknown leg ${leg}" ;;
   esac
   local counts
@@ -694,6 +851,7 @@ has_leg conformance && MODULES+=(clew-conformance)
 { has_leg jdbc || has_leg redis; } && MODULES+=(clew-native-smoke)
 has_leg stdio && MODULES+=(clew-stdio-it)
 has_leg everything && MODULES+=(examples/everything/everything-http examples/everything/everything-stdio)
+has_leg events && MODULES+=(examples/events)
 PL="$(IFS=,; echo "${MODULES[*]}")"
 
 native_image_version="$(native-image --version | head -n 1)"
@@ -746,5 +904,5 @@ if [[ ${#PERF_APP[@]} -gt 0 ]]; then
 fi
 echo
 echo "  Logs: ${OUT}"
-echo "  (stdio's and everything's build times include their tests; conformance counts include the failures its expected-failures files list.)"
+echo "  (stdio's and everything's build times include their tests; events adds up its four images; conformance counts include the failures its expected-failures files list.)"
 exit "${failed}"

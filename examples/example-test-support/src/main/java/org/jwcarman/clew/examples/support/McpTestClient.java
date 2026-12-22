@@ -26,7 +26,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.Map;
 import java.util.Set;
 import org.jwcarman.clew.model.server.ProtocolVersion;
@@ -56,7 +58,7 @@ public final class McpTestClient {
   private final HttpClient http =
       HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
   private final URI endpoint;
-  private final String bearer;
+  private final String authorization;
   private final boolean declaresApps;
   private final String origin;
 
@@ -65,16 +67,24 @@ public final class McpTestClient {
     this(endpoint, null, false, null);
   }
 
-  private McpTestClient(URI endpoint, String bearer, boolean declaresApps, String origin) {
+  private McpTestClient(URI endpoint, String authorization, boolean declaresApps, String origin) {
     this.endpoint = endpoint;
-    this.bearer = bearer;
+    this.authorization = authorization;
     this.declaresApps = declaresApps;
     this.origin = origin;
   }
 
   /** Returns a client for the same endpoint that sends {@code Authorization: Bearer token}. */
   public McpTestClient withBearer(String token) {
-    return new McpTestClient(endpoint, token, declaresApps, origin);
+    return new McpTestClient(endpoint, "Bearer " + token, declaresApps, origin);
+  }
+
+  /** Returns a client for the same endpoint that authenticates with HTTP Basic. */
+  public McpTestClient withBasicAuth(String user, String password) {
+    String credentials =
+        Base64.getEncoder()
+            .encodeToString((user + ":" + password).getBytes(StandardCharsets.UTF_8));
+    return new McpTestClient(endpoint, "Basic " + credentials, declaresApps, origin);
   }
 
   /**
@@ -82,7 +92,7 @@ public final class McpTestClient {
    * browser does for a page served from {@code origin}.
    */
   public McpTestClient withOrigin(String origin) {
-    return new McpTestClient(endpoint, bearer, declaresApps, origin);
+    return new McpTestClient(endpoint, authorization, declaresApps, origin);
   }
 
   /**
@@ -91,7 +101,7 @@ public final class McpTestClient {
    * request: a client that renders views.
    */
   public McpTestClient withApps() {
-    return new McpTestClient(endpoint, bearer, true, origin);
+    return new McpTestClient(endpoint, authorization, true, origin);
   }
 
   /**
@@ -130,8 +140,8 @@ public final class McpTestClient {
     if (name != null) {
       request.header("Mcp-Name", name);
     }
-    if (bearer != null) {
-      request.header("Authorization", "Bearer " + bearer);
+    if (authorization != null) {
+      request.header("Authorization", authorization);
     }
     if (origin != null) {
       request.header("Origin", origin);
