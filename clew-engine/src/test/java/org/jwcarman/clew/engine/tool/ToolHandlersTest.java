@@ -1435,6 +1435,10 @@ class ToolHandlersTest {
     }
 
     private void routeWithPriority(BigDecimal priority) {
+      routeWithPriority(priority, "1");
+    }
+
+    private void routeWithPriority(BigDecimal priority, String header) {
       ObjectNode arguments = json.createObjectNode();
       arguments.put("region", "r");
       arguments.set("priority", DecimalNode.valueOf(priority));
@@ -1442,7 +1446,7 @@ class ToolHandlersTest {
       ObjectNode params = json.createObjectNode();
       params.put("name", "route");
       params.set("arguments", arguments);
-      send("tools/call", params, CTX.withParamHeaders(Map.of("region", "r", "priority", "1")));
+      send("tools/call", params, CTX.withParamHeaders(Map.of("region", "r", "priority", header)));
     }
 
     @Test
@@ -1450,6 +1454,13 @@ class ToolHandlersTest {
       routeWithPriority(new BigDecimal("1e400"));
 
       assertHeaderMismatch("Priority");
+    }
+
+    @Test
+    void a_zero_with_a_large_exponent_matches_a_zero_header() {
+      routeWithPriority(new BigDecimal("0E+100"), "0");
+
+      assertThat(onlyResult().at("/content/0/text").asString()).isEqualTo("r 0 null q");
     }
 
     @Test

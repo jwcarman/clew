@@ -620,7 +620,8 @@ public final class ToolHandlers {
       return false;
     }
     BigDecimal body = value.decimalValue();
-    if (body.precision() - body.scale() > MAX_SAFE_INTEGER_DIGITS
+    // A zero has no integer digits, whatever its exponent (0E+100: precision 1, scale -100).
+    if ((body.signum() != 0 && body.precision() - body.scale() > MAX_SAFE_INTEGER_DIGITS)
         || body.stripTrailingZeros().scale() > 0) {
       return false;
     }
