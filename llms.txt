@@ -115,8 +115,8 @@ not assume a type or annotation exists until the docs describe it. The rules an 
     it replaces the whole comparison, so compare every argument in it, and return false, never throw.
   - An event is open to every caller until a `ClewEventAccess<E, S>` bean guards it:
     `boolean allows(S subscription, ClewEventContext ctx)`; false is -32024. An argument it depends on
-    must be required, or it must refuse a caller who leaves it out. Declare a `@Bean` method for it
-    with its class as the return type. Never guard an event with a rule on the `Mcp-Name` header.
+    must be required, or it must refuse a caller who leaves it out. If you declare it with `@Bean`,
+    return its class. Never guard an event with a rule on the `Mcp-Name` header.
   - Write a `ClewEventSource<E, S, C>` only for events that already live somewhere else. `S` is the
     `input` record, or `Void` (null) without one, and `C` the position, a `Long` or `String`.
     `C head(S subscription, ClewEventContext ctx)` returns the feed's end.
@@ -124,7 +124,8 @@ not assume a type or annotation exists until the docs describe it. The rules an 
     `ctx.maxEvents()` events after a position, oldest first, each
     `ClewEventOccurrence.of(id, timestamp, data)` with an id that never changes:
     `ClewEventPage.of(events, next)` at the end, `ClewEventPage.more(events, next)` when more are
-    waiting (read one row more than `maxEvents()` to know), and `ClewEventPage.afterGap(events, next)`
+    waiting (read one row more than `maxEvents()` to know; when nothing matched, `next` is the
+    feed's end, read before the query, not `after`), and `ClewEventPage.afterGap(events, next)`
     when events after the position are no longer in the feed. For a position past the end return
     `afterGap(List.of(), head)`. The source filters by the arguments itself; the event cannot have a
     predicate, and still needs an access bean. Positions must follow commit order, so never use an

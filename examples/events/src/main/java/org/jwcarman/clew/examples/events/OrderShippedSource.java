@@ -46,7 +46,7 @@ public class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSu
   @Override
   public ClewEventPage<OrderShipped, Long> read(
       Long after, OrderSubscription subscription, ClewEventReadContext ctx) {
-    long head = outbox.latest();
+    long head = outbox.latest(); // before the query, so that no order is skipped
     if (after > head) { // a position from before the outbox was reset or restored
       return ClewEventPage.afterGap(List.of(), head);
     }
@@ -56,7 +56,7 @@ public class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSu
     boolean more = rows.size() > ctx.maxEvents();
     List<OrderOutbox.Row> page = more ? rows.subList(0, ctx.maxEvents()) : rows;
     var shipments = page.stream().map(OrderOutbox.Row::shipment).toList();
-    long next = page.isEmpty() ? after : page.getLast().position();
+    long next = page.isEmpty() ? head : page.getLast().position();
     return more ? ClewEventPage.more(shipments, next) : ClewEventPage.of(shipments, next);
   }
 }

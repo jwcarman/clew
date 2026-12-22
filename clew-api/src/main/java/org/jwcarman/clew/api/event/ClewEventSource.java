@@ -35,7 +35,7 @@ import org.jwcarman.clew.api.error.ClewProtocolException;
  *   @Override
  *   public ClewEventPage<OrderShipped, Long> read(
  *       Long after, OrderSubscription subscription, ClewEventReadContext ctx) {
- *     long head = outbox.latest();
+ *     long head = outbox.latest(); // before the query, so that no order is skipped
  *     if (after > head) { // a position from before the outbox was reset or restored
  *       return ClewEventPage.afterGap(List.of(), head);
  *     }
@@ -45,7 +45,7 @@ import org.jwcarman.clew.api.error.ClewProtocolException;
  *     boolean more = rows.size() > ctx.maxEvents();
  *     List<OrderOutbox.Row> page = more ? rows.subList(0, ctx.maxEvents()) : rows;
  *     var shipments = page.stream().map(OrderOutbox.Row::shipment).toList();
- *     long next = page.isEmpty() ? after : page.getLast().position();
+ *     long next = page.isEmpty() ? head : page.getLast().position();
  *     return more ? ClewEventPage.more(shipments, next) : ClewEventPage.of(shipments, next);
  *   }
  * }
@@ -53,7 +53,8 @@ import org.jwcarman.clew.api.error.ClewProtocolException;
  *
  * <p>Here {@code OrderOutbox.Row} holds a position and the {@link ClewEventOccurrence} at it. A
  * source may ignore {@link ClewEventReadContext#notBefore()}, as this one does, because clew drops
- * what is older and reports the gap; starting there instead only saves reading.
+ * what is older and reports the gap. Starting there instead only saves reading, and the source must
+ * then report the gap.
  *
  * <p><strong>Gaps.</strong> Only the source knows when it passed over occurrences the client had
  * not read, because the feed no longer keeps them or because they are older than {@link
@@ -110,11 +111,14 @@ public interface ClewEventSource<E, S, C> {
   /**
    * Returns the occurrences after a position, in feed order, that match the subscriber's arguments.
    *
-   * <p>The position may no longer fit the feed. If it is before the first occurrence the feed still
-   * has, return what there is from there on, in a {@linkplain ClewEventPage#truncated() truncated}
-   * page. If it is past the feed's end, as after a database is reset or restored from a backup,
-   * return an empty truncated page whose {@code next} is the end. Otherwise the client gets
-   * nothing, with no sign of a loss, until the feed passes the old position.
+   * <p>When nothing matches, go on from the feed's end, read before the query. A subscriber whose
+   * position stays where it was gets a gap on every poll once the feed is trimmed past it.
+   *
+   * <p>The position may no longer fit the feed. If occurrences after it are no longer in the feed,
+   * return what is left, in a {@linkplain ClewEventPage#truncated() truncated} page. If it is past
+   * the feed's end, as after a database is reset or restored from a backup, return an empty
+   * truncated page whose {@code next} is the end. Otherwise the client gets nothing, with no sign
+   * of a loss, until the feed passes the old position.
    *
    * <p>Return at most {@link ClewEventReadContext#maxEvents()} of them, each with an id and a time.
    * More than that, or an occurrence without either, is a bug in the source: clew logs it, naming

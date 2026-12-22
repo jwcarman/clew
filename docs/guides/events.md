@@ -314,7 +314,7 @@ public class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSu
   @Override
   public ClewEventPage<OrderShipped, Long> read(
       Long after, OrderSubscription subscription, ClewEventReadContext ctx) {
-    long head = outbox.latest();
+    long head = outbox.latest(); // before the query, so that no order is skipped
     if (after > head) { // a position from before the outbox was reset or restored
       return ClewEventPage.afterGap(List.of(), head);
     }
@@ -324,7 +324,7 @@ public class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSu
     boolean more = rows.size() > ctx.maxEvents();
     List<OrderOutbox.Row> page = more ? rows.subList(0, ctx.maxEvents()) : rows;
     var shipments = page.stream().map(OrderOutbox.Row::shipment).toList();
-    long next = page.isEmpty() ? after : page.getLast().position();
+    long next = page.isEmpty() ? head : page.getLast().position();
     return more ? ClewEventPage.more(shipments, next) : ClewEventPage.of(shipments, next);
   }
 }
@@ -336,6 +336,8 @@ The source does these itself:
   can have an access bean, and needs one as much as any other event.
 - **Return at most `ctx.maxEvents()` events**, each a `ClewEventOccurrence` with an id and a time.
   The same event must have the same id each time it is read.
+- **Go on from the end when nothing matches**, as above, not from `after`. A client whose position
+  never moves is told of a gap on every poll once the feed is trimmed past it.
 - **Report gaps.** When events after the position are no longer in the feed, return what is left
   with `ClewEventPage.afterGap(...)`, or the client never learns that it missed some. If more is
   waiting after that page, use the constructor: `new ClewEventPage<>(events, next, true, true)`.
@@ -400,8 +402,8 @@ them all; `EventStoreContract` in `clew-event-tck` tests it.
 **Give each application a prefix of its own when several share a database, Redis or Kafka**,
 staging and production included: `clew.events.jdbc.table-prefix`, `clew.events.redis.key-prefix` or
 `clew.events.kafka.topic-prefix`. The stores tell events apart by name only. Two applications with
-the same prefix and event name serve each other's events, each under its own access rules, and
-remove them by the shorter retention.
+the same prefix and event name serve each other's events, each under its own access rules, and,
+except on Kafka, remove them by the shorter retention.
 
 ### JDBC
 

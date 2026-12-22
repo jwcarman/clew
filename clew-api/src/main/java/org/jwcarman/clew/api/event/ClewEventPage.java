@@ -26,8 +26,9 @@ import org.jwcarman.clew.api.ClewBeta;
  *
  * <p>{@code next} may be any position that leaves nothing behind: no occurrence at or before it
  * matches the subscriber's arguments and is neither returned nor reported as a gap. The last
- * occurrence the source read and the last one that matched are both right. When there was nothing
- * to read, it is the position the read started after.
+ * occurrence the source read and the last one that matched are both right. When none matched, it is
+ * the feed's end, read before the query, and not the position the read started after: once the feed
+ * is trimmed past that one, every poll would be a gap.
  *
  * <p><strong>Beta.</strong> This type implements {@code
  * modelcontextprotocol/ext-events@537c03d0815f422ce2b347651185164d53abbd32} and may change between
