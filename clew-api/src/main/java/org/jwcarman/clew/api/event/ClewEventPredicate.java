@@ -61,9 +61,10 @@ public interface ClewEventPredicate<E, S> {
    * reads, so keep it fast and in memory: look up what the caller may see once, not per occurrence.
    * To leave an occurrence out, return false; do not throw.
    *
-   * <p>A primitive component added or changed to a primitive since an occurrence was stored may
-   * read as 0 or false from it, when the component is in a nested record or its type may leave it
-   * out of the JSON; use a boxed or {@code Optional} type to tell.
+   * <p>After the payload record changes, an event stored before the change may read with a default
+   * value (0, false, a default enum constant) that nobody published, and this predicate, or clew's
+   * own filter where there is none, then decides on it. If your filtering depends on the changed
+   * component, use a boxed or {@code Optional} type, or give the event a new name.
    *
    * @param event the occurrence's payload
    * @param subscription the subscriber's arguments; null when the event takes none

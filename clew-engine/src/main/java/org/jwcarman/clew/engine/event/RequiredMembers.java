@@ -31,14 +31,19 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>A null for a primitive was stored when the component had another type. The mapper would read
  * it as 0 or false, which nobody published. It counts for every payload type: a null that is there
- * was not left out.
+ * was not left out. A component serializer that writes null for a primitive therefore makes its
+ * events skipped, new ones too.
  *
  * <p>Only the root's members count, and only those the mapper is certain to write; see {@link
  * ToolSchemaGenerator#alwaysWritten}. Any other missing member is not checked: that lets an old
  * occurrence through, where a wrong check would drop good ones. There is none for a payload type
- * with a serializer of its own, which may leave out what it likes. So a primitive component that is
- * nested, or in a type whose missing members are not checked, reads as 0 or false from an
- * occurrence stored before the record got it; a boxed or {@code Optional} type tells the two apart.
+ * with a serializer of its own, which may leave out what it likes.
+ *
+ * <p>So these checks do not find every change. After a payload record changes, an event stored
+ * before the change may read with a default value (0, false, a default enum constant) that nobody
+ * published, and a filter, {@link AutoFilter} or a predicate, then decides on it. An author whose
+ * filtering depends on the changed component uses a boxed or {@code Optional} type, or gives the
+ * event a new name.
  */
 public final class RequiredMembers {
 
