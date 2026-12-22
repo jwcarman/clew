@@ -389,9 +389,9 @@ class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSubscript
 
 - Sealed like `requestState` (AES-256-GCM, `clew.replay.*` keys, previous keys honoured), with a distinct purpose in
   the authenticated data so a cursor and a `requestState` token can never stand in for each other.
-- The sealed content: the position (a store position, or the source's `C` as JSON), plus a binding to the event
-  name, the canonical JSON of the arguments, and the caller's issuer and subject. A cursor opens only for the same
-  event, arguments and caller.
+- The sealed content: the position (a store position, or the source's `C` as JSON), plus a binding: a SHA-256
+  digest of the event name, the canonical JSON of the arguments, and the caller's issuer and subject. A cursor opens
+  only for the same event, arguments and caller, and large arguments never make it too long to open.
 - Cursors carry no expiry: the store's retention decides how old a position may be.
 - Any cursor that does not open (tampered, another subscription's, a key no longer configured, from a store since
   replaced) is treated the same way, with no oracle: start at the head with `truncated: true`, logged at DEBUG.
