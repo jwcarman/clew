@@ -24,7 +24,6 @@ import org.jwcarman.clew.api.error.ProtocolError;
 import org.jwcarman.clew.api.error.ToolError;
 import org.jwcarman.clew.api.error.TranslatedError;
 import org.jwcarman.clew.engine.access.DenialTranslator;
-import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -51,8 +50,8 @@ public final class HandlerFailures {
   private final ObjectMapper binding;
   private final Warnings warnings;
 
-  /** Tells which failures get the Events extension's own error; the open access knows none. */
-  private final HandlerAccess eventAccess;
+  /** Whether access denials get the Events extension's own error. */
+  private final boolean events;
 
   /** How a warning about an exception is logged. */
   private enum Warnings {
@@ -88,15 +87,15 @@ public final class HandlerFailures {
     this.wire = Objects.requireNonNull(wire, "wire");
     this.binding = Objects.requireNonNull(binding, "binding");
     this.warnings = Warnings.WHOLE;
-    this.eventAccess = HandlerAccess.OPEN;
+    this.events = false;
   }
 
-  private HandlerFailures(HandlerFailures policy, Warnings warnings, HandlerAccess eventAccess) {
+  private HandlerFailures(HandlerFailures policy, Warnings warnings, boolean events) {
     this.translators = policy.translators;
     this.wire = policy.wire;
     this.binding = policy.binding;
     this.warnings = warnings;
-    this.eventAccess = Objects.requireNonNull(eventAccess, "access");
+    this.events = events;
   }
 
   /**
@@ -105,18 +104,17 @@ public final class HandlerFailures {
    * warning names an exception by its class only, and the exception itself is logged at DEBUG.
    */
   public HandlerFailures withoutExceptionMessages() {
-    return new HandlerFailures(this, Warnings.WITHOUT_MESSAGES, eventAccess);
+    return new HandlerFailures(this, Warnings.WITHOUT_MESSAGES, events);
   }
 
   /**
    * Returns this policy for an event's beans, whose access denials have an error of their own:
-   * -32024 {@code Forbidden}, with no data. A translator the application registered for the denial
-   * still wins; an integration's {@link DenialTranslator} does not.
-   *
-   * @param access tells which failures are denials
+   * -32024 {@code Forbidden}, with no data. A denial is a failure that an integration's {@link
+   * DenialTranslator} would translate, so a translator the application registered for it still
+   * wins.
    */
-  public HandlerFailures forEvents(HandlerAccess access) {
-    return new HandlerFailures(this, warnings, access);
+  public HandlerFailures forEvents() {
+    return new HandlerFailures(this, warnings, true);
   }
 
   /**
@@ -176,7 +174,7 @@ public final class HandlerFailures {
     if (thrown instanceof ArgumentException argument) {
       return invalidParams(handlerLabel, argument);
     }
-    if (eventAccess.isDenial(cause) && !translatedByApplication(cause)) {
+    if (events && isDenial(cause)) {
       LOG.debug("{} refused the caller: {}", handlerLabel, cause.getClass().getName());
       return new JsonRpcException.ProtocolError(
           ErrorCodes.EVENT_FORBIDDEN, ErrorCodes.EVENT_FORBIDDEN_MESSAGE);
@@ -218,11 +216,11 @@ public final class HandlerFailures {
     return internalError();
   }
 
-  /** Whether the translator that matches {@code cause} is one the application registered. */
-  private boolean translatedByApplication(Throwable cause) {
+  /** Whether the translator that matches {@code cause} is an integration's for access denials. */
+  private boolean isDenial(Throwable cause) {
     return translators
         .find(cause.getClass())
-        .filter(translator -> !(translator instanceof DenialTranslator))
+        .filter(DenialTranslator.class::isInstance)
         .isPresent();
   }
 

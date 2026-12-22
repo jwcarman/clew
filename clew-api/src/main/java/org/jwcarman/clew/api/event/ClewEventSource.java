@@ -71,9 +71,10 @@ import org.jwcarman.clew.api.error.ClewProtocolException;
  *
  * <p><strong>Filtering and access.</strong> The source applies the subscriber's arguments, and any
  * limit on what the caller may see, in its own query. A {@link ClewEventAccess} bean still decides
- * who may subscribe. Startup fails if the event also has a {@link ClewEventPredicate}, if it has
- * two sources, if {@code E} is not a {@link ClewEvent} type, or if {@code S} is not the event's
- * input.
+ * who may subscribe. Spring applies security annotations on this bean through its proxy, as on any
+ * other bean, and clew does not check that it has one. Startup fails if the event also has a {@link
+ * ClewEventPredicate}, if it has two sources, if {@code E} is not a {@link ClewEvent} type, or if
+ * {@code S} is not the event's input.
  *
  * <p><strong>Errors.</strong> An exception a source throws is handled as a handler's is. A {@link
  * ClewProtocolException} sends its own JSON-RPC error, and a {@link ClewExceptionTranslator} may

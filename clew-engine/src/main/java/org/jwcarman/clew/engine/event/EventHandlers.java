@@ -70,8 +70,7 @@ public final class EventHandlers {
    * @param sourced serves the polls of the events a source supplies
    * @param wire clew's own mapper, which writes the results
    * @param binding the application's mapper, which reads the arguments into an event's input
-   * @param failures answers for an access bean that throws, made by {@link
-   *     HandlerFailures#forEvents}
+   * @param failures answers for an access bean that throws
    * @throws IllegalStateException naming the event, if the validator rejects its input schema
    */
   public EventHandlers(
@@ -86,7 +85,8 @@ public final class EventHandlers {
     this.sourced = Objects.requireNonNull(sourced, "sourced");
     this.wire = Objects.requireNonNull(wire, "wire");
     this.binding = Objects.requireNonNull(binding, "binding");
-    this.failures = Objects.requireNonNull(failures, "failures").withoutExceptionMessages();
+    this.failures =
+        Objects.requireNonNull(failures, "failures").forEvents().withoutExceptionMessages();
     this.validators =
         events.all().stream()
             .collect(

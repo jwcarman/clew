@@ -40,24 +40,14 @@ public interface HandlerAccess {
   HandlerGate gate(HandlerMethod handler, Object bean);
 
   /**
-   * Returns the gate of application code that carries no security annotation of its own, such as an
-   * event's predicate or source: it admits every caller, and is visible to all, but may run the
-   * code as its caller.
+   * Returns the gate of application code whose security annotations, if any, clew does not read,
+   * such as an event's predicate or source: it admits every caller, and is visible to all, but may
+   * run the code as its caller. Such a bean may carry annotations: Spring applies them through its
+   * proxy, as for any bean, and clew does not check that it has one.
    *
    * @return {@link HandlerGate#OPEN} unless an integration has something to do around the code
    */
   default HandlerGate unannotatedGate() {
     return HandlerGate.OPEN;
-  }
-
-  /**
-   * Returns whether {@code failure} says that the authorization mechanism refused the caller. An
-   * event poll answers such a failure with its own error code.
-   *
-   * @param failure what an application's bean, or a proxy around it, threw
-   * @return true for a refusal; false unless an integration recognises one
-   */
-  default boolean isDenial(Throwable failure) {
-    return false;
   }
 }

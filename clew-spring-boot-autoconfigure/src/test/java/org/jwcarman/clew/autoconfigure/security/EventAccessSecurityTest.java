@@ -114,6 +114,7 @@ class EventAccessSecurityTest {
   /** The application's translators; clew's own always follows, as the auto-configuration has it. */
   private final List<ClewExceptionTranslator<?>> translators = new ArrayList<>();
 
+  private Class<?> payloadType = IncidentOpened.class;
   private MethodRegistry methods;
   private EventAppender appender;
 
@@ -128,6 +129,24 @@ class EventAccessSecurityTest {
   record IncidentOpened(String id, String team) {}
 
   record ByTeam(String team) {}
+
+  /** A payload whose accessor gives the caller's name, or what was published if there is none. */
+  record Viewed(String viewer) {
+    public String viewer() {
+      Authentication caller = SecurityContextHolder.getContext().getAuthentication();
+      return caller == null ? viewer : caller.getName();
+    }
+  }
+
+  /** A payload no caller may read; publishing it, with none, works. */
+  record Withheld(String id) {
+    public String id() {
+      if (SecurityContextHolder.getContext().getAuthentication() != null) {
+        throw denied();
+      }
+      return id;
+    }
+  }
 
   @Configuration(proxyBeanMethods = false)
   @EnableMethodSecurity
@@ -285,7 +304,7 @@ class EventAccessSecurityTest {
         new MethodSecurityHandlerAccess(contexts.getLast(), new PlainIdentityAuthentications());
     EventDeclaration declaration =
         new EventDeclaration(
-            IncidentOpened.class,
+            payloadType,
             EVENT,
             null,
             "An incident was opened",
@@ -302,8 +321,7 @@ class EventAccessSecurityTest {
     List<ClewExceptionTranslator<?>> registered = new ArrayList<>(translators);
     registered.add(new AccessDeniedTranslator());
     HandlerFailures failures =
-        new HandlerFailures(new ExceptionTranslators(registered), wire, binding)
-            .forEvents(security);
+        new HandlerFailures(new ExceptionTranslators(registered), wire, binding);
     byte[] key = new byte[32];
     new SecureRandom().nextBytes(key);
     EventCursors cursors =
@@ -728,6 +746,36 @@ class EventAccessSecurityTest {
     }
   }
 
+  @Nested
+  class A_payload_accessor {
+
+    /** Publishes {@code payload}, and gives a cursor from before it. */
+    private String publish(Object payload) {
+      payloadType = payload.getClass();
+      ClewEventPredicate<Object, ByTeam> all = (event, subscription, ctx) -> true;
+      serve(null, null, all, null);
+      String cursor = start("payments");
+      appender.append(List.of(appender.toNewEvent(payload).orElseThrow()));
+      return cursor;
+    }
+
+    @Test
+    void sees_the_caller() {
+      String cursor = publish(new Viewed("nobody"));
+
+      assertThat(poll("payments", cursor).at("/events/0/data/viewer").stringValue())
+          .isEqualTo("alice");
+      assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @Test
+    void that_is_refused_is_forbidden() {
+      String cursor = publish(new Withheld("INC-1"));
+
+      assertForbidden(refusal("payments", cursor));
+    }
+  }
+
   /** A tool that is refused. */
   static class RefusedTool {
     @ClewTool(description = "Refuses")
@@ -772,7 +820,7 @@ class EventAccessSecurityTest {
           .withBean(RefusedTool.class)
           .run(context -> {
             HandlerFailures failures = context.getBean(HandlerFailures.class);
-            HandlerFailures events = failures.forEvents(context.getBean(HandlerAccess.class));
+            HandlerFailures events = failures.forEvents();
 
             assertThat(codeOfRefusedTool(context.getBean(ClewEngine.class))).isEqualTo(-32001);
             assertThat(failures.toProtocolFailure("prompt 'x'", denied()).code()).isEqualTo(-32001);

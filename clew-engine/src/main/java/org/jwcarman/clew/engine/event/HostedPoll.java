@@ -73,8 +73,7 @@ public final class HostedPoll {
    * @param settings the bounds of one poll
    * @param binding the application's mapper, which reads the stored payloads and writes the data
    * @param clock gives the time {@code maxAgeMs} counts back from
-   * @param failures answers for a predicate or a payload record that throws, made by {@link
-   *     HandlerFailures#forEvents}
+   * @param failures answers for a predicate or a payload record that throws
    */
   public HostedPoll(
       EventStore store,
@@ -87,9 +86,10 @@ public final class HostedPoll {
     this.cursors = Objects.requireNonNull(cursors, "cursors");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.binding = Objects.requireNonNull(binding, "binding");
-    this.data = new EventData(binding, failures);
     this.clock = Objects.requireNonNull(clock, "clock");
-    this.failures = Objects.requireNonNull(failures, "failures").withoutExceptionMessages();
+    this.failures =
+        Objects.requireNonNull(failures, "failures").forEvents().withoutExceptionMessages();
+    this.data = new EventData(binding, this.failures);
   }
 
   /**

@@ -74,8 +74,7 @@ public final class SourcedPoll {
    * @param binding the application's mapper, which writes and reads the positions and writes the
    *     data
    * @param clock gives the time {@code maxAgeMs} counts back from
-   * @param failures answers for a source or a payload record that throws, made by {@link
-   *     HandlerFailures#forEvents}
+   * @param failures answers for a source or a payload record that throws
    */
   public SourcedPoll(
       EventCursors cursors,
@@ -86,9 +85,9 @@ public final class SourcedPoll {
     this.cursors = Objects.requireNonNull(cursors, "cursors");
     this.settings = Objects.requireNonNull(settings, "settings");
     this.binding = Objects.requireNonNull(binding, "binding");
-    this.data = new EventData(binding, failures);
     this.clock = Objects.requireNonNull(clock, "clock");
-    this.failures = Objects.requireNonNull(failures, "failures");
+    this.failures = Objects.requireNonNull(failures, "failures").forEvents();
+    this.data = new EventData(binding, this.failures);
   }
 
   /**

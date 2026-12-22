@@ -40,8 +40,6 @@ import org.jwcarman.clew.api.error.ProtocolError;
 import org.jwcarman.clew.api.error.ToolError;
 import org.jwcarman.clew.api.error.TranslatedError;
 import org.jwcarman.clew.engine.access.DenialTranslator;
-import org.jwcarman.clew.engine.access.HandlerAccess;
-import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.methodical.MethodInvocationException;
@@ -612,20 +610,6 @@ class HandlerFailuresTest {
       @Serial private static final long serialVersionUID = 1L;
     }
 
-    /** An integration that recognises {@link Refused}. */
-    private final HandlerAccess access =
-        new HandlerAccess() {
-          @Override
-          public HandlerGate gate(HandlerMethod handler, Object bean) {
-            return HandlerGate.OPEN;
-          }
-
-          @Override
-          public boolean isDenial(Throwable failure) {
-            return failure instanceof Refused;
-          }
-        };
-
     /** The integration's own translator. */
     private final DenialTranslator<Refused> integrations =
         new DenialTranslator<>() {
@@ -645,7 +629,7 @@ class HandlerFailuresTest {
     }
 
     private JsonRpcException eventFailure(HandlerFailures policy, RuntimeException thrown) {
-      return policy.forEvents(access).withoutExceptionMessages().toProtocolFailure(LABEL, thrown);
+      return policy.forEvents().withoutExceptionMessages().toProtocolFailure(LABEL, thrown);
     }
 
     private void assertForbidden(JsonRpcException error) {
@@ -658,12 +642,7 @@ class HandlerFailuresTest {
     }
 
     @Test
-    void a_denial_is_the_events_forbidden() {
-      assertForbidden(eventFailure(policy(), new RefusedByVote()));
-    }
-
-    @Test
-    void an_integrations_own_translator_is_passed_over() {
+    void a_denial_an_integrations_translator_recognises_is_the_events_forbidden() {
       HandlerFailures policy = policy(integrations);
 
       assertForbidden(eventFailure(policy, new RefusedByVote()));
@@ -693,14 +672,6 @@ class HandlerFailuresTest {
     @Test
     void any_other_failure_is_answered_as_a_handlers() {
       JsonRpcException error = eventFailure(policy(integrations), new RuntimeException("secret"));
-
-      assertInternalError(error, "secret");
-    }
-
-    @Test
-    void an_integration_that_recognises_nothing_changes_nothing() {
-      JsonRpcException error =
-          policy().forEvents(HandlerAccess.OPEN).toProtocolFailure(LABEL, new Refused());
 
       assertInternalError(error, "secret");
     }
