@@ -60,7 +60,7 @@ follows the conventions: a mistake of the caller is not.
 | Outcome | `error.type` | Span status |
 |---|---|---|
 | Success | absent | unset |
-| A caller error: `-32700` (parse), `-32600` (invalid request), `-32601` (method not found), `-32602` (invalid params, which includes an unknown tool) and `-32002` (resource not found) | absent; `rpc.status_code` holds the code | unset |
+| A caller error: `-32700` (parse), `-32600` (invalid request), `-32601` (method not found), `-32602` (invalid params, which includes an unknown tool), `-32002` (resource not found) and `-32023` (event not found) | absent; `rpc.status_code` holds the code | unset |
 | Any other JSON-RPC error, such as `-32603` or `-32001` (forbidden) | the code, as a string | ERROR, described by the error's message |
 | A tool result with `isError: true` | `_OTHER` | ERROR, with no description |
 | A request that ran out of time (`clew.http.request-timeout`) | `timeout` | ERROR |

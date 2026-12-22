@@ -594,6 +594,68 @@ class HandlerFailuresTest {
   }
 
   @Nested
+  class Without_exception_messages {
+
+    private final HandlerFailures quiet = failures.withoutExceptionMessages();
+
+    /**
+     * No warning carries the exception or {@code secret}, its message, and each is logged again at
+     * DEBUG with the exception.
+     */
+    private void assertQuiet(String secret) {
+      assertThat(warnings())
+          .isNotEmpty()
+          .allSatisfy(event -> {
+            assertThat(event.getThrowableProxy()).isNull();
+            assertThat(event.getFormattedMessage()).contains(LABEL).doesNotContain(secret);
+          });
+      assertThat(logs.list)
+          .filteredOn(event -> event.getLevel() == Level.DEBUG)
+          .hasSameSizeAs(warnings())
+          .allSatisfy(event -> assertThat(event.getThrowableProxy()).isNotNull());
+    }
+
+    @Test
+    void a_failure_is_warned_about_by_its_class() {
+      JsonRpcException error = quiet.toProtocolFailure(LABEL, new RuntimeException("secret"));
+
+      assertInternalError(error, "secret");
+      assertQuiet("secret");
+      assertThat(warnings().getFirst().getFormattedMessage())
+          .contains(RuntimeException.class.getName());
+    }
+
+    @Test
+    void a_translator_that_throws_is_warned_about_by_its_class() {
+      JsonRpcException error = quiet.toProtocolFailure(LABEL, new Fragile());
+
+      assertInternalError(error, "secret");
+      assertQuiet("secret");
+      assertThat(warnings()).hasSize(2);
+      assertThat(warnings().getFirst().getFormattedMessage())
+          .contains(Fragile.class.getName(), IllegalStateException.class.getName());
+    }
+
+    @Test
+    void data_that_will_not_serialize_is_warned_about_without_its_message() {
+      JsonRpcException error =
+          quiet.fromProtocolError(
+              LABEL, ProtocolError.of(-32000, "bad").withData(new Unserializable()));
+
+      assertInternalError(error, "cannot serialize");
+      assertQuiet("cannot serialize");
+    }
+
+    @Test
+    void a_translator_still_applies() {
+      JsonRpcException error = quiet.toProtocolFailure(LABEL, new Translated());
+
+      assertThat(error).hasMessage("translated");
+      assertThat(warnings()).isEmpty();
+    }
+  }
+
+  @Nested
   class A_label_as_a_sentence {
 
     @Test

@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.event;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -36,8 +37,12 @@ import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.access.SubjectGate;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.handler.ExceptionTranslators;
+import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.engine.replay.ReplayKeys;
+import org.jwcarman.clew.engine.replay.Sealer;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -128,9 +133,21 @@ class EventsListTest {
   }
 
   private void register(List<EventDeclaration> declarations, HandlerGate gate) {
-    ToolSchemaGenerator schemas = new ToolSchemaGenerator(JsonMapper.builder().build());
+    JsonMapper binding = JsonMapper.builder().build();
+    ToolSchemaGenerator schemas = new ToolSchemaGenerator(binding);
     EventCatalog catalog = EventCatalog.of(declarations, schemas, (handler, bean) -> gate);
-    new EventHandlers(catalog, wire).registerWith(methods);
+    HandlerFailures failures =
+        new HandlerFailures(new ExceptionTranslators(List.of()), wire, binding);
+    Clock clock = Clock.systemUTC();
+    HostedPoll hosted =
+        new HostedPoll(
+            new InMemoryEventStore(clock, 1),
+            new EventCursors(new Sealer(ReplayKeys.ephemeral()), wire),
+            new EventSettings(100, 1000, 10_000),
+            binding,
+            clock,
+            failures);
+    new EventHandlers(catalog, hosted, wire, binding, failures).registerWith(methods);
   }
 
   private String list(MethodHandler handler, ClewIdentity caller) {
@@ -169,6 +186,7 @@ class EventsListTest {
       register(List.of(), HandlerGate.OPEN);
 
       assertThat(methods.find("events/list")).isEmpty();
+      assertThat(methods.find("events/poll")).isEmpty();
     }
   }
 

@@ -47,6 +47,30 @@ public final class HandlerFailures {
   private final ExceptionTranslators translators;
   private final ObjectMapper wire;
   private final ObjectMapper binding;
+  private final Warnings warnings;
+
+  /** How a warning about an exception is logged. */
+  private enum Warnings {
+    /** With the exception. */
+    WHOLE {
+      @Override
+      void log(Throwable thrown, String message, Object... arguments) {
+        LOG.atWarn().setCause(thrown).log(message, arguments);
+      }
+    },
+
+    /** Without the exception, which is logged at DEBUG. */
+    WITHOUT_MESSAGES {
+      @Override
+      void log(Throwable thrown, String message, Object... arguments) {
+        LOG.atWarn().log(message, arguments);
+        LOG.atDebug().setCause(thrown).log(message, arguments);
+      }
+    };
+
+    /** Logs {@code message}, which must not quote {@code thrown}'s own. */
+    abstract void log(Throwable thrown, String message, Object... arguments);
+  }
 
   /**
    * Creates the policy over {@code translators}. {@code binding}, the application's mapper, writes
@@ -58,6 +82,23 @@ public final class HandlerFailures {
     this.translators = Objects.requireNonNull(translators, "translators");
     this.wire = Objects.requireNonNull(wire, "wire");
     this.binding = Objects.requireNonNull(binding, "binding");
+    this.warnings = Warnings.WHOLE;
+  }
+
+  private HandlerFailures(HandlerFailures policy, Warnings warnings) {
+    this.translators = policy.translators;
+    this.wire = policy.wire;
+    this.binding = policy.binding;
+    this.warnings = warnings;
+  }
+
+  /**
+   * Returns this policy for code that handles values the log must not show, such as an event's
+   * payload: the message of an exception it throws may quote one. Clients get the same answers. A
+   * warning names an exception by its class only, and the exception itself is logged at DEBUG.
+   */
+  public HandlerFailures withoutExceptionMessages() {
+    return new HandlerFailures(this, Warnings.WITHOUT_MESSAGES);
   }
 
   /**
@@ -82,19 +123,18 @@ public final class HandlerFailures {
     return toWire(handlerLabel, error, wire);
   }
 
-  private static JsonRpcException toWire(
-      String handlerLabel, ProtocolError error, ObjectMapper mapper) {
+  private JsonRpcException toWire(String handlerLabel, ProtocolError error, ObjectMapper mapper) {
     JsonNode data;
     try {
       data = error.data() == null ? null : mapper.valueToTree(error.data());
     } catch (JacksonException e) {
-      LOG.warn(
+      warnings.log(
+          e,
           "The data of protocol error {} from {} could not be serialized; the client was told only"
               + " \"{}\"",
           error.code(),
           handlerLabel,
-          ErrorCodes.INTERNAL_ERROR_MESSAGE,
-          e);
+          ErrorCodes.INTERNAL_ERROR_MESSAGE);
       return internalError();
     }
     return new JsonRpcException.ProtocolError(error.code(), error.message(), data);
@@ -118,7 +158,7 @@ public final class HandlerFailures {
     if (thrown instanceof ArgumentException argument) {
       return invalidParams(handlerLabel, argument);
     }
-    Translation translation = translate(translators, handlerLabel, cause);
+    Translation translation = translate(translators, handlerLabel, cause, warnings);
     if (translation instanceof Translation.TranslatorFailed) {
       return internalError();
     }
@@ -145,13 +185,13 @@ public final class HandlerFailures {
       return fromProtocolError(handlerLabel, protocol.protocolError());
     }
     boolean toolType = translated instanceof ToolError || cause instanceof ClewToolException;
-    LOG.warn(
+    warnings.log(
+        cause,
         "{} failed with {}; the client was told only \"{}\".{}",
         handlerLabel,
         cause.getClass().getName(),
         ErrorCodes.INTERNAL_ERROR_MESSAGE,
-        toolType ? TOOL_TYPE_HINT : "",
-        cause);
+        toolType ? TOOL_TYPE_HINT : "");
     return internalError();
   }
 
@@ -213,6 +253,11 @@ public final class HandlerFailures {
    */
   public static Translation translate(
       ExceptionTranslators translators, String label, Throwable cause) {
+    return translate(translators, label, cause, Warnings.WHOLE);
+  }
+
+  private static Translation translate(
+      ExceptionTranslators translators, String label, Throwable cause, Warnings warnings) {
     try {
       return translators
           .translate(cause)
@@ -221,18 +266,18 @@ public final class HandlerFailures {
     } catch (RuntimeException translatorFailure) {
       boolean returnedNull = ExceptionTranslators.returnedNull(translatorFailure);
       // Log both failures as they are; neither is changed (the handler's may be a shared instance).
-      LOG.warn(
+      warnings.log(
+          cause,
           "{} failed with {}; its translator {}; the client was told only a generic failure",
           label,
           cause.getClass().getName(),
-          returnedNull ? "returned null" : "threw " + translatorFailure.getClass().getName(),
-          cause);
+          returnedNull ? "returned null" : "threw " + translatorFailure.getClass().getName());
       if (!returnedNull && translatorFailure != cause) {
-        LOG.warn(
+        warnings.log(
+            translatorFailure,
             "The translator for {} used by {} threw",
             cause.getClass().getName(),
-            label,
-            translatorFailure);
+            label);
       }
       return new Translation.TranslatorFailed();
     }

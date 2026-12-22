@@ -18,7 +18,6 @@ package org.jwcarman.clew.engine.event;
 import static java.util.stream.Collectors.toSet;
 
 import java.lang.invoke.MethodType;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.math.BigInteger;
@@ -209,27 +208,12 @@ public final class AutoFilter {
 
   /** The component's value in {@code instance}, or null for a null or an empty {@code Optional}. */
   private static Object value(Method accessor, Object instance) {
-    return switch (read(accessor, instance)) {
+    return switch (BeanCalls.invoke(accessor, instance, NO_ARGUMENTS)) {
       case Optional<?> optional -> optional.orElse(null);
       case OptionalInt optional -> optional.isPresent() ? optional.getAsInt() : null;
       case OptionalLong optional -> optional.isPresent() ? optional.getAsLong() : null;
       case null -> null;
       case Object value -> value;
     };
-  }
-
-  /** Calls an accessor; what the application's own accessor throws arrives as it was thrown. */
-  private static Object read(Method accessor, Object instance) {
-    try {
-      return accessor.invoke(instance, NO_ARGUMENTS);
-    } catch (InvocationTargetException e) {
-      switch (e.getCause()) {
-        case RuntimeException failure -> throw failure;
-        case Error failure -> throw failure;
-        case null, default -> throw new IllegalStateException(accessor + " failed", e);
-      }
-    } catch (IllegalAccessException e) {
-      throw new IllegalStateException(accessor + " is not accessible", e);
-    }
   }
 }
