@@ -108,7 +108,16 @@ public final class HostedPoll {
       EventType event, PollEventsParams params, Object input, ClewEventContext context) {
     String name = event.declaration().name();
     CursorBinding subscription = CursorBinding.of(name, params.arguments(), context.identity());
-    Page page = page(new Subscription(event, input, context), subscription, params);
+    Subscription subscriber = new Subscription(event, input, context);
+    Page page = page(subscriber, subscription, params);
+    if (subscriber.skipped > 1) {
+      LOG.warn(
+          "Event '{}': skipped {} stored events in one poll, which no longer read as {}; DEBUG"
+              + " names each",
+          name,
+          subscriber.skipped,
+          event.declaration().payloadType().getName());
+    }
     return new PollEventsResult(
         null,
         ResultType.COMPLETE,
@@ -200,6 +209,9 @@ public final class HostedPoll {
     private final String label;
     private final ObjectReader payloads;
 
+    /** How many stored events did not read. */
+    private int skipped;
+
     Subscription(EventType event, Object input, ClewEventContext context) {
       this.event = event;
       this.input = input;
@@ -213,7 +225,14 @@ public final class HostedPoll {
               .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
               // A mapper with NON_DEFAULT inclusion leaves out a primitive's zero, which must read
               // back as zero; RequiredMembers finds a primitive that is missing for another reason.
-              .without(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
+              .without(
+                  DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
+                  // What follows is for what clients send. Here it would drop events the same
+                  // mapper has just written, with a getter no component reads or without a null.
+                  DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
+                  DeserializationFeature.FAIL_ON_IGNORED_PROPERTIES,
+                  DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
+                  DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES);
     }
 
     /** The event as the subscriber gets it, or empty if it does not. */
@@ -249,11 +268,15 @@ public final class HostedPoll {
         failure = e;
       }
       String eventId = LogSafe.clientString(stored.eventId());
-      LOG.warn(
-          "Event '{}': skipped stored event '{}', which no longer reads as {}",
-          name,
-          eventId,
-          event.declaration().payloadType().getName());
+      skipped++;
+      // Only the first: a changed record may lose the whole log, for every subscriber.
+      if (skipped == 1) {
+        LOG.warn(
+            "Event '{}': skipped stored event '{}', which no longer reads as {}",
+            name,
+            eventId,
+            event.declaration().payloadType().getName());
+      }
       // The message may quote the payload, so it stays out of the warning.
       LOG.debug(
           "Event '{}': stored event '{}' {}",

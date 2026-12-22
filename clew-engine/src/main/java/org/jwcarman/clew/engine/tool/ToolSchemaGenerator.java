@@ -692,6 +692,22 @@ public final class ToolSchemaGenerator {
   }
 
   /**
+   * Returns whether the binding mapper writes {@code type} with a serializer of its own or through
+   * a property filter, so that it may leave out what {@link #resultSchema} says is there.
+   */
+  public boolean writtenItsOwnWay(Class<?> type) {
+    return BindingIntrospection.writtenItsOwnWay(mapper, type);
+  }
+
+  /**
+   * Returns whether the binding mapper writes the properties of {@code type} as an array, which
+   * {@link #resultSchema} does not see.
+   */
+  public boolean writtenAsArray(Class<?> type) {
+    return BindingIntrospection.writtenAsArray(mapper, type);
+  }
+
+  /**
    * Requires the binding mapper to supply every component of the record {@code type}, as is
    * required of a tool's record argument.
    *

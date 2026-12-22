@@ -28,6 +28,7 @@ import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonFilter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -899,6 +900,36 @@ class HostedPollTest {
                   .doesNotContain("\n"));
       assertThat(loudLogs()).doesNotContain("s3cret");
     }
+
+    @Test
+    void a_poll_warns_of_the_first_skipped_event_and_then_of_their_number() {
+      serveBoth();
+      String cursor = start(INCIDENT, PAYMENTS);
+      for (int number = 1; number <= 150; number++) {
+        store(INCIDENT, "E-" + number, "{\"severity\":\"s3cret\"}");
+      }
+
+      JsonNode result = poll(INCIDENT, PAYMENTS, cursor);
+
+      assertFlags(result, false, false);
+      List<String> warnings = messages(Level.WARN);
+      assertThat(warnings).hasSize(2);
+      assertThat(warnings.getFirst()).contains(INCIDENT, "'E-1'");
+      assertThat(warnings.getLast()).contains(INCIDENT, "150");
+      assertThat(messages(Level.DEBUG))
+          .filteredOn(message -> message.contains("'E-"))
+          .hasSize(150)
+          .last()
+          .asString()
+          .contains("'E-150'");
+    }
+
+    private List<String> messages(Level level) {
+      return logs.list.stream()
+          .filter(event -> event.getLevel() == level)
+          .map(ILoggingEvent::getFormattedMessage)
+          .toList();
+    }
   }
 
   /** Events the present code publishes must all arrive, whatever the mapper leaves out of them. */
@@ -960,6 +991,35 @@ class HostedPollTest {
 
     record RegisteredSerializer(String name, String hidden) {}
 
+    /** The mapper writes {@code isUrgent} and {@code label} too, which no component reads. */
+    record Derived(int severity) {
+      public boolean isUrgent() {
+        return severity == 0;
+      }
+
+      @JsonProperty
+      String label() {
+        return "S" + severity;
+      }
+    }
+
+    record Omitting(
+        @JsonIgnore int ignored,
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) int writeOnly,
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY) int readOnly) {}
+
+    @JsonFilter("brief")
+    record FilteredNumber(String name, int hidden) {}
+
+    @JsonSerialize(using = NameOnly.class)
+    record OwnSerializerNumber(String name, int hidden) {}
+
+    record Line(int cents, boolean paid) {}
+
+    record Nested(Line line, List<Line> lines) {}
+
+    record NestedOmitting(Omitting omitting, FilteredNumber filtered, OwnSerializerNumber own) {}
+
     /** Writes only a name, whatever else the record has. */
     static final class NameOnly extends ValueSerializer<Record> {
       @Override
@@ -980,8 +1040,22 @@ class HostedPollTest {
           .addModule(new SimpleModule().addSerializer(RegisteredSerializer.class, new NameOnly()));
     }
 
+    /** Strict with what a client sends, as an application may be. */
+    private static JsonMapper strict(JsonInclude.Include inclusion) {
+      return mapper(inclusion)
+          .enable(
+              DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
+              DeserializationFeature.FAIL_ON_IGNORED_PROPERTIES,
+              DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
+              DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
+          .build();
+    }
+
     static Stream<JsonMapper> mappers() {
       return Stream.of(
+          strict(JsonInclude.Include.ALWAYS),
+          strict(JsonInclude.Include.NON_NULL),
+          strict(JsonInclude.Include.NON_DEFAULT),
           mapper(JsonInclude.Include.ALWAYS).build(),
           mapper(JsonInclude.Include.NON_NULL).build(),
           mapper(JsonInclude.Include.NON_ABSENT).build(),
@@ -1021,7 +1095,14 @@ class HostedPollTest {
           new Unwrapped("n", new Inner("t")),
           new Filtered("n", "h"),
           new OwnSerializer("n", "h"),
-          new RegisteredSerializer("n", "h"));
+          new RegisteredSerializer("n", "h"),
+          new Derived(0),
+          new Omitting(7, 7, 7),
+          new FilteredNumber("n", 7),
+          new OwnSerializerNumber("n", 7),
+          new Nested(new Line(0, false), List.of(new Line(0, false))),
+          new NestedOmitting(
+              new Omitting(7, 7, 7), new FilteredNumber("n", 7), new OwnSerializerNumber("n", 7)));
     }
 
     @ParameterizedTest
@@ -1039,6 +1120,26 @@ class HostedPollTest {
             assertThat(result.required("events")).hasSize(1);
             assertFlags(result, false, false);
           });
+    }
+
+    @ParameterizedTest
+    @MethodSource("mappers")
+    void an_event_with_a_component_since_removed_arrives(JsonMapper mapper) {
+      binding = mapper;
+      serve(event(OrderShipped.class, ORDER, Void.class, null, null));
+      String cursor = startOrders();
+      String stored = "{\"orderId\":\"O-1\",\"carrier\":\"C\"}";
+      store(
+          ORDER,
+          "E-1",
+          mapper.isEnabled(DeserializationFeature.UNWRAP_ROOT_VALUE)
+              ? "{\"OrderShipped\":" + stored + "}"
+              : stored);
+
+      JsonNode result = pollOrders(cursor, "");
+
+      assertThat(result.required("events")).hasSize(1);
+      assertFlags(result, false, false);
     }
 
     record Renamed(@JsonAlias("team") String owner) {}
@@ -1382,6 +1483,26 @@ class HostedPollTest {
 
       assertFlags(poll(INCIDENT, PAYMENTS, cursor), true, false);
       assertThat(store.limits).hasSize(2);
+    }
+
+    @Test
+    void a_poll_that_stops_inside_the_second_batch_keeps_the_gap_of_the_first() {
+      serveBoth();
+      String cursor = start(INCIDENT, PAYMENTS);
+      publishIncidents("payments", 1);
+      clock.advance(Duration.ofHours(2));
+      publishIncidents("search", 120);
+      publishIncidents("payments", 3);
+      store.trim(INCIDENT, clock.instant());
+
+      JsonNode result = poll(ALICE, params(INCIDENT, PAYMENTS, cursor, ",\"maxEvents\":2"));
+      JsonNode rest = poll(INCIDENT, PAYMENTS, cursor(result));
+
+      assertThat(store.limits).startsWith(100, 100);
+      assertThat(values(result, "id")).containsExactly("payments-1", "payments-2");
+      assertFlags(result, true, true);
+      assertThat(values(rest, "id")).containsExactly("payments-3");
+      assertFlags(rest, false, false);
     }
 
     @Test

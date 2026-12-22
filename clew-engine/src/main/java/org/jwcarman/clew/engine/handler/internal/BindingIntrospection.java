@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.handler.internal;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
@@ -36,6 +37,7 @@ import tools.jackson.databind.cfg.MapperConfig;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
 import tools.jackson.databind.introspect.ClassIntrospector;
 import tools.jackson.databind.ser.BeanPropertyWriter;
+import tools.jackson.databind.ser.bean.BeanSerializerBase;
 
 /**
  * The binding mapper's own bean introspection of a user type: the properties it names and which
@@ -140,15 +142,14 @@ public final class BindingIntrospection {
    * <p>In doubt a component is left out. It counts only if the serializer the mapper uses writes it
    * with a plain property writer, which an unwrapped or any-getter component does not have, nor
    * does any component of a type with a serializer of its own. None counts when a property filter
-   * or a root wrapper applies.
+   * or a root wrapper applies, or when a module puts in property writers of its own.
+   *
+   * <p>The serializer comes from {@code _serializationContext()}, a public method that Jackson
+   * means for internal use; a Jackson upgrade may change it.
    */
   public static List<Set<String>> alwaysWritten(ObjectMapper binding, Class<?> type) {
-    SerializationConfig config = binding.serializationConfig();
-    if (config.isEnabled(SerializationFeature.WRAP_ROOT_VALUE)
-        || config
-                .getAnnotationIntrospector()
-                .findFilterId(config, forSerialization(binding, type).getClassInfo())
-            != null) {
+    if (binding.serializationConfig().isEnabled(SerializationFeature.WRAP_ROOT_VALUE)
+        || writtenItsOwnWay(binding, type)) {
       return List.of();
     }
     Set<String> written = new HashSet<>();
@@ -167,6 +168,26 @@ public final class BindingIntrospection {
         .map(BindingIntrospection::readNames)
         .filter(names -> names.stream().anyMatch(written::contains))
         .toList();
+  }
+
+  /**
+   * Whether {@code binding} writes {@code type} with a serializer of its own or through a property
+   * filter: either may leave out a property that the introspection of the type says is written.
+   */
+  public static boolean writtenItsOwnWay(ObjectMapper binding, Class<?> type) {
+    SerializationConfig config = binding.serializationConfig();
+    return !(binding._serializationContext().findRootValueSerializer(type)
+            instanceof BeanSerializerBase)
+        || config
+                .getAnnotationIntrospector()
+                .findFilterId(config, forSerialization(binding, type).getClassInfo())
+            != null;
+  }
+
+  /** Whether {@code binding} writes {@code type}'s properties as an array, without their names. */
+  public static boolean writtenAsArray(ObjectMapper binding, Class<?> type) {
+    return forSerialization(binding, type).supplier().findExpectedFormat(type).getShape()
+        == JsonFormat.Shape.ARRAY;
   }
 
   /**

@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
@@ -99,6 +100,9 @@ class EventCatalogTest {
 
   @Schema(anyOf = String.class)
   record Replaced(String text) {}
+
+  @JsonFormat(shape = JsonFormat.Shape.ARRAY)
+  record Positional(String text) {}
 
   @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.WRAPPER_ARRAY)
   record Wrapped(String text) {}
@@ -487,6 +491,17 @@ class EventCatalogTest {
               "Event 'order_shipped' (%s): no schema for input %s: "
                   .formatted(OrderShipped.class.getName(), PrimitiveNullable.class.getName()))
           .hasMessageContaining("is a primitive but carries @Nullable");
+    }
+
+    /** The data of an occurrence is an object, and so is what the schema describes. */
+    @Test
+    void a_payload_written_as_an_array_is_refused() {
+      assertRefused(
+          ("Event 'said' (%1$s): payload %1$s is written as a JSON array, but an event's data is an"
+                  + " object; remove @JsonFormat(shape = ARRAY) or the mapper setting that does the"
+                  + " same")
+              .formatted(Positional.class.getName()),
+          event(Positional.class, "said", Void.class));
     }
 
     @Test

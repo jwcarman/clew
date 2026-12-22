@@ -123,6 +123,7 @@ public final class EventCatalog {
       schemas.requireEveryComponent(
           declaration.inputType(), "Event '%s': input".formatted(declaration.name()));
     }
+    requireObject(subject, declaration.payloadType(), schemas);
     ObjectNode inputSchema = inputSchema(subject, declaration, schemas);
     ObjectNode payloadSchema =
         objectSchema(subject, "payload", declaration.payloadType(), schemas::resultSchema);
@@ -140,6 +141,16 @@ public final class EventCatalog {
       throw new IllegalStateException(
           "@ClewEvent type %s is not a record; an event's payload must be a record"
               .formatted(declaration.payloadType().getName()));
+    }
+  }
+
+  private static void requireObject(
+      String subject, Class<?> payloadType, ToolSchemaGenerator schemas) {
+    if (schemas.writtenAsArray(payloadType)) {
+      throw new IllegalStateException(
+          ("%s: payload %s is written as a JSON array, but an event's data is an object; remove"
+                  + " @JsonFormat(shape = ARRAY) or the mapper setting that does the same")
+              .formatted(subject, payloadType.getName()));
     }
   }
 

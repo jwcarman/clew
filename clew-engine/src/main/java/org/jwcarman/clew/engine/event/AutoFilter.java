@@ -88,7 +88,7 @@ public final class AutoFilter {
    * @return the filter, or empty for an event with no input
    * @throws IllegalStateException if an input component has a type that equality is not safe for,
    *     or no payload component of its name and type, or one the binding mapper does not write and
-   *     read back
+   *     read back, or a primitive one that it may leave out
    */
   static Optional<AutoFilter> of(
       Class<?> payloadType,
@@ -110,6 +110,7 @@ public final class AutoFilter {
         requireComparable(input, subject);
         RecordComponent payload = payloadComponent(payloadType, input, subject);
         requireStored(payload, stored, subject);
+        requireToldFromOmitted(payload, schemas, subject);
         comparisons.add(
             new Comparison(accessor(input), accessor(payload), required.contains(name)));
       }
@@ -178,6 +179,24 @@ public final class AutoFilter {
                   + " JsonMapper does not both write and read back, so its value would be lost; let"
                   + " the mapper write and read the component, or add a ClewEventPredicate")
               .formatted(subject, payload.getName(), payload.getDeclaringRecord().getName()));
+    }
+  }
+
+  /**
+   * Refuses a primitive payload component of a type with a serializer of its own or a
+   * {@code @JsonFilter}. Left out by either, it reads back as 0 or false, whatever was published,
+   * and a subscriber who asked for that would get occurrences meant for others.
+   */
+  private static void requireToldFromOmitted(
+      RecordComponent payload, ToolSchemaGenerator schemas, String subject) {
+    Class<?> payloadType = payload.getDeclaringRecord();
+    if (payload.getType().isPrimitive() && schemas.writtenItsOwnWay(payloadType)) {
+      throw new IllegalStateException(
+          ("%s: input component '%s' is compared with a primitive component of %s, which has a"
+                  + " serializer of its own or a @JsonFilter; if that leaves the component out, it"
+                  + " reads back as 0 or false, which clew cannot tell from a published value; add a"
+                  + " ClewEventPredicate")
+              .formatted(subject, payload.getName(), payloadType.getName()));
     }
   }
 
