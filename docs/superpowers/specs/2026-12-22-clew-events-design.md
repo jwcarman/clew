@@ -406,8 +406,8 @@ itself.
 **Two times.** Each stored event has its **occurrence timestamp** (what the client sees; the app may supply an older
 one when mirroring an upstream event) and its **append time** (when the store took it, never decreasing within an
 event name: the in-memory and JDBC stores take `max(previous, now)`). The `maxAgeMs` floor, retention and trimming
-all use the **append time**, so every store can seek and trim by it (Redis entry ids and Kafka record timestamps,
-produced explicitly with the append time, already are one). A mirrored event appended now is new to every client,
+all use the **append time**, so every store can seek and trim by it (Redis entry ids and Kafka record timestamps
+already are one; Kafka topics use `LogAppendTime`, so the broker stamps it). A mirrored event appended now is new to every client,
 so a floor never hides it. *(My call, from the builder check: occurrence timestamps need not increase with
 position, so they cannot drive a seek.)*
 
