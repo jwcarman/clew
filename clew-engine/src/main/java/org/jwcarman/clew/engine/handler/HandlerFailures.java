@@ -17,12 +17,12 @@ package org.jwcarman.clew.engine.handler;
 
 import java.util.Objects;
 import java.util.function.Supplier;
-import org.jwcarman.clew.api.ClewElicitationDeclinedException;
-import org.jwcarman.clew.api.ClewProtocolException;
-import org.jwcarman.clew.api.ClewToolException;
-import org.jwcarman.clew.api.ProtocolError;
-import org.jwcarman.clew.api.ToolError;
-import org.jwcarman.clew.api.TranslatedError;
+import org.jwcarman.clew.api.elicit.ClewElicitationDeclinedException;
+import org.jwcarman.clew.api.error.ClewProtocolException;
+import org.jwcarman.clew.api.error.ClewToolException;
+import org.jwcarman.clew.api.error.ProtocolError;
+import org.jwcarman.clew.api.error.ToolError;
+import org.jwcarman.clew.api.error.TranslatedError;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;

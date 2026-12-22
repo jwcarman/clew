@@ -25,9 +25,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.api.ClewPromptContext;
-import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.prompt.ClewPromptContext;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
 import org.jwcarman.clew.engine.prompt.PromptSignature;
 import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
 

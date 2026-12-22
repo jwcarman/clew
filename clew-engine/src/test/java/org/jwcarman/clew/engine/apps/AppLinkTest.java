@@ -26,9 +26,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.AppVisibility;
-import org.jwcarman.clew.api.ClewApp;
-import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.app.AppVisibility;
+import org.jwcarman.clew.api.app.ClewApp;
+import org.jwcarman.clew.api.tool.ClewTool;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class AppLinkTest {

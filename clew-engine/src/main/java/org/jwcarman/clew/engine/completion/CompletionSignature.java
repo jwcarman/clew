@@ -18,7 +18,7 @@ package org.jwcarman.clew.engine.completion;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
-import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.completion.ClewCompletion;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;

@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import org.jwcarman.clew.api.ClewIcon;
-import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
 import org.jwcarman.clew.engine.apps.ViewUris;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Descriptions;

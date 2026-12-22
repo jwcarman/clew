@@ -16,10 +16,10 @@
 package org.jwcarman.clew.stdio.it;
 
 import java.util.concurrent.CountDownLatch;
-import org.jwcarman.clew.api.ClewTask;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.Progress;
+import org.jwcarman.clew.api.tool.ClewTask;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;

@@ -19,9 +19,9 @@ package org.jwcarman.clew.examples.everything;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolException;
-import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.api.error.ClewToolException;
+import org.jwcarman.clew.api.error.ToolError;
+import org.jwcarman.clew.api.tool.ClewTool;
 import org.springframework.stereotype.Component;
 
 /**

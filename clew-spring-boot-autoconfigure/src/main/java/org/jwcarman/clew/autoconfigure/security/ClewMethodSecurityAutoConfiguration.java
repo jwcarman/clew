@@ -15,7 +15,7 @@
  */
 package org.jwcarman.clew.autoconfigure.security;
 
-import org.jwcarman.clew.api.ClewExceptionTranslator;
+import org.jwcarman.clew.api.error.ClewExceptionTranslator;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;

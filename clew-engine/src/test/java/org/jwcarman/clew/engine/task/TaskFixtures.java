@@ -19,7 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;

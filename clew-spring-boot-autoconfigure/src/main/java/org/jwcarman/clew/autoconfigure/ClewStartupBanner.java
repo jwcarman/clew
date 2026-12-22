@@ -25,7 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.function.Function;
-import org.jwcarman.clew.api.ClewPromptTemplates;
+import org.jwcarman.clew.api.prompt.ClewPromptTemplates;
 import org.jwcarman.clew.engine.apps.ViewUris;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionSignature;

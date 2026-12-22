@@ -30,7 +30,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;

@@ -21,7 +21,7 @@ import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Objects;
 import org.jwcarman.clew.api.ClewIcon;
-import org.jwcarman.clew.api.ClewResource;
+import org.jwcarman.clew.api.resource.ClewResource;
 import org.jwcarman.clew.engine.apps.AppsExtension;
 import org.jwcarman.clew.engine.apps.ViewUris;
 import org.jwcarman.clew.engine.handler.AnnotationText;

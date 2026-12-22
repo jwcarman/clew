@@ -18,8 +18,8 @@ package org.jwcarman.clew.benchmarks;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.security.RolesAllowed;
 import org.jwcarman.clew.api.ClewIcon;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.Hint;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.Hint;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 /**

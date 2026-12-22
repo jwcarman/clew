@@ -46,7 +46,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.ClewTask;
+import org.jwcarman.clew.api.tool.ClewTask;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;

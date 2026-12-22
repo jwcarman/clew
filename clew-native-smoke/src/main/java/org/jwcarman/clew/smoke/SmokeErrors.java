@@ -16,8 +16,8 @@
 
 package org.jwcarman.clew.smoke;
 
-import org.jwcarman.clew.api.ClewExceptionTranslator;
-import org.jwcarman.clew.api.ProtocolError;
+import org.jwcarman.clew.api.error.ClewExceptionTranslator;
+import org.jwcarman.clew.api.error.ProtocolError;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

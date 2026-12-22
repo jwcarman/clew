@@ -19,7 +19,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Objects;
 import org.jwcarman.clew.api.ClewIcon;
-import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.Descriptions;
 import org.jwcarman.clew.engine.handler.HandlerKind;

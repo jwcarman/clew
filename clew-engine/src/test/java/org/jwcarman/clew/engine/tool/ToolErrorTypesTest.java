@@ -28,9 +28,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewExceptionTranslator;
-import org.jwcarman.clew.api.ClewToolException;
-import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.api.error.ClewExceptionTranslator;
+import org.jwcarman.clew.api.error.ClewToolException;
+import org.jwcarman.clew.api.error.ToolError;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolErrorTypesTest {
@@ -99,8 +99,8 @@ class ToolErrorTypesTest {
 
       assertThat(statics)
           .containsExactly(
-              "public static org.jwcarman.clew.api.ToolError"
-                  + " org.jwcarman.clew.api.ToolError.of(java.lang.String)");
+              "public static org.jwcarman.clew.api.error.ToolError"
+                  + " org.jwcarman.clew.api.error.ToolError.of(java.lang.String)");
     }
 
     @Test
@@ -181,8 +181,8 @@ class ToolErrorTypesTest {
           .containsExactlyInAnyOrder(
               "[class java.lang.String]",
               "[class java.lang.String, class java.lang.Throwable]",
-              "[class org.jwcarman.clew.api.ToolError]",
-              "[class org.jwcarman.clew.api.ToolError, class java.lang.Throwable]");
+              "[class org.jwcarman.clew.api.error.ToolError]",
+              "[class org.jwcarman.clew.api.error.ToolError, class java.lang.Throwable]");
       assertThat(statics).isEmpty();
     }
 

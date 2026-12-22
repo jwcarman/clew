@@ -15,6 +15,16 @@
  */
 package org.jwcarman.clew.api;
 
+import org.jwcarman.clew.api.completion.ClewCompletion;
+import org.jwcarman.clew.api.completion.ClewCompletionContext;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.prompt.ClewPromptContext;
+import org.jwcarman.clew.api.resource.ClewResource;
+import org.jwcarman.clew.api.resource.ClewResourceContext;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
+
 /**
  * The running request, as every handler sees it: who is calling. Each handler kind takes its own
  * context type, which extends this one: a {@link ClewTool} method takes a {@link ClewToolContext},

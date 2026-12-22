@@ -17,8 +17,8 @@ package org.jwcarman.clew.examples.observability;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.stream.Collectors;
-import org.jwcarman.clew.api.ClewResource;
-import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.api.resource.ClewResource;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
 import org.springframework.stereotype.Component;
 
 /**

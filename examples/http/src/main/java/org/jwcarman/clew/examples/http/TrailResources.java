@@ -18,8 +18,8 @@ package org.jwcarman.clew.examples.http;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.stream.Collectors;
-import org.jwcarman.clew.api.ClewResource;
-import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.api.resource.ClewResource;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
 import org.springframework.stereotype.Component;
 
 /** The resources: one fixed URI, and a template that fills in a trail id. */

@@ -17,7 +17,7 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Instant;
 import java.util.Optional;
-import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 

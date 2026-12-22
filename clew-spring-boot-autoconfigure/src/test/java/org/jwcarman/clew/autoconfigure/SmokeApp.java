@@ -17,7 +17,7 @@
 package org.jwcarman.clew.autoconfigure;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;

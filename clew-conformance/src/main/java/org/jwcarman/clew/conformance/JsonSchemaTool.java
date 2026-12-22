@@ -18,7 +18,7 @@ package org.jwcarman.clew.conformance;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Optional;
-import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.tool.ClewTool;
 
 /**
  * The tool for the {@code json-schema-2020-12} scenario. Its input schema uses keywords no Java

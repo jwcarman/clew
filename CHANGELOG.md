@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- `clew-api` is split into a package per feature. Only the imports change; the types shared by
+  every feature, such as `ClewParam`, `ClewIcon` and `ClewIdentity`, stay in
+  `org.jwcarman.clew.api`.
+  - `ClewTool`, `ClewToolContext`, `Hint`, `ToolResult`, `ClewTask` and `TakeoverPolicy` move to
+    `org.jwcarman.clew.api.tool`.
+  - `ClewPrompt`, `ClewPromptContext`, `ClewPromptTemplate` and `ClewPromptTemplates` move to
+    `org.jwcarman.clew.api.prompt`.
+  - `ClewResource`, `ClewResourceTemplate` and `ClewResourceContext` move to
+    `org.jwcarman.clew.api.resource`.
+  - `ClewCompletion` and `ClewCompletionContext` move to `org.jwcarman.clew.api.completion`.
+  - `ElicitForm`, `ElicitResult` and `ClewElicitationDeclinedException` move to
+    `org.jwcarman.clew.api.elicit`.
+  - `ClewExceptionTranslator`, `TranslatedError`, `ProtocolError`, `ToolError`,
+    `ClewProtocolException` and `ClewToolException` move to `org.jwcarman.clew.api.error`.
+  - `ClewApp` and `AppVisibility` move to `org.jwcarman.clew.api.app`.
+
 ## [0.3.0] - 2026-12-22
 
 ### Breaking changes

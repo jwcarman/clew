@@ -18,9 +18,9 @@ package org.jwcarman.clew.smoke;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Map;
-import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.api.ClewPromptTemplate;
-import org.jwcarman.clew.api.ClewPromptTemplates;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.prompt.ClewPromptTemplate;
+import org.jwcarman.clew.api.prompt.ClewPromptTemplates;
 import org.springframework.stereotype.Component;
 
 /** A prompt rendered from a classpath template under {@code prompts/}. */

@@ -27,7 +27,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewParam;
-import org.jwcarman.clew.api.ClewPromptContext;
+import org.jwcarman.clew.api.prompt.ClewPromptContext;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class StringSourcedTest {

@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 /**
- * The annotations, exceptions, error types and request contexts a server author writes against.
+ * What a server author writes against: this package holds the types the features share, the
+ * caller's identity and the base request contexts among them, and each feature has a package
+ * beneath it.
  *
- * <p><strong>Public API.</strong> Together with {@code clew-model} this package is clew's semver
+ * <p><strong>Public API.</strong> Together with {@code clew-model} these packages are clew's semver
  * contract: incompatible changes come only in a major version.
  */
 package org.jwcarman.clew.api;

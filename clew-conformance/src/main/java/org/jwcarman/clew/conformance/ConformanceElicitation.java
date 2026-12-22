@@ -16,10 +16,10 @@
 
 package org.jwcarman.clew.conformance;
 
-import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.api.ClewPromptContext;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.prompt.ClewPromptContext;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.model.Role;
 import org.jwcarman.clew.model.content.TextContent;
 import org.jwcarman.clew.model.prompt.PromptMessage;

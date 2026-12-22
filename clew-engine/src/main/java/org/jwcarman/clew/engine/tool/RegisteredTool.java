@@ -19,7 +19,7 @@ package org.jwcarman.clew.engine.tool;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import org.jwcarman.clew.api.ClewTask;
+import org.jwcarman.clew.api.tool.ClewTask;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
 import org.jwcarman.clew.engine.handler.HandlerParameter;

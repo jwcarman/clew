@@ -17,7 +17,7 @@ package org.jwcarman.clew.engine.tool;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.annotation.Nullable;
-import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest.Address;
 
 /**

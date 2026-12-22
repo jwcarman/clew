@@ -15,9 +15,9 @@
  */
 package org.jwcarman.clew.autoconfigure.security;
 
-import org.jwcarman.clew.api.ClewExceptionTranslator;
-import org.jwcarman.clew.api.ProtocolError;
-import org.jwcarman.clew.api.TranslatedError;
+import org.jwcarman.clew.api.error.ClewExceptionTranslator;
+import org.jwcarman.clew.api.error.ProtocolError;
+import org.jwcarman.clew.api.error.TranslatedError;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

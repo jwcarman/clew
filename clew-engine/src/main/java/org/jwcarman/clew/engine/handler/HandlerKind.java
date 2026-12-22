@@ -16,12 +16,12 @@
 package org.jwcarman.clew.engine.handler;
 
 import java.util.List;
-import org.jwcarman.clew.api.ClewCompletionContext;
 import org.jwcarman.clew.api.ClewInteractiveContext;
-import org.jwcarman.clew.api.ClewPromptContext;
 import org.jwcarman.clew.api.ClewRequestContext;
-import org.jwcarman.clew.api.ClewResourceContext;
-import org.jwcarman.clew.api.ClewToolContext;
+import org.jwcarman.clew.api.completion.ClewCompletionContext;
+import org.jwcarman.clew.api.prompt.ClewPromptContext;
+import org.jwcarman.clew.api.resource.ClewResourceContext;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 
 /**
  * The kinds of handler, each with the one context type its methods may declare: a tool (a task tool

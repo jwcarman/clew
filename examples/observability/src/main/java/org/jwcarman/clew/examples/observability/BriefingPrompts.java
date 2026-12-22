@@ -17,10 +17,10 @@ package org.jwcarman.clew.examples.observability;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
-import org.jwcarman.clew.api.ClewCompletion;
-import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.api.ClewProtocolException;
-import org.jwcarman.clew.api.ProtocolError;
+import org.jwcarman.clew.api.completion.ClewCompletion;
+import org.jwcarman.clew.api.error.ClewProtocolException;
+import org.jwcarman.clew.api.error.ProtocolError;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
 import org.jwcarman.clew.examples.observability.Trails.Trail;
 import org.springframework.stereotype.Component;
 
