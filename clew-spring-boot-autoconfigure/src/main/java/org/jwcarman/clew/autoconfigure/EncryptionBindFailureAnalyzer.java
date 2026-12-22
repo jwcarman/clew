@@ -43,7 +43,8 @@ class EncryptionBindFailureAnalyzer extends AbstractFailureAnalyzer<BindExceptio
     }
     String description = name + " could not be bound. Its value is secret, so it is not shown.";
     String action =
-        "Set clew.encryption.active-key to one key, and previous-keys to a list of keys.";
+        "Set clew.encryption.active-key to one key, and previous-keys to a list of keys, or"
+            + " check its placeholders.";
     if (cause.getCause() instanceof UnboundConfigurationPropertiesException unbound) {
       description +=
           unbound.getUnboundProperties().stream()

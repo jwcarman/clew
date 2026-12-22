@@ -136,17 +136,23 @@ class EventTrimmerTest {
     List<ILoggingEvent> logs =
         LogCapture.capture(
             "org.jwcarman.clew.autoconfigure.events",
-            Level.WARN,
+            Level.DEBUG,
             () -> serving("10ms").run(context -> awaitRounds(2)));
 
     assertThat(logs)
+        .filteredOn(log -> log.getLevel() == Level.DEBUG && log.getThrowableProxy() != null)
+        .hasSizeGreaterThanOrEqualTo(2)
+        .allSatisfy(
+            log -> assertThat(log.getThrowableProxy().getMessage()).isEqualTo("store down"));
+    assertThat(logs)
+        .filteredOn(log -> log.getLevel() == Level.WARN)
         .hasSizeGreaterThanOrEqualTo(2)
         .allSatisfy(log -> {
-          assertThat(log.getLevel()).isEqualTo(Level.WARN);
           assertThat(log.getFormattedMessage())
               .isEqualTo(
-                  "Event 'added': trimming its old events failed; clew tries again in PT0.01S");
-          assertThat(log.getThrowableProxy()).isNotNull();
+                  "Event 'added': trimming its old events failed"
+                      + " (java.lang.IllegalStateException); clew tries again in PT0.01S");
+          assertThat(log.getThrowableProxy()).isNull();
         });
   }
 

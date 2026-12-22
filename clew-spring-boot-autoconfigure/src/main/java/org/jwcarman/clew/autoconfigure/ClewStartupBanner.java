@@ -231,12 +231,17 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
     return paths;
   }
 
-  /** How many events there are, where the published ones are kept, and the draft they follow. */
+  /**
+   * How many events there are, where the published ones are kept, and the pinned commit they
+   * follow.
+   */
   private String events(EventCatalog events) {
     EventStore store = context.getBeanProvider(EventStore.class).getObject();
-    return "%d events · %s store · beta (ext-events 537c03d)"
+    int count = events.all().size();
+    return "%d %s · %s store · beta (ext-events 537c03d)"
         .formatted(
-            events.all().size(),
+            count,
+            count == 1 ? "event" : "events",
             store instanceof InMemoryEventStore
                 ? "in-memory (per node)"
                 : nameOf(store, EventStore.class));

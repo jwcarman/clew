@@ -132,21 +132,23 @@ class ClewEventBridgeTest {
       if (failure != null) {
         throw failure;
       }
-      for (NewEvent event : events) {
-        if (joins) {
-          jdbc.execute(
-              (ConnectionCallback<Integer>)
-                  connection -> {
-                    whileConnected.run();
-                    try (PreparedStatement insert =
-                        connection.prepareStatement("insert into event (id) values (?)")) {
-                      insert.setString(1, event.eventId());
-                      return insert.executeUpdate();
+      List<String> ids = events.stream().map(NewEvent::eventId).toList();
+      if (joins) {
+        jdbc.execute(
+            (ConnectionCallback<Integer>)
+                connection -> {
+                  whileConnected.run();
+                  try (PreparedStatement insert =
+                      connection.prepareStatement("insert into event (id) values (?)")) {
+                    for (String id : ids) {
+                      insert.setString(1, id);
+                      insert.executeUpdate();
                     }
-                  });
-        } else {
-          kept.add(event.eventId());
-        }
+                    return ids.size();
+                  }
+                });
+      } else {
+        kept.addAll(ids);
       }
     }
 
@@ -677,12 +679,15 @@ class ClewEventBridgeTest {
             IntStream.rangeClosed(1, 6)
                 .forEach(caller -> Thread.startVirtualThread(() -> publishLate.accept(caller)));
 
-            await().until(() -> returned.size() == 6);
-            await()
-                .during(Duration.ofMillis(300))
-                .until(() -> database.getActiveConnections() == 1);
-
-            gate.countDown();
+            try {
+              await().until(() -> returned.size() == 6);
+              await()
+                  .during(Duration.ofMillis(300))
+                  .until(() -> database.getActiveConnections() == 1);
+            } finally {
+              // A thread left waiting would hold up the late events of every later test.
+              gate.countDown();
+            }
             awaitStored(
                 store,
                 IntStream.rangeClosed(1, 6)
@@ -805,8 +810,8 @@ class ClewEventBridgeTest {
           .allSatisfy(log -> assertThat(log.getThrowableProxy()).isNull())
           .extracting(ILoggingEvent::getFormattedMessage)
           .containsExactly(
-              "Event 'removed' (id r-1) was not stored: java.lang.IllegalStateException",
-              "Event 'added' (id a-1) was not stored: java.lang.IllegalStateException");
+              "Event 'removed' (id r-1) may not be stored: java.lang.IllegalStateException",
+              "Event 'added' (id a-1) may not be stored: java.lang.IllegalStateException");
       assertThat(logs)
           .filteredOn(log -> log.getLevel() == Level.DEBUG && log.getThrowableProxy() != null)
           .singleElement()
@@ -834,7 +839,7 @@ class ClewEventBridgeTest {
                                         .anyMatch(append -> !append.thread().isAlive()));
                           })))
           .containsExactly(
-              "ERROR Event 'removed' (id r-1) was not stored: java.lang.IllegalStateException");
+              "ERROR Event 'removed' (id r-1) may not be stored: java.lang.IllegalStateException");
     }
   }
 

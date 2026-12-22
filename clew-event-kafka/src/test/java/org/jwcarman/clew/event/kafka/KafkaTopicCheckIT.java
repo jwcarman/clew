@@ -194,8 +194,7 @@ class KafkaTopicCheckIT {
     assertThatThrownBy(check(admin, name)::start)
         .isInstanceOf(IllegalStateException.class)
         .hasMessage(
-            "Event '%s': Kafka topic '%s' has 3 partitions; clew 0.4.0 needs exactly one",
-            name, topic);
+            "Event '%s': Kafka topic '%s' has 3 partitions; clew needs exactly one", name, topic);
   }
 
   @Test

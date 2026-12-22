@@ -176,7 +176,7 @@ class ClewKafkaEventStoreAutoConfigurationIT {
 
     assertThat(logs)
         .extracting(ILoggingEvent::getFormattedMessage)
-        .anyMatch(m -> m.contains("1 events · KafkaEventStore store · beta"))
+        .anyMatch(m -> m.contains("1 event · KafkaEventStore store · beta"))
         .anyMatch(m -> m.startsWith("Event cursors are sealed with a per-process key"));
   }
 

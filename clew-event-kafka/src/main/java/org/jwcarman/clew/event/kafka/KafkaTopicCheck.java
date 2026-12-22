@@ -146,7 +146,7 @@ public final class KafkaTopicCheck implements SmartLifecycle {
             .size();
     if (partitions != 1) {
       throw new IllegalStateException(
-          "Event '%s': Kafka topic '%s' has %d partitions; clew 0.4.0 needs exactly one"
+          "Event '%s': Kafka topic '%s' has %d partitions; clew needs exactly one"
               .formatted(name, topic, partitions));
     }
     ConfigResource resource = new ConfigResource(ConfigResource.Type.TOPIC, topic);

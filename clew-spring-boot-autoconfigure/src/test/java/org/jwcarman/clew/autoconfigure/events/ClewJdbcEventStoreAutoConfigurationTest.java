@@ -165,7 +165,7 @@ class ClewJdbcEventStoreAutoConfigurationTest {
     @Test
     void the_store_class_the_condition_probes_is_a_native_hint() {
       assertThat(ProbedNames.all()).contains(ClewEventStores.JDBC_STORE_CLASS);
-      assertThat(ClewEventStores.JDBC_STORE_CLASS).isEqualTo(JdbcEventStore.class.getName());
+      assertThat(JdbcEventStore.class.getName()).isEqualTo(ClewEventStores.JDBC_STORE_CLASS);
     }
   }
 
@@ -238,7 +238,7 @@ class ClewJdbcEventStoreAutoConfigurationTest {
     }
 
     @Test
-    void an_unsafe_prefix_fails_startup_naming_the_property() {
+    void an_unsafe_prefix_fails_startup() {
       withTables
           .withPropertyValues(PREFIX + "clew_; DROP TABLE users")
           .run(context ->
@@ -247,8 +247,8 @@ class ClewJdbcEventStoreAutoConfigurationTest {
                   .rootCause()
                   .isExactlyInstanceOf(IllegalArgumentException.class)
                   .hasMessage(
-                      "clew.events.jdbc.table-prefix must be an identifier, optionally"
-                          + " schema-qualified, but is 'clew_; DROP TABLE users'"));
+                      "The table prefix must be an identifier, optionally schema-qualified, but"
+                          + " was 'clew_; DROP TABLE users'"));
     }
 
     @Test
@@ -344,7 +344,7 @@ class ClewJdbcEventStoreAutoConfigurationTest {
         ApplicationContext context, JpaTransactionManager jpa, String state) {
       entities(jpa)
           .find(Shipment.class, "s")
-          .change(state, () -> context.publishEvent(removed(state + " from callback")));
+          .change(state, changed -> context.publishEvent(removed(changed + " from callback")));
       context.publishEvent(removed(state));
     }
 

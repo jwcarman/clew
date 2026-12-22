@@ -506,7 +506,8 @@ class EventCatalogTest {
       String problem =
           ": it is not described as an object; use a record that is written as a JSON object, with"
               + " no annotation that changes that, such as @Schema(anyOf) or"
-              + " @JsonTypeInfo(include = WRAPPER_ARRAY), or @JsonSubTypes naming the record itself";
+              + " @JsonTypeInfo(include = WRAPPER_ARRAY), or @JsonSubTypes naming the record itself,"
+              + " directly or through another record";
 
       assertRefused(
           "Event 'said' (%1$s): no schema for payload %1$s%2$s"
@@ -593,32 +594,32 @@ class EventCatalogTest {
 
     @ParameterizedTest
     @ValueSource(classes = {Shape.class, Point.class})
-    void a_polymorphic_record_keeps_an_object_at_the_root(Class<?> record) {
-      ObjectNode schema = only(event(record, "drawn", Void.class)).payloadSchema();
+    void a_polymorphic_record_keeps_an_object_at_the_root(Class<?> payload) {
+      ObjectNode schema = only(event(payload, "drawn", Void.class)).payloadSchema();
 
       assertThat(schema.has("$ref")).isFalse();
       assertThat(schema.path("type").asString()).isEqualTo("object");
       SchemaValidator validator = SchemaValidator.compile(schema);
       assertThat(validator.validate(shape("shape", "\"a\"")))
-          .hasSize(record == Shape.class ? 0 : 1);
+          .hasSize(payload == Shape.class ? 0 : 1);
       assertThat(validator.validate(shape("point", "\"a\"")))
-          .hasSize(record == Point.class ? 0 : 1);
+          .hasSize(payload == Point.class ? 0 : 1);
       assertThat(validator.validate(shape("drawn", "1"))).hasSize(2);
     }
 
     /** The record as payload and input, with a predicate, since equality cannot compare a list. */
-    private EventDeclaration describedTwice(Class<?> record, String name) {
+    private EventDeclaration describedTwice(Class<?> type, String name) {
       ClewEventPredicate<Object, Object> predicate = (event, subscription, ctx) -> true;
       return new EventDeclaration(
-          record,
+          type,
           name,
           null,
           "It happened",
-          record,
+          type,
           HOUR,
           POLL,
           null,
-          EventBeans.of(predicate, record),
+          EventBeans.of(predicate, type),
           null,
           null);
     }
@@ -706,7 +707,9 @@ class EventCatalogTest {
 
     record Discarding(Optional<String> team) {
       @JsonAnySetter
-      void other(String name, Object value) {}
+      void other(String name, Object value) {
+        // Drops it.
+      }
     }
 
     record Collecting(Optional<String> team, @JsonAnySetter Map<String, Object> others) {}

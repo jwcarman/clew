@@ -31,7 +31,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * events go to the store in one batch, and those published by entity callbacks while it is written
  * in another: in the transaction, just before it commits, if the store {@linkplain
  * EventAppender#joinsTransactions joins} it, so that a store that fails fails the transaction; else
- * after the commit, when a failure can only be logged.
+ * after the commit, when a failure can only be logged. The publisher waits for that write and still
+ * holds the transaction's database connection, which Spring gives back only afterwards: while such
+ * a store is down, publishers can use up the connection pool.
  *
  * <p>An event that another synchronization publishes after that batch, while the transaction ends,
  * is written after the commit. If the store joins transactions, that happens on another thread,
@@ -72,10 +74,11 @@ final class TransactionalEventWriter implements EventWriter {
   }
 
   /**
-   * Appends events once the transaction has ended, and logs a failure. The transaction's connection
-   * is still bound to this thread, and nothing written to it now is sure to be committed, so a
-   * store that would join it is called on a thread of its own. Waiting for that thread, which needs
-   * a second connection, could exhaust the pool.
+   * Appends events once the transaction has ended, and logs a failure, after which some of them may
+   * be stored all the same: a store that did not answer in time may have them. The transaction's
+   * connection is still bound to this thread, and nothing written to it now is sure to be
+   * committed, so a store that would join it is called on a thread of its own. Waiting for that
+   * thread, which needs a second connection, could exhaust the pool.
    */
   private static void appendAfterwards(EventAppender appender, List<NewEvent> events) {
     if (appender.joinsTransactions()) {
@@ -98,19 +101,16 @@ final class TransactionalEventWriter implements EventWriter {
     try {
       appender.append(events);
     } catch (RuntimeException e) {
-      logNotStored(events, e.getClass().getName());
+      log(events, "may not be stored: " + e.getClass().getName());
       // The message may quote a payload, so it stays out of the error.
       LOG.debug("The store refused {} events after the commit", events.size(), e);
     }
   }
 
-  private static void logNotStored(List<NewEvent> events, String reason) {
+  private static void log(List<NewEvent> events, String outcome) {
     for (NewEvent event : events) {
       LOG.error(
-          "Event '{}' (id {}) was not stored: {}",
-          event.name(),
-          LogSafe.clientString(event.eventId()),
-          reason);
+          "Event '{}' (id {}) {}", event.name(), LogSafe.clientString(event.eventId()), outcome);
     }
   }
 
@@ -124,7 +124,11 @@ final class TransactionalEventWriter implements EventWriter {
       this.appender = appender;
     }
 
-    /** An append may flush entities, whose callbacks may publish, so it goes on until none did. */
+    /**
+     * An append may flush entities, whose callbacks may publish, so it goes on until none did. A
+     * callback that publishes and changes its own entity at every flush, which JPA forbids, never
+     * lets it end.
+     */
     @Override
     public void beforeCommit(boolean readOnly) {
       while (appender.joinsTransactions() && !held.isEmpty()) {
@@ -144,10 +148,10 @@ final class TransactionalEventWriter implements EventWriter {
         appendAfterwards(appender, held);
       } else if (status == STATUS_UNKNOWN) {
         // Also what Spring reports to a transaction that joined one that had already ended.
-        logNotStored(
+        log(
             held,
-            "the transaction's outcome is unknown; to publish from an AFTER_COMMIT listener, use a"
-                + " REQUIRES_NEW transaction");
+            "was not stored: the transaction's outcome is unknown; to publish from an"
+                + " AFTER_COMMIT listener, use a REQUIRES_NEW transaction");
       }
     }
   }

@@ -289,7 +289,7 @@ public final class EventCatalog {
           ("%s: no schema for %s %s: it is not described as an object; use a record that is written"
                   + " as a JSON object, with no annotation that changes that, such as @Schema(anyOf)"
                   + " or @JsonTypeInfo(include = WRAPPER_ARRAY), or @JsonSubTypes naming the record"
-                  + " itself")
+                  + " itself, directly or through another record")
               .formatted(subject, role, type.getName()));
     }
     return schema;

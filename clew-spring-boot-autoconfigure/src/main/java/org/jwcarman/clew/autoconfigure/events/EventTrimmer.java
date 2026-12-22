@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jwcarman.clew.engine.event.EventCatalog;
 import org.jwcarman.clew.engine.event.EventDeclaration;
 import org.jwcarman.clew.engine.event.EventStore;
@@ -46,8 +47,8 @@ final class EventTrimmer implements SmartLifecycle {
   private final Clock clock;
   private final Duration interval;
 
-  /** Ends the running thread; null while none runs. */
-  private volatile CountDownLatch stopped;
+  /** Ends the running thread; holds null while none runs. */
+  private final AtomicReference<CountDownLatch> stopped = new AtomicReference<>();
 
   /**
    * Creates the trimmer.
@@ -74,23 +75,22 @@ final class EventTrimmer implements SmartLifecycle {
             .toList();
     if (!hosted.isEmpty()) {
       CountDownLatch stop = new CountDownLatch(1);
-      stopped = stop;
+      stopped.set(stop);
       Thread.ofVirtual().name("clew-event-trim").start(() -> run(hosted, stop));
     }
   }
 
   @Override
   public void stop() {
-    CountDownLatch stop = stopped;
+    CountDownLatch stop = stopped.getAndSet(null);
     if (stop != null) {
       stop.countDown();
-      stopped = null;
     }
   }
 
   @Override
   public boolean isRunning() {
-    return stopped != null;
+    return stopped.get() != null;
   }
 
   @Override
@@ -113,10 +113,11 @@ final class EventTrimmer implements SmartLifecycle {
       store.trim(event.name(), clock.instant().minus(event.retention()));
     } catch (RuntimeException e) {
       LOG.warn(
-          "Event '{}': trimming its old events failed; clew tries again in {}",
+          "Event '{}': trimming its old events failed ({}); clew tries again in {}",
           event.name(),
-          interval,
-          e);
+          e.getClass().getName(),
+          interval);
+      LOG.debug("Event '{}': trimming its old events failed", event.name(), e);
     }
   }
 }

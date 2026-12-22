@@ -20,6 +20,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import java.util.function.Consumer;
 
 /** An entity that publishes from a callback, which Hibernate calls while it flushes. */
 @Entity
@@ -28,7 +29,7 @@ class Shipment {
 
   @Id private String id;
   private String state;
-  @Transient private Runnable callback;
+  @Transient private Consumer<String> callback;
 
   protected Shipment() {}
 
@@ -37,13 +38,13 @@ class Shipment {
     this.state = "new";
   }
 
-  void change(String state, Runnable callback) {
+  void change(String state, Consumer<String> callback) {
     this.state = state;
     this.callback = callback;
   }
 
   @PreUpdate
   void beforeUpdate() {
-    callback.run();
+    callback.accept(state);
   }
 }

@@ -15,7 +15,6 @@
  */
 package org.jwcarman.clew.autoconfigure.events;
 
-import java.util.regex.Pattern;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -28,22 +27,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param tablePrefix what the names of the two tables start with, as {@code prefix} or {@code
  *     schema.prefix}; {@code clew_} by default, for {@code clew_event} and {@code
  *     clew_event_counter}. It is put into the store's SQL as it is, so it must be a plain
- *     identifier.
+ *     identifier, which the store checks.
  */
 @ConfigurationProperties("clew.events.jdbc")
-public record ClewJdbcEventStoreProperties(@DefaultValue("clew_") String tablePrefix) {
-
-  /** A plain identifier, optionally qualified by a schema; the store checks the same. */
-  private static final Pattern PREFIX = Pattern.compile("[A-Za-z_]\\w*(\\.[A-Za-z_]\\w*)?");
-
-  /** Checks that the prefix is safe to put into SQL. */
-  public ClewJdbcEventStoreProperties {
-    if (tablePrefix == null || !PREFIX.matcher(tablePrefix).matches()) {
-      throw new IllegalArgumentException(
-          "clew.events.jdbc.table-prefix must be an identifier, optionally schema-qualified, but is"
-              + " '"
-              + tablePrefix
-              + "'");
-    }
-  }
-}
+public record ClewJdbcEventStoreProperties(@DefaultValue("clew_") String tablePrefix) {}
