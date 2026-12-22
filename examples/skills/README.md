@@ -9,7 +9,7 @@ when to ask the user about permits. Nothing here needs Docker or any other servi
 From the root of a fresh clone, build the clew modules this example needs once, then run it:
 
 ```shell
-./mvnw install -DskipTests -pl examples/skills -am
+./mvnw install -DskipTests -DskipITs -pl examples/skills -am
 cd examples/skills
 ../../mvnw spring-boot:run
 ```

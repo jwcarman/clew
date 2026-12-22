@@ -54,6 +54,7 @@ public final class McpTestClient {
   private static final String META_PREFIX = "io.modelcontextprotocol/";
   private static final Set<String> TERMINAL = Set.of("completed", "failed", "cancelled");
   private static final Duration TASK_DEADLINE = Duration.ofSeconds(30);
+  private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
 
   private final HttpClient http =
       HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
@@ -132,6 +133,8 @@ public final class McpTestClient {
     body.set("params", sent);
     HttpRequest.Builder request =
         HttpRequest.newBuilder(endpoint)
+            // A server that never answers fails the test, rather than hang it.
+            .timeout(REQUEST_TIMEOUT)
             .header("Content-Type", "application/json")
             .header("Accept", "application/json, text/event-stream")
             .header("MCP-Protocol-Version", ProtocolVersion.CURRENT)

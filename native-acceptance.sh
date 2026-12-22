@@ -664,7 +664,7 @@ EVENTS_KAFKA_PORT=29092
 # Set by start_events_store: the arguments that point the app at its container.
 EVENTS_STORE_ARGS=()
 
-# Runs a command until it succeeds, for at most 60 seconds.
+# Runs a command until it succeeds: at most 60 tries, a second apart.
 await_command() {
   local _
   for _ in $(seq 1 60); do
@@ -673,7 +673,7 @@ await_command() {
     fi
     sleep 1
   done
-  echo "Not ready after 60s: $*" >&2
+  echo "Not ready after 60 tries: $*" >&2
   return 1
 }
 
@@ -762,13 +762,14 @@ run_events_image() {
 
 leg_events() {
   local binary="${ROOT}/${EVENTS_MODULE}/target/clew-events-example"
-  local status=0 store from start counts build=0 total="0/0"
+  local status=0 store from start counts build=0 total="0/0" per_store=""
   LEG_BINARY=""
   for store in "${EVENTS_STORES[@]}"; do
     start=${SECONDS}
     if ! logged ./mvnw -B -Pnative -Dnative.store="${store}" -pl "${EVENTS_MODULE}" clean package -DskipTests; then
       build=$((build + SECONDS - start))
       echo "-- the ${store} image did not build" >>"${LOG}"
+      per_store="${per_store}${per_store:+, }${store} not built"
       status=1
       continue
     fi
@@ -779,6 +780,12 @@ leg_events() {
     stop_events_store
     counts="$(counts_since "${from}")"
     echo "-- tests on ${store}: ${counts}" >>"${LOG}"
+    per_store="${per_store}${per_store:+, }${store} ${counts}"
+    # Kept here, since the next store's clean deletes them.
+    if [[ -d "${ROOT}/${EVENTS_MODULE}/target/failsafe-reports" ]]; then
+      rm -rf "${OUT}/events-${store}-reports"
+      cp -R "${ROOT}/${EVENTS_MODULE}/target/failsafe-reports" "${OUT}/events-${store}-reports"
+    fi
     if ! total="$(add_counts_to "${total}" "${counts}")"; then
       echo "-- ${store} ran no tests, or skipped or failed some" >>"${LOG}"
       total="0/0"
@@ -786,7 +793,12 @@ leg_events() {
     fi
   done
   LEG_BUILD=$(duration "${build}")
-  [[ ${status} -eq 0 ]] && LEG_TESTS="${total}"
+  # A failure shows each store's count, not only the last one's.
+  if [[ ${status} -eq 0 ]]; then
+    LEG_TESTS="${total}"
+  else
+    LEG_TESTS="${per_store}"
+  fi
   return "${status}"
 }
 

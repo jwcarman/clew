@@ -18,11 +18,11 @@ package org.jwcarman.clew.examples.events;
 
 import static org.springframework.security.config.Customizer.withDefaults;
 
+import org.jwcarman.clew.api.event.ClewEventAccess;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -45,11 +45,19 @@ public class SecurityConfig {
   SecurityFilterChain mcpSecurity(HttpSecurity http) {
     return http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
         .httpBasic(withDefaults())
-        // MCP clients are not browsers with a login session: there is no cookie to forge with.
-        .csrf(CsrfConfigurer::disable)
+        // A browser sends Basic credentials by itself, so keep CSRF protection everywhere but
+        // /mcp: MCP clients have no CSRF token, and there clew itself refuses other origins and
+        // bodies that are not JSON.
+        .csrf(csrf -> csrf.ignoringRequestMatchers("/mcp"))
         .sessionManagement(
             sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .build();
+  }
+
+  /** Customers follow their own orders only. A customer here is a signed-in user. */
+  @Bean
+  ClewEventAccess<OrderShipped, OrderSubscription> orderShippedAccess() {
+    return (subscription, ctx) -> subscription.customerId().equals(ctx.identity().subject());
   }
 
   /** Alice and Bob are on call; Carol is not. {@link Teams} says which team each is on. */

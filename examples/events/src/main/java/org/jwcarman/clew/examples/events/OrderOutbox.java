@@ -28,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
  * poller already past a position could miss a row committed late. An identity column does not do
  * that: it numbers a row before its transaction commits. So each writer first updates the one
  * counter row, which locks it until the writer commits.
+ *
+ * <p>The cost: every transaction that ships an order waits for the one before it to commit.
  */
 @Repository
 public class OrderOutbox {
@@ -41,14 +43,17 @@ public class OrderOutbox {
     this.jdbc = jdbc;
   }
 
-  /** Records a shipment. In a real application, in the transaction that ships the order. */
+  /**
+   * Records a shipment. In a real application, in the transaction that ships the order, as its last
+   * step, so that the lock is held no longer than it has to be.
+   */
   @Transactional
   public void add(String orderId, String customerId) {
     jdbc.sql("UPDATE order_outbox_position SET last_position = last_position + 1").update();
     jdbc.sql(
             """
             INSERT INTO order_outbox (outbox_position, order_id, customer_id, shipped_at)
-            VALUES (?, ?, ?, CURRENT_TIMESTAMP)\
+            VALUES (?, ?, ?, CURRENT_TIMESTAMP)
             """)
         .params(latest(), orderId, customerId)
         .update();
@@ -65,7 +70,7 @@ public class OrderOutbox {
             """
             SELECT outbox_position, order_id, customer_id, shipped_at FROM order_outbox
             WHERE outbox_position > ? AND customer_id = ?
-            ORDER BY outbox_position FETCH FIRST ? ROWS ONLY\
+            ORDER BY outbox_position FETCH FIRST ? ROWS ONLY
             """)
         .params(position, customerId, limit)
         .query((rows, _) ->

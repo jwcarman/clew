@@ -69,20 +69,28 @@ abstract class EventsScenarios {
   @Test
   void orders_are_read_from_the_outbox_source() {
     McpTestClient alice = caller("alice");
-    String customer = "C-" + UUID.randomUUID();
-    Map<String, Object> mine = Map.of("customerId", customer);
+    Map<String, Object> mine = Map.of("customerId", "alice");
     String cursor = head(alice, ORDER_SHIPPED, mine);
+    String first = "A-" + UUID.randomUUID();
+    String second = "A-" + UUID.randomUUID();
 
-    alice.callTool("ship_order", Map.of("orderId", "A-1", "customerId", customer));
-    alice.callTool("ship_order", Map.of("orderId", "B-1", "customerId", customer + "-other"));
-    alice.callTool("ship_order", Map.of("orderId", "A-2", "customerId", customer));
+    ship(alice, first, "alice");
+    ship(alice, "B-" + UUID.randomUUID(), "bob");
+    ship(alice, second, "alice");
 
-    JsonNode first = poll(alice, ORDER_SHIPPED, mine, cursor, 1);
-    assertThat(ids(first, "orderId")).containsExactly("A-1");
-    assertThat(first.path("hasMore").asBoolean()).isTrue();
-    JsonNode second = poll(alice, ORDER_SHIPPED, mine, first.path("cursor").asString());
-    assertThat(ids(second, "orderId")).containsExactly("A-2");
-    assertThat(second.path("hasMore").asBoolean()).isFalse();
+    JsonNode page = poll(alice, ORDER_SHIPPED, mine, cursor, 1);
+    assertThat(ids(page, "orderId")).containsExactly(first);
+    assertThat(page.path("hasMore").asBoolean()).isTrue();
+    JsonNode rest = poll(alice, ORDER_SHIPPED, mine, page.path("cursor").asString());
+    assertThat(ids(rest, "orderId")).containsExactly(second);
+    assertThat(rest.path("hasMore").asBoolean()).isFalse();
+  }
+
+  @Test
+  void a_customers_orders_are_followed_by_that_customer_only() {
+    McpTestClient bob = caller("bob");
+
+    assertThat(errorCode(bob, ORDER_SHIPPED, Map.of("customerId", "alice"))).isEqualTo(-32024);
   }
 
   @Test
@@ -92,8 +100,14 @@ abstract class EventsScenarios {
     assertThat(errorCode(carol, INCIDENT_OPENED, Map.of("team", "payments"))).isEqualTo(-32024);
   }
 
-  private McpTestClient caller(String user) {
+  protected final McpTestClient caller(String user) {
     return new McpTestClient(mcpUri()).withBasicAuth(user, PASSWORD);
+  }
+
+  protected static void ship(McpTestClient client, String orderId, String customerId) {
+    McpResponse response =
+        client.callTool("ship_order", Map.of("orderId", orderId, "customerId", customerId));
+    assertThat(response.result().path("isError").asBoolean()).as(response.toString()).isFalse();
   }
 
   private static void openIncident(McpTestClient client, String id, String team) {
@@ -120,7 +134,7 @@ abstract class EventsScenarios {
     return client.send("events/poll", event, params);
   }
 
-  private static JsonNode poll(
+  protected static JsonNode poll(
       McpTestClient client, String event, Map<String, Object> arguments, String cursor) {
     return poll(client, event, arguments, cursor, 0);
   }
@@ -137,7 +151,7 @@ abstract class EventsScenarios {
   }
 
   /** The cursor of a first poll, which starts from now. */
-  private static String head(McpTestClient client, String event, Map<String, Object> arguments) {
+  protected static String head(McpTestClient client, String event, Map<String, Object> arguments) {
     return poll(client, event, arguments, null).path("cursor").asString();
   }
 

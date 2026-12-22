@@ -10,7 +10,7 @@ Docker or any other service.
 From the root of a fresh clone, build the clew modules this example needs once, then run it:
 
 ```shell
-./mvnw install -DskipTests -pl examples/http -am
+./mvnw install -DskipTests -DskipITs -pl examples/http -am
 cd examples/http
 ../../mvnw spring-boot:run
 ```

@@ -26,10 +26,8 @@ import org.springframework.stereotype.Component;
 /**
  * Serves {@code order_shipped} from the outbox. A cursor is an outbox position. The source filters
  * by the subscriber's arguments itself, and ignores {@link ClewEventReadContext#notBefore()}: clew
- * drops what is older and tells the client. The outbox is never trimmed, so no page has a gap.
- *
- * <p>It has no {@code ClewEventAccess} bean, so every signed-in caller may follow any customer. Add
- * one, as {@link IncidentOpenedAccess} does, when that is not what you want.
+ * drops what is older and tells the client. The outbox is never trimmed; {@link SecurityConfig}
+ * says who may follow which customer.
  */
 @Component
 public class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSubscription, Long> {
@@ -48,6 +46,10 @@ public class OrderShippedSource implements ClewEventSource<OrderShipped, OrderSu
   @Override
   public ClewEventPage<OrderShipped, Long> read(
       Long after, OrderSubscription subscription, ClewEventReadContext ctx) {
+    long head = outbox.latest();
+    if (after > head) { // a position from before the outbox was reset or restored
+      return ClewEventPage.afterGap(List.of(), head);
+    }
     // One more than asked for shows whether more are waiting.
     List<OrderOutbox.Row> rows =
         outbox.after(after, subscription.customerId(), ctx.maxEvents() + 1);

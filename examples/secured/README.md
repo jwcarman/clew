@@ -11,7 +11,7 @@ You need Docker. From the root of a fresh clone, build the clew modules this exa
 then run it:
 
 ```shell
-./mvnw install -DskipTests -pl examples/secured -am
+./mvnw install -DskipTests -DskipITs -pl examples/secured -am
 cd examples/secured
 ../../mvnw spring-boot:run
 ```

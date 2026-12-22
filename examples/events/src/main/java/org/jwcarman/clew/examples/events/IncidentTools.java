@@ -21,7 +21,10 @@ import org.jwcarman.clew.api.tool.ClewTool;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
-/** Stands in for whatever opens incidents in a real application. */
+/**
+ * Stands in for whatever opens incidents in a real application. Any signed-in user may call it, for
+ * any team: a real tool needs a rule of its own.
+ */
 @Component
 public class IncidentTools {
 

@@ -20,7 +20,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.springframework.stereotype.Component;
 
-/** Stands in for whatever ships orders in a real application. */
+/**
+ * Stands in for whatever ships orders in a real application. Any signed-in user may call it, for
+ * any customer: a real tool needs a rule of its own.
+ */
 @Component
 public class OrderTools {
 

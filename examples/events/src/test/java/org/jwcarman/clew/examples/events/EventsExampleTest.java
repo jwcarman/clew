@@ -16,30 +16,33 @@
 
 package org.jwcarman.clew.examples.events;
 
-import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
+import static org.assertj.core.api.Assertions.assertThat;
 
-import java.net.URI;
-import org.jwcarman.clew.examples.support.TestKeys;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.examples.support.McpTestClient;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.databind.JsonNode;
 
 /** The default profile: the in-memory store and an in-memory H2 outbox, so it needs only Java. */
-@SpringBootTest(
-    webEnvironment = RANDOM_PORT,
-    properties = {"spring.main.banner-mode=off", "logging.level.root=WARN"})
-class EventsExampleTest extends EventsScenarios {
+class EventsExampleTest extends RunningAppScenarios {
 
-  @LocalServerPort private int port;
+  @Autowired private JdbcClient jdbc;
 
-  @DynamicPropertySource
-  static void replayKey(DynamicPropertyRegistry registry) {
-    registry.add(TestKeys.ENCRYPTION_KEY_PROPERTY, () -> TestKeys.ENCRYPTION_KEY);
-  }
+  @Test
+  void a_cursor_past_the_end_of_the_outbox_is_a_gap() {
+    McpTestClient alice = caller("alice");
+    Map<String, Object> mine = Map.of("customerId", "alice");
+    ship(alice, "A-1", "alice");
+    String cursor = head(alice, "order_shipped", mine);
+    // As after the database is reset or restored from a backup.
+    jdbc.sql("DELETE FROM order_outbox").update();
+    jdbc.sql("UPDATE order_outbox_position SET last_position = 0").update();
 
-  @Override
-  protected URI mcpUri() {
-    return URI.create("http://localhost:" + port + "/mcp");
+    JsonNode result = poll(alice, "order_shipped", mine, cursor);
+
+    assertThat(result.path("truncated").asBoolean()).isTrue();
+    assertThat(result.path("events")).isEmpty();
   }
 }

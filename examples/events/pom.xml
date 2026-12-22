@@ -86,13 +86,6 @@
         </dependency>
 
         <dependency>
-            <!-- Only the Kafka test names it, to create the topic as an operator would. Not test
-                 scope, which would take it out of the app: the Kafka store needs it. -->
-            <groupId>org.apache.kafka</groupId>
-            <artifactId>kafka-clients</artifactId>
-        </dependency>
-
-        <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>example-test-support</artifactId>
             <scope>test</scope>
@@ -174,8 +167,9 @@
                                 <ignoredUnusedDeclaredDependency>org.postgresql:postgresql</ignoredUnusedDeclaredDependency>
                                 <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-testcontainers</ignoredUnusedDeclaredDependency>
                             </ignoredUnusedDeclaredDependencies>
+                            <!-- Only a test injects beans; spring-beans comes with the starters. -->
                             <ignoredNonTestScopedDependencies combine.children="append">
-                                <ignoredNonTestScopedDependency>org.apache.kafka:kafka-clients</ignoredNonTestScopedDependency>
+                                <ignoredNonTestScopedDependency>org.springframework:spring-beans</ignoredNonTestScopedDependency>
                             </ignoredNonTestScopedDependencies>
                         </configuration>
                     </execution>

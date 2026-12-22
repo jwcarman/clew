@@ -9,7 +9,7 @@ PostgreSQL. The same code runs on all three. Only a profile changes.
 From the root of a fresh clone, build the clew modules this example needs once:
 
 ```shell
-./mvnw install -DskipTests -pl examples/tasks -am
+./mvnw install -DskipTests -DskipITs -pl examples/tasks -am
 cd examples/tasks
 ```
 

@@ -12,7 +12,7 @@ The default profile needs only Java: events are kept in memory and the outbox is
 From the root of a fresh clone, build the clew modules this example needs once, then run it:
 
 ```shell
-./mvnw install -DskipTests -pl examples/events -am
+./mvnw install -DskipTests -DskipITs -pl examples/events -am
 cd examples/events
 ../../mvnw spring-boot:run
 ```
@@ -29,12 +29,12 @@ password is `local-only` (committed on purpose, for this demo only):
 ## Try it
 
 You need `curl` and `jq`. This function sends one MCP request and prints its result or its error,
-without the server's `_meta`:
+without the server's `_meta`. It is used as `mcp <user> <method> <name, or ""> <params>`, where
+each of the params is followed by a comma:
 
 ```shell
-# mcp <user> <method> <name, or ""> <params, each followed by a comma>
 mcp() {
-  curl -s http://localhost:8101/mcp -u "$1:local-only" \
+  curl -s http://localhost:8101/mcp -u "${1}:local-only" \
     -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
     -H 'MCP-Protocol-Version: 2026-07-28' -H "Mcp-Method: $2" -H "Mcp-Name: $3" \
     -d '{"jsonrpc":"2.0","id":1,"method":"'"$2"'","params":{'"$4"'
@@ -105,20 +105,23 @@ mcp bob events/poll incident_opened \
 {"events":[],"cursor":"AkZBpL5Cif9J…","truncated":true,"hasMore":false,"nextPollMs":30000}
 ```
 
-Orders come from the outbox. Ship two, for two customers, and only the one asked for comes back:
+Orders come from the outbox, and a customer, here a signed-in user, follows only their own. Ship
+one for Alice and one for Bob: Alice gets hers, and Bob is refused when he asks for hers.
 
 ```shell
-orders='"name":"order_shipped","arguments":{"customerId":"C-7"},'
+orders='"name":"order_shipped","arguments":{"customerId":"alice"},'
 cursor=$(mcp alice events/poll order_shipped "$orders"'"cursor":null,' | jq -r .cursor)
-mcp alice tools/call ship_order '"name":"ship_order","arguments":{"orderId":"A-1","customerId":"C-7"},'
-mcp alice tools/call ship_order '"name":"ship_order","arguments":{"orderId":"B-1","customerId":"C-8"},'
+mcp alice tools/call ship_order '"name":"ship_order","arguments":{"orderId":"A-1","customerId":"alice"},'
+mcp alice tools/call ship_order '"name":"ship_order","arguments":{"orderId":"B-1","customerId":"bob"},'
 mcp alice events/poll order_shipped "$orders"'"cursor":"'"$cursor"'",'
+mcp bob events/poll order_shipped "$orders"'"cursor":null,'
 ```
 
 ```text
 {"content":[{"type":"text","text":"Shipped A-1"}]}
 {"content":[{"type":"text","text":"Shipped B-1"}]}
-{"events":[{"eventId":"shipment-1","name":"order_shipped","timestamp":"2026-12-22T21:36:04.715242Z","data":{"orderId":"A-1","customerId":"C-7"}}],"cursor":"AkZBpL5Cif9J…","truncated":false,"hasMore":false,"nextPollMs":30000}
+{"events":[{"eventId":"shipment-1","name":"order_shipped","timestamp":"2026-12-22T21:36:04.715242Z","data":{"orderId":"A-1","customerId":"alice"}}],"cursor":"AkZBpL5Cif9J…","truncated":false,"hasMore":false,"nextPollMs":30000}
+{"code":-32024,"message":"Forbidden"}
 ```
 
 ## What is where
@@ -130,10 +133,10 @@ mcp alice events/poll order_shipped "$orders"'"cursor":"'"$cursor"'",'
 | `IncidentTools` | Publishing with `ApplicationEventPublisher`. |
 | `OrderShipped`, `OrderShippedSource` | An event the application keeps: the source gives its end (`head`) and reads after a position. |
 | `OrderOutbox`, `schema.sql` | The outbox. A position must follow commit order, or a poller can miss a row committed late, so each writer locks one counter row. |
+| `SecurityConfig.orderShippedAccess` | Access in plain code: a customer follows their own orders only. |
 | `SecurityConfig` | HTTP Basic, to need nothing else. A real server is usually an OAuth2 resource server: see [`examples/secured`](../secured/README.md). |
 
-`order_shipped` has no access bean, so every signed-in user may follow any customer. Add one when
-that is not what you want.
+The two tools stand in for your application: any signed-in user can open an incident for any team.
 
 ## Keep events in a store
 
@@ -150,7 +153,7 @@ running `schema.sql` and clew's `schema-postgresql.sql` (`application-jdbc.prope
 never creates a table.
 
 ```shell
-docker run -d --name events-postgres -p 5432:5432 \
+docker run -d --name events-postgres -p 127.0.0.1:5432:5432 \
   -e POSTGRES_DB=events -e POSTGRES_USER=events -e POSTGRES_PASSWORD=events postgres:17-alpine
 ../../mvnw spring-boot:run -Dspring-boot.run.profiles=jdbc
 ```
@@ -158,24 +161,25 @@ docker run -d --name events-postgres -p 5432:5432 \
 **Redis** needs no setup:
 
 ```shell
-docker run -d --name events-redis -p 6379:6379 redis:8-alpine
+docker run -d --name events-redis -p 127.0.0.1:6379:6379 redis:8-alpine
 ../../mvnw spring-boot:run -Dspring-boot.run.profiles=redis
 ```
 
 **Kafka** needs a topic for each published event, `clew.events.<name>`, with one partition and
-`LogAppendTime`. clew never creates one, and startup fails if it is missing:
+`LogAppendTime`. clew never creates one, and startup fails if it is missing. The broker takes a few
+seconds to start, so run the second command again if it cannot connect yet:
 
 ```shell
-docker run -d --name events-kafka -p 9092:9092 apache/kafka:4.4.0
-# The broker takes a few seconds to start: run this again if it cannot connect yet.
+docker run -d --name events-kafka -p 127.0.0.1:9092:9092 apache/kafka:4.4.0
 docker exec events-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 \
   --create --topic clew.events.incident_opened --partitions 1 \
   --config message.timestamp.type=LogAppendTime
 ../../mvnw spring-boot:run -Dspring-boot.run.profiles=kafka
 ```
 
-With `redis` and `kafka` the outbox stays in the in-memory H2 and is lost on restart; in an
-application it is a table in your own database. `docker rm -f events-postgres` (or `-redis`,
+With `redis` and `kafka` the outbox stays in the in-memory H2 and is lost on restart. A real outbox
+must be durable, a table in your own database: after a lost one, positions and ids start again, so a
+client misses shipments or drops them as duplicates. `docker rm -f events-postgres` (or `-redis`,
 `-kafka`) removes a container.
 
 An application that uses one store declares only that store's module (`clew-event-jdbc`,
@@ -185,7 +189,7 @@ are kept in memory.
 ## Tests
 
 `../../mvnw test` runs `EventsExampleTest` with the default profile. It needs no Docker.
-`JdbcEventsIT`, `RedisEventsIT` and `KafkaEventsIT` run the same three tests over each store in a
+`JdbcEventsIT`, `RedisEventsIT` and `KafkaEventsIT` run the same tests over each store in a
 Testcontainers container:
 
 ```shell

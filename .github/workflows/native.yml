@@ -41,9 +41,9 @@ concurrency:
 jobs:
   native:
     runs-on: ubuntu-latest
-    # The everything leg builds two images and starts each app six more times; the events leg builds
-    # four.
-    timeout-minutes: 60
+    # The everything leg builds two images and starts each app six more times. The events leg builds
+    # four: 11 minutes on 16 cores, and a runner has 4.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -83,6 +83,5 @@ jobs:
             clew-stdio-it/target/failsafe-reports
             examples/everything/everything-http/target/failsafe-reports
             examples/everything/everything-stdio/target/failsafe-reports
-            examples/events/target/failsafe-reports
           if-no-files-found: ignore
           retention-days: 5

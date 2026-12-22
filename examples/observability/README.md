@@ -16,7 +16,7 @@ app exits.
 From the root of a fresh clone, build the clew modules this example needs once:
 
 ```shell
-./mvnw install -DskipTests -pl examples/observability -am
+./mvnw install -DskipTests -DskipITs -pl examples/observability -am
 cd examples/observability
 ../../mvnw spring-boot:run -Dspring-boot.run.arguments=--trailhead.traffic.enabled=true
 ```
