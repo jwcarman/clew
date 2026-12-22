@@ -57,9 +57,10 @@ import org.jwcarman.clew.api.ClewBeta;
  * failure to save can only be logged, and the occurrence is lost.
  *
  * <p><strong>Changing the payload.</strong> Occurrences already stored are read into the record as
- * it is now, and one that does not read is skipped. So make compatible changes only (add optional
- * components, do not rename or retype any), or give the event a new name. Publishing fails for a
- * payload that the application's {@code JsonMapper} writes but does not read back.
+ * it is now: one that does not read is skipped, and an object component the old JSON lacks reads as
+ * null, or as an empty {@code Optional}. So make compatible changes only (add optional components,
+ * do not rename or retype any), or give the event a new name. Publishing fails for a payload that
+ * the application's {@code JsonMapper} cannot write, read back and write again.
  *
  * <p>An event whose occurrences the application already keeps is served by a {@link
  * ClewEventSource} bean instead, and is not published.

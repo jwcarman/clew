@@ -54,7 +54,7 @@ public record ClewEventPage<E, C>(
    */
   public ClewEventPage {
     events = List.copyOf(events);
-    Objects.requireNonNull(next, "next");
+    Objects.requireNonNull(next, "a page needs a next position, even with no events");
   }
 
   /**

@@ -789,7 +789,8 @@ class SourcedPollTest {
           Long.class);
 
       assertInternalError(refusal(start()));
-      assertLoggedWhole(NullPointerException.class, "next");
+      assertLoggedWhole(
+          NullPointerException.class, "a page needs a next position, even with no events");
     }
 
     @Test

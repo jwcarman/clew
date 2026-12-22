@@ -128,7 +128,7 @@ class EventApiTest {
 
       assertThatNullPointerException()
           .isThrownBy(() -> ClewEventPage.of(none, null))
-          .withMessage("next");
+          .withMessage("a page needs a next position, even with no events");
     }
 
     @Test

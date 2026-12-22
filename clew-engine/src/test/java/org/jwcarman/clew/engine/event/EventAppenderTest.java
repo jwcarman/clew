@@ -296,7 +296,7 @@ class EventAppenderTest {
     }
   }
 
-  /** A stored payload that does not read back would never reach a subscriber. */
+  /** A poll reads a stored payload and writes it again; one that fails either never arrives. */
   @Nested
   class Reading_the_payload_back {
 
@@ -345,7 +345,14 @@ class EventAppenderTest {
       }
     }
 
-    static Stream<Arguments> unreadable() {
+    /** Reads back with no card, so the getter throws when a poll writes the data. */
+    record Paid(String name, @JsonIgnore String card) {
+      public String getLast4() {
+        return card.substring(card.length() - 4);
+      }
+    }
+
+    static Stream<Arguments> undeliverable() {
       JsonMapper plain = JsonMapper.builder().build();
       JsonMapper strict =
           JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
@@ -357,12 +364,13 @@ class EventAppenderTest {
           arguments(plain, new DefaultsOfItsOwn("n", 7)),
           arguments(plain, new CustomInclusion("n", 7)),
           arguments(uncoerced, new AsText(new BigDecimal("7.10"))),
-          arguments(plain, new WrittenAsNull("n")));
+          arguments(plain, new WrittenAsNull("n")),
+          arguments(plain, new Paid("n", "4111111111111111")));
     }
 
     @ParameterizedTest
-    @MethodSource("unreadable")
-    void a_payload_that_does_not_read_back_is_refused_and_not_stored(
+    @MethodSource("undeliverable")
+    void a_payload_no_poll_could_deliver_is_refused_and_not_stored(
         JsonMapper mapper, Record payload) {
       EventAppender strict =
           new EventAppender(
@@ -377,9 +385,10 @@ class EventAppenderTest {
       assertThatThrownBy(() -> strict.toNewEvent(payload))
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessage(
-              "Event 'unreadable': the application's JsonMapper does not read back the payload of"
-                  + " type %s that it writes; make the record readable by that mapper"
-                      .formatted(payload.getClass().getName()));
+              ("Event 'unreadable': the application's JsonMapper cannot read back a payload of type"
+                      + " %s and write it again, as a poll does; make the record readable, and"
+                      + " writable once read")
+                  .formatted(payload.getClass().getName()));
       assertThat(store.batches).isEmpty();
     }
   }

@@ -31,11 +31,9 @@ import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.DeserializationConfig;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.SerializationConfig;
 import tools.jackson.databind.cfg.MapperConfig;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
 import tools.jackson.databind.introspect.ClassIntrospector;
-import tools.jackson.databind.ser.bean.BeanSerializerBase;
 
 /**
  * The binding mapper's own bean introspection of a user type: the properties it names and which
@@ -130,20 +128,6 @@ public final class BindingIntrospection {
       }
     }
     return Set.copyOf(kept);
-  }
-
-  /**
-   * Whether {@code binding} writes {@code type} with a serializer of its own or through a property
-   * filter: either may leave out a property that the introspection of the type says is written.
-   */
-  public static boolean writtenItsOwnWay(ObjectMapper binding, Class<?> type) {
-    SerializationConfig config = binding.serializationConfig();
-    return !(binding._serializationContext().findRootValueSerializer(type)
-            instanceof BeanSerializerBase)
-        || config
-                .getAnnotationIntrospector()
-                .findFilterId(config, forSerialization(binding, type).getClassInfo())
-            != null;
   }
 
   /** Whether {@code binding} writes {@code type}'s properties as an array, without their names. */

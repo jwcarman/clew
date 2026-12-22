@@ -20,12 +20,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonFilter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -45,18 +42,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
-import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
-import tools.jackson.databind.SerializationContext;
-import tools.jackson.databind.SerializationFeature;
-import tools.jackson.databind.ValueSerializer;
-import tools.jackson.databind.annotation.JsonSerialize;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.node.ObjectNode;
-import tools.jackson.databind.ser.std.SimpleBeanPropertyFilter;
-import tools.jackson.databind.ser.std.SimpleFilterProvider;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class AutoFilterTest {
@@ -462,72 +451,6 @@ class AutoFilterTest {
                       + " be lost; let the mapper write and read the component, or add a"
                       + " ClewEventPredicate")
                   .formatted(type.getName()));
-    }
-
-    record ByHidden(int hidden) {}
-
-    record Shown(int hidden) {}
-
-    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME)
-    record Typed(int hidden) {}
-
-    @JsonFilter("brief")
-    record Filtered(String name, int hidden) {}
-
-    @JsonFilter("brief")
-    record FilteredBoxed(String name, Integer hidden) {}
-
-    @JsonSerialize(using = NameOnly.class)
-    record OwnSerializer(String name, int hidden) {}
-
-    record RegisteredSerializer(String name, int hidden) {}
-
-    /** Writes only a name, whatever else the record has. */
-    static final class NameOnly extends ValueSerializer<Record> {
-      @Override
-      public void serialize(Record value, JsonGenerator json, SerializationContext context) {
-        json.writeStartObject();
-        json.writeStringProperty("name", "n");
-        json.writeEndObject();
-      }
-    }
-
-    private static JsonMapper.Builder hiding() {
-      return JsonMapper.builder()
-          .filterProvider(
-              new SimpleFilterProvider()
-                  .addFilter("brief", SimpleBeanPropertyFilter.serializeAllExcept("hidden")))
-          .addModule(new SimpleModule().addSerializer(RegisteredSerializer.class, new NameOnly()));
-    }
-
-    /** An omitted 7 would read as 0, and a subscriber with 0 would get the event. */
-    @ParameterizedTest
-    @ValueSource(classes = {Filtered.class, OwnSerializer.class, RegisteredSerializer.class})
-    void a_primitive_that_the_type_may_leave_out_is_refused(Class<?> type) {
-      ToolSchemaGenerator generator = new ToolSchemaGenerator(hiding().build());
-
-      assertThatThrownBy(() -> filter(generator, type, ByHidden.class))
-          .isExactlyInstanceOf(IllegalStateException.class)
-          .hasMessage(
-              ("Event 'thing': input component 'hidden' is compared with a primitive component of"
-                      + " %s, which has a serializer of its own or a @JsonFilter; if that leaves the"
-                      + " component out, it reads back as 0 or false, which clew cannot tell from a"
-                      + " published value; add a ClewEventPredicate")
-                  .formatted(type.getName()));
-    }
-
-    @ParameterizedTest
-    @ValueSource(classes = {Shown.class, Typed.class, FilteredBoxed.class})
-    void a_component_that_reads_back_as_published_or_null_is_accepted(Class<?> type) {
-      JsonMapper mapper =
-          hiding()
-              .changeDefaultPropertyInclusion(
-                  value -> value.withValueInclusion(JsonInclude.Include.NON_DEFAULT))
-              .build();
-      JsonMapper wrapping = hiding().enable(SerializationFeature.WRAP_ROOT_VALUE).build();
-
-      assertThat(filter(new ToolSchemaGenerator(mapper), type, ByHidden.class)).isPresent();
-      assertThat(filter(new ToolSchemaGenerator(wrapping), type, ByHidden.class)).isPresent();
     }
 
     @Test
