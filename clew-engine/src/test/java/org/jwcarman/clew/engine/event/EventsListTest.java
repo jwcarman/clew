@@ -27,6 +27,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.event.ClewEventAccess;
@@ -186,12 +189,38 @@ class EventsListTest {
       assertThat(handler.handle(null, ctx, new RecordingSink())).isSameAs(first);
     }
 
-    @Test
-    void an_empty_catalog_registers_nothing() {
+    @ParameterizedTest
+    @CsvSource({"events/stream, push", "events/subscribe, webhook", "events/unsubscribe, webhook"})
+    void a_delivery_mode_clew_does_not_offer_is_unsupported(String method, String mode) {
+      listing(HandlerGate.OPEN);
+      MethodHandler handler = methods.find(method).orElseThrow();
+      RequestContext ctx = RequestContext.of(null);
+      RecordingSink sink = new RecordingSink();
+
+      assertThatThrownBy(() -> handler.handle(null, ctx, sink))
+          .isInstanceOfSatisfying(
+              JsonRpcException.class,
+              e -> {
+                assertThat(e.code()).isEqualTo(-32026);
+                assertThat(e).hasMessage("Unsupported");
+                assertThat(e.data())
+                    .hasToString("{\"feature\":\"deliveryMode\",\"value\":\"" + mode + "\"}");
+              });
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+          "events/list",
+          "events/poll",
+          "events/stream",
+          "events/subscribe",
+          "events/unsubscribe"
+        })
+    void an_empty_catalog_registers_nothing(String method) {
       register(List.of(), HandlerGate.OPEN);
 
-      assertThat(methods.find("events/list")).isEmpty();
-      assertThat(methods.find("events/poll")).isEmpty();
+      assertThat(methods.find(method)).isEmpty();
     }
   }
 

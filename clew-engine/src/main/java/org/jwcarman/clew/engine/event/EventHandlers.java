@@ -24,6 +24,7 @@ import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.event.ClewEventContext;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
+import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.VisibleList;
@@ -44,7 +45,10 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
-/** The Events extension's methods: {@code events/list} and {@code events/poll}. */
+/**
+ * The Events extension's methods: {@code events/list} and {@code events/poll}, and an error for
+ * those of the delivery modes clew does not offer.
+ */
 public final class EventHandlers {
 
   /** The delivery modes of every event: clew serves polls only. */
@@ -101,8 +105,9 @@ public final class EventHandlers {
   }
 
   /**
-   * Registers {@code events/list} and {@code events/poll}, or nothing when there is no event, so a
-   * server without events answers them with method not found.
+   * Registers the methods, or nothing when there is no event, so a server without events answers
+   * them with method not found. Those of push and webhook delivery say that it is unsupported,
+   * whatever their params: {@code events/unsubscribe} is for webhooks only.
    *
    * <p>The list result is built here, once: events do not change after startup. An event is left
    * out for a caller its gate does not permit.
@@ -118,6 +123,21 @@ public final class EventHandlers {
         events.all().stream().map(event -> VisibleList.Entry.of(event.gate())).toList();
     registry.register("events/list", VisibleList.handler(listResult, "events", entries));
     registry.register("events/poll", this::poll);
+    registry.register("events/stream", unsupported("push"));
+    registry.register("events/subscribe", unsupported("webhook"));
+    registry.register("events/unsubscribe", unsupported("webhook"));
+  }
+
+  private static MethodHandler unsupported(String deliveryMode) {
+    return (_, _, _) -> {
+      throw new JsonRpcException.ProtocolError(
+          ErrorCodes.EVENT_UNSUPPORTED,
+          ErrorCodes.EVENT_UNSUPPORTED_MESSAGE,
+          JsonNodeFactory.instance
+              .objectNode()
+              .put("feature", "deliveryMode")
+              .put("value", deliveryMode));
+    };
   }
 
   private ListEventsResult listEventsResult() {

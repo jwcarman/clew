@@ -38,10 +38,11 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>{@code MCP-Protocol-Version} must be present and, when the body's {@code _meta} names a
  * version, equal to it. {@code Mcp-Method} must equal the body's {@code method}. {@code Mcp-Name}
- * must equal {@code params.name} on {@code tools/call}, {@code prompts/get} and {@code
- * events/poll}, {@code params.uri} on {@code resources/read}, and {@code params.taskId} on {@code
- * tasks/get}, {@code tasks/update} and {@code tasks/cancel}, after decoding a {@code
- * =?base64?...?=} value (SEP-2243); it is ignored on every other method.
+ * must equal {@code params.name} on {@code tools/call}, {@code prompts/get}, {@code events/poll},
+ * {@code events/stream}, {@code events/subscribe} and {@code events/unsubscribe}, {@code
+ * params.uri} on {@code resources/read}, and {@code params.taskId} on {@code tasks/get}, {@code
+ * tasks/update} and {@code tasks/cancel}, after decoding a {@code =?base64?...?=} value (SEP-2243);
+ * it is ignored on every other method.
  *
  * <p>{@code Mcp-Param-*} headers are collected here and checked against the tool's arguments by the
  * engine, which knows which arguments they mirror. Any of these routing headers sent more than once
@@ -74,6 +75,12 @@ final class HeaderValidator {
           "tasks/cancel",
           TASK_ID,
           "events/poll",
+          "name",
+          "events/stream",
+          "name",
+          "events/subscribe",
+          "name",
+          "events/unsubscribe",
           "name");
 
   /**

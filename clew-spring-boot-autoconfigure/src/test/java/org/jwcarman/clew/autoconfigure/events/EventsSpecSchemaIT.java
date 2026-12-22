@@ -118,7 +118,11 @@ class EventsSpecSchemaIT {
     assertThat(SPEC.path("$defs").has(name)).as("the schema defines %s", name).isTrue();
     ObjectNode root = (ObjectNode) SPEC.deepCopy();
     root.put("$ref", "#/$defs/" + name);
-    // A registry of its own: every such root has the schema's $id.
+    assertValid(root, value, name);
+  }
+
+  private static void assertValid(JsonNode root, JsonNode value, String name) {
+    // A registry of its own: every root made from the extension's schema has the same $id.
     Schema schema =
         SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12).getSchema(root);
     assertThat(
@@ -155,7 +159,9 @@ class EventsSpecSchemaIT {
       request.header("Mcp-Name", params.required("name").stringValue());
     }
     try {
-      return JSON.readTree(http.send(request.build(), BodyHandlers.ofString()).body());
+      JsonNode response = JSON.readTree(http.send(request.build(), BodyHandlers.ofString()).body());
+      assertThat(response.required("id").intValue()).isEqualTo(1);
+      return response;
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (InterruptedException e) {
@@ -172,12 +178,34 @@ class EventsSpecSchemaIT {
     return JSON.createObjectNode().put("name", name).put("cursor", cursor);
   }
 
-  /** Polls, asserts that the response matches the schema and returns its result. */
+  private JsonNode listed() {
+    return send("events/list", params("{}")).required("result").required("events");
+  }
+
+  /** The schema that {@code events/list} gives for an event's data. */
+  private JsonNode payloadSchema(String name) {
+    return listed()
+        .valueStream()
+        .filter(event -> event.required("name").stringValue().equals(name))
+        .findFirst()
+        .orElseThrow()
+        .required("payloadSchema");
+  }
+
+  /**
+   * Polls, asserts that the response matches the extension's schema and each event's data the
+   * event's own, and returns the result.
+   */
   private JsonNode poll(ObjectNode params) {
     JsonNode response = send("events/poll", params);
     assertMatches("PollEventsResultResponse", response);
     JsonNode result = response.required("result");
     assertMatches("PollEventsResult", result);
+    assertThat(result.required("resultType").stringValue()).isEqualTo("complete");
+    for (JsonNode event : result.required("events")) {
+      String name = event.required("name").stringValue();
+      assertValid(payloadSchema(name), event.required("data"), name + "'s payloadSchema");
+    }
     return result;
   }
 
@@ -200,6 +228,9 @@ class EventsSpecSchemaIT {
     assertMatches("ListEventsResultResponse", response);
     JsonNode result = response.required("result");
     assertMatches("ListEventsResult", result);
+    assertThat(result.required("resultType").stringValue()).isEqualTo("complete");
+    assertThat(result.required("events").valueStream())
+        .allSatisfy(event -> assertThat(event.required("delivery")).hasToString("[\"poll\"]"));
     assertThat(result.required("events").valueStream())
         .extracting(event -> event.required("name").stringValue())
         .containsExactly("heartbeat", "parcel_delayed", "stock_low", "vault_opened");
@@ -268,6 +299,9 @@ class EventsSpecSchemaIT {
 
     JsonNode forbidden = error("events/poll", "{\"name\":\"vault_opened\"}");
     assertMatches("ForbiddenError", forbidden);
+
+    JsonNode unsupported = error("events/stream", "{\"name\":\"heartbeat\"}");
+    assertMatches("UnsupportedError", unsupported);
 
     // The schema has no definition of its own for invalid params; this is JSON-RPC's error.
     JsonNode invalid =

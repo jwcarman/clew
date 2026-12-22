@@ -25,6 +25,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
@@ -288,12 +290,15 @@ class HeaderValidatorTest {
     private final JsonRpcRequest poll =
         request("events/poll", "{\"name\":\"incident_opened\",\"arguments\":{}}");
 
-    @Test
-    void events_poll_needs_mcp_name_equal_to_params_name() {
-      assertHeaderMismatch(headers(ProtocolVersion.CURRENT, "events/poll", null), poll);
-      assertHeaderMismatch(headers(ProtocolVersion.CURRENT, "events/poll", "order_shipped"), poll);
-      HttpHeaders matching = headers(ProtocolVersion.CURRENT, "events/poll", "incident_opened");
-      assertThatCode(() -> validator.validate(matching, poll)).doesNotThrowAnyException();
+    @ParameterizedTest
+    @ValueSource(
+        strings = {"events/poll", "events/stream", "events/subscribe", "events/unsubscribe"})
+    void a_method_that_names_an_event_needs_mcp_name_equal_to_params_name(String method) {
+      JsonRpcRequest named = request(method, "{\"name\":\"incident_opened\"}");
+      assertHeaderMismatch(headers(ProtocolVersion.CURRENT, method, null), named);
+      assertHeaderMismatch(headers(ProtocolVersion.CURRENT, method, "order_shipped"), named);
+      HttpHeaders matching = headers(ProtocolVersion.CURRENT, method, "incident_opened");
+      assertThatCode(() -> validator.validate(matching, named)).doesNotThrowAnyException();
     }
 
     @Test

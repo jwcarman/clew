@@ -91,6 +91,12 @@ public final class ErrorCodes {
   /** The only message that goes with {@link #EVENT_FORBIDDEN}; it carries no data. */
   public static final String EVENT_FORBIDDEN_MESSAGE = "Forbidden";
 
+  /** MCP Events {@code Unsupported}: the server does not offer what the request asks for. */
+  public static final int EVENT_UNSUPPORTED = -32026;
+
+  /** The message that goes with {@link #EVENT_UNSUPPORTED}; the data says what it is. */
+  public static final String EVENT_UNSUPPORTED_MESSAGE = "Unsupported";
+
   /**
    * Whether the OpenTelemetry MCP conventions count a response with this code as an error. The
    * caller's own mistakes are not: {@link #PARSE_ERROR}, {@link #INVALID_REQUEST}, {@link
