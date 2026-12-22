@@ -16,9 +16,7 @@
 
 package org.jwcarman.clew.engine.skill;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -27,12 +25,10 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.model.CacheScope;
 import org.jwcarman.clew.model.ResultType;
-import org.jwcarman.clew.model.resource.Resource;
 import org.jwcarman.clew.model.skill.GetSkillResult;
 import org.jwcarman.clew.model.skill.ListSkillsResult;
 import org.jwcarman.clew.model.skill.ReadResourceDirectoryResult;
 import org.jwcarman.clew.model.skill.Skill;
-import org.jwcarman.clew.model.skill.SkillResource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -43,7 +39,6 @@ import tools.jackson.databind.ObjectMapper;
  */
 public final class SkillHandlers {
 
-  private static final String SCHEME = "skill://";
   private static final String CURSOR = "cursor";
   private static final String URI = "uri";
   private static final String INVALID_CURSOR = "Invalid cursor";
@@ -82,10 +77,15 @@ public final class SkillHandlers {
           skill.uri(),
           wire.valueToTree(
               new GetSkillResult(null, ResultType.COMPLETE, ttlMs, CacheScope.PUBLIC, skill)));
-      for (SkillResource file : skill.resources()) {
-        putDirectoryResults(directoryResults, file.uri(), ttlMs);
-      }
     }
+    skills
+        .directories()
+        .forEach((folder, children) ->
+            directoryResults.put(
+                folder,
+                wire.valueToTree(
+                    new ReadResourceDirectoryResult(
+                        null, ResultType.COMPLETE, ttlMs, CacheScope.PUBLIC, children, null))));
     registry.register(
         "skills/list",
         (params, ctx, sink) -> {
@@ -115,38 +115,6 @@ public final class SkillHandlers {
                   new JsonRpcException.InvalidParams(
                       LogSafe.clientString(uri) + " is not a directory resource"));
         });
-  }
-
-  /**
-   * Puts the {@code resources/directory/read} result of each folder holding the file at {@code
-   * uri}, innermost first, stopping at the first folder already put: its outer folders are put too.
-   */
-  private void putDirectoryResults(Map<String, JsonNode> results, String uri, long ttlMs) {
-    for (String folder : folders(uri)) {
-      if (results.containsKey(folder)) {
-        return;
-      }
-      List<Resource> children = skills.directory(folder).orElseThrow();
-      results.put(
-          folder,
-          wire.valueToTree(
-              new ReadResourceDirectoryResult(
-                  null, ResultType.COMPLETE, ttlMs, CacheScope.PUBLIC, children, null)));
-    }
-  }
-
-  /**
-   * Returns each folder holding the file at {@code uri}, innermost first, up to the folder just
-   * below {@code skill://}, as {@link SkillCatalog#directory} names them.
-   */
-  private static List<String> folders(String uri) {
-    List<String> folders = new ArrayList<>();
-    for (int slash = uri.lastIndexOf('/');
-        slash > SCHEME.length();
-        slash = uri.lastIndexOf('/', slash - 1)) {
-      folders.add(uri.substring(0, slash));
-    }
-    return folders;
   }
 
   /**

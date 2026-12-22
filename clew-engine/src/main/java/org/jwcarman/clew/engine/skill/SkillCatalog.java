@@ -201,6 +201,14 @@ public final class SkillCatalog {
     return Optional.ofNullable(directories.get(uri));
   }
 
+  /**
+   * Returns every folder holding a served file at some depth, by URI, each with its direct children
+   * as {@link #directory} returns them.
+   */
+  public Map<String, List<Resource>> directories() {
+    return directories;
+  }
+
   /** Returns how long, in milliseconds, a client may cache a skill result or a skill file. */
   public long ttlMs() {
     return ttlMs;
