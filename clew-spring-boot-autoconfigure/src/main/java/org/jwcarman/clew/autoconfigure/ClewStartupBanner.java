@@ -29,6 +29,9 @@ import org.jwcarman.clew.api.prompt.ClewPromptTemplates;
 import org.jwcarman.clew.engine.apps.ViewUris;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.completion.CompletionSignature;
+import org.jwcarman.clew.engine.event.EventCatalog;
+import org.jwcarman.clew.engine.event.EventStore;
+import org.jwcarman.clew.engine.event.InMemoryEventStore;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
@@ -54,8 +57,9 @@ import org.springframework.util.ClassUtils;
  * Logs a one-shot summary of the server at INFO once the application has started: the clew version,
  * the MCP version and the transport on a header line, then the primitives that were registered,
  * with their names when there are few, the views by path ({@code apps}), the skills by path ({@code
- * skills}) and the task tools if there are any, and how the replay key is set. It is one log call,
- * so lines from other threads cannot interleave with it.
+ * skills}), the number of events with their store ({@code events}) and the task tools if there are
+ * any, and how the replay key is set. It is one log call, so lines from other threads cannot
+ * interleave with it.
  *
  * <p>Rows for the pluggable pieces follow: the {@code task store} (only with task tools: the
  * store's class, marked not durable for the in-memory default), the {@code identity} resolver (only
@@ -168,6 +172,10 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
     if (!skills.isEmpty()) {
       rows.add(row("skills", skills, path -> path));
     }
+    EventCatalog events = context.getBeanProvider(EventCatalog.class).getIfAvailable();
+    if (events != null && !events.isEmpty()) {
+      rows.add(Row.text("events", events(events)));
+    }
     rows.add(row("completions", completions.all(), c -> completionName(c.signature())));
     List<RegisteredTool> taskTools =
         tools.all().stream().filter(tool -> tool.taskOptions().isPresent()).toList();
@@ -221,6 +229,17 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
         .filter(descriptor -> ViewUris.isView(descriptor.uri()))
         .forEach(descriptor -> paths.add(descriptor.name()));
     return paths;
+  }
+
+  /** How many events there are, where the published ones are kept, and the draft they follow. */
+  private String events(EventCatalog events) {
+    EventStore store = context.getBeanProvider(EventStore.class).getObject();
+    return "%d events · %s store · beta (ext-events 537c03d)"
+        .formatted(
+            events.all().size(),
+            store instanceof InMemoryEventStore
+                ? "in-memory (per node)"
+                : nameOf(store, EventStore.class));
   }
 
   /** The task store's class, marked not durable when it is clew's in-memory default. */

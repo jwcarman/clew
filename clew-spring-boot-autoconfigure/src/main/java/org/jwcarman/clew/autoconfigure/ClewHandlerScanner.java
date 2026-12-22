@@ -48,6 +48,9 @@ import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.completion.RegisteredCompletion;
 import org.jwcarman.clew.engine.discover.DiscoverHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.event.EventCatalog;
+import org.jwcarman.clew.engine.event.EventHandlers;
+import org.jwcarman.clew.engine.event.EventsExtension;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -105,8 +108,9 @@ import tools.jackson.databind.node.ObjectNode;
  * resource templates, the views the tools link to that no method declares (loaded by {@link
  * ConventionViews}), the skill files (unlisted resources from the {@link SkillCatalog} bean), the
  * completers (which are checked against the prompts and templates), their JSON-RPC handlers, the
- * Skills methods, and {@code server/discover}. A primitive with no entry registers no method and is
- * not advertised; the same goes for skills.
+ * Skills methods, the Events methods (from the {@link EventCatalog} bean, when events are enabled),
+ * and {@code server/discover}. A primitive with no entry registers no method and is not advertised;
+ * the same goes for skills and events.
  *
  * <p>This runs in {@link SmartInitializingSingleton#afterSingletonsInstantiated()}, which is the
  * end of context refresh's singleton phase, so it completes before the embedded web server starts
@@ -305,6 +309,12 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     new SkillHandlers(skills, wire).registerWith(methods);
     new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
+    // Asked for only now, so that the catalog gets the application's beans once they all exist.
+    EventCatalog events = beanFactory.getBeanProvider(EventCatalog.class).getIfAvailable();
+    boolean anyEvents = events != null && !events.isEmpty();
+    if (anyEvents) {
+      beanFactory.getBean(EventHandlers.class).registerWith(methods);
+    }
     // Capabilities are computed after registration: they depend on which primitives have entries.
     Map<String, Map<String, Object>> extensions = new LinkedHashMap<>();
     if (anyTasks) {
@@ -315,6 +325,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
     if (!skills.isEmpty()) {
       extensions.put(SkillsExtension.ID, SkillsExtension.settings());
+    }
+    if (anyEvents) {
+      extensions.put(EventsExtension.ID, EventsExtension.settings());
     }
     new DiscoverHandler(
             identity.serverInfo(),

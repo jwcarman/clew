@@ -122,7 +122,7 @@ public final class SourcedPoll {
       this.input = input;
       this.context = context;
       this.subscription = CursorBinding.of(event.name(), params.arguments(), context.identity());
-      this.source = event.source().getClass().getName();
+      this.source = event.source().beanClass().getName();
       this.positions = EventData.reader(binding, event.cursorType());
     }
 
@@ -141,7 +141,7 @@ public final class SourcedPoll {
     }
 
     private PollEventsResult head(boolean truncated) {
-      Object head = call(() -> BeanCalls.head(event.source(), input, context));
+      Object head = call(() -> BeanCalls.head(event.source().bean(), input, context));
       if (head == null) {
         throw bug("returned a null head");
       }
@@ -153,7 +153,7 @@ public final class SourcedPoll {
       Optional<Instant> notBefore = Optional.ofNullable(limits.notBefore());
       ReadContext readContext = new ReadContext(context.identity(), limits.maxEvents(), notBefore);
       ClewEventPage<?, ?> page =
-          call(() -> BeanCalls.read(event.source(), after, input, readContext));
+          call(() -> BeanCalls.read(event.source().bean(), after, input, readContext));
       if (page == null) {
         throw bug("returned a null page");
       }

@@ -35,9 +35,7 @@ import org.jwcarman.clew.api.event.ClewEventSource;
  * @param retention how long clew keeps an occurrence; null for an event with a source, unless the
  *     annotation sets it, which the catalog refuses
  * @param pollInterval how long a client waits between polls
- * @param access the bean that decides who may subscribe, its proxy when there is one, or null
- * @param accessClass the class the access bean's author wrote, not its proxy: annotations on its
- *     {@code allows} are read from it; null exactly when {@code access} is
+ * @param access the bean that decides who may subscribe, or null
  * @param predicate the bean that filters occurrences, or null
  * @param source the bean that supplies the occurrences, or null when clew stores them
  * @param cursorType the type of the source's positions, or null without a source
@@ -50,16 +48,12 @@ public record EventDeclaration(
     Class<?> inputType,
     Duration retention,
     Duration pollInterval,
-    ClewEventAccess<?, ?> access,
-    Class<?> accessClass,
-    ClewEventPredicate<?, ?> predicate,
-    ClewEventSource<?, ?, ?> source,
+    EventBean<ClewEventAccess<?, ?>> access,
+    EventBean<ClewEventPredicate<?, ?>> predicate,
+    EventBean<ClewEventSource<?, ?, ?>> source,
     Type cursorType) {
 
-  /**
-   * Requires what every event has, a retention for an event clew stores, and the class of an access
-   * bean, without which its security annotations would go unseen.
-   */
+  /** Requires what every event has, and a retention for an event clew stores. */
   public EventDeclaration {
     Objects.requireNonNull(payloadType, "payloadType");
     Objects.requireNonNull(name, "name");
@@ -68,9 +62,6 @@ public record EventDeclaration(
     Objects.requireNonNull(pollInterval, "pollInterval");
     if (source == null) {
       Objects.requireNonNull(retention, "retention");
-    }
-    if (access != null) {
-      Objects.requireNonNull(accessClass, "accessClass");
     }
   }
 }

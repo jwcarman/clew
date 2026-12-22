@@ -36,6 +36,7 @@ import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -57,11 +58,16 @@ import org.jwcarman.clew.api.resource.ClewResource;
 import org.jwcarman.clew.api.resource.ClewResourceTemplate;
 import org.jwcarman.clew.api.tool.ClewTask;
 import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfiguration;
+import org.jwcarman.clew.autoconfigure.events.app.IncidentOpened;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.security.ClewOAuth2AutoConfiguration;
 import org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.task.DurableStoreClasses;
 import org.jwcarman.clew.engine.ClewEngine;
+import org.jwcarman.clew.engine.event.EventRead;
+import org.jwcarman.clew.engine.event.EventStore;
+import org.jwcarman.clew.engine.event.NewEvent;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.StringConverter;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
@@ -69,7 +75,9 @@ import org.jwcarman.clew.engine.tool.ToolRegistry;
 import org.jwcarman.clew.http.ClewIdentityResolver;
 import org.jwcarman.clew.stdio.StdioSettings;
 import org.jwcarman.clew.stdio.StdioTransport;
+import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.event.ApplicationStartedEvent;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
@@ -98,6 +106,29 @@ class ClewStartupBannerTest {
           .withConfiguration(
               AutoConfigurations.of(
                   ClewEngineAutoConfiguration.class, ClewHttpAutoConfiguration.class));
+
+  /** An event store of the application's own; nothing publishes or polls in these tests. */
+  static class OwnEventStore implements EventStore {
+    @Override
+    public void append(List<NewEvent> events) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public String head(String name) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public EventRead read(String name, String after, Instant notBefore, int limit) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void trim(String name, Instant appendedBefore) {
+      throw new UnsupportedOperationException();
+    }
+  }
 
   /** The first tool, declared in its own bean so registration order is the bean order. */
   public static class Weather {
@@ -466,6 +497,25 @@ class ClewStartupBannerTest {
     }
 
     @Test
+    void banner_shows_events_row_and_warnings() {
+      ApplicationContextRunner events =
+          engine
+              .withConfiguration(AutoConfigurations.of(ClewEventsAutoConfiguration.class))
+              .withPropertyValues("clew.events.enabled=true");
+      ApplicationContextRunner serving =
+          events.withInitializer(context ->
+              AutoConfigurationPackages.register(
+                  (BeanDefinitionRegistry) context, IncidentOpened.class.getPackageName()));
+
+      assertThat(only(bannerLogs(serving)))
+          .contains(
+              "\n  events      2 events · in-memory (per node) store · beta (ext-events 537c03d)\n");
+      assertThat(only(bannerLogs(serving.withBean("own", EventStore.class, OwnEventStore::new))))
+          .contains("2 events · OwnEventStore store · beta");
+      assertThat(only(bannerLogs(events))).doesNotContain("events");
+    }
+
+    @Test
     void no_apps_row_for_skills_alone() {
       String banner =
           only(
@@ -477,7 +527,7 @@ class ClewStartupBannerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"skills", "apps", "tasks"})
+    @ValueSource(strings = {"skills", "apps", "events", "tasks"})
     void has_no_row_for_what_a_plain_tool_server_lacks(String row) {
       String banner = only(bannerLogs(engine.withBean(Weather.class)));
 

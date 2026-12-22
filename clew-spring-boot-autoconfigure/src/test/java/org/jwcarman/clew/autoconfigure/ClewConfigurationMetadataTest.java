@@ -214,6 +214,33 @@ class ClewConfigurationMetadataTest {
     }
 
     @Test
+    void every_events_property_is_listed_with_its_default() throws Exception {
+      Map<String, JsonNode> properties = properties();
+      Map<String, String> defaults = new HashMap<>();
+      properties.forEach((name, property) -> {
+        if (name.startsWith("clew.events.")) {
+          assertThat(property.path("description").asString()).as(name).isNotBlank();
+          defaults.put(name.substring(12), property.path("defaultValue").asString("none"));
+        }
+      });
+
+      assertThat(properties.get("clew.events.enabled").get("description").asString())
+          .startsWith("Beta: ");
+      assertThat(defaults)
+          .containsExactlyInAnyOrderEntriesOf(
+              Map.of(
+                  "enabled", "false",
+                  "store", "none",
+                  "retention", "1h",
+                  "poll-interval", "30s",
+                  "default-max-events", "100",
+                  "max-events", "1000",
+                  "scan-limit", "10000",
+                  "trim-interval", "1m",
+                  "memory.capacity", "10000"));
+    }
+
+    @Test
     void the_redis_key_prefix_default_is_listed() throws Exception {
       assertThat(properties().get("clew.tasks.redis.key-prefix").get("defaultValue").asString())
           .isEqualTo("{clew:tasks}:");
@@ -274,7 +301,10 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.apps.defaults.", ClewProperties.Defaults.class);
       addComponents(expected, "clew.apps.defaults.csp.", ClewProperties.Csp.class);
       addComponents(expected, "clew.skills.", ClewProperties.Skills.class);
+      addComponents(expected, "clew.events.", ClewProperties.Events.class);
+      addComponents(expected, "clew.events.memory.", ClewProperties.Events.Memory.class);
       // Nested records are groups, not properties.
+      expected.remove("clew.events.memory");
       expected.remove("clew.apps.defaults");
       expected.remove("clew.apps.defaults.csp");
 
@@ -389,7 +419,10 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.apps.defaults.", ClewProperties.Defaults.class);
       addTypes(expected, "clew.apps.defaults.csp.", ClewProperties.Csp.class);
       addTypes(expected, "clew.skills.", ClewProperties.Skills.class);
+      addTypes(expected, "clew.events.", ClewProperties.Events.class);
+      addTypes(expected, "clew.events.memory.", ClewProperties.Events.Memory.class);
       // Nested records are groups, not properties.
+      expected.remove("clew.events.memory");
       expected.remove("clew.apps.defaults");
       expected.remove("clew.apps.defaults.csp");
 

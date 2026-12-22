@@ -57,6 +57,7 @@ import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.event.EventAppender;
+import org.jwcarman.clew.engine.event.EventBean;
 import org.jwcarman.clew.engine.event.EventCatalog;
 import org.jwcarman.clew.engine.event.EventCursors;
 import org.jwcarman.clew.engine.event.EventDeclaration;
@@ -292,6 +293,10 @@ class EventAccessSecurityTest {
     return context.getBean("bean");
   }
 
+  private static <T> EventBean<T> eventBean(T bean, Class<?> beanClass) {
+    return bean == null ? null : new EventBean<>(bean, beanClass, ByTeam.class);
+  }
+
   private void serve(
       ClewEventAccess<?, ?> access,
       Class<?> accessClass,
@@ -311,10 +316,9 @@ class EventAccessSecurityTest {
             ByTeam.class,
             source == null ? Duration.ofHours(1) : null,
             Duration.ofSeconds(30),
-            access,
-            accessClass,
-            predicate,
-            source,
+            eventBean(access, accessClass),
+            predicate == null ? null : eventBean(predicate, predicate.getClass()),
+            source == null ? null : eventBean(source, source.getClass()),
             source == null ? null : Long.class);
     EventCatalog catalog =
         EventCatalog.of(List.of(declaration), new ToolSchemaGenerator(binding), security);

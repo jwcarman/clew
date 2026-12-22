@@ -18,13 +18,8 @@ package org.jwcarman.clew.autoconfigure;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
-import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.Deque;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Predicate;
 import org.jwcarman.clew.api.app.ClewApp;
 import org.jwcarman.clew.api.completion.ClewCompletionContext;
@@ -32,6 +27,7 @@ import org.jwcarman.clew.api.prompt.ClewPromptContext;
 import org.jwcarman.clew.api.resource.ClewResourceContext;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.api.tool.ClewToolContext;
+import org.jwcarman.clew.autoconfigure.aot.Supertypes;
 import org.jwcarman.clew.autoconfigure.apps.ConventionViews;
 import org.jwcarman.clew.engine.apps.AppLink;
 import org.jwcarman.clew.engine.handler.HandlerKind;
@@ -198,35 +194,11 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
    */
   private static void registerDeclaringSupertypes(
       RuntimeHints hints, Method handler, Class<?> userClass) {
-    for (Class<?> type : supertypes(userClass)) {
+    for (Class<?> type : Supertypes.of(userClass)) {
       if (declares(type, handler)) {
         hints.reflection().registerType(type);
       }
     }
-  }
-
-  /**
-   * Every superclass of {@code userClass} but {@code Object}, and every interface it implements,
-   * directly or through another interface: the types method security's annotation search reads.
-   * Spring's {@code ClassUtils.getAllInterfacesForClassAsSet} stops at the interfaces a class
-   * names, so an interface's own super-interfaces are followed here.
-   */
-  private static Set<Class<?>> supertypes(Class<?> userClass) {
-    Set<Class<?>> supertypes = new LinkedHashSet<>();
-    Deque<Class<?>> pending = new ArrayDeque<>();
-    pending.add(userClass);
-    while (!pending.isEmpty()) {
-      Class<?> type = pending.poll();
-      Class<?> superclass = type.getSuperclass();
-      if (superclass != null && superclass != Object.class) {
-        supertypes.add(superclass);
-        pending.add(superclass);
-      }
-      // An interface reached twice is walked twice; the set keeps it once.
-      Collections.addAll(supertypes, type.getInterfaces());
-      Collections.addAll(pending, type.getInterfaces());
-    }
-    return supertypes;
   }
 
   private static boolean declares(Class<?> type, Method handler) {

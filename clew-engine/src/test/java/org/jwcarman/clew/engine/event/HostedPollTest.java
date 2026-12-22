@@ -254,9 +254,8 @@ class HostedPollTest {
         input,
         Duration.ofHours(1),
         Duration.ofSeconds(30),
-        access,
-        access == null ? null : access.getClass(),
-        predicate,
+        EventBeans.of(access, input),
+        EventBeans.of(predicate, input),
         null,
         null);
   }

@@ -202,10 +202,9 @@ class SourcedPollTest {
             ByCustomer.class,
             null,
             Duration.ofSeconds(30),
-            access,
-            access == null ? null : access.getClass(),
+            EventBeans.of(access, ByCustomer.class),
             null,
-            source,
+            EventBeans.of(source, ByCustomer.class),
             cursorType);
     serve(declaration);
   }
@@ -238,8 +237,7 @@ class SourcedPollTest {
             Duration.ofHours(1),
             Duration.ofSeconds(30),
             null,
-            null,
-            (payload, input, ctx) -> true,
+            EventBeans.of((payload, input, ctx) -> true, ByCustomer.class),
             null,
             null));
   }

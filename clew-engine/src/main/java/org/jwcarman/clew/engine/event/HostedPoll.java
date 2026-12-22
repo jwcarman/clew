@@ -253,7 +253,7 @@ public final class HostedPoll {
     private boolean matches(Object payload) {
       try {
         if (event.declaration().predicate() != null) {
-          return BeanCalls.accepts(event.declaration().predicate(), payload, input, context);
+          return BeanCalls.accepts(event.declaration().predicate().bean(), payload, input, context);
         }
         // With no predicate and no source, an event has no filter only when it takes no input.
         return event.autoFilter() == null || event.autoFilter().matches(payload, input);

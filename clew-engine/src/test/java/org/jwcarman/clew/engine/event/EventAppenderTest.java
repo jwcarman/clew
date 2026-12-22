@@ -158,8 +158,7 @@ class EventAppenderTest {
         Duration.ofSeconds(30),
         null,
         null,
-        null,
-        source,
+        EventBeans.of(source, Void.class),
         source == null ? null : Long.class);
   }
 

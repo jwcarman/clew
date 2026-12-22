@@ -1,4 +1,5 @@
 org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration
+org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfiguration
 org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration
 org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfiguration
 org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfiguration

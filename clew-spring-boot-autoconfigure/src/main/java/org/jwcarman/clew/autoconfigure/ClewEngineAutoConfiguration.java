@@ -33,6 +33,7 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.IconSources;
@@ -88,8 +89,8 @@ import tools.jackson.databind.json.JsonMapper;
  * The same goes for tasks: {@code tasks/get}, {@code tasks/update} and {@code tasks/cancel}, and
  * the advertised tasks extension, appear only when some tool is a {@code @ClewTask}. Likewise
  * {@code skills/list}, {@code skills/get} and {@code resources/directory/read}, and the advertised
- * skills extension, appear only when {@code clew.skills.locations} holds at least one skill. It
- * needs no web server.
+ * skills extension, appear only when {@code clew.skills.locations} holds at least one skill. {@code
+ * ClewEventsAutoConfiguration} adds events. It needs no web server.
  *
  * <p>Two Jackson mappers are in play. Clew's own {@link JsonMapper} writes only the MCP wire: the
  * JSON-RPC envelope, the {@code clew-model} records and the {@code requestState} token's envelope,
@@ -119,15 +120,15 @@ import tools.jackson.databind.json.JsonMapper;
  * registry, names and keys them in place of the defaults. The duration buckets come from a separate
  * filter, in {@code ClewMetricsAutoConfiguration}.
  *
- * <p>Exactly seven beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
- * ExceptionTranslators}, {@link StringConverter} or {@link TaskStore} replaces clew's (see those
- * classes for what users may rely on, since they live in internal packages), as does a {@link
- * ClewPromptTemplates} bean, which swaps the prompt template engine, a {@code ClewIdentityResolver}
- * bean for the HTTP transport, and, with Spring Security, an {@code IdentityAuthentications} bean.
- * The transports' settings come from their properties only. Every other bean is internal and is not
- * an extension point: a plain user bean of another clew type fails startup with {@code
- * NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which Spring would silently prefer,
- * is unsupported.
+ * <p>Exactly eight beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
+ * ExceptionTranslators}, {@link StringConverter}, {@link TaskStore} or {@link EventStore} replaces
+ * clew's (see those classes for what users may rely on, since they live in internal packages), as
+ * does a {@link ClewPromptTemplates} bean, which swaps the prompt template engine, a {@code
+ * ClewIdentityResolver} bean for the HTTP transport, and, with Spring Security, an {@code
+ * IdentityAuthentications} bean. The transports' settings come from their properties only. Every
+ * other bean is internal and is not an extension point: a plain user bean of another clew type
+ * fails startup with {@code NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which
+ * Spring would silently prefer, is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)

@@ -220,7 +220,7 @@ public final class EventHandlers {
     }
     boolean allowed;
     try {
-      allowed = BeanCalls.allows(declaration.access(), input, context);
+      allowed = BeanCalls.allows(declaration.access().bean(), input, context);
     } catch (RuntimeException e) {
       throw failures.toProtocolFailure("event '" + declaration.name() + "'", e);
     }

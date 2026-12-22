@@ -234,9 +234,9 @@ class EventCatalogTest {
     }
   }
 
-  static class IncidentPredicateProxy extends IncidentPredicate {}
+  static class OrderPredicateProxy extends OrderPredicate {}
 
-  static final class OrderPredicate implements ClewEventPredicate<OrderShipped, Void> {
+  static class OrderPredicate implements ClewEventPredicate<OrderShipped, Void> {
     @Override
     public boolean accepts(OrderShipped event, Void subscription, ClewEventContext ctx) {
       return true;
@@ -283,7 +283,7 @@ class EventCatalogTest {
   private static EventDeclaration hosted(
       Class<?> payload, String name, Class<?> input, Duration retention, Duration poll) {
     return new EventDeclaration(
-        payload, name, null, "It happened", input, retention, poll, null, null, null, null, null);
+        payload, name, null, "It happened", input, retention, poll, null, null, null, null);
   }
 
   private static EventDeclaration sourced(Duration retention) {
@@ -297,8 +297,7 @@ class EventCatalogTest {
         POLL,
         null,
         null,
-        null,
-        new OrderSource(),
+        EventBeans.of(new OrderSource(), Void.class),
         Long.class);
   }
 
@@ -312,8 +311,7 @@ class EventCatalogTest {
         IncidentSubscription.class,
         HOUR,
         POLL,
-        access,
-        accessClass,
+        new EventBean<>(access, accessClass, IncidentSubscription.class),
         null,
         null,
         null);
@@ -321,9 +319,9 @@ class EventCatalogTest {
 
   private static EventDeclaration served(
       Class<?> input,
-      ClewEventAccess<?, ?> access,
-      ClewEventPredicate<?, ?> predicate,
-      ClewEventSource<?, ?, ?> source) {
+      EventBean<ClewEventAccess<?, ?>> access,
+      EventBean<ClewEventPredicate<?, ?>> predicate,
+      EventBean<ClewEventSource<?, ?, ?>> source) {
     return new EventDeclaration(
         OrderShipped.class,
         "order_shipped",
@@ -333,7 +331,6 @@ class EventCatalogTest {
         source == null ? HOUR : null,
         POLL,
         access,
-        access == null ? null : access.getClass(),
         predicate,
         source,
         source == null ? null : Long.class);
@@ -613,7 +610,17 @@ class EventCatalogTest {
     private EventDeclaration describedTwice(Class<?> record, String name) {
       ClewEventPredicate<Object, Object> predicate = (event, subscription, ctx) -> true;
       return new EventDeclaration(
-          record, name, null, "It happened", record, HOUR, POLL, null, null, predicate, null, null);
+          record,
+          name,
+          null,
+          "It happened",
+          record,
+          HOUR,
+          POLL,
+          null,
+          EventBeans.of(predicate, record),
+          null,
+          null);
     }
 
     private JsonNode shape(String kind, String label) {
@@ -673,12 +680,19 @@ class EventCatalogTest {
     void with_a_predicate_no_auto_filter_and_no_matching_checks() {
       ClewEventPredicate<OrderShipped, ByOwner> predicate = (event, subscription, ctx) -> true;
 
-      assertThat(only(served(ByOwner.class, null, predicate, null)).autoFilter()).isNull();
+      assertThat(
+              only(served(ByOwner.class, null, EventBeans.of(predicate, ByOwner.class), null))
+                  .autoFilter())
+          .isNull();
     }
 
     @Test
     void with_a_source_no_auto_filter_and_no_matching_checks() {
-      assertThat(only(served(ByOwner.class, null, null, new OwnerSource())).autoFilter()).isNull();
+      assertThat(
+              only(served(
+                      ByOwner.class, null, null, EventBeans.of(new OwnerSource(), ByOwner.class)))
+                  .autoFilter())
+          .isNull();
     }
   }
 
@@ -699,7 +713,8 @@ class EventCatalogTest {
 
     private List<?> violations(Class<?> input, String arguments) {
       ClewEventPredicate<Object, Object> predicate = (event, subscription, ctx) -> true;
-      ObjectNode schema = only(served(input, null, predicate, null)).inputSchema();
+      ObjectNode schema =
+          only(served(input, null, EventBeans.of(predicate, input), null)).inputSchema();
       return SchemaValidator.compile(schema).validate(json.readTree(arguments));
     }
 
@@ -811,10 +826,10 @@ class EventCatalogTest {
           event(IncidentOpened.class, "incident_opened", input));
       assertRefused(
           message.formatted("order_shipped", component, input.getName()),
-          served(input, null, predicate, null));
+          served(input, null, EventBeans.of(predicate, input), null));
       assertRefused(
           message.formatted("order_shipped", component, input.getName()),
-          served(input, null, null, new RawSource<>()));
+          served(input, null, null, EventBeans.of(new RawSource<>(), input)));
     }
 
     @Test
@@ -845,8 +860,11 @@ class EventCatalogTest {
       ClewEventPredicate<OrderShipped, Partial> predicate = (event, subscription, ctx) -> true;
       String message = MESSAGE.formatted("order_shipped", Partial.class.getName());
 
-      assertRefused(message, served(Partial.class, null, predicate, null));
-      assertRefused(message, served(Partial.class, null, null, new RawSource<>()));
+      assertRefused(
+          message, served(Partial.class, null, EventBeans.of(predicate, Partial.class), null));
+      assertRefused(
+          message,
+          served(Partial.class, null, null, EventBeans.of(new RawSource<>(), Partial.class)));
     }
   }
 
@@ -859,42 +877,50 @@ class EventCatalogTest {
           ("Event 'order_shipped' has both a ClewEventSource (%s) and a ClewEventPredicate (%s); a"
                   + " source filters in its own query, so remove the predicate")
               .formatted(OrderSource.class.getName(), OrderPredicate.class.getName()),
-          served(Void.class, null, new OrderPredicate(), new OrderSource()));
+          served(
+              Void.class,
+              null,
+              new EventBean<>(new OrderPredicateProxy(), OrderPredicate.class, Void.class),
+              new EventBean<>(new RawSource<>(), OrderSource.class, Void.class)));
     }
 
     @Test
     void an_access_bean_for_another_input_is_refused() {
       assertRefused(
           wrongInput("ClewEventAccess", IncidentAccess.class, IncidentSubscription.class),
-          served(Void.class, new IncidentAccess(), null, null));
-    }
-
-    @Test
-    void the_access_class_is_named_rather_than_its_proxy() {
-      assertRefused(
-          ("ClewEventAccess %s is for subscription type java.lang.Void, but event"
-                  + " 'incident_opened' takes input %s")
-              .formatted(OrderAccess.class.getName(), IncidentSubscription.class.getName()),
-          guarded(new IncidentAccessProxy(), OrderAccess.class));
+          served(
+              Void.class,
+              EventBeans.of(new IncidentAccess(), IncidentSubscription.class),
+              null,
+              null));
     }
 
     @Test
     void a_predicate_for_another_input_is_refused() {
       assertRefused(
           wrongInput("ClewEventPredicate", IncidentPredicate.class, IncidentSubscription.class),
-          served(Void.class, null, new IncidentPredicate(), null));
+          served(
+              Void.class,
+              null,
+              EventBeans.of(new IncidentPredicate(), IncidentSubscription.class),
+              null));
     }
 
     @Test
     void a_source_for_another_input_is_refused() {
       assertRefused(
           wrongInput("ClewEventSource", OwnerSource.class, ByOwner.class),
-          served(Void.class, null, null, new OwnerSource()));
+          served(Void.class, null, null, EventBeans.of(new OwnerSource(), ByOwner.class)));
     }
 
     @Test
     void beans_for_the_events_input_are_accepted() {
-      EventDeclaration order = served(Void.class, new OrderAccess(), new OrderPredicate(), null);
+      EventDeclaration order =
+          served(
+              Void.class,
+              EventBeans.of(new OrderAccess(), Void.class),
+              EventBeans.of(new OrderPredicate(), Void.class),
+              null);
       EventDeclaration incident =
           new EventDeclaration(
               IncidentOpened.class,
@@ -905,8 +931,7 @@ class EventCatalogTest {
               HOUR,
               POLL,
               null,
-              null,
-              new IncidentPredicateProxy(),
+              EventBeans.of(new IncidentPredicate(), IncidentSubscription.class),
               null,
               null);
 
@@ -916,13 +941,21 @@ class EventCatalogTest {
     }
 
     @Test
-    void a_bean_whose_subscription_type_cannot_be_read_is_accepted() {
-      ClewEventAccess<OrderShipped, ByOwner> access = (subscription, ctx) -> true;
+    void lambda_and_generic_beans_go_by_the_type_they_are_declared_with() {
       ClewEventPredicate<OrderShipped, ByOwner> predicate = (event, subscription, ctx) -> true;
+      RawSource<ByOwner> source = new RawSource<>();
 
-      assertThat(only(served(ByOwner.class, access, predicate, null)).declaration().predicate())
-          .isSameAs(predicate);
-      assertThat(only(served(ByOwner.class, null, null, new RawSource<>())).hosted()).isFalse();
+      assertThat(
+              catalog(served(ByOwner.class, null, EventBeans.of(predicate, ByOwner.class), null)))
+          .isNotNull();
+      assertThat(catalog(served(ByOwner.class, null, null, EventBeans.of(source, ByOwner.class))))
+          .isNotNull();
+      assertRefused(
+          wrongInput("ClewEventPredicate", predicate.getClass(), ByOwner.class),
+          served(Void.class, null, EventBeans.of(predicate, ByOwner.class), null));
+      assertRefused(
+          wrongInput("ClewEventSource", RawSource.class, ByOwner.class),
+          served(Void.class, null, null, EventBeans.of(source, ByOwner.class)));
     }
 
     private static String wrongInput(String kind, Class<?> bean, Class<?> subscription) {
@@ -983,8 +1016,7 @@ class EventCatalogTest {
               Void.class,
               HOUR,
               POLL,
-              bean,
-              OrderAccess.class,
+              EventBeans.of(bean, Void.class),
               null,
               null,
               null);
@@ -1050,15 +1082,6 @@ class EventCatalogTest {
                   OpenAccess.class.getName(),
                   IncidentSubscription.class.getName()),
           guarded(new IncidentAccess(), OpenAccess.class));
-    }
-
-    @Test
-    void an_access_bean_needs_its_class() {
-      IncidentAccess bean = new IncidentAccess();
-
-      assertThatThrownBy(() -> guarded(bean, null))
-          .isExactlyInstanceOf(NullPointerException.class)
-          .hasMessage("accessClass");
     }
   }
 }

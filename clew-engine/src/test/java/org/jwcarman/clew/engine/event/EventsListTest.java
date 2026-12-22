@@ -112,7 +112,6 @@ class EventsListTest {
             null,
             null,
             null,
-            null,
             null);
     EventDeclaration incident =
         new EventDeclaration(
@@ -123,8 +122,7 @@ class EventsListTest {
             ByTeam.class,
             Duration.ofHours(1),
             Duration.ofSeconds(30),
-            new IncidentAccess(),
-            IncidentAccess.class,
+            EventBeans.of(new IncidentAccess(), ByTeam.class),
             null,
             null,
             null);

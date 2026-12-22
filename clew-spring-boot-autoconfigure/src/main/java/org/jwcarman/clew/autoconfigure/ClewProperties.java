@@ -42,6 +42,7 @@ import org.springframework.util.unit.DataSize;
  * @param observability what clew's observations record beyond the semantic conventions' defaults
  * @param apps MCP Apps: how views are listed, cached, versioned and reloaded, and their metadata
  * @param skills Skills: where the skill folders are found and how long a client may cache them
+ * @param events Events (beta): whether they are served, and how they are kept and polled
  */
 @ConfigurationProperties("clew")
 public record ClewProperties(
@@ -53,7 +54,8 @@ public record ClewProperties(
     @DefaultValue Tools tools,
     @DefaultValue Observability observability,
     @DefaultValue Apps apps,
-    @DefaultValue Skills skills) {
+    @DefaultValue Skills skills,
+    @DefaultValue Events events) {
 
   /**
    * Skills: folders holding a {@code SKILL.md}, served as {@code skill://} resources and listed by
@@ -85,6 +87,93 @@ public record ClewProperties(
         throw new IllegalArgumentException(
             "clew.skills.ttl is %s; set it to 0 or more".formatted(ttl));
       }
+    }
+  }
+
+  /**
+   * Events (beta): the records with {@code @ClewEvent}, which clients list and poll. A bound that
+   * is not positive fails startup.
+   *
+   * @param enabled whether clew serves events; {@code false} by default, because the extension it
+   *     implements is a draft. While it is false, clew only logs how many it found
+   * @param store which store keeps the published events. {@code memory}, the default, is the only
+   *     one clew has; the application's own {@code EventStore} bean replaces it
+   * @param retention how long an event is kept, one hour by default, unless its annotation says; at
+   *     least twice the poll interval
+   * @param pollInterval how long a client is asked to wait between polls, 30 seconds by default,
+   *     unless the event's annotation says
+   * @param defaultMaxEvents the most events one poll returns to a client that does not say, 100 by
+   *     default; at most {@code maxEvents}
+   * @param maxEvents the most events one poll returns, whatever the client asks for, 1000 by
+   *     default
+   * @param scanLimit the most stored events one poll reads, whether they match or not, 10,000 by
+   *     default
+   * @param trimInterval how often events older than their retention are removed, one minute by
+   *     default
+   * @param memory the in-memory store
+   */
+  public record Events(
+      @DefaultValue("false") boolean enabled,
+      String store,
+      @DefaultValue("1h") Duration retention,
+      @DefaultValue("30s") Duration pollInterval,
+      @DefaultValue("100") int defaultMaxEvents,
+      @DefaultValue("1000") int maxEvents,
+      @DefaultValue("10000") int scanLimit,
+      @DefaultValue("1m") Duration trimInterval,
+      @DefaultValue Memory memory) {
+
+    /**
+     * Rejects a bound that is not positive, and a default above the maximum.
+     *
+     * @throws IllegalArgumentException naming the property
+     */
+    public Events {
+      requirePositive("retention", retention);
+      requirePositive("poll-interval", pollInterval);
+      requirePositive("default-max-events", defaultMaxEvents);
+      requirePositive("max-events", maxEvents);
+      requirePositive("scan-limit", scanLimit);
+      requirePositive("trim-interval", trimInterval);
+      if (defaultMaxEvents > maxEvents) {
+        throw new IllegalArgumentException(
+            "clew.events.default-max-events is %d, more than clew.events.max-events, which is %d"
+                .formatted(defaultMaxEvents, maxEvents));
+      }
+    }
+
+    /**
+     * The in-memory store.
+     *
+     * @param capacity the most events it keeps of each name, 10,000 by default; the oldest go first
+     */
+    public record Memory(@DefaultValue("10000") int capacity) {
+
+      /**
+       * Rejects a capacity that is not positive.
+       *
+       * @throws IllegalArgumentException if {@code capacity} is less than 1
+       */
+      public Memory {
+        requirePositive("memory.capacity", capacity);
+      }
+    }
+
+    private static void requirePositive(String property, Duration value) {
+      if (!value.isPositive()) {
+        throw notPositive(property, value);
+      }
+    }
+
+    private static void requirePositive(String property, int value) {
+      if (value < 1) {
+        throw notPositive(property, value);
+      }
+    }
+
+    private static IllegalArgumentException notPositive(String property, Object value) {
+      return new IllegalArgumentException(
+          "clew.events.%s is %s; set it to more than 0".formatted(property, value));
     }
   }
 

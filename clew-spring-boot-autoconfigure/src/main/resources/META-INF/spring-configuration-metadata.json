@@ -66,6 +66,16 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
     },
     {
+      "name": "clew.events",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    },
+    {
+      "name": "clew.events.memory",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Memory",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events"
+    },
+    {
       "name": "clew.oauth2",
       "type": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties",
       "sourceType": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties"
@@ -434,6 +444,68 @@
       "description": "How long a client may cache a skill result or a skill file; 0 or more, and 0 in development keeps hosts from caching between restarts. A negative value fails startup.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Skills",
       "defaultValue": "5m"
+    },
+    {
+      "name": "clew.events.enabled",
+      "type": "boolean",
+      "description": "Beta: whether clew serves the application's @ClewEvent records to clients that poll. Off by default, because the extension it implements is a draft. While it is off, clew only logs how many it found.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": false
+    },
+    {
+      "name": "clew.events.store",
+      "type": "java.lang.String",
+      "description": "Which store keeps the published events. memory, the default, is the only one clew has: it is per node and lost on restart. The application's own EventStore bean replaces it.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events"
+    },
+    {
+      "name": "clew.events.retention",
+      "type": "java.time.Duration",
+      "description": "How long a published event is kept, unless its annotation says; must be positive and at least twice the event's poll interval.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": "1h"
+    },
+    {
+      "name": "clew.events.poll-interval",
+      "type": "java.time.Duration",
+      "description": "How long a client is asked to wait between polls, unless the event's annotation says; must be positive.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": "30s"
+    },
+    {
+      "name": "clew.events.default-max-events",
+      "type": "int",
+      "description": "The most events one poll returns to a client that does not say; at least 1 and at most clew.events.max-events.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": 100
+    },
+    {
+      "name": "clew.events.max-events",
+      "type": "int",
+      "description": "The most events one poll returns, whatever the client asks for; at least 1.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": 1000
+    },
+    {
+      "name": "clew.events.scan-limit",
+      "type": "int",
+      "description": "The most stored events one poll reads, whether they match the subscription or not; at least 1.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": 10000
+    },
+    {
+      "name": "clew.events.trim-interval",
+      "type": "java.time.Duration",
+      "description": "How often events older than their retention are removed from the store; must be positive.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": "1m"
+    },
+    {
+      "name": "clew.events.memory.capacity",
+      "type": "int",
+      "description": "The most events the in-memory store keeps of each name; at least 1. The oldest go first.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Memory",
+      "defaultValue": 10000
     },
     {
       "name": "clew.oauth2.resource",

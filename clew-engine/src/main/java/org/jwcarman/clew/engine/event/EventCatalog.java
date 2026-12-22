@@ -167,7 +167,7 @@ public final class EventCatalog {
         throw new IllegalStateException(
             ("%s: retention is set, but the event is served by source %s, so clew stores nothing"
                     + " for it; remove retention")
-                .formatted(subject, declaration.source().getClass().getName()));
+                .formatted(subject, declaration.source().beanClass().getName()));
       }
       return;
     }
@@ -185,48 +185,34 @@ public final class EventCatalog {
    * input: it would fail with a {@code ClassCastException} on the first poll.
    */
   private static void requireBeans(EventDeclaration declaration) {
-    ClewEventSource<?, ?, ?> source = declaration.source();
-    ClewEventPredicate<?, ?> predicate = declaration.predicate();
+    EventBean<?> source = declaration.source();
+    EventBean<?> predicate = declaration.predicate();
     if (source != null && predicate != null) {
       throw new IllegalStateException(
           ("Event '%s' has both a ClewEventSource (%s) and a ClewEventPredicate (%s); a source"
                   + " filters in its own query, so remove the predicate")
               .formatted(
-                  declaration.name(), source.getClass().getName(), predicate.getClass().getName()));
+                  declaration.name(),
+                  source.beanClass().getName(),
+                  predicate.beanClass().getName()));
     }
-    if (declaration.access() != null) {
-      requireSubscription(declaration, ClewEventAccess.class, declaration.accessClass());
-    }
-    if (predicate != null) {
-      requireSubscription(declaration, ClewEventPredicate.class, predicate.getClass());
-    }
-    if (source != null) {
-      requireSubscription(declaration, ClewEventSource.class, source.getClass());
-    }
+    requireSubscription(declaration, ClewEventAccess.class, declaration.access());
+    requireSubscription(declaration, ClewEventPredicate.class, predicate);
+    requireSubscription(declaration, ClewEventSource.class, source);
   }
 
-  /**
-   * Checks the {@code S} that {@code beanClass} gives {@code kind}. A class that does not say, such
-   * as a lambda's or a generic class's, passes: only where the bean is declared is its {@code S}
-   * known.
-   */
   private static void requireSubscription(
-      EventDeclaration declaration, Class<?> kind, Class<?> beanClass) {
-    TypeRef.of(beanClass)
-        .typeArgument(kind, 1)
-        .filter(subscription -> !subscription.isTypeVariable())
-        .map(TypeRef::erasure)
-        .filter(subscription -> subscription != declaration.inputType())
-        .ifPresent(subscription -> {
-          throw new IllegalStateException(
-              "%s %s is for subscription type %s, but event '%s' takes input %s"
-                  .formatted(
-                      kind.getSimpleName(),
-                      beanClass.getName(),
-                      subscription.getName(),
-                      declaration.name(),
-                      declaration.inputType().getName()));
-        });
+      EventDeclaration declaration, Class<?> kind, EventBean<?> bean) {
+    if (bean != null && bean.subscriptionType() != declaration.inputType()) {
+      throw new IllegalStateException(
+          "%s %s is for subscription type %s, but event '%s' takes input %s"
+              .formatted(
+                  kind.getSimpleName(),
+                  bean.beanClass().getName(),
+                  bean.subscriptionType().getName(),
+                  declaration.name(),
+                  declaration.inputType().getName()));
+    }
   }
 
   /** The equality filter, or null when a predicate or source decides, or there is no input. */
@@ -344,7 +330,7 @@ public final class EventCatalog {
     if (declaration.access() == null) {
       return access.unannotatedGate();
     }
-    Class<?> accessClass = declaration.accessClass();
+    Class<?> accessClass = declaration.access().beanClass();
     if (accessClass.isSynthetic()) {
       requirePlainLambda(subject, accessClass);
       return access.unannotatedGate();
@@ -359,7 +345,7 @@ public final class EventCatalog {
                             subject, accessClass.getName(), declaration.inputType().getName())));
     return access.gate(
         HandlerMethod.of(allows, accessClass, "Event access method", HandlerKind.EVENT),
-        declaration.access());
+        declaration.access().bean());
   }
 
   /**
