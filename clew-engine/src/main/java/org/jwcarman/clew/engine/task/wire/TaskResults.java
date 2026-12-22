@@ -31,6 +31,7 @@ import org.jwcarman.clew.model.task.GetTaskResult;
 import org.jwcarman.clew.model.task.TaskStatus;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.JsonNodeException;
 
 /**
  * Describes a task to its client: the {@code CreateTaskResult} that answers the call that started
@@ -81,6 +82,8 @@ public final class TaskResults {
    * @param task the task
    * @param settings gives the poll interval
    * @return the result, written by the wire mapper
+   * @throws JsonNodeException if the stored outcome of a completed or failed task is not a JSON
+   *     object
    */
   public JsonNode detailed(TaskRecord task, TaskSettings settings) {
     TaskPhase phase = task.phase();

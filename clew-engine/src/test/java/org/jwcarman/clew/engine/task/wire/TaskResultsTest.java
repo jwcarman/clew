@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.task.wire;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import org.jwcarman.clew.engine.task.TaskPhase;
 import org.jwcarman.clew.engine.task.TaskRecord;
@@ -30,6 +33,7 @@ import org.jwcarman.clew.engine.task.TaskRequest;
 import org.jwcarman.clew.engine.task.TaskSettings;
 import org.jwcarman.clew.engine.task.TaskState;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.exc.JsonNodeException;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
@@ -172,6 +176,17 @@ class TaskResultsTest {
       assertThat(result.has("result")).isFalse();
       assertThat(result.has("error")).isFalse();
       assertThat(result.has("inputRequests")).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = TaskState.class,
+        names = {"COMPLETED", "FAILED"})
+    void a_stored_outcome_that_is_not_an_object_throws(TaskState state) {
+      TaskRecord task = working().settle(state, json("[1]"), LATER);
+
+      assertThatThrownBy(() -> results.detailed(task, SETTINGS))
+          .isInstanceOf(JsonNodeException.class);
     }
 
     @Test

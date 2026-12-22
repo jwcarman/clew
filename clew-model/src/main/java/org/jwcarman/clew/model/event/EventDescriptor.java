@@ -25,6 +25,9 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Extension type {@code EventType}: one event type a server offers.
  *
+ * <p>{@code inputSchema} and {@code payloadSchema} are held as given, not copied, so they must not
+ * be changed afterwards.
+ *
  * <p>Mirrors {@code modelcontextprotocol/ext-events@537c03d0815f422ce2b347651185164d53abbd32}.
  *
  * @param name the event type's name

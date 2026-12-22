@@ -26,6 +26,8 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Build one with {@link #of}, which leaves {@code mode} absent (the spec's default, a form). The
  * canonical constructor gains a parameter whenever the spec adds a field.
+ *
+ * <p>{@code requestedSchema} is held as given, not copied, so it must not be changed afterwards.
  */
 @JsonInclude(Include.NON_NULL)
 public record ElicitRequestFormParams(

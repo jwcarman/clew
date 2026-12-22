@@ -23,7 +23,12 @@ import java.util.Map;
 import org.jwcarman.clew.model.Icon;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Spec type {@code Tool}: a tool the client can call. */
+/**
+ * Spec type {@code Tool}: a tool the client can call.
+ *
+ * <p>{@code inputSchema} and {@code outputSchema} are held as given, not copied, so they must not
+ * be changed afterwards.
+ */
 @JsonInclude(Include.NON_NULL)
 public record Tool(
     String name,

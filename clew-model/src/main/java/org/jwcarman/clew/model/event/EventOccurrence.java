@@ -30,7 +30,8 @@ import tools.jackson.databind.node.ObjectNode;
  * @param eventId the occurrence's stable id, which clients use to drop duplicates
  * @param name the event type's name
  * @param timestamp when the event occurred, as an ISO-8601 UTC string
- * @param data the payload, which conforms to the event type's {@code payloadSchema}
+ * @param data the payload, which conforms to the event type's {@code payloadSchema}. The tree is
+ *     held as given, not copied, so it must not be changed afterwards
  * @param meta the {@code _meta} member
  */
 @JsonInclude(Include.NON_NULL)

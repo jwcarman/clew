@@ -27,7 +27,8 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Mirrors {@code modelcontextprotocol/ext-events@537c03d0815f422ce2b347651185164d53abbd32}.
  *
  * @param name the event type's name
- * @param arguments the subscription arguments; null when absent or sent as {@code null}
+ * @param arguments the subscription arguments; null when absent or sent as {@code null}. The tree
+ *     is held as given, not copied, so it must not be changed afterwards
  * @param cursor where to start; null, whether absent or sent as {@code null}, means from now
  * @param maxAgeMs how old, in milliseconds, a replayed event may be; null for no limit; ignored
  *     when {@code cursor} is null
