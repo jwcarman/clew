@@ -22,8 +22,8 @@ import java.util.Objects;
  * What one {@link EventStore#read} found.
  *
  * @param events the events, in position order
- * @param next the position to continue from: no event after the requested start that was neither
- *     returned nor skipped as too old lies at or before it. It is the last event's position when
+ * @param next the position to continue from: every event after the requested start and up to {@code
+ *     next} was returned, or is covered by {@code truncated}. It is the last event's position when
  *     there are events; the requested start when there are none and nothing was missed; and
  *     otherwise past everything that was missed, so that a read from it is not truncated again
  * @param truncated whether the reader missed events: at least one after the requested start was

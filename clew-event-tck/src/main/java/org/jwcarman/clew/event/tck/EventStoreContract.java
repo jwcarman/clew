@@ -49,6 +49,10 @@ import org.jwcarman.clew.engine.event.StoredEvent;
  * what other tests stored. No test compares positions, which only the store can do, or expects an
  * exact append time: the times it reads and trims by are append times the store returned. The store
  * must hold at least 4 000 events of one name.
+ *
+ * <p>The hooks are called from the test's thread and from others, also at the same time, so what
+ * they use must be safe for that: a test clock's time is {@code volatile}, and no transaction or
+ * other state is bound to a thread.
  */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 public abstract class EventStoreContract {
@@ -56,7 +60,6 @@ public abstract class EventStoreContract {
   /** Enough for a clock with millisecond resolution to move on. */
   private static final Duration STEP = Duration.ofMillis(5);
 
-  private static final Duration TIMEOUT = Duration.ofSeconds(60);
   private static final int ALL = 10_000;
 
   /**
@@ -89,6 +92,14 @@ public abstract class EventStoreContract {
    */
   protected void trim(String name, Instant appendedBefore) {
     store().trim(name, appendedBefore);
+  }
+
+  /**
+   * How long each test that runs several threads may take: 60 seconds by default. The longest
+   * appends 4 000 events one by one, so a slow backend may need more.
+   */
+  protected Duration timeout() {
+    return Duration.ofSeconds(60);
   }
 
   private static NewEvent event(String name, String eventId) {
@@ -272,6 +283,32 @@ public abstract class EventStoreContract {
     }
 
     @Test
+    void a_large_payload_is_returned_whole() {
+      String name = eventLog();
+      String start = store().head(name);
+      String json = "{\"text\":\"" + "0123456789".repeat(10_000) + "\"}";
+      store().append(List.of(new NewEvent(name, "a", Instant.EPOCH, json)));
+
+      assertThat(readAll(name, start).events())
+          .singleElement()
+          .extracting(StoredEvent::json)
+          .isEqualTo(json);
+    }
+
+    @Test
+    void an_event_id_appended_twice_is_stored_twice() {
+      String name = eventLog();
+      String start = store().head(name);
+
+      append(name, "a");
+      append(name, "a", "a");
+
+      EventRead read = readAll(name, start);
+      assertThat(ids(read)).containsExactly("a", "a", "a");
+      assertThat(read.events()).extracting(StoredEvent::position).doesNotHaveDuplicates();
+    }
+
+    @Test
     void occurred_at_is_kept_as_given_and_append_time_never_decreases() {
       String name = eventLog();
       String start = store().head(name);
@@ -418,6 +455,60 @@ public abstract class EventStoreContract {
           .isEqualTo(new EventRead(stored, stored.getLast().position(), false, true));
     }
 
+    /** A batch may be given one append time, which is then the time of several events. */
+    @Test
+    void events_appended_together_all_stay_at_the_time_of_the_first() {
+      String name = eventLog();
+      String start = store().head(name);
+      append(name, "a", "b", "c", "d", "e");
+      EventRead all = readAll(name, start);
+      Instant first = all.events().getFirst().appendedAt();
+
+      assertThat(store().read(name, start, first, ALL)).isEqualTo(all);
+      trim(name, first);
+
+      assertThat(ids(all)).containsExactly("a", "b", "c", "d", "e");
+      assertThat(readAll(name, start)).isEqualTo(all);
+    }
+
+    @Test
+    void trimmed_events_are_reported_when_not_before_is_older_than_them() {
+      String name = eventLog();
+      String start = store().head(name);
+      List<StoredEvent> stored = appendApart(name, "a", "b", "c");
+      Instant floor = stored.getFirst().appendedAt();
+      StoredEvent last = stored.getLast();
+
+      trim(name, last.appendedAt());
+
+      assertThat(store().read(name, start, floor, ALL))
+          .isEqualTo(new EventRead(List.of(last), last.position(), true, true));
+    }
+
+    @Test
+    void trimmed_events_already_read_are_not_reported_when_not_before_is_older_than_them() {
+      String name = eventLog();
+      List<StoredEvent> stored = appendApart(name, "a", "b", "c");
+      Instant floor = stored.getFirst().appendedAt();
+      StoredEvent last = stored.getLast();
+
+      trim(name, last.appendedAt());
+
+      assertThat(store().read(name, stored.get(1).position(), floor, ALL))
+          .isEqualTo(new EventRead(List.of(last), last.position(), false, true));
+    }
+
+    @Test
+    void trimming_everything_is_reported_when_not_before_is_older_than_it() {
+      String name = eventLog();
+      String start = store().head(name);
+      List<StoredEvent> stored = appendApart(name, "a", "b", "c");
+
+      trim(name, stored.getLast().appendedAt().plus(STEP));
+
+      assertGapToHead(name, store().read(name, start, stored.getFirst().appendedAt(), ALL));
+    }
+
     @Test
     void trimming_twice_is_the_same_as_once() {
       String name = eventLog();
@@ -508,6 +599,16 @@ public abstract class EventStoreContract {
       append(name, "c");
       assertThat(ids(readAll(name, read.next()))).containsExactly("c");
     }
+
+    @Test
+    void a_position_with_something_added_continues_from_the_head() {
+      String name = eventLog();
+      append(name, "a");
+      String garbage = store().head(name) + "x";
+      append(name, "b");
+
+      assertGapToHead(name, readAll(name, garbage));
+    }
   }
 
   /** Several threads at once. */
@@ -568,7 +669,7 @@ public abstract class EventStoreContract {
       String start = store().head(name);
 
       assertTimeoutPreemptively(
-          TIMEOUT,
+          timeout(),
           () -> {
             try (ExecutorService executor = Executors.newFixedThreadPool(8)) {
               for (Future<?> writer : startWriters(executor, name, 8, 500)) {
@@ -590,7 +691,7 @@ public abstract class EventStoreContract {
       String start = store().head(name);
 
       assertTimeoutPreemptively(
-          TIMEOUT,
+          timeout(),
           () -> {
             try (ExecutorService executor = Executors.newFixedThreadPool(4)) {
               List<Future<?>> writers = startWriters(executor, name, 4, 500);
@@ -633,8 +734,10 @@ public abstract class EventStoreContract {
      * Reads numbered events in small pages until the log ends, once {@code running} is done, and
      * asserts that numbers are missing only where a read said so. A truncated read with no events
      * speaks for the gap before the next one.
+     *
+     * @return the number after the last one read
      */
-    private void assertGapsReported(String name, String start, List<Future<?>> running) {
+    private int assertGapsReported(String name, String start, List<Future<?>> running) {
       String position = start;
       int expected = 0;
       boolean reported = false;
@@ -655,7 +758,7 @@ public abstract class EventStoreContract {
         position = page.next();
         finished = done && page.endOfLog();
       }
-      assertThat(expected).as("events read or reported missing").isEqualTo(BATCHES * BATCH);
+      return expected;
     }
 
     /** The first batch is gone before the race starts, so at least one gap is always met. */
@@ -672,16 +775,17 @@ public abstract class EventStoreContract {
       assertThat(first.truncated()).isTrue();
 
       assertTimeoutPreemptively(
-          TIMEOUT,
+          timeout(),
           () -> {
             try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
               Future<?> writer =
                   executor.submit(
                       () -> IntStream.range(2, BATCHES).forEach(n -> appendBatch(name, n)));
               Future<?> trimmer = executor.submit(() -> trimBehind(name, second, writer));
-              assertGapsReported(name, start, List.of(writer, trimmer));
+              int end = assertGapsReported(name, start, List.of(writer, trimmer));
               writer.get();
               trimmer.get();
+              assertThat(end).as("events read or reported missing").isEqualTo(BATCHES * BATCH);
             }
           });
     }
