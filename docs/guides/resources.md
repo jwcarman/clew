@@ -29,8 +29,8 @@ public class DocResources {
 - `name` is the method name in snake_case when left empty. `title` adds a human-readable one.
 - `description` is required: blank fails startup.
 - `mimeType` is the MIME type of the contents, such as `text/plain`; empty means none.
-- A resource has no arguments: the method declares no parameter, or only a `ClewResourceContext`. Any
-  other parameter fails startup, naming it.
+- A resource has no arguments: the method declares no parameter, or only a
+  `ClewResourceContext`. Any other parameter fails startup, naming it.
 
 ## What a resource returns
 

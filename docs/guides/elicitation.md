@@ -1,9 +1,9 @@
 # Elicitation
 
 A handler can ask the user a question in the middle of a call. `ctx.elicit(...)` turns a record
-into a form the client shows, and returns what the user answered. It works in `tools/call`,
-`prompts/get` and `resources/read`; in any other method, such as `completion/complete`, it throws
-`IllegalStateException`.
+into a form the client shows, and returns what the user answered. It is available in tools, prompts
+and resources, whose contexts have `elicit`; the other handlers' contexts do not (see
+[handler contexts](getting-started.md#handler-contexts)).
 
 ```java
 public record Confirm(

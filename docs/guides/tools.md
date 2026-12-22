@@ -27,8 +27,8 @@ startup.
 ## Arguments
 
 Each parameter is an argument, named after the Java parameter (this needs `-parameters`, which
-Spring Boot's parent POM sets) or by `@ClewParam(name = "...")`. A `ClewToolContext` parameter is never
-an argument: clew passes in the running request (see
+Spring Boot's parent POM sets) or by `@ClewParam(name = "...")`. A `ClewToolContext` parameter is
+never an argument: clew passes in the running request (see
 [handler contexts](getting-started.md#handler-contexts)).
 
 Two annotations do two different jobs:
