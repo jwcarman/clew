@@ -465,8 +465,8 @@ Contract (signatures are the builder's):
 
 ### 5.12 Marking it beta
 
-- **`@ClewBeta`** (new, in `org.jwcarman.clew.api`; `@Documented`, runtime retention, targets types, packages,
-  methods and annotation types) marks every `api.event` type and the package itself, so the Javadoc shows it. Its
+- **`@ClewBeta`** (new, in `org.jwcarman.clew.api`; `@Documented`, runtime retention, targets types and
+  packages) marks every `api.event` type and the package itself, so the Javadoc shows it. Its
   own Javadoc says what beta means: it may change between minor releases, and it implements a pinned spec commit.
   *(James chose a clew annotation over apiguardian's `@API(status = EXPERIMENTAL)`: no new dependency.)* Java has no
   compile-time opt-in, so the property below is the real gate.

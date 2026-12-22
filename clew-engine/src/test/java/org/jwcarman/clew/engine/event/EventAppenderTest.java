@@ -245,7 +245,8 @@ class EventAppenderTest {
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessage(
               "Event 'unwritable': the application's JsonMapper cannot write a payload of type "
-                  + Unwritable.class.getName())
+                  + Unwritable.class.getName()
+                  + " as a JSON object")
           .hasRootCauseInstanceOf(IllegalStateException.class)
           .hasRootCauseMessage("cannot show s3cret");
     }
@@ -265,7 +266,8 @@ class EventAppenderTest {
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessage(
               "Event 'reading_taken': the application's JsonMapper cannot write a payload of type "
-                  + Reading.class.getName())
+                  + Reading.class.getName()
+                  + " as a JSON object")
           .hasRootCauseMessage(
               "a non-finite number (%s) at '%s' of its payload, which JSON cannot carry"
                   .formatted(number, at));
@@ -334,16 +336,6 @@ class EventAppenderTest {
 
     record AsText(@JsonFormat(shape = JsonFormat.Shape.STRING) BigDecimal amount) {}
 
-    @JsonSerialize(using = AsNull.class)
-    record WrittenAsNull(String name) {}
-
-    static final class AsNull extends ValueSerializer<WrittenAsNull> {
-      @Override
-      public void serialize(WrittenAsNull value, JsonGenerator json, SerializationContext context) {
-        json.writeNull();
-      }
-    }
-
     /** Reads back with no card, so the getter throws when a poll writes the data. */
     record Paid(String name, @JsonIgnore String card) {
       public String getLast4() {
@@ -363,7 +355,6 @@ class EventAppenderTest {
           arguments(plain, new DefaultsOfItsOwn("n", 7)),
           arguments(plain, new CustomInclusion("n", 7)),
           arguments(uncoerced, new AsText(new BigDecimal("7.10"))),
-          arguments(plain, new WrittenAsNull("n")),
           arguments(plain, new Paid("n", "4111111111111111")));
     }
 
@@ -388,6 +379,57 @@ class EventAppenderTest {
                       + " %s and write it again, as a poll does; make the record readable, and"
                       + " writable once read")
                   .formatted(payload.getClass().getName()));
+      assertThat(store.batches).isEmpty();
+    }
+  }
+
+  /** What a payload's own serializer may write, though an event's data is an object. */
+  @Nested
+  class Anything_but_an_object {
+
+    @JsonSerialize(using = AsNothing.class)
+    record WrittenAsNull(String name) {}
+
+    static final class AsNothing extends ValueSerializer<WrittenAsNull> {
+      @Override
+      public void serialize(WrittenAsNull value, JsonGenerator json, SerializationContext context) {
+        json.writeNull();
+      }
+    }
+
+    @JsonSerialize(using = AsName.class)
+    record WrittenAsText(String name) {}
+
+    static final class AsName extends ValueSerializer<WrittenAsText> {
+      @Override
+      public void serialize(WrittenAsText value, JsonGenerator json, SerializationContext context) {
+        json.writeString(value.name());
+      }
+    }
+
+    static Stream<Record> payloads() {
+      return Stream.of(new WrittenAsNull("n"), new WrittenAsText("n"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("payloads")
+    void is_refused_and_not_stored(Record payload) {
+      EventAppender appender =
+          new EventAppender(
+              EventCatalog.of(
+                  List.of(event(payload.getClass(), "scalar", null)),
+                  new ToolSchemaGenerator(binding),
+                  HandlerAccess.OPEN),
+              store,
+              binding,
+              Clock.systemUTC());
+
+      assertThatThrownBy(() -> appender.toNewEvent(payload))
+          .isExactlyInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "Event 'scalar': the application's JsonMapper cannot write a payload of type %s as a"
+                  + " JSON object",
+              payload.getClass().getName());
       assertThat(store.batches).isEmpty();
     }
   }
@@ -425,13 +467,6 @@ class EventAppenderTest {
       assertThat(appender.toNewEvent(unknown)).isEmpty();
       assertThat(appender.toNewEvent(ClewEventOccurrence.of(unknown))).isEmpty();
       assertThat(store.batches).isEmpty();
-    }
-
-    @Test
-    void only_an_event_clew_stores_is_hosted() {
-      assertThat(appender.hosts(IncidentOpened.class)).isTrue();
-      assertThat(appender.hosts(OrderShipped.class)).isFalse();
-      assertThat(appender.hosts(Unlisted.class)).isFalse();
     }
 
     @Test

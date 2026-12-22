@@ -17,6 +17,7 @@ package org.jwcarman.clew.api.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Target;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewBeta;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -64,13 +66,9 @@ class EventApiTest {
     }
 
     @Test
-    void the_marker_goes_on_types_packages_methods_and_annotation_types() {
+    void the_marker_goes_on_types_and_packages() {
       assertThat(ClewBeta.class.getAnnotation(Target.class).value())
-          .containsExactlyInAnyOrder(
-              ElementType.TYPE,
-              ElementType.PACKAGE,
-              ElementType.METHOD,
-              ElementType.ANNOTATION_TYPE);
+          .containsExactlyInAnyOrder(ElementType.TYPE, ElementType.PACKAGE);
     }
   }
 
@@ -95,6 +93,15 @@ class EventApiTest {
 
   @Nested
   class Occurrences {
+
+    /** Clients would take every occurrence with it for the same one. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", " "})
+    void a_blank_id_is_refused(String id) {
+      assertThatThrownBy(() -> ClewEventOccurrence.of(id, NOON, "data"))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage("an occurrence's id must not be blank");
+    }
 
     @Test
     void occurrence_of_data_leaves_id_and_time_to_clew() {

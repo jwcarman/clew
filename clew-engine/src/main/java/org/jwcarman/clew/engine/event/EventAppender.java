@@ -28,8 +28,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.event.ClewEventOccurrence;
 import org.jwcarman.clew.engine.internal.NonFiniteNumber;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Turns what an application publishes into stored events. The two steps are apart, so that an
@@ -77,11 +77,11 @@ public final class EventAppender {
    * see the same timestamp whichever store holds the event.
    *
    * @param published a payload, or a {@link ClewEventOccurrence} of one
-   * @return the event, or empty if clew does not {@linkplain #hosts host} the payload's type
-   * @throws IllegalArgumentException if the mapper cannot write the payload, writes a number that
-   *     is not finite, which would break the event's payload schema, or cannot read back what it
-   *     wrote and write it again, so that no poll could return it. The message names the event and
-   *     the type only; the cause's may quote the payload
+   * @return the event, or empty if clew does not store events of the payload's type
+   * @throws IllegalArgumentException if the mapper cannot write the payload as a JSON object,
+   *     writes a number that is not finite, which would break the event's payload schema, or cannot
+   *     read back what it wrote and write it again, so that no poll could return it. The message
+   *     names the event and the type only; the cause's may quote the payload
    */
   public Optional<NewEvent> toNewEvent(Object published) {
     ClewEventOccurrence<?> occurrence =
@@ -111,11 +111,6 @@ public final class EventAppender {
    */
   public boolean joinsTransactions() {
     return store.joinsTransactions();
-  }
-
-  /** Returns whether {@code type} is the payload of an event whose occurrences clew stores. */
-  public boolean hosts(Class<?> type) {
-    return hosted(type).isPresent();
   }
 
   /** Returns whether {@code type} is the payload of any event, stored by clew or from a source. */
@@ -170,13 +165,14 @@ public final class EventAppender {
 
   private String write(String name, Object payload) {
     try {
-      JsonNode tree = binding.valueToTree(payload);
+      ObjectNode tree = binding.valueToTree(payload);
       NonFiniteNumber.refuse(tree, "payload");
       return tree.toString();
     } catch (RuntimeException e) {
       // Not only Jackson's: a mapper may be set not to wrap what an accessor throws.
       throw new IllegalArgumentException(
-          "Event '%s': the application's JsonMapper cannot write a payload of type %s"
+          ("Event '%s': the application's JsonMapper cannot write a payload of type %s as a JSON"
+                  + " object")
               .formatted(name, payload.getClass().getName()),
           e);
     }

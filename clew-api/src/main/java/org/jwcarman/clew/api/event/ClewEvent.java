@@ -136,7 +136,7 @@ public @interface ClewEvent {
    * it would send the client more than it asked for. That also refuses a {@code @JsonAlias}, which
    * the schema does not show. Only a record with a {@code @JsonAnySetter} component, which collects
    * the other names, takes them; put {@code @Schema(hidden = true)} on that component, or the
-   * schema requires it as an argument too.
+   * schema lists it as an argument too.
    *
    * <p>Startup also fails, whatever filters the event, if the record has a {@code @JsonCreator}
    * that leaves a component out, since what the client sent for it would be lost, or if any other

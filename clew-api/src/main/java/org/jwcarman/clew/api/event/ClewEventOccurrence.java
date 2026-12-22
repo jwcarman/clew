@@ -39,7 +39,7 @@ import org.jwcarman.clew.api.ClewBeta;
  * minor releases; see {@link ClewBeta}.
  *
  * @param <E> the event's payload type
- * @param eventId the occurrence's id; null for clew to assign one when it is published
+ * @param eventId the occurrence's id, not blank; null for clew to assign one when it is published
  * @param timestamp when it happened; null for the time it is published
  * @param data the payload; never null
  */
@@ -47,12 +47,17 @@ import org.jwcarman.clew.api.ClewBeta;
 public record ClewEventOccurrence<E>(String eventId, Instant timestamp, E data) {
 
   /**
-   * Checks that the payload is present.
+   * Checks that the payload is present and the id, if any, not blank: clients would take all
+   * occurrences with a blank one for the same.
    *
    * @throws NullPointerException if {@code data} is null
+   * @throws IllegalArgumentException if {@code eventId} is blank
    */
   public ClewEventOccurrence {
     Objects.requireNonNull(data, "data");
+    if (eventId != null && eventId.isBlank()) {
+      throw new IllegalArgumentException("an occurrence's id must not be blank");
+    }
   }
 
   /**
@@ -70,12 +75,13 @@ public record ClewEventOccurrence<E>(String eventId, Instant timestamp, E data) 
   /**
    * Returns an occurrence with its own id and time.
    *
-   * @param eventId the occurrence's id
+   * @param eventId the occurrence's id, not blank
    * @param timestamp when it happened
    * @param data the payload; never null
    * @param <E> the event's payload type
    * @return the occurrence
    * @throws NullPointerException if {@code data} is null
+   * @throws IllegalArgumentException if {@code eventId} is blank
    */
   public static <E> ClewEventOccurrence<E> of(String eventId, Instant timestamp, E data) {
     return new ClewEventOccurrence<>(eventId, timestamp, data);
