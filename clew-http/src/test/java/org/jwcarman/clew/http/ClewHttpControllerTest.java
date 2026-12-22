@@ -907,6 +907,33 @@ class ClewHttpControllerTest {
       assertThat(text).startsWith("ada on clew-request-");
     }
 
+    /** In an executable jar the system class loader cannot see the application's classes. */
+    @Test
+    void a_request_thread_has_the_servlet_threads_context_class_loader() throws Exception {
+      ClewEngine engine =
+          TestEngines.create(methods ->
+              methods.register(
+                  "test/loader",
+                  (params, ctx, sink) ->
+                      TestEngines.JSON
+                          .createObjectNode()
+                          .put(
+                              "loader", Thread.currentThread().getContextClassLoader().getName())));
+      Thread servletThread = Thread.currentThread();
+      ClassLoader original = servletThread.getContextClassLoader();
+      servletThread.setContextClassLoader(new ClassLoader("application", original) {});
+      try {
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(controller(engine, DEFAULTS)).build();
+
+        MockHttpServletResponse response = exchange(mvc, call("test/loader"));
+
+        assertThat(body(response).path("result").path("loader").asString())
+            .isEqualTo("application");
+      } finally {
+        servletThread.setContextClassLoader(original);
+      }
+    }
+
     @Test
     void a_request_thread_does_not_inherit_inheritable_thread_locals() throws Exception {
       ClewEngine inheriting =

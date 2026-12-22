@@ -131,7 +131,8 @@ class StdioTransportTest {
                     .put("carriesHeaders", ctx.carriesHeaders())
                     .put("thread", Thread.currentThread().getName())
                     .put("virtual", Thread.currentThread().isVirtual())
-                    .put("inherited", INHERITED.get()))
+                    .put("inherited", INHERITED.get())
+                    .put("loader", Thread.currentThread().getContextClassLoader().getName()))
         .register("test/progress", (params, ctx, sink) -> progress(params, sink))
         .register("test/block", (params, ctx, sink) -> block(sink))
         .register("test/stubborn", (params, ctx, sink) -> stubborn())
@@ -371,6 +372,23 @@ class StdioTransportTest {
       transport().run();
 
       assertThat(outputLines().getFirst().path("result").path("inherited").isNull()).isTrue();
+    }
+
+    /** In an executable jar the system class loader cannot see the application's classes. */
+    @Test
+    void a_request_thread_has_the_readers_context_class_loader() {
+      Thread reader = Thread.currentThread();
+      ClassLoader original = reader.getContextClassLoader();
+      reader.setContextClassLoader(new ClassLoader("application", original) {});
+      in.line(request(1, "test/context")).end();
+      try {
+        transport().run();
+      } finally {
+        reader.setContextClassLoader(original);
+      }
+
+      assertThat(outputLines().getFirst().path("result").path("loader").asString())
+          .isEqualTo("application");
     }
 
     @Test

@@ -213,6 +213,9 @@ public final class StdioTransport {
             inFlight.remove(Thread.currentThread());
           }
         });
+    // A thread that inherits no thread-locals gets the system class loader, which cannot see the
+    // application's classes in an executable jar.
+    thread.setContextClassLoader(Thread.currentThread().getContextClassLoader());
     inFlight.put(thread, cancelled);
     thread.start();
   }

@@ -257,7 +257,11 @@ public class ClewHttpController {
     // context-propagation, such as the security context, the current observation and the MDC when
     // their libraries register them. The request thread restores it.
     ContextSnapshot snapshot = snapshots.captureAll();
-    threads.newThread(() -> run(snapshot, request, context, sink, lifecycle)).start();
+    Thread thread = threads.newThread(() -> run(snapshot, request, context, sink, lifecycle));
+    // A thread that inherits no thread-locals gets the system class loader, which cannot see the
+    // application's classes in an executable jar.
+    thread.setContextClassLoader(Thread.currentThread().getContextClassLoader());
+    thread.start();
     return result;
   }
 

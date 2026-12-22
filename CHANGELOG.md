@@ -61,6 +61,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Applications with only JDBC transactions are not affected. The store now takes its own connection,
   so a JPA application now needs a second pool connection while such a call runs inside a
   transaction: the pool may need to grow.
+- Since 0.1.0, over HTTP and stdio: in an application run as an executable jar (`java -jar`),
+  whatever a handler loaded through the thread's context class loader was not found, because that
+  was the system class loader. A handler now has the loader of the thread that received the request.
 
 ## [0.3.0] - 2026-12-22
 
