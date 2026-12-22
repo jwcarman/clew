@@ -4,7 +4,7 @@ classPath:
 - {name: org.jwcarman.clew.api.AppVisibilityTest$Wire_names, hash: 843210410, hierarchicalHash: 100c933a9}
 - {name: org.jwcarman.clew.api.ClewApp, hash: 4099781246, hierarchicalHash: f45db27e}
 - {name: org.jwcarman.clew.api.ClewCompletion, hash: 2780798663, hierarchicalHash: a5bf9ec7}
-- {name: org.jwcarman.clew.api.ClewContext, hash: 3563612102, hierarchicalHash: d46867c6}
+- {name: org.jwcarman.clew.api.ClewCompletionContext, hash: 2789357822, hierarchicalHash: a64238fe}
 - {name: org.jwcarman.clew.api.ClewElicitationDeclinedException, hash: 2482380973, hierarchicalHash: dd0253be}
 - {name: org.jwcarman.clew.api.ClewElicitationDeclinedExceptionTest, hash: 1040428525,
   hierarchicalHash: 3e03aded}
@@ -22,8 +22,10 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewIdentityTest$Keys, hash: 535225946, hierarchicalHash: 390a2987}
 - {name: org.jwcarman.clew.api.ClewIdentityTest$Shape, hash: 3918636313, hierarchicalHash: 102b4e846}
 - {name: org.jwcarman.clew.api.ClewIdentityTest$Text, hash: 1844655246, hierarchicalHash: 871677bb}
+- {name: org.jwcarman.clew.api.ClewInteractiveContext, hash: 1596615065, hierarchicalHash: 5f2a6999}
 - {name: org.jwcarman.clew.api.ClewParam, hash: 1548063347, hierarchicalHash: 5c459273}
 - {name: org.jwcarman.clew.api.ClewPrompt, hash: 2244515789, hierarchicalHash: 85c897cd}
+- {name: org.jwcarman.clew.api.ClewPromptContext, hash: 2280929119, hierarchicalHash: 87f4375f}
 - {name: org.jwcarman.clew.api.ClewPromptTemplate, hash: 797791895, hierarchicalHash: 2f8d5697}
 - {name: org.jwcarman.clew.api.ClewPromptTemplates, hash: 1464946113, hierarchicalHash: 57514dc1}
 - {name: org.jwcarman.clew.api.ClewProtocolException, hash: 2932806530, hierarchicalHash: aecf1382}
@@ -34,7 +36,9 @@ classPath:
   hierarchicalHash: 1941896de}
 - {name: org.jwcarman.clew.api.ClewProtocolExceptionTest$WithoutCause, hash: 253631655,
   hierarchicalHash: be107c61}
+- {name: org.jwcarman.clew.api.ClewRequestContext, hash: 3279501401, hierarchicalHash: c3793859}
 - {name: org.jwcarman.clew.api.ClewResource, hash: 4239630053, hierarchicalHash: fcb39ee5}
+- {name: org.jwcarman.clew.api.ClewResourceContext, hash: 2608543983, hierarchicalHash: 9b7b38ef}
 - {name: org.jwcarman.clew.api.ClewResourceTemplate, hash: 2471209137, hierarchicalHash: 934ba8b1}
 - {name: org.jwcarman.clew.api.ClewTask, hash: 1568714098, hierarchicalHash: 5d80ad72}
 - {name: org.jwcarman.clew.api.ClewTaskTest, hash: 1663955650, hierarchicalHash: 632df2c2}
@@ -42,6 +46,7 @@ classPath:
 - {name: org.jwcarman.clew.api.ClewTaskTest$Explicit, hash: 4283516738, hierarchicalHash: 1627f3a04}
 - {name: org.jwcarman.clew.api.ClewTaskTest$Fixture, hash: 1638774288, hierarchicalHash: c4dba8d2}
 - {name: org.jwcarman.clew.api.ClewTool, hash: 750439325, hierarchicalHash: 2cbacb9d}
+- {name: org.jwcarman.clew.api.ClewToolContext, hash: 1334983566, hierarchicalHash: 4f923b8e}
 - {name: org.jwcarman.clew.api.ClewToolException, hash: 1225536273, hierarchicalHash: 490c3311}
 - {name: org.jwcarman.clew.api.ClewToolExceptionTest, hash: 2337610292, hierarchicalHash: 8b551a34}
 - {name: org.jwcarman.clew.api.ClewToolExceptionTest$ErrorConstructors, hash: 3900565478,

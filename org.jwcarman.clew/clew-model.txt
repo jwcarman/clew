@@ -84,6 +84,18 @@ classPath:
   hierarchicalHash: 1263cb9ef}
 - {name: org.jwcarman.clew.model.server.ServerCapabilities$Tools, hash: 759035617, hierarchicalHash: d04595f0}
 - {name: org.jwcarman.clew.model.server.package-info, hash: 2896372992, hierarchicalHash: aca32500}
+- {name: org.jwcarman.clew.model.skill.GetSkillResult, hash: 4054248921, hierarchicalHash: f1a6edd9}
+- {name: org.jwcarman.clew.model.skill.ListSkillsResult, hash: 1783835861, hierarchicalHash: 6a532cd5}
+- {name: org.jwcarman.clew.model.skill.ReadResourceDirectoryResult, hash: 2235781635,
+  hierarchicalHash: '85435203'}
+- {name: org.jwcarman.clew.model.skill.Skill, hash: 371052197, hierarchicalHash: 161dcea5}
+- {name: org.jwcarman.clew.model.skill.SkillResource, hash: 2979059521, hierarchicalHash: b190d741}
+- {name: org.jwcarman.clew.model.skill.SkillWireTest, hash: 2989386080, hierarchicalHash: b22e6960}
+- {name: org.jwcarman.clew.model.skill.SkillWireTest$Deserialization, hash: 3372406808,
+  hierarchicalHash: 17b314178}
+- {name: org.jwcarman.clew.model.skill.SkillWireTest$Serialization, hash: 3259997267,
+  hierarchicalHash: 1747e05b3}
+- {name: org.jwcarman.clew.model.skill.package-info, hash: 1897735303, hierarchicalHash: 711d2487}
 - {name: org.jwcarman.clew.model.task.CreateTaskResult, hash: 3739882447, hierarchicalHash: deea13cf}
 - {name: org.jwcarman.clew.model.task.GetTaskResult, hash: 3727025275, hierarchicalHash: de25e47b}
 - {name: org.jwcarman.clew.model.task.TaskModelTest, hash: 2187442050, hierarchicalHash: 8261b782}
@@ -372,7 +384,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.model.SchemaConformanceTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.SchemaConformanceTest]/[nested-class:Records]/[test-template:serializes_to_json_valid_against_the_spec_schema(java.lang.Object)]/[test-template-invocation:#56]
       killingTestClass: org.jwcarman.clew.model.SchemaConformanceTest
-      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest]
+      coveringTestClasses: [org.jwcarman.clew.model.FactoriesTest, org.jwcarman.clew.model.SchemaConformanceTest,
+        org.jwcarman.clew.model.skill.SkillWireTest]
 - name: CallToolResult.java
   classes:
   - name: org.jwcarman.clew.model.tool.CallToolResult

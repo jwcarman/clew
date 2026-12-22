@@ -2,22 +2,27 @@ classPath:
 - {name: org.jwcarman.clew.api.AppVisibility, hash: 3412272652, hierarchicalHash: cb63260c}
 - {name: org.jwcarman.clew.api.ClewApp, hash: 4099781246, hierarchicalHash: f45db27e}
 - {name: org.jwcarman.clew.api.ClewCompletion, hash: 2780798663, hierarchicalHash: a5bf9ec7}
-- {name: org.jwcarman.clew.api.ClewContext, hash: 3563612102, hierarchicalHash: d46867c6}
+- {name: org.jwcarman.clew.api.ClewCompletionContext, hash: 2789357822, hierarchicalHash: a64238fe}
 - {name: org.jwcarman.clew.api.ClewElicitationDeclinedException, hash: 2482380973, hierarchicalHash: dd0253be}
 - {name: org.jwcarman.clew.api.ClewExceptionTranslator, hash: 631609460, hierarchicalHash: 25a59874}
 - {name: org.jwcarman.clew.api.ClewExceptionTranslator$1, hash: 4127814814, hierarchicalHash: 11baf0d12}
 - {name: org.jwcarman.clew.api.ClewIcon, hash: 1115541467, hierarchicalHash: 427dcfdb}
 - {name: org.jwcarman.clew.api.ClewIcons, hash: 3477179094, hierarchicalHash: cf418ad6}
 - {name: org.jwcarman.clew.api.ClewIdentity, hash: 3518366844, hierarchicalHash: d1b6047c}
+- {name: org.jwcarman.clew.api.ClewInteractiveContext, hash: 1596615065, hierarchicalHash: 5f2a6999}
 - {name: org.jwcarman.clew.api.ClewParam, hash: 1548063347, hierarchicalHash: 5c459273}
 - {name: org.jwcarman.clew.api.ClewPrompt, hash: 2244515789, hierarchicalHash: 85c897cd}
+- {name: org.jwcarman.clew.api.ClewPromptContext, hash: 2280929119, hierarchicalHash: 87f4375f}
 - {name: org.jwcarman.clew.api.ClewPromptTemplate, hash: 797791895, hierarchicalHash: 2f8d5697}
 - {name: org.jwcarman.clew.api.ClewPromptTemplates, hash: 1464946113, hierarchicalHash: 57514dc1}
 - {name: org.jwcarman.clew.api.ClewProtocolException, hash: 2932806530, hierarchicalHash: aecf1382}
+- {name: org.jwcarman.clew.api.ClewRequestContext, hash: 3279501401, hierarchicalHash: c3793859}
 - {name: org.jwcarman.clew.api.ClewResource, hash: 4239630053, hierarchicalHash: fcb39ee5}
+- {name: org.jwcarman.clew.api.ClewResourceContext, hash: 2608543983, hierarchicalHash: 9b7b38ef}
 - {name: org.jwcarman.clew.api.ClewResourceTemplate, hash: 2471209137, hierarchicalHash: 934ba8b1}
 - {name: org.jwcarman.clew.api.ClewTask, hash: 1568714098, hierarchicalHash: 5d80ad72}
 - {name: org.jwcarman.clew.api.ClewTool, hash: 750439325, hierarchicalHash: 2cbacb9d}
+- {name: org.jwcarman.clew.api.ClewToolContext, hash: 1334983566, hierarchicalHash: 4f923b8e}
 - {name: org.jwcarman.clew.api.ClewToolException, hash: 1225536273, hierarchicalHash: 490c3311}
 - {name: org.jwcarman.clew.api.ElicitForm, hash: 1593125189, hierarchicalHash: 5ef52945}
 - {name: org.jwcarman.clew.api.ElicitResult, hash: 3101045014, hierarchicalHash: b8d63116}
@@ -89,6 +94,13 @@ classPath:
   hierarchicalHash: 1263cb9ef}
 - {name: org.jwcarman.clew.model.server.ServerCapabilities$Tools, hash: 759035617, hierarchicalHash: d04595f0}
 - {name: org.jwcarman.clew.model.server.package-info, hash: 2896372992, hierarchicalHash: aca32500}
+- {name: org.jwcarman.clew.model.skill.GetSkillResult, hash: 4054248921, hierarchicalHash: f1a6edd9}
+- {name: org.jwcarman.clew.model.skill.ListSkillsResult, hash: 1783835861, hierarchicalHash: 6a532cd5}
+- {name: org.jwcarman.clew.model.skill.ReadResourceDirectoryResult, hash: 2235781635,
+  hierarchicalHash: '85435203'}
+- {name: org.jwcarman.clew.model.skill.Skill, hash: 371052197, hierarchicalHash: 161dcea5}
+- {name: org.jwcarman.clew.model.skill.SkillResource, hash: 2979059521, hierarchicalHash: b190d741}
+- {name: org.jwcarman.clew.model.skill.package-info, hash: 1897735303, hierarchicalHash: 711d2487}
 - {name: org.jwcarman.clew.model.task.CreateTaskResult, hash: 3739882447, hierarchicalHash: deea13cf}
 - {name: org.jwcarman.clew.model.task.GetTaskResult, hash: 3727025275, hierarchicalHash: de25e47b}
 - {name: org.jwcarman.clew.model.task.TaskStatus, hash: 1298823036, hierarchicalHash: 4d6a777c}
@@ -99,7 +111,7 @@ classPath:
 - {name: org.jwcarman.clew.model.tool.Tool, hash: 3993270028, hierarchicalHash: ee04770c}
 - {name: org.jwcarman.clew.model.tool.ToolAnnotations, hash: 1822110185, hierarchicalHash: 6c9b31e9}
 - {name: org.jwcarman.clew.model.tool.package-info, hash: 1050158117, hierarchicalHash: '3e982425'}
-- {name: org.jwcarman.clew.task.redis.RedisFixture, hash: 2775082485, hierarchicalHash: a56865f5}
+- {name: org.jwcarman.clew.task.redis.RedisFixture, hash: 2116002802, hierarchicalHash: 7e1fa3f2}
 - {name: org.jwcarman.clew.task.redis.RedisTaskFields, hash: 1800168557, hierarchicalHash: 6b4c646d}
 - {name: org.jwcarman.clew.task.redis.RedisTaskFieldsTest, hash: 4062563168, hierarchicalHash: f225cb60}
 - {name: org.jwcarman.clew.task.redis.RedisTaskFieldsTest$Bad_fields, hash: 3505317643,
