@@ -18,8 +18,10 @@ package org.jwcarman.clew.engine.event;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.annotation.Nullable;
 import java.math.BigDecimal;
@@ -29,11 +31,13 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import tools.jackson.databind.PropertyNamingStrategies;
@@ -344,6 +348,145 @@ class AutoFilterTest {
       assertRefused(Priced.class, ByNested.class, notComparable("nested", Payload.class.getName()));
       assertRefused(
           Priced.class, ByRatio.class, notComparable("ratio", "java.util.OptionalDouble"));
+    }
+  }
+
+  @Nested
+  class Payload_components_through_the_mapper {
+
+    record Ignored(@JsonIgnore String team, String id) {}
+
+    record WriteOnly(
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY) String team, String id) {}
+
+    record ReadOnly(@JsonProperty(access = JsonProperty.Access.READ_ONLY) String team, String id) {}
+
+    record LeftOut(String team, String id) {
+      @JsonCreator
+      static LeftOut of(@JsonProperty("id") String id) {
+        return new LeftOut(null, id);
+      }
+    }
+
+    @JsonIgnoreProperties("team")
+    record IgnoredByClass(String team, String id) {}
+
+    /** Written as {@code crew}, read as {@code squad}. */
+    record ReadByAnotherName(String team, String id) {
+      @Override
+      @JsonProperty("crew")
+      public String team() {
+        return team;
+      }
+
+      @JsonCreator
+      static ReadByAnotherName of(
+          @JsonProperty("squad") String team, @JsonProperty("id") String id) {
+        return new ReadByAnotherName(team, id);
+      }
+    }
+
+    /** The mapper writes the component by its creator's name too. */
+    record RenamedByCreator(String team) {
+      @JsonCreator
+      static RenamedByCreator of(@JsonProperty("squad") String team) {
+        return new RenamedByCreator(team);
+      }
+    }
+
+    /** Written as {@code crew}, read as {@code squad} or {@code crew}. */
+    record ReadByAlias(String team) {
+      @JsonCreator
+      static ReadByAlias of(@JsonProperty("squad") @JsonAlias("crew") String team) {
+        return new ReadByAlias(team);
+      }
+
+      @Override
+      @JsonProperty("crew")
+      public String team() {
+        return team;
+      }
+    }
+
+    record Renamed(@JsonProperty("squad") String team, @JsonIgnore String id) {}
+
+    record ByRenamedTeam(@JsonProperty("crew") String team) {}
+
+    static Stream<Record> unreadable() {
+      return Stream.of(
+          new Ignored("payments", "1"),
+          new WriteOnly("payments", "1"),
+          new ReadOnly("payments", "1"),
+          new LeftOut("payments", "1"),
+          new IgnoredByClass("payments", "1"),
+          new ReadByAnotherName("payments", "1"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("unreadable")
+    void a_payload_component_that_is_not_written_and_read_back_is_refused(Record payload) {
+      Class<?> type = payload.getClass();
+
+      assertThat(roundTrip(json, payload)).isNotEqualTo(payload);
+      assertThatThrownBy(() -> filter(type, ByTeam.class))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              ("Event 'thing': input component 'team' is compared with a component of %s that the"
+                      + " application's JsonMapper does not both write and read back, so its value would"
+                      + " be lost; let the mapper write and read the component, or add a"
+                      + " ClewEventPredicate")
+                  .formatted(type.getName()));
+    }
+
+    @Test
+    void a_component_the_filter_does_not_use_may_be_ignored() {
+      assertRoundTripMatches(
+          json, new Renamed("payments", "1"), "{\"team\": \"payments\"}", ByTeam.class);
+    }
+
+    @Test
+    void a_rename_on_either_side_keeps_matching() {
+      Payload payload = new Payload("payments", Severity.LOW, 1, 2L, KEY, Optional.empty());
+
+      assertRoundTripMatches(json, payload, "{\"crew\": \"payments\"}", ByRenamedTeam.class);
+      assertRoundTripMatches(
+          json, new Renamed("payments", "1"), "{\"crew\": \"payments\"}", ByRenamedTeam.class);
+    }
+
+    @Test
+    void a_component_read_by_the_name_it_is_written_with_keeps_matching() {
+      String arguments = "{\"team\": \"payments\"}";
+
+      assertRoundTripMatches(json, new RenamedByCreator("payments"), arguments, ByTeam.class);
+      assertRoundTripMatches(json, new ReadByAlias("payments"), arguments, ByTeam.class);
+    }
+
+    @Test
+    void a_naming_strategy_keeps_matching() {
+      JsonMapper mapper =
+          JsonMapper.builder()
+              .propertyNamingStrategy(PropertyNamingStrategies.UPPER_CAMEL_CASE)
+              .build();
+
+      assertRoundTripMatches(
+          mapper, new ByTeam("payments"), "{\"Team\": \"payments\"}", ByTeam.class);
+    }
+
+    private void assertRoundTripMatches(
+        JsonMapper mapper, Record payload, String arguments, Class<?> input) {
+      AutoFilter filter =
+          AutoFilter.of(payload.getClass(), input, new ToolSchemaGenerator(mapper), "Event 'thing'")
+              .orElseThrow();
+      String others = arguments.replace("payments", "search");
+
+      assertThat(filter.matches(roundTrip(mapper, payload), mapper.readValue(arguments, input)))
+          .isTrue();
+      assertThat(filter.matches(roundTrip(mapper, payload), mapper.readValue(others, input)))
+          .isFalse();
+    }
+
+    private static Object roundTrip(JsonMapper mapper, Record payload) {
+      return mapper.readValue(mapper.writeValueAsString(payload), payload.getClass());
     }
   }
 

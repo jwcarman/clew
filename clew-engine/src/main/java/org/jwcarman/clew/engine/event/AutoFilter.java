@@ -77,11 +77,13 @@ public final class AutoFilter {
    *
    * @param payloadType the event's payload record
    * @param inputType the event's input record, or {@code Void.class} for none
-   * @param schemas made the input's schema, and says which components it requires
+   * @param schemas made the input's schema, and says which components it requires and which payload
+   *     components the binding mapper keeps
    * @param subject names the event, to start a message with
    * @return the filter, or empty for an event with no input
    * @throws IllegalStateException if an input component has a type that equality is not safe for,
-   *     or no payload component of its name and type
+   *     or no payload component of its name and type, or one the binding mapper does not write and
+   *     read back
    */
   static Optional<AutoFilter> of(
       Class<?> payloadType, Class<?> inputType, ToolSchemaGenerator schemas, String subject) {
@@ -89,15 +91,15 @@ public final class AutoFilter {
       return Optional.empty();
     }
     Map<String, Boolean> required = schemas.argumentComponents(inputType);
+    Set<String> stored = schemas.writtenAndReadBack(payloadType);
     List<Comparison> comparisons = new ArrayList<>();
     for (RecordComponent input : inputType.getRecordComponents()) {
       if (required.containsKey(input.getName())) {
         requireComparable(input, subject);
+        RecordComponent payload = payloadComponent(payloadType, input, subject);
+        requireStored(payload, stored, subject);
         comparisons.add(
-            new Comparison(
-                accessor(input),
-                accessor(payloadComponent(payloadType, input, subject)),
-                required.get(input.getName())));
+            new Comparison(accessor(input), accessor(payload), required.get(input.getName())));
       }
     }
     return Optional.of(new AutoFilter(comparisons));
@@ -150,6 +152,21 @@ public final class AutoFilter {
                         input.getName(),
                         input.getGenericType().getTypeName(),
                         payloadType.getName())));
+  }
+
+  /**
+   * Refuses a payload component that is lost between publishing and polling: the filter compares
+   * the payload as read back from the store, where the component would be null, or a primitive's
+   * zero, and the subscriber would get the wrong occurrences, or none, without knowing why.
+   */
+  private static void requireStored(RecordComponent payload, Set<String> stored, String subject) {
+    if (!stored.contains(payload.getName())) {
+      throw new IllegalStateException(
+          ("%s: input component '%s' is compared with a component of %s that the application's"
+                  + " JsonMapper does not both write and read back, so its value would be lost; let"
+                  + " the mapper write and read the component, or add a ClewEventPredicate")
+              .formatted(subject, payload.getName(), payload.getDeclaringRecord().getName()));
+    }
   }
 
   /** The type of the values {@link #value} reads: without an {@code Optional}, and boxed. */

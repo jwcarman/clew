@@ -665,6 +665,14 @@ public final class ToolSchemaGenerator {
   }
 
   /**
+   * Returns the components of the record {@code type}, by component name, that keep their value
+   * when the binding mapper writes the record and reads it back.
+   */
+  public Set<String> writtenAndReadBack(Class<?> type) {
+    return BindingIntrospection.writtenAndReadBack(mapper, type);
+  }
+
+  /**
    * Requires the binding mapper to supply every component of the record {@code type}, as is
    * required of a tool's record argument.
    *

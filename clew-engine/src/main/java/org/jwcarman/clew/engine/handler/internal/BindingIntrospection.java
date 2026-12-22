@@ -102,6 +102,35 @@ public final class BindingIntrospection {
     }
   }
 
+  /**
+   * The components of the record {@code type}, by name, that {@code binding} writes and then reads
+   * back from what it wrote: neither side drops them, a creator parameter takes them, and the name
+   * they are written with is one they are read by, an alias included.
+   */
+  public static Set<String> writtenAndReadBack(ObjectMapper binding, Class<?> type) {
+    Set<String> droppedOnWrite = droppedOnWrite(binding, type);
+    Set<String> droppedOnRead = droppedOnRead(binding, type);
+    Map<String, BeanPropertyDefinition> creator = creatorProperties(binding, type);
+    Set<String> kept = new HashSet<>();
+    for (BeanPropertyDefinition written : forSerialization(binding, type).findProperties()) {
+      String component = written.getInternalName();
+      BeanPropertyDefinition read = creator.get(component);
+      if (written.couldSerialize()
+          && !droppedOnWrite.contains(component)
+          && read != null
+          && !droppedOnRead.contains(component)
+          && readsName(read, written.getName())) {
+        kept.add(component);
+      }
+    }
+    return Set.copyOf(kept);
+  }
+
+  private static boolean readsName(BeanPropertyDefinition read, String name) {
+    return read.getName().equals(name)
+        || read.findAliases().stream().anyMatch(alias -> alias.getSimpleName().equals(name));
+  }
+
   /** The creator properties of {@code type} as {@code binding} reads it, by internal name. */
   public static Map<String, BeanPropertyDefinition> creatorProperties(
       ObjectMapper binding, Class<?> type) {

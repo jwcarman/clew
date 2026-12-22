@@ -114,10 +114,14 @@ public @interface ClewEvent {
    * either side an {@code Optional<T>} counts as a {@code T}, and a primitive as its wrapper. A
    * required component always filters; an {@code Optional} or {@code @Nullable} one filters only
    * when the client sends a value for it. An occurrence whose own value is null or empty does not
-   * match a value the client sends. Startup fails if a component has no such payload component, or
-   * if its type is not a {@code String}, a boolean, an integral type, an enum or a {@code UUID}. A
-   * component the application's {@code JsonMapper} ignores, as under {@code @JsonIgnore}, is not an
-   * argument and does not filter.
+   * match a value the client sends. A component the application's {@code JsonMapper} ignores, as
+   * under {@code @JsonIgnore}, is not an argument and does not filter.
+   *
+   * <p>The types clew compares are {@code String}, {@code boolean}, {@code byte}, {@code short},
+   * {@code int}, {@code long}, {@code BigInteger}, enums and {@code UUID}. Startup fails if a
+   * component has another type, or has no payload component of its name and type, or if the
+   * application's {@code JsonMapper} does not write that payload component and read it back, since
+   * clew compares the payload as stored. A {@link ClewEventPredicate} lifts all three limits.
    *
    * <p>Startup also fails, whatever filters the event, if the record has a {@code @JsonCreator}
    * that leaves a component out, since what the client sent for it would be lost.
