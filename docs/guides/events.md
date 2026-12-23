@@ -374,17 +374,18 @@ the table anyway.
 **Use JDBC when an event must not be lost.** It is the only store that keeps the event and the
 change it reports together.
 
-| | Memory | JDBC | Redis | Kafka |
-|---|---|---|---|---|
-| Module | none, the default | `clew-event-jdbc` | `clew-event-redis` | `clew-event-kafka` |
-| Needs | nothing | PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later, or H2; two tables | Redis 7.0 or later | One topic for each event |
-| Commits with your data | no | **yes** | no | no |
-| Shared by several nodes | no | yes | yes | yes |
-| An event is lost | at a restart, and when newer ones fill the store | only with the database, when it is published [in the transaction](#in-a-transaction) | if Redis or the process fails just after your commit; at a failover or an eviction | if Kafka or the process fails just after your commit; with the only replica |
-| Old events are removed | by clew, and past `clew.events.memory.capacity` | by clew | by clew | by the topic's `retention.ms` |
+| | Memory | JDBC | Redis | Kafka | NATS |
+|---|---|---|---|---|---|
+| Module | none, the default | `clew-event-jdbc` | `clew-event-redis` | `clew-event-kafka` | `clew-event-nats` |
+| Needs | nothing | PostgreSQL, MySQL 8.0 or later, MariaDB 10.6 or later, or H2; two tables | Redis 7.0 or later | One topic for each event | NATS 2.11 or later with JetStream; one stream for each event |
+| Commits with your data | no | **yes** | no | no | no |
+| Shared by several nodes | no | yes | yes | yes | yes |
+| An event is lost | at a restart, and when newer ones fill the store | only with the database, when it is published [in the transaction](#in-a-transaction) | if Redis or the process fails just after your commit; at a failover or an eviction | if Kafka or the process fails just after your commit; with the only replica | if NATS or the process fails just after your commit; with the only replica |
+| Old events are removed | by clew, and past `clew.events.memory.capacity` | by clew | by clew | by the topic's `retention.ms` | by clew |
 
 Add the module and the Spring Boot starter for its backend: `spring-boot-starter-jdbc` (or
-`-data-jpa`), `spring-boot-starter-data-redis` or `spring-boot-starter-kafka`. For JDBC:
+`-data-jpa`), `spring-boot-starter-data-redis` or `spring-boot-starter-kafka`. NATS has
+no starter: `clew-event-nats` brings the client. For JDBC:
 
 ```xml
 <dependency>
@@ -397,14 +398,16 @@ Add the module and the Spring Boot starter for its backend: `spring-boot-starter
 </dependency>
 ```
 
-clew uses the store whose module is present. With several, Redis comes before JDBC and JDBC before
-Kafka, so set `clew.events.store` (`memory`, `jdbc`, `redis` or `kafka`) to choose on purpose.
+clew uses the store whose module is present. With several, Redis comes before JDBC, JDBC before
+Kafka and Kafka before NATS, so set `clew.events.store` (`memory`, `jdbc`, `redis`, `kafka` or
+`nats`) to choose on purpose.
 Naming a store whose module is missing fails startup. An `EventStore` bean of your own replaces
 them all; `EventStoreContract` in `clew-event-tck` tests it.
 
-**Give each application a prefix of its own when several share a database, Redis or Kafka**,
-staging and production included: `clew.events.jdbc.table-prefix`, `clew.events.redis.key-prefix` or
-`clew.events.kafka.topic-prefix`. The stores tell events apart by name only. Two applications with
+**Give each application a prefix of its own when several share a database, Redis, Kafka or
+NATS**,
+staging and production included: `clew.events.jdbc.table-prefix`, `clew.events.redis.key-prefix`,
+`clew.events.kafka.topic-prefix` or `clew.events.nats.subject-prefix`. The stores tell events apart by name only. Two applications with
 the same prefix and event name serve each other's events, each under its own access rules, and,
 except on Kafka, remove them by the shorter retention.
 
@@ -519,6 +522,47 @@ NewTopic incidentOpenedTopic() {
 
 - **clew makes its own Kafka clients** from `spring.kafka.*`. Your `KafkaTemplate` and consumer
   factory customizers do not apply to them.
+
+### NATS
+
+Create one JetStream stream for each event you publish. Its only subject is `clew.events.<name>`
+(`clew.events.nats.subject-prefix`), and it needs `allow_direct`; name it as you like. clew never
+creates one, and startup fails when one is missing or does not fit, or when NATS does not answer.
+
+Spring Boot does not configure NATS, so declare the connection yourself. Its bean is a good place to
+create the streams:
+
+```java
+@Bean
+Connection nats() throws IOException, InterruptedException, JetStreamApiException {
+  Connection connection =
+      Nats.connect(new Options.Builder().server("nats://localhost:4222").maxReconnects(-1).build());
+  connection.jetStreamManagement().addStream(
+      StreamConfiguration.builder()
+          .name("incident-opened")
+          .subjects("clew.events.incident_opened")
+          .allowDirect(true)
+          .replicas(3)
+          .build());
+  return connection;
+}
+```
+
+- **Keep `maxReconnects(-1)`.** By default the client gives up for good when NATS is away for about
+  two minutes, and then nothing is published or polled until the application restarts.
+- **Use three replicas in production.** By default a NATS server confirms an event before it has
+  forced it to disk, so one that loses power can lose the newest events, and a client is not always
+  told. With a single server, set its `sync_interval` to `always`; publishing is then slower.
+- **clew removes old events**, by its own retention. If the stream has a `max_age`, a shorter one
+  wins, and clew warns at startup. `max_msgs` and `max_bytes` drop events too; clients are told of
+  the gap.
+- **Only clew may write to the stream.** Messages in another format are skipped with a warning. To
+  serve a stream of your own, write a [source](#events-you-already-keep).
+- **An event must fit in a message**, 1 MB unless the server's `max_payload` says otherwise. A larger
+  one is not stored, and the failure is logged.
+- **When NATS does not answer, a publisher waits about two seconds** after its commit, the client's
+  connection timeout, and keeps its database connection meanwhile. A `JetStreamOptions` bean with a
+  `requestTimeout` changes that; it can also name a JetStream domain or prefix.
 
 ## Cursors and keys
 

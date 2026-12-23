@@ -128,8 +128,8 @@ hints for each record, its `input` and its source's position, and for the access
 source beans. Declare a `@Bean` method for one of those with the bean's class as its return type,
 unless it returns a lambda; startup fails if clew cannot find the bean's methods in the image. A
 method called from an expression, such as `isMember` in `@teams.isMember(...)`, needs Spring's
-`@Reflective` if nothing else registers it. All four stores work in an image; Kafka needs no hints
-or flags of your own, and Redis needs the flags [below](#other-libraries).
+`@Reflective` if nothing else registers it. All five stores work in an image; Kafka and NATS need no
+hints or flags of your own, and Redis needs the flags [below](#other-libraries).
 
 **A native stdio binary.** A client runs it as the command itself; the `-Xlog` options in
 [Transports](transports.md#serving-over-stdio) are JVM options and do not apply:

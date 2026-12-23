@@ -102,6 +102,7 @@ The server answers `tools/list` with `get_weather` and runs it on `tools/call`. 
 | `clew-event-jdbc` | JDBC `EventStore` (beta) for PostgreSQL, MySQL, MariaDB and H2, with a reference schema script for each; public API: `JdbcEventStore` |
 | `clew-event-redis` | Redis `EventStore` (beta) for Redis 7.0 or later; public API: `RedisEventStore` |
 | `clew-event-kafka` | Kafka `EventStore` (beta), one topic for each event; public API: `KafkaEventStore` |
+| `clew-event-nats` | NATS JetStream `EventStore` (beta) for NATS 2.11 or later, one stream for each event; public API: `NatsEventStore` |
 | `clew-oauth2` | OAuth2 resource server for the HTTP transport: JWT bearer tokens bound by audience, RFC 9728 metadata, `ClewIdentity` from the token; public API: `ClewOAuth2Configurer`, `JwtIdentityResolver` |
 | `clew-task-tck` | `TaskStoreContract`: the tests every `TaskStore` must pass, for anyone writing a custom store |
 | `clew-event-tck` | `EventStoreContract` (beta): the same for `EventStore` |

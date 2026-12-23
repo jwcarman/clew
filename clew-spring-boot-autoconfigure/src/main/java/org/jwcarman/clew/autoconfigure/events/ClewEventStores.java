@@ -30,5 +30,8 @@ final class ClewEventStores {
   /** The class of {@code clew-event-kafka}'s store. */
   static final String KAFKA_STORE_CLASS = "org.jwcarman.clew.event.kafka.KafkaEventStore";
 
+  /** The class of {@code clew-event-nats}'s store. */
+  static final String NATS_STORE_CLASS = "org.jwcarman.clew.event.nats.NatsEventStore";
+
   private ClewEventStores() {}
 }

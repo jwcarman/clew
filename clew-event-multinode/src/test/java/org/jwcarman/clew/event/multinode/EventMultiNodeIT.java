@@ -19,6 +19,10 @@ package org.jwcarman.clew.event.multinode;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.redis.testcontainers.RedisContainer;
+import io.nats.client.Connection;
+import io.nats.client.JetStreamApiException;
+import io.nats.client.Nats;
+import io.nats.client.api.StreamConfiguration;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.annotation.ElementType;
@@ -66,6 +70,8 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
@@ -76,9 +82,9 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Two clew nodes in one JVM, on random ports, sharing one event store: PostgreSQL, Redis or Kafka.
- * Events are published and polled over HTTP, and each scenario starts its own nodes. All scenarios
- * share one log per store, so each client starts from the log's head.
+ * Two clew nodes in one JVM, on random ports, sharing one event store: PostgreSQL, Redis, Kafka or
+ * NATS. Events are published and polled over HTTP, and each scenario starts its own nodes. All
+ * scenarios share one log per store, so each client starts from the log's head.
  */
 @Testcontainers
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -92,6 +98,7 @@ class EventMultiNodeIT {
   private static final String JDBC = "jdbc";
   private static final String REDIS = "redis";
   private static final String KAFKA = "kafka";
+  private static final String NATS = "nats";
 
   private static final String SHARED_KEY = active(newKey());
 
@@ -115,6 +122,10 @@ class EventMultiNodeIT {
   @Container
   private static final KafkaContainer KAFKA_BROKER = new KafkaContainer("apache/kafka:4.4.0");
 
+  @Container
+  private static final GenericContainer<?> NATS_SERVER =
+      new GenericContainer<>("nats:2.15.4").withCommand("-js").withExposedPorts(4222);
+
   private static Admin admin;
 
   private final List<Node> nodes = new ArrayList<>();
@@ -123,7 +134,7 @@ class EventMultiNodeIT {
   @Target(ElementType.METHOD)
   @Retention(RetentionPolicy.RUNTIME)
   @ParameterizedTest(name = "over {0}")
-  @ValueSource(strings = {JDBC, REDIS, KAFKA})
+  @ValueSource(strings = {JDBC, REDIS, KAFKA, NATS})
   @interface OverEachStore {}
 
   /** The class each value of {@code clew.events.store} must choose. */
@@ -131,7 +142,8 @@ class EventMultiNodeIT {
       Map.of(
           JDBC, "org.jwcarman.clew.event.jdbc.JdbcEventStore",
           REDIS, "org.jwcarman.clew.event.redis.RedisEventStore",
-          KAFKA, "org.jwcarman.clew.event.kafka.KafkaEventStore");
+          KAFKA, "org.jwcarman.clew.event.kafka.KafkaEventStore",
+          NATS, "org.jwcarman.clew.event.nats.NatsEventStore");
 
   /** A started node: its port and its application context. */
   private record Node(int port, ConfigurableApplicationContext context) {
@@ -249,7 +261,7 @@ class EventMultiNodeIT {
 
   /**
    * Starts a node that keeps its events in {@code store}, with the given encryption keys. Every
-   * node can reach all three backends, so this checks that it did get the store it was to have.
+   * node can reach the other backends too, so this checks that it did get the store it was to have.
    */
   private Node start(String store, String... keys) {
     List<String> properties =
@@ -269,7 +281,7 @@ class EventMultiNodeIT {
                 "spring.kafka.bootstrap-servers=" + KAFKA_BROKER.getBootstrapServers()));
     properties.addAll(List.of(keys));
     ConfigurableApplicationContext context =
-        new SpringApplicationBuilder(EventMultiNodeApp.class)
+        new SpringApplicationBuilder(sources(store))
             .web(WebApplicationType.SERVLET)
             .properties(properties.toArray(String[]::new))
             .run();
@@ -278,6 +290,34 @@ class EventMultiNodeIT {
     assertThat(context.getBean(EventStore.class).getClass().getName())
         .isEqualTo(STORE_CLASSES.get(store));
     return node;
+  }
+
+  private static Class<?>[] sources(String store) {
+    return store.equals(NATS)
+        ? new Class<?>[] {EventMultiNodeApp.class, NatsNode.class}
+        : new Class<?>[] {EventMultiNodeApp.class};
+  }
+
+  /**
+   * What a node over NATS adds to the application: a connection, which creates the stream unless it
+   * is there. It has no annotation, so that the application's scan does not find it for the others.
+   */
+  static class NatsNode {
+
+    @Bean
+    Connection natsConnection() throws IOException, InterruptedException, JetStreamApiException {
+      Connection connection =
+          Nats.connect("nats://" + NATS_SERVER.getHost() + ":" + NATS_SERVER.getMappedPort(4222));
+      connection
+          .jetStreamManagement()
+          .addStream(
+              StreamConfiguration.builder()
+                  .name("incidents")
+                  .subjects(TOPIC)
+                  .allowDirect(true)
+                  .build());
+      return connection;
+    }
   }
 
   /**

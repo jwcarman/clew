@@ -141,8 +141,8 @@ The two tools stand in for your application: any signed-in user can open an inci
 
 ## Keep events in a store
 
-The `jdbc`, `redis` and `kafka` profiles keep published events in PostgreSQL, Redis or Kafka, so
-they survive a restart and every node sees them. Cursors are sealed with a key that is new at each
+The `jdbc`, `redis`, `kafka` and `nats` profiles keep published events in PostgreSQL, Redis, Kafka or
+NATS, so they survive a restart and every node sees them. Cursors are sealed with a key that is new at each
 start unless you set one, and a durable store logs a warning until you do:
 
 ```shell
@@ -178,19 +178,27 @@ docker exec events-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server local
 ../../mvnw spring-boot:run -Dspring-boot.run.profiles=kafka
 ```
 
-With `redis` and `kafka` the outbox stays in the in-memory H2 and is lost on restart. A real outbox
+**NATS** needs a stream for each published event, with the subject `clew.events.<name>` and
+`allow_direct`. clew never creates one; the app does, in `NatsConfig`:
+
+```shell
+docker run -d --name events-nats -p 127.0.0.1:4222:4222 nats:2.15.4 -js
+../../mvnw spring-boot:run -Dspring-boot.run.profiles=nats
+```
+
+With `redis`, `kafka` and `nats` the outbox stays in the in-memory H2 and is lost on restart. A real outbox
 must be durable, a table in your own database: after a lost one, positions and ids start again, so a
 client misses shipments or drops them as duplicates. `docker rm -f events-postgres` (or `-redis`,
-`-kafka`) removes a container.
+`-kafka`, `-nats`) removes a container.
 
 An application that uses one store declares only that store's module (`clew-event-jdbc`,
-`clew-event-redis` or `clew-event-kafka`) and can leave `clew.events.store` out. With none, events
+`clew-event-redis`, `clew-event-kafka` or `clew-event-nats`) and can leave `clew.events.store` out. With none, events
 are kept in memory.
 
 ## Tests
 
 `../../mvnw test` runs `EventsExampleTest` with the default profile. It needs no Docker.
-`JdbcEventsIT`, `RedisEventsIT` and `KafkaEventsIT` run the same tests over each store in a
+`JdbcEventsIT`, `RedisEventsIT`, `KafkaEventsIT` and `NatsEventsIT` run the same tests over each store in a
 Testcontainers container:
 
 ```shell
