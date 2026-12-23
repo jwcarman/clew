@@ -16,7 +16,7 @@
 
 package org.jwcarman.clew.examples.events;
 
-/** How bad an incident is. */
+/** How bad an incident is, the least bad first: {@link AtLeastAsSevere} goes by the order. */
 public enum Severity {
   LOW,
   MEDIUM,

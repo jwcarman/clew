@@ -128,7 +128,8 @@ mcp bob events/poll order_shipped "$orders"'"cursor":null,'
 
 | File | What it shows |
 |------|---------------|
-| `IncidentOpened`, `IncidentSubscription` | A published event and its arguments. With no predicate bean, clew filters by equality with the component of the same name: `team` always, `severity` when sent. |
+| `IncidentOpened`, `IncidentSubscription` | A published event and its arguments. `team` is required, `severity` is optional. |
+| `AtLeastAsSevere` | A filter of your own: a `ClewEventPredicate` that reads `severity` as "this or worse". Without one, clew compares each argument by equality with the event's component of the same name. |
 | `IncidentOpenedAccess`, `Teams` | Who may subscribe: `@PreAuthorize` on `ClewEventAccess.allows`, which reads the arguments. So the event is still listed to everyone, and a poll is refused with -32024. |
 | `IncidentTools` | Publishing with `ApplicationEventPublisher`. |
 | `OrderShipped`, `OrderShippedSource` | An event the application keeps: the source gives its end (`head`) and reads after a position. |

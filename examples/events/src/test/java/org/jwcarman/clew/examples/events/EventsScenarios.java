@@ -58,12 +58,30 @@ abstract class EventsScenarios {
     String bobCursor = head(bob, INCIDENT_OPENED, search);
     String id = "INC-" + UUID.randomUUID();
 
-    openIncident(alice, id, "payments");
+    openIncident(alice, id, "payments", "HIGH");
 
     assertThat(ids(poll(alice, INCIDENT_OPENED, payments, aliceCursor), "incidentId"))
         .containsExactly(id);
     assertThat(ids(poll(bob, INCIDENT_OPENED, search, bobCursor), "incidentId")).isEmpty();
     assertThat(errorCode(bob, INCIDENT_OPENED, payments)).isEqualTo(-32024);
+  }
+
+  @Test
+  void a_severity_means_that_severity_or_worse() {
+    McpTestClient alice = caller("alice");
+    Map<String, Object> serious = Map.of("team", "payments", "severity", "MEDIUM");
+    String cursor = head(alice, INCIDENT_OPENED, serious);
+    String low = "INC-" + UUID.randomUUID();
+    String medium = "INC-" + UUID.randomUUID();
+    String high = "INC-" + UUID.randomUUID();
+
+    openIncident(alice, low, "payments", "LOW");
+    openIncident(alice, medium, "payments", "MEDIUM");
+    openIncident(alice, high, "payments", "HIGH");
+    openIncident(alice, "INC-" + UUID.randomUUID(), "search", "HIGH");
+
+    assertThat(ids(poll(alice, INCIDENT_OPENED, serious, cursor), "incidentId"))
+        .containsExactly(medium, high);
   }
 
   @Test
@@ -110,11 +128,11 @@ abstract class EventsScenarios {
     assertThat(response.result().path("isError").asBoolean()).as(response.toString()).isFalse();
   }
 
-  private static void openIncident(McpTestClient client, String id, String team) {
+  private static void openIncident(McpTestClient client, String id, String team, String severity) {
     McpResponse response =
         client.callTool(
             "open_incident",
-            Map.of("incidentId", id, "team", team, "severity", "HIGH", "summary", "DB down"));
+            Map.of("incidentId", id, "team", team, "severity", severity, "summary", "DB down"));
     assertThat(response.result().path("isError").asBoolean()).as(response.toString()).isFalse();
   }
 

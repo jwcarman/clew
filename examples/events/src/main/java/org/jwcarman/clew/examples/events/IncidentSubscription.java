@@ -20,10 +20,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Optional;
 
 /**
- * A subscriber's arguments for {@link IncidentOpened}. With no predicate bean, clew filters by
- * equality with the event's component of the same name: always by team, and by severity when the
- * client sends one.
+ * A subscriber's arguments for {@link IncidentOpened}, which {@link AtLeastAsSevere} compares with
+ * each incident: always the team, and the severity when the client sends one.
  */
 public record IncidentSubscription(
     @Schema(description = "Only this team's incidents") String team,
-    @Schema(description = "Only incidents of this severity") Optional<Severity> severity) {}
+    @Schema(description = "Only incidents of this severity or worse")
+        Optional<Severity> severity) {}
