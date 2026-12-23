@@ -37,3 +37,5 @@ jobs:
       id-token: write
     with:
       java-versions: '["25"]'
+      # Four modules at a time: most of the build waits for containers.
+      maven-args: '-T 4'
