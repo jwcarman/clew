@@ -21,6 +21,11 @@ import static org.awaitility.Awaitility.await;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
+import io.micrometer.observation.ObservationView;
+import io.micrometer.observation.contextpropagation.ObservationThreadLocalAccessor;
+import io.micrometer.tracing.Tracer;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -32,6 +37,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -40,9 +46,13 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
+import org.jwcarman.clew.api.event.ClewEventAccess;
+import org.jwcarman.clew.api.event.ClewEventContext;
+import org.jwcarman.clew.api.event.ClewEventPredicate;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.autoconfigure.LogCapture;
 import org.jwcarman.clew.autoconfigure.events.wire.WireApp;
+import org.jwcarman.clew.autoconfigure.events.wire.WireApp.ByCarrier;
 import org.jwcarman.clew.autoconfigure.events.wire.WireApp.ParcelDelayed;
 import org.jwcarman.clew.http.ClewIdentityResolver;
 import org.jwcarman.clew.model.server.ProtocolVersion;
@@ -90,6 +100,57 @@ class EventStreamHttpIT {
     @Bean
     Blocker blocker() {
       return new Blocker();
+    }
+
+    @Bean
+    Observed observed(ObservationRegistry registry, Tracer tracer) {
+      return new Observed(registry, tracer);
+    }
+
+    @Bean
+    ClewEventAccess<ParcelDelayed, ByCarrier> parcelAccess(Observed observed) {
+      return new ClewEventAccess<>() {
+        @Override
+        public boolean allows(ByCarrier subscription, ClewEventContext ctx) {
+          observed.note("access");
+          return true;
+        }
+      };
+    }
+
+    @Bean
+    ClewEventPredicate<ParcelDelayed, ByCarrier> parcelPredicate(Observed observed) {
+      return new ClewEventPredicate<>() {
+        @Override
+        public boolean accepts(ParcelDelayed event, ByCarrier subscription, ClewEventContext ctx) {
+          observed.note("predicate");
+          return true;
+        }
+      };
+    }
+  }
+
+  /** What the application's beans are called in: what they observe would be under it. */
+  private static final class Observed {
+
+    private final List<String> calls = new CopyOnWriteArrayList<>();
+    private final ObservationRegistry registry;
+    private final Tracer tracer;
+
+    Observed(ObservationRegistry registry, Tracer tracer) {
+      this.registry = registry;
+      this.tracer = tracer;
+    }
+
+    void note(String bean) {
+      Observation current = registry.getCurrentObservation();
+      List<String> names = new ArrayList<>();
+      ObservationView next = current;
+      while (next != null) {
+        names.add(next.getContextView().getName());
+        next = next.getContextView().getParentObservation();
+      }
+      calls.add(bean + " in " + names + (tracer.currentSpan() == null ? "" : ", traced"));
     }
   }
 
@@ -372,6 +433,32 @@ class EventStreamHttpIT {
     assertThat(meters.find("mcp.server.operation.duration.active").longTaskTimers())
         .allSatisfy(running -> assertThat(running.activeTasks()).isZero());
     assertThat(open()).isEqualTo(1);
+  }
+
+  /** Else a trace would collect all that the beans and the store do while the stream is open. */
+  @Test
+  void what_runs_in_an_open_stream_is_not_under_its_http_request() throws Exception {
+    serve();
+    Observed observed = server.getBean(Observed.class);
+    String start = poll(null).required("cursor").stringValue();
+    publish("p-1");
+    poll(start);
+    String request = " in [mcp.server.operation.duration, http.server.requests], traced";
+    assertThat(observed.calls).contains("access" + request, "predicate" + request);
+    assertThat(observed.calls).allMatch(call -> call.endsWith(request));
+
+    Client client =
+        new Client("events/stream", params(null).put("heartbeatMs", 5_000), null, 65_536);
+    client.next("active");
+    observed.calls.clear();
+    publish("p-2");
+    assertThat(client.nextParcel()).isEqualTo("p-2");
+    await().atMost(PROMPTLY).until(() -> observed.calls.size() == 2);
+
+    assertThat(observed.calls).containsExactly("predicate in []", "access in []");
+    // It warns when a thread closes its scopes in the wrong order.
+    assertThat(LogCapture.capture(ObservationThreadLocalAccessor.class, Level.WARN, server::close))
+        .isEmpty();
   }
 
   @Test

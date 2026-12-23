@@ -45,7 +45,7 @@ class RequestObservationTest {
 
   private final TestObservationRegistry registry = TestObservationRegistry.create();
   private final Observation observed = Observation.createNotStarted("request", registry);
-  private final RequestObservation observation = new RequestObservation(observed);
+  private final RequestObservation observation = new RequestObservation(observed, registry);
 
   @Test
   void what_is_set_on_it_reaches_the_observation() {
@@ -81,6 +81,25 @@ class RequestObservationTest {
     });
 
     assertThat(current).containsExactly(true, false);
+  }
+
+  /** As the HTTP request's observation is, which the transport makes current. */
+  @Test
+  void a_thread_that_leaves_it_is_in_no_observation_until_the_request_ends() {
+    Observation outer = Observation.start("outer", registry);
+    List<Observation> current = new ArrayList<>();
+
+    try (var _ = outer.openScope()) {
+      observation.observe(() -> {
+        observation.leave();
+        observation.leave();
+        current.add(registry.getCurrentObservation());
+      });
+      current.add(registry.getCurrentObservation());
+    }
+    current.add(registry.getCurrentObservation());
+
+    assertThat(current).containsExactly(null, outer, null);
   }
 
   @Test

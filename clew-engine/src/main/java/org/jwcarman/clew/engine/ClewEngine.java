@@ -164,12 +164,13 @@ public final class ClewEngine {
         respond(request, ctx, handler, new GuardedSink(transport, this::withServerInfo));
       } else {
         ClewRequestObservationContext context = observedRequest(request, ctx, handler, requestId);
-        RequestObservation observation = new RequestObservation(observations.request(context));
+        RequestObservation observation =
+            new RequestObservation(observations.request(context), observations.registry());
         GuardedSink sink =
             new GuardedSink(
                 transport,
                 response -> withServerInfo(recordResponse(observation, context, response)),
-                observation::stop);
+                observation::leave);
         observation.observe(() -> {
           try {
             respond(request, ctx, handler, sink);

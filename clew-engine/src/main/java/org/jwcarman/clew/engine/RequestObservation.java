@@ -16,8 +16,10 @@
 package org.jwcarman.clew.engine;
 
 import io.micrometer.common.KeyValue;
+import io.micrometer.observation.NullObservation;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationConvention;
+import io.micrometer.observation.ObservationRegistry;
 
 /**
  * A request's observation, which may be stopped before {@link #observe} returns. It stops only
@@ -26,11 +28,19 @@ import io.micrometer.observation.ObservationConvention;
 final class RequestObservation implements Observation {
 
   private final Observation delegate;
+  private final ObservationRegistry registry;
   private Scope scope = Scope.NOOP;
   private boolean stopped;
 
-  RequestObservation(Observation delegate) {
+  /**
+   * Wraps an observation that has not started.
+   *
+   * @param delegate the request's observation
+   * @param registry where it is made
+   */
+  RequestObservation(Observation delegate, ObservationRegistry registry) {
     this.delegate = delegate;
+    this.registry = registry;
   }
 
   @Override
@@ -56,15 +66,33 @@ final class RequestObservation implements Observation {
 
   @Override
   public void stop() {
+    Scope open = scope;
+    scope = Scope.NOOP;
     if (stopped) {
+      open.close();
       return;
     }
     stopped = true;
     try {
-      scope.close();
+      open.close();
     } finally {
       delegate.stop();
     }
+  }
+
+  /**
+   * Stops it before the request ends, and leaves the thread in no observation until {@link
+   * #observe} returns: not in the one around it either, such as the HTTP request's, which lasts as
+   * long as the thread's work.
+   */
+  void leave() {
+    if (stopped) {
+      return;
+    }
+    stop();
+    // Its scope tells the tracing handler too that nothing is current; it has to close first.
+    scope = new NullObservation(registry).openScope();
+    registry.setCurrentObservationScope(null);
   }
 
   @Override
