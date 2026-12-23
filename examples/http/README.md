@@ -10,7 +10,7 @@ Docker or any other service.
 From the root of a fresh clone, build the clew modules this example needs once, then run it:
 
 ```shell
-./mvnw install -DskipTests -pl examples/http -am
+./mvnw install -DskipTests -DskipITs -pl examples/http -am
 cd examples/http
 ../../mvnw spring-boot:run
 ```
@@ -105,7 +105,7 @@ level.
 `request_permit` waits for an answer without holding a thread: the reply carries a `requestState`
 token, and the client sends it back with the user's answer. The server seals that token with a key
 it generates at startup, which is why the app logs a warning. For more than one node, or to keep
-waiting requests across a restart, set `clew.replay.active-key` (`openssl rand -base64 32`).
+waiting requests across a restart, set `clew.encryption.active-key` (`openssl rand -base64 32`).
 
 ## Try it
 

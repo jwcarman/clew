@@ -17,6 +17,7 @@ package org.jwcarman.clew.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,6 +26,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxy;
+import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import com.networknt.schema.InputFormat;
 import io.micrometer.context.ContextRegistry;
@@ -32,10 +35,16 @@ import io.micrometer.context.ThreadLocalAccessor;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
+import jakarta.servlet.AsyncEvent;
+import jakarta.servlet.AsyncListener;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +52,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -55,6 +65,7 @@ import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockAsyncContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
@@ -906,6 +917,33 @@ class ClewHttpControllerTest {
       assertThat(text).startsWith("ada on clew-request-");
     }
 
+    /** In an executable jar the system class loader cannot see the application's classes. */
+    @Test
+    void a_request_thread_has_the_servlet_threads_context_class_loader() throws Exception {
+      ClewEngine named =
+          TestEngines.create(methods ->
+              methods.register(
+                  "test/loader",
+                  (params, ctx, sink) ->
+                      TestEngines.JSON
+                          .createObjectNode()
+                          .put(
+                              "loader", Thread.currentThread().getContextClassLoader().getName())));
+      Thread servletThread = Thread.currentThread();
+      ClassLoader original = servletThread.getContextClassLoader();
+      servletThread.setContextClassLoader(new ClassLoader("application", original) {});
+      try {
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(controller(named, DEFAULTS)).build();
+
+        MockHttpServletResponse response = exchange(mvc, call("test/loader"));
+
+        assertThat(body(response).path("result").path("loader").asString())
+            .isEqualTo("application");
+      } finally {
+        servletThread.setContextClassLoader(original);
+      }
+    }
+
     @Test
     void a_request_thread_does_not_inherit_inheritable_thread_locals() throws Exception {
       ClewEngine inheriting =
@@ -995,7 +1033,8 @@ class ClewHttpControllerTest {
   class Identity_in_the_handler_context {
 
     private final ClewIdentity resolved =
-        new ClewIdentity("https://kc/realms/a", "u1", Map.of("email", "u1@example.com"));
+        new ClewIdentity(
+            "https://kc/realms/a", "u1", ClewClaims.of(Map.of("email", "u1@example.com")));
 
     private String whoIs(MockMvc mvc, MockHttpServletRequestBuilder request) throws Exception {
       MockHttpServletResponse response = exchange(mvc, request);
@@ -1009,7 +1048,7 @@ class ClewHttpControllerTest {
                   new ClewHttpController(engine, codec, DEFAULTS, request -> resolved))
               .build();
 
-      assertThat(whoIs(mvc, tool("who_is"))).isEqualTo(resolved + " " + resolved.claims());
+      assertThat(whoIs(mvc, tool("who_is"))).isEqualTo(resolved + " u1@example.com");
     }
 
     @Test
@@ -1029,7 +1068,7 @@ class ClewHttpControllerTest {
     void by_default_a_tool_sees_the_servlet_principal_as_its_subject() throws Exception {
       String text = whoIs(mvc(), tool("who_is").principal(() -> "alice"));
 
-      assertThat(text).isEqualTo(new ClewIdentity(null, "alice", Map.of()) + " {}");
+      assertThat(text).isEqualTo(new ClewIdentity(null, "alice", ClewClaims.NONE) + " no email");
     }
 
     @Test
@@ -1052,7 +1091,7 @@ class ClewHttpControllerTest {
 
     @Test
     void by_default_an_anonymous_request_gives_the_anonymous_identity() throws Exception {
-      assertThat(whoIs(mvc(), tool("who_is"))).isEqualTo(ClewIdentity.ANONYMOUS + " {}");
+      assertThat(whoIs(mvc(), tool("who_is"))).isEqualTo(ClewIdentity.ANONYMOUS + " no email");
     }
   }
 
@@ -1139,6 +1178,165 @@ class ClewHttpControllerTest {
           .hasRootCauseInstanceOf(IllegalStateException.class)
           .hasRootCauseMessage("not clew's");
       assertThat(logs.list).isEmpty();
+    }
+  }
+
+  @Nested
+  class Errors_that_end_the_request_thread {
+
+    /** Waits for the request's thread to end, after which it cannot log again. */
+    private void assertLoggedOnce() throws InterruptedException {
+      // Awaitility would rethrow the Error, which reaches the JVM's default handler.
+      ILoggingEvent first =
+          await().dontCatchUncaughtExceptions().until(this::firstEvent, Objects::nonNull);
+      ThrowableProxy proxy = (ThrowableProxy) first.getThrowableProxy();
+      TestEngines.Broken error = (TestEngines.Broken) proxy.getThrowable();
+      assertThat(error.thread.join(Duration.ofSeconds(5))).isTrue();
+      assertThat(logs.list)
+          .singleElement()
+          .satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(event.getFormattedMessage()).isEqualTo("Request 1 failed");
+            assertThat(event.getThrowableProxy().getClassName())
+                .isEqualTo(TestEngines.Broken.class.getName());
+          });
+    }
+
+    /** Reads under the appender's lock, which {@code doAppend} holds while it adds. */
+    private ILoggingEvent firstEvent() {
+      synchronized (logs) {
+        return logs.list.isEmpty() ? null : logs.list.getFirst();
+      }
+    }
+
+    private void assertInternalError(JsonNode answer) {
+      assertThat(answer.path("id").asInt()).isEqualTo(1);
+      assertThat(answer.path("error"))
+          .hasToString("{\"code\":-32603,\"message\":\"Internal error\"}");
+    }
+
+    @Test
+    void before_any_output_the_client_gets_one_internal_error_and_the_next_request_works()
+        throws Exception {
+      MockMvc mvc = mvc();
+
+      MockHttpServletResponse response = exchange(mvc, tool("broken"));
+
+      assertThat(response.getStatus()).isEqualTo(200);
+      assertThat(response.getContentType()).startsWith("application/json");
+      assertInternalError(body(response));
+      assertLoggedOnce();
+      assertThat(body(exchange(mvc, greet())).path("result").toString()).contains("Hello, Ada");
+    }
+
+    @Test
+    void on_an_event_stream_the_internal_error_is_its_last_event() throws Exception {
+      String params =
+          "\"name\":\"progress_then_broken\","
+              + META.replace("\"_meta\":{", "\"_meta\":{\"progressToken\":7,");
+      MockHttpServletResponse response =
+          exchange(
+              mcp("tools/call", requestBody("tools/call", params))
+                  .header("Mcp-Name", "progress_then_broken"));
+
+      List<String> events = List.of(response.getContentAsString().split("\n\n"));
+      assertThat(events).hasSize(2);
+      assertThat(events.get(0)).contains("notifications/progress");
+      assertInternalError(
+          TestEngines.JSON.readTree(events.get(1).substring("event: message\ndata: ".length())));
+      assertLoggedOnce();
+    }
+
+    @Test
+    void after_the_response_nothing_more_is_sent() throws Exception {
+      ObservationRegistry registry = ObservationRegistry.create();
+      registry
+          .observationConfig()
+          .observationHandler(
+              new ObservationHandler<>() {
+                @Override
+                public void onStop(Observation.Context context) {
+                  throw new TestEngines.Broken();
+                }
+
+                @Override
+                public boolean supportsContext(Observation.Context context) {
+                  return true;
+                }
+              });
+      ClewEngine observed = TestEngines.create(new ClewObservations(registry));
+
+      MockHttpServletResponse response =
+          exchange(
+              MockMvcBuilders.standaloneSetup(controller(observed, DEFAULTS)).build(), greet());
+
+      assertThat(body(response).path("result").toString()).contains("Hello, Ada");
+      assertLoggedOnce();
+    }
+
+    @Test
+    void a_request_that_timed_out_is_not_answered_again() throws Exception {
+      CountDownLatch started = new CountDownLatch(1);
+      ClewEngine blocking =
+          TestEngines.create(methods ->
+              methods.register(
+                  "test/block",
+                  (params, ctx, sink) -> {
+                    started.countDown();
+                    try {
+                      new CountDownLatch(1).await();
+                    } catch (InterruptedException _) {
+                      throw new TestEngines.Broken();
+                    }
+                    return null;
+                  }));
+      MockMvc mvc = MockMvcBuilders.standaloneSetup(controller(blocking, DEFAULTS)).build();
+      MvcResult result = mvc.perform(call("test/block")).andReturn();
+      assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+
+      MockAsyncContext exchange = (MockAsyncContext) result.getRequest().getAsyncContext();
+      for (AsyncListener listener : exchange.getListeners()) {
+        listener.onTimeout(new AsyncEvent(exchange));
+      }
+      assertLoggedOnce();
+
+      // Spring's own answer to a request that timed out.
+      MockHttpServletResponse response =
+          mvc.perform(asyncDispatch(result)).andReturn().getResponse();
+      assertThat(response.getStatus()).isEqualTo(503);
+      assertThat(response.getContentAsString()).isEmpty();
+    }
+
+    @Test
+    void the_error_still_reaches_the_jvms_default_handler() throws Exception {
+      BlockingQueue<Throwable> uncaught = new LinkedBlockingQueue<>();
+      Thread.UncaughtExceptionHandler original = Thread.getDefaultUncaughtExceptionHandler();
+      Thread.setDefaultUncaughtExceptionHandler((_, thrown) -> uncaught.add(thrown));
+      try {
+        exchange(tool("broken"));
+
+        assertThat(uncaught.poll(5, TimeUnit.SECONDS)).isInstanceOf(TestEngines.Broken.class);
+      } finally {
+        Thread.setDefaultUncaughtExceptionHandler(original);
+      }
+    }
+
+    @Test
+    void the_error_reaches_the_jvms_default_handler_even_if_logging_fails() throws Exception {
+      AppenderBase<ILoggingEvent> failing =
+          new AppenderBase<>() {
+            @Override
+            protected void append(ILoggingEvent event) {
+              throw new AssertionError("no memory to log with");
+            }
+          };
+      failing.start();
+      controllerLogger.addAppender(failing);
+      try {
+        the_error_still_reaches_the_jvms_default_handler();
+      } finally {
+        controllerLogger.detachAppender(failing);
+      }
     }
   }
 

@@ -20,6 +20,10 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import org.jwcarman.clew.api.completion.ClewCompletion;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
+import org.jwcarman.clew.api.tool.ClewTool;
 
 /**
  * Names one argument of a {@link ClewTool} or {@link ClewPrompt} method, the variable a {@link

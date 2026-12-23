@@ -20,11 +20,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.api.ClewPromptTemplate;
-import org.jwcarman.clew.api.ClewPromptTemplates;
-import org.jwcarman.clew.api.ClewProtocolException;
-import org.jwcarman.clew.api.ProtocolError;
+import org.jwcarman.clew.api.error.ClewProtocolException;
+import org.jwcarman.clew.api.error.ProtocolError;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.prompt.ClewPromptTemplate;
+import org.jwcarman.clew.api.prompt.ClewPromptTemplates;
 import org.springframework.stereotype.Component;
 
 /** The prompt: a briefing rendered from a template file. */

@@ -21,15 +21,21 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
 import org.jwcarman.clew.model.Icon;
+import tools.jackson.databind.node.ObjectNode;
 
-/** Spec type {@code Tool}: a tool the client can call. */
+/**
+ * Spec type {@code Tool}: a tool the client can call.
+ *
+ * <p>{@code inputSchema} and {@code outputSchema} are held as given, not copied, so they must not
+ * be changed afterwards.
+ */
 @JsonInclude(Include.NON_NULL)
 public record Tool(
     String name,
     String title,
     String description,
-    Map<String, Object> inputSchema,
-    Map<String, Object> outputSchema,
+    ObjectNode inputSchema,
+    ObjectNode outputSchema,
     ToolAnnotations annotations,
     List<Icon> icons,
     @JsonProperty("_meta") Map<String, Object> meta) {}

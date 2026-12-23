@@ -17,7 +17,7 @@
 package org.jwcarman.clew.examples.everything;
 
 import java.util.List;
-import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.completion.ClewCompletion;
 import org.springframework.stereotype.Component;
 
 /** Completion of room ids, for the room template and the escape plan prompt. */

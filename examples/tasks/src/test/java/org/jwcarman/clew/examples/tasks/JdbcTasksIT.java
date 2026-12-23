@@ -69,7 +69,7 @@ class JdbcTasksIT {
 
   @DynamicPropertySource
   static void replayKey(DynamicPropertyRegistry registry) {
-    registry.add(TestKeys.REPLAY_KEY_PROPERTY, () -> TestKeys.REPLAY_KEY);
+    registry.add(TestKeys.ENCRYPTION_KEY_PROPERTY, () -> TestKeys.ENCRYPTION_KEY);
   }
 
   @Test
@@ -94,7 +94,7 @@ class JdbcTasksIT {
                 "server.port=0",
                 "spring.main.banner-mode=off",
                 "logging.level.root=WARN",
-                TestKeys.REPLAY_KEY_PROPERTY + "=" + TestKeys.REPLAY_KEY,
+                TestKeys.ENCRYPTION_KEY_PROPERTY + "=" + TestKeys.ENCRYPTION_KEY,
                 "spring.datasource.url=" + container.getJdbcUrl(),
                 "spring.datasource.username=" + container.getUsername(),
                 "spring.datasource.password=" + container.getPassword())

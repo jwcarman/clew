@@ -19,12 +19,13 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Spec type {@code CallToolRequestParams}: the params of {@code tools/call}. */
 @JsonInclude(Include.NON_NULL)
 public record CallToolRequestParams(
     @JsonProperty("_meta") Map<String, Object> meta,
     String name,
-    Map<String, Object> arguments,
-    Map<String, Object> inputResponses,
+    ObjectNode arguments,
+    ObjectNode inputResponses,
     String requestState) {}

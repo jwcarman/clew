@@ -21,6 +21,10 @@ import java.lang.annotation.Repeatable;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.resource.ClewResource;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
+import org.jwcarman.clew.api.tool.ClewTool;
 
 /**
  * An icon a client may show for a tool, prompt, resource or resource template. Repeat it for

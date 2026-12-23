@@ -25,11 +25,11 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewCompletion;
-import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.api.ClewResource;
-import org.jwcarman.clew.api.ClewResourceTemplate;
-import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.completion.ClewCompletion;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.resource.ClewResource;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
+import org.jwcarman.clew.api.tool.ClewTool;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)

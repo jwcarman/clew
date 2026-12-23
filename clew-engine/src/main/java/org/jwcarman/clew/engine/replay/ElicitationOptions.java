@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import org.jwcarman.clew.api.ElicitForm;
+import org.jwcarman.clew.api.elicit.ElicitForm;
 
 /**
  * The choices and defaults one elicit's customizer gave, by component name, which {@link

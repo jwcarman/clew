@@ -18,6 +18,11 @@ package org.jwcarman.clew.api;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import org.jwcarman.clew.api.elicit.ElicitForm;
+import org.jwcarman.clew.api.elicit.ElicitResult;
+import org.jwcarman.clew.api.prompt.ClewPromptContext;
+import org.jwcarman.clew.api.resource.ClewResourceContext;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.specular.TypeRef;
 
 /**

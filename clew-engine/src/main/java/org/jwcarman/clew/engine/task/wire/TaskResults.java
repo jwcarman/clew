@@ -18,7 +18,6 @@ package org.jwcarman.clew.engine.task.wire;
 
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import org.jwcarman.clew.engine.task.TaskInput;
@@ -32,6 +31,7 @@ import org.jwcarman.clew.model.task.GetTaskResult;
 import org.jwcarman.clew.model.task.TaskStatus;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.JsonNodeException;
 
 /**
  * Describes a task to its client: the {@code CreateTaskResult} that answers the call that started
@@ -82,6 +82,8 @@ public final class TaskResults {
    * @param task the task
    * @param settings gives the poll interval
    * @return the result, written by the wire mapper
+   * @throws JsonNodeException if the stored outcome of a completed or failed task is not a JSON
+   *     object
    */
   public JsonNode detailed(TaskRecord task, TaskSettings settings) {
     TaskPhase phase = task.phase();
@@ -99,8 +101,8 @@ public final class TaskResults {
     GetTaskResult detailed =
         switch (phase.state()) {
           case INPUT_REQUIRED -> result.withInputRequests(inputRequests(task.input()));
-          case COMPLETED -> result.withResult(members(phase.outcome()));
-          case FAILED -> result.withError(members(phase.outcome()));
+          case COMPLETED -> result.withResult(phase.outcome().asObject());
+          case FAILED -> result.withError(phase.outcome().asObject());
           case WORKING, CANCELLED -> result;
         };
     return wire.valueToTree(detailed);
@@ -109,13 +111,6 @@ public final class TaskResults {
   private Map<String, ElicitRequest> inputRequests(TaskInput input) {
     return Map.of(
         input.pendingKey(), wire.treeToValue(input.pendingRequest(), ElicitRequest.class));
-  }
-
-  /** The members of an object tree, each value the record's own node, written as it is. */
-  private static Map<String, Object> members(JsonNode object) {
-    Map<String, Object> members = new LinkedHashMap<>();
-    object.properties().forEach(member -> members.put(member.getKey(), member.getValue()));
-    return members;
   }
 
   private static String timestamp(Instant instant) {

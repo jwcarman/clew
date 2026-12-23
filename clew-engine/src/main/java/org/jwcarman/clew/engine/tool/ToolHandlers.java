@@ -31,13 +31,13 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
-import org.jwcarman.clew.api.AppVisibility;
-import org.jwcarman.clew.api.ClewProtocolException;
-import org.jwcarman.clew.api.ClewTask;
-import org.jwcarman.clew.api.ClewToolContext;
-import org.jwcarman.clew.api.ClewToolException;
-import org.jwcarman.clew.api.ProtocolError;
-import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.api.app.AppVisibility;
+import org.jwcarman.clew.api.error.ClewProtocolException;
+import org.jwcarman.clew.api.error.ClewToolException;
+import org.jwcarman.clew.api.error.ProtocolError;
+import org.jwcarman.clew.api.error.ToolError;
+import org.jwcarman.clew.api.tool.ClewTask;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.ParamHeaders;
 import org.jwcarman.clew.engine.RequestContext;
@@ -81,7 +81,6 @@ import org.jwcarman.clew.model.tool.Tool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -91,7 +90,6 @@ public final class ToolHandlers {
 
   private static final String GENERIC_FAILURE = ToolResultMapper.GENERIC_FAILURE;
   private static final Logger LOG = LoggerFactory.getLogger(ToolHandlers.class);
-  private static final TypeReference<Map<String, Object>> SCHEMA_TYPE = new TypeReference<>() {};
 
   /** An integer header: a plain decimal, optionally with a zero fraction (SEP-2243: 42.0 is 42). */
   private static final Pattern INTEGER_HEADER = Pattern.compile("-?(0|[1-9]\\d*)(\\.0+)?");
@@ -293,7 +291,8 @@ public final class ToolHandlers {
   private VisibleList.Entry listEntry(RegisteredTool tool) {
     AppLink link = tool.signature().app();
     return new VisibleList.Entry(
-        tool.invoker(), link != null && link.appOnly() && apps.listing() == AppListing.FILTERED);
+        tool.invoker().gate(),
+        link != null && link.appOnly() && apps.listing() == AppListing.FILTERED);
   }
 
   /**
@@ -326,15 +325,11 @@ public final class ToolHandlers {
         sig.name(),
         sig.title(),
         sig.description(),
-        schema(tool.inputSchema()),
-        schema(tool.outputSchema()),
+        tool.inputSchema(),
+        tool.outputSchema(),
         sig.annotations(),
         sig.icons().isEmpty() ? null : sig.icons(),
         meta(sig.app()));
-  }
-
-  private Map<String, Object> schema(ObjectNode node) {
-    return node == null ? null : wire.convertValue(node, SCHEMA_TYPE);
   }
 
   private JsonNode call(JsonNode params, RequestContext ctx, ResponseSink sink) {

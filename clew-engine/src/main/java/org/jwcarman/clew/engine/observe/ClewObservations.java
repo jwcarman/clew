@@ -132,8 +132,9 @@ public record ClewObservations(ObservationRegistry registry, boolean recordClien
   }
 
   /**
-   * Records, on the request the current thread is handling, the registered target it names: a tool
-   * or prompt name, or a resource's URI or URI template. Does nothing if no request is observed.
+   * Records, on the request the current thread is handling, the registered target it names: a tool,
+   * prompt or event name, or a resource's URI or URI template. Does nothing if no request is
+   * observed.
    *
    * <p>Pass only a registered name, never what the client sent, so an observation's tags stay
    * bounded.
@@ -157,6 +158,20 @@ public record ClewObservations(ObservationRegistry registry, boolean recordClien
     ClewRequestObservationContext current = currentRequest();
     if (current != null) {
       current.setShortTaskId(shortTaskId);
+    }
+  }
+
+  /**
+   * Records, on the request the current thread is handling, what a poll of an event gave; does
+   * nothing if no request is observed.
+   *
+   * @param served how many events the client gets
+   * @param skipped how many stored events were passed over because they no longer read
+   */
+  public void eventsPolled(int served, int skipped) {
+    ClewRequestObservationContext current = currentRequest();
+    if (current != null) {
+      current.setEventsPolled(served, skipped);
     }
   }
 

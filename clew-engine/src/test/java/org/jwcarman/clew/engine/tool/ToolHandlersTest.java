@@ -62,17 +62,17 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewExceptionTranslator;
 import org.jwcarman.clew.api.ClewParam;
-import org.jwcarman.clew.api.ClewProtocolException;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
-import org.jwcarman.clew.api.ClewToolException;
-import org.jwcarman.clew.api.ElicitResult;
-import org.jwcarman.clew.api.ElicitResult.Accepted;
 import org.jwcarman.clew.api.Progress;
-import org.jwcarman.clew.api.ProtocolError;
-import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.api.elicit.ElicitResult;
+import org.jwcarman.clew.api.elicit.ElicitResult.Accepted;
+import org.jwcarman.clew.api.error.ClewExceptionTranslator;
+import org.jwcarman.clew.api.error.ClewProtocolException;
+import org.jwcarman.clew.api.error.ClewToolException;
+import org.jwcarman.clew.api.error.ProtocolError;
+import org.jwcarman.clew.api.error.ToolError;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
@@ -82,6 +82,7 @@ import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
@@ -94,7 +95,6 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcRequest;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcResult;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
@@ -1649,7 +1649,7 @@ class ToolHandlersTest {
       ExceptionTranslators none = new ExceptionTranslators(List.of());
       Replay replay =
           new Replay(
-              new RequestStateCodec(ReplayKeys.ephemeral(), json),
+              new RequestStateCodec(EncryptionKeys.ephemeral(), json),
               new Round.Services(new ElicitationShapes(json), json, json, ReplaySettings.DEFAULTS),
               Clock.fixed(Instant.parse("2026-12-18T00:00:00Z"), ZoneOffset.UTC));
       new ToolHandlers(

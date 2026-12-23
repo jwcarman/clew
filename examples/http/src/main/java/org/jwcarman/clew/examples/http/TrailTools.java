@@ -18,11 +18,11 @@ package org.jwcarman.clew.examples.http;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
-import org.jwcarman.clew.api.ClewToolException;
-import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.api.Progress;
+import org.jwcarman.clew.api.error.ClewToolException;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
+import org.jwcarman.clew.api.tool.Hint;
 import org.springframework.stereotype.Component;
 
 /** The tools: a lookup, a two-step plan, and a form. */

@@ -15,7 +15,7 @@
  */
 package org.jwcarman.clew.engine.task;
 
-import org.jwcarman.clew.api.ClewToolContext;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import tools.jackson.databind.JsonNode;
 
 /**

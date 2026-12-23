@@ -27,13 +27,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ErrorCodesTest {
 
   @ParameterizedTest
-  @ValueSource(ints = {-32700, -32600, -32601, -32602, -32002})
+  @ValueSource(ints = {-32700, -32600, -32601, -32602, -32002, -32023})
   void the_caller_errors_are_not_errors(int code) {
     assertThat(ErrorCodes.isError(code)).isFalse();
   }
 
   @ParameterizedTest
-  @ValueSource(ints = {-32603, -32001, -32000, -32020, -32021, -32022, -32050})
+  @ValueSource(ints = {-32603, -32001, -32000, -32020, -32021, -32022, -32024, -32050})
   void every_other_code_is_an_error(int code) {
     assertThat(ErrorCodes.isError(code)).isTrue();
   }

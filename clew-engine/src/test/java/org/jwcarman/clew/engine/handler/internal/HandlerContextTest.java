@@ -36,12 +36,13 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.ElicitResult;
-import org.jwcarman.clew.api.ElicitResult.Accepted;
-import org.jwcarman.clew.api.ElicitResult.Declined;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.StepKey;
+import org.jwcarman.clew.api.elicit.ElicitResult;
+import org.jwcarman.clew.api.elicit.ElicitResult.Accepted;
+import org.jwcarman.clew.api.elicit.ElicitResult.Declined;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
@@ -142,7 +143,8 @@ class HandlerContextTest {
     @Test
     void the_context_carries_the_identity_it_was_given() {
       ClewIdentity identity =
-          new ClewIdentity("https://kc/realms/a", "u1", Map.of("email", "u1@example.com"));
+          new ClewIdentity(
+              "https://kc/realms/a", "u1", ClewClaims.of(Map.of("email", "u1@example.com")));
       HandlerContext context =
           new HandlerContext(identity, null, sink, LABEL, wire, replay.ephemeral("tools/call"));
 

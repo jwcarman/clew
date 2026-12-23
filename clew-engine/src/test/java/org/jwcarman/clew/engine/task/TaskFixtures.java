@@ -17,9 +17,9 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Map;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
@@ -32,7 +32,7 @@ final class TaskFixtures {
   static final String ALICE = "[null,\"alice\"]";
 
   /** The issuer-less caller named alice, whose key is {@link #ALICE}. */
-  static final ClewIdentity ALICE_IDENTITY = new ClewIdentity(null, "alice", Map.of());
+  static final ClewIdentity ALICE_IDENTITY = new ClewIdentity(null, "alice", ClewClaims.NONE);
 
   private static final JsonMapper WIRE = JsonMapper.builder().build();
 

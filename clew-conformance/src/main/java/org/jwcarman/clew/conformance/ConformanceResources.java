@@ -17,8 +17,8 @@ package org.jwcarman.clew.conformance;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Base64;
-import org.jwcarman.clew.api.ClewResource;
-import org.jwcarman.clew.api.ClewResourceTemplate;
+import org.jwcarman.clew.api.resource.ClewResource;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 /**

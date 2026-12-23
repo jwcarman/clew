@@ -43,6 +43,7 @@ import org.jwcarman.clew.model.resource.TextResourceContents;
 import org.jwcarman.clew.model.server.ServerCapabilities;
 import org.jwcarman.clew.model.tool.CallToolResult;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class FactoriesTest {
@@ -499,7 +500,8 @@ class FactoriesTest {
 
     private final ElicitRequest request =
         ElicitRequest.of(
-            ElicitRequestFormParams.of("Name?", Map.of("type", "object", "properties", Map.of())));
+            ElicitRequestFormParams.of(
+                "Name?", (ObjectNode) MAPPER.readTree("{\"type\":\"object\",\"properties\":{}}")));
 
     @Test
     void input_required_result_rejects_neither_requests_nor_state() {

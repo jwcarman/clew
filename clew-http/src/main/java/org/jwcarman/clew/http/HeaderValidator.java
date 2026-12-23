@@ -38,7 +38,8 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>{@code MCP-Protocol-Version} must be present and, when the body's {@code _meta} names a
  * version, equal to it. {@code Mcp-Method} must equal the body's {@code method}. {@code Mcp-Name}
- * must equal {@code params.name} on {@code tools/call} and {@code prompts/get}, and {@code
+ * must equal {@code params.name} on {@code tools/call}, {@code prompts/get}, {@code events/poll},
+ * {@code events/stream}, {@code events/subscribe} and {@code events/unsubscribe}, {@code
  * params.uri} on {@code resources/read}, and {@code params.taskId} on {@code tasks/get}, {@code
  * tasks/update} and {@code tasks/cancel}, after decoding a {@code =?base64?...?=} value (SEP-2243);
  * it is ignored on every other method.
@@ -72,7 +73,15 @@ final class HeaderValidator {
           "tasks/update",
           TASK_ID,
           "tasks/cancel",
-          TASK_ID);
+          TASK_ID,
+          "events/poll",
+          "name",
+          "events/stream",
+          "name",
+          "events/subscribe",
+          "name",
+          "events/unsubscribe",
+          "name");
 
   /**
    * Validates the headers against the message.

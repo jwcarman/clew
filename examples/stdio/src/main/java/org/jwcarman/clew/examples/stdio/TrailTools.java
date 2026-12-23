@@ -18,9 +18,9 @@ package org.jwcarman.clew.examples.stdio;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
-import org.jwcarman.clew.api.Hint;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
+import org.jwcarman.clew.api.tool.Hint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

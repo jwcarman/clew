@@ -16,6 +16,7 @@
 
 package org.jwcarman.clew.autoconfigure;
 
+import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -31,6 +32,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties;
+import org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreProperties;
+import org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreProperties;
 import org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties;
 import org.jwcarman.clew.autoconfigure.stdio.ClewStdioProperties;
 import org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreProperties;
@@ -94,8 +98,8 @@ class ClewConfigurationMetadataTest {
               "clew.http.allowed-origins",
               "clew.http.max-request-bytes",
               "clew.http.request-timeout",
-              "clew.replay.active-key",
-              "clew.replay.previous-keys",
+              "clew.encryption.active-key",
+              "clew.encryption.previous-keys",
               "clew.replay.token-ttl",
               "clew.replay.max-journal-size",
               "clew.tasks.ttl",
@@ -145,8 +149,6 @@ class ClewConfigurationMetadataTest {
           .isEqualTo("10m");
       assertThat(properties.get("clew.replay.max-journal-size").get("defaultValue").asString())
           .isEqualTo("64KB");
-      assertThat(properties.get("clew.replay.active-key").get("description").asString())
-          .contains("ephemeral");
       assertThat(properties.get("clew.server.version").has("defaultValue")).isFalse();
       assertThat(properties.get("clew.server.instructions").has("defaultValue")).isFalse();
       assertThat(properties.get("clew.server.include-server-info").get("defaultValue").asBoolean())
@@ -161,6 +163,18 @@ class ClewConfigurationMetadataTest {
           .isEqualTo("4MB");
       assertThat(properties.get("clew.http.request-timeout").get("defaultValue").asString())
           .isEqualTo("5m");
+    }
+
+    @Test
+    void the_encryption_keys_are_described_as_secrets() throws Exception {
+      Map<String, JsonNode> properties = properties();
+
+      assertThat(properties.get("clew.encryption.active-key").get("description").asString())
+          .startsWith("Secret: ")
+          .contains("requestState", "event cursors", "version control", "ephemeral");
+      assertThat(properties.get("clew.encryption.previous-keys").get("description").asString())
+          .startsWith("Secret: ")
+          .contains("every server has the new active key", "between polls", "leaked");
     }
 
     @Test
@@ -214,6 +228,36 @@ class ClewConfigurationMetadataTest {
     }
 
     @Test
+    void every_events_property_is_listed_with_its_default() throws Exception {
+      Map<String, JsonNode> properties = properties();
+      Map<String, String> defaults = new HashMap<>();
+      properties.forEach((name, property) -> {
+        if (name.startsWith("clew.events.")) {
+          assertThat(property.path("description").asString()).as(name).isNotBlank();
+          defaults.put(name.substring(12), property.path("defaultValue").asString("none"));
+        }
+      });
+
+      assertThat(properties.get("clew.events.enabled").get("description").asString())
+          .startsWith("Beta: ");
+      assertThat(defaults)
+          .containsExactlyInAnyOrderEntriesOf(
+              Map.ofEntries(
+                  entry("enabled", "false"),
+                  entry("store", "none"),
+                  entry("retention", "1h"),
+                  entry("poll-interval", "30s"),
+                  entry("default-max-events", "100"),
+                  entry("max-events", "1000"),
+                  entry("scan-limit", "10000"),
+                  entry("trim-interval", "1m"),
+                  entry("memory.capacity", "10000"),
+                  entry("redis.key-prefix", "clew:events:"),
+                  entry("jdbc.table-prefix", "clew_"),
+                  entry("kafka.topic-prefix", "clew.events.")));
+    }
+
+    @Test
     void the_redis_key_prefix_default_is_listed() throws Exception {
       assertThat(properties().get("clew.tasks.redis.key-prefix").get("defaultValue").asString())
           .isEqualTo("{clew:tasks}:");
@@ -261,6 +305,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.server.", ClewProperties.Server.class);
       addComponents(expected, "clew.server.icons[].", ClewProperties.Icon.class);
       addComponents(expected, "clew.http.", ClewProperties.Http.class);
+      addComponents(expected, "clew.encryption.", ClewProperties.Encryption.class);
       addComponents(expected, "clew.replay.", ClewProperties.Replay.class);
       addComponents(expected, "clew.tasks.", ClewProperties.Tasks.class);
       addComponents(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);
@@ -274,7 +319,13 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.apps.defaults.", ClewProperties.Defaults.class);
       addComponents(expected, "clew.apps.defaults.csp.", ClewProperties.Csp.class);
       addComponents(expected, "clew.skills.", ClewProperties.Skills.class);
+      addComponents(expected, "clew.events.", ClewProperties.Events.class);
+      addComponents(expected, "clew.events.memory.", ClewProperties.Events.Memory.class);
+      addComponents(expected, "clew.events.redis.", ClewRedisEventStoreProperties.class);
+      addComponents(expected, "clew.events.jdbc.", ClewJdbcEventStoreProperties.class);
+      addComponents(expected, "clew.events.kafka.", ClewKafkaEventStoreProperties.class);
       // Nested records are groups, not properties.
+      expected.remove("clew.events.memory");
       expected.remove("clew.apps.defaults");
       expected.remove("clew.apps.defaults.csp");
 
@@ -376,6 +427,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.server.", ClewProperties.Server.class);
       addTypes(expected, "clew.server.icons[].", ClewProperties.Icon.class);
       addTypes(expected, "clew.http.", ClewProperties.Http.class);
+      addTypes(expected, "clew.encryption.", ClewProperties.Encryption.class);
       addTypes(expected, "clew.replay.", ClewProperties.Replay.class);
       addTypes(expected, "clew.tasks.", ClewProperties.Tasks.class);
       addTypes(expected, "clew.tasks.redis.", ClewRedisTaskStoreProperties.class);
@@ -389,7 +441,13 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.apps.defaults.", ClewProperties.Defaults.class);
       addTypes(expected, "clew.apps.defaults.csp.", ClewProperties.Csp.class);
       addTypes(expected, "clew.skills.", ClewProperties.Skills.class);
+      addTypes(expected, "clew.events.", ClewProperties.Events.class);
+      addTypes(expected, "clew.events.memory.", ClewProperties.Events.Memory.class);
+      addTypes(expected, "clew.events.redis.", ClewRedisEventStoreProperties.class);
+      addTypes(expected, "clew.events.jdbc.", ClewJdbcEventStoreProperties.class);
+      addTypes(expected, "clew.events.kafka.", ClewKafkaEventStoreProperties.class);
       // Nested records are groups, not properties.
+      expected.remove("clew.events.memory");
       expected.remove("clew.apps.defaults");
       expected.remove("clew.apps.defaults.csp");
 

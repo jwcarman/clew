@@ -19,16 +19,16 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import org.jwcarman.clew.api.ClewCompletionContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewInteractiveContext;
-import org.jwcarman.clew.api.ClewPromptContext;
-import org.jwcarman.clew.api.ClewResourceContext;
-import org.jwcarman.clew.api.ClewToolContext;
-import org.jwcarman.clew.api.ElicitForm;
-import org.jwcarman.clew.api.ElicitResult;
 import org.jwcarman.clew.api.Progress;
 import org.jwcarman.clew.api.StepKey;
+import org.jwcarman.clew.api.completion.ClewCompletionContext;
+import org.jwcarman.clew.api.elicit.ElicitForm;
+import org.jwcarman.clew.api.elicit.ElicitResult;
+import org.jwcarman.clew.api.prompt.ClewPromptContext;
+import org.jwcarman.clew.api.resource.ClewResourceContext;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.apps.AppsExtension;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
@@ -41,8 +41,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * The context of one request, bound to the thread that creates it: the handler's own. It is every
- * handler kind's context type, and each kind passes it as its own.
+ * The context of one request, bound to the thread that creates it: the handler's own. It is the
+ * context type of every handler kind but an event, and each of those passes it as its own.
  *
  * <p>{@link #progress} sends {@code notifications/progress} through the request's sink when the
  * request carried a {@code progressToken}, and does nothing otherwise. A value not greater than the

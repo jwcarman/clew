@@ -79,18 +79,41 @@ public final class ErrorCodes {
   /** The only message that goes with {@link #FORBIDDEN}; it carries no data. */
   public static final String FORBIDDEN_MESSAGE = "Forbidden";
 
+  /** MCP Events {@code NotFound}: no event has the name, or it is hidden from the caller. */
+  public static final int EVENT_NOT_FOUND = -32023;
+
+  /** The message that goes with {@link #EVENT_NOT_FOUND}. */
+  public static final String EVENT_NOT_FOUND_MESSAGE = "Event not found";
+
+  /** MCP Events {@code Forbidden}: the caller may not subscribe with these arguments. */
+  public static final int EVENT_FORBIDDEN = -32024;
+
+  /** The only message that goes with {@link #EVENT_FORBIDDEN}; it carries no data. */
+  public static final String EVENT_FORBIDDEN_MESSAGE = "Forbidden";
+
+  /** MCP Events {@code Unsupported}: the server does not offer what the request asks for. */
+  public static final int EVENT_UNSUPPORTED = -32026;
+
+  /** The message that goes with {@link #EVENT_UNSUPPORTED}; the data says what it is. */
+  public static final String EVENT_UNSUPPORTED_MESSAGE = "Unsupported";
+
   /**
    * Whether the OpenTelemetry MCP conventions count a response with this code as an error. The
    * caller's own mistakes are not: {@link #PARSE_ERROR}, {@link #INVALID_REQUEST}, {@link
-   * #METHOD_NOT_FOUND}, {@link #INVALID_PARAMS} and {@link #RESOURCE_NOT_FOUND}. Every other code
-   * is.
+   * #METHOD_NOT_FOUND}, {@link #INVALID_PARAMS}, {@link #RESOURCE_NOT_FOUND} and {@link
+   * #EVENT_NOT_FOUND}. Every other code is.
    *
    * @param code a JSON-RPC error code
    * @return whether it is an error
    */
   public static boolean isError(int code) {
     return switch (code) {
-      case PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS, RESOURCE_NOT_FOUND ->
+      case PARSE_ERROR,
+          INVALID_REQUEST,
+          METHOD_NOT_FOUND,
+          INVALID_PARAMS,
+          RESOURCE_NOT_FOUND,
+          EVENT_NOT_FOUND ->
           false;
       default -> true;
     };

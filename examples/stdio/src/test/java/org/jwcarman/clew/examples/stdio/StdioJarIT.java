@@ -47,7 +47,7 @@ class StdioJarIT {
                 "-Xlog:all=warning:stderr",
                 "-jar",
                 Path.of("target", "example-stdio.jar").toString()),
-            Map.of("CLEW_REPLAY_ACTIVEKEY", TestKeys.REPLAY_KEY));
+            Map.of("CLEW_ENCRYPTION_ACTIVEKEY", TestKeys.ENCRYPTION_KEY));
     try {
       List<String> requests = Files.readAllLines(Path.of("requests.jsonl"));
       requests.forEach(server::send);

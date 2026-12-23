@@ -106,7 +106,7 @@ class EverythingBootJarIT {
   }
 
   /**
-   * Starts {@code java} with {@code arguments}, a random port and a replay key, its output in
+   * Starts {@code java} with {@code arguments}, a random port and an encryption key, its output in
    * {@code log}, and returns the port once Tomcat has started.
    */
   private int start(Path log, List<String> arguments) {
@@ -114,7 +114,7 @@ class EverythingBootJarIT {
     command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
     command.addAll(arguments);
     command.add("--server.port=0");
-    command.add("--" + TestKeys.REPLAY_KEY_PROPERTY + "=" + TestKeys.REPLAY_KEY);
+    command.add("--" + TestKeys.ENCRYPTION_KEY_PROPERTY + "=" + TestKeys.ENCRYPTION_KEY);
     Process process;
     try {
       process =

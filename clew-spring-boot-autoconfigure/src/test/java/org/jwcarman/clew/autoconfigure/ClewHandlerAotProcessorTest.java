@@ -33,18 +33,20 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewApp;
-import org.jwcarman.clew.api.ClewCompletion;
-import org.jwcarman.clew.api.ClewCompletionContext;
+import org.jwcarman.clew.api.ClewClaims;
+import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewParam;
-import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.api.ClewPromptContext;
-import org.jwcarman.clew.api.ClewResource;
-import org.jwcarman.clew.api.ClewResourceContext;
-import org.jwcarman.clew.api.ClewResourceTemplate;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
-import org.jwcarman.clew.api.ToolResult;
+import org.jwcarman.clew.api.app.ClewApp;
+import org.jwcarman.clew.api.completion.ClewCompletion;
+import org.jwcarman.clew.api.completion.ClewCompletionContext;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.prompt.ClewPromptContext;
+import org.jwcarman.clew.api.resource.ClewResource;
+import org.jwcarman.clew.api.resource.ClewResourceContext;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
+import org.jwcarman.clew.api.tool.ToolResult;
 import org.springframework.aot.generate.DefaultGenerationContext;
 import org.springframework.aot.generate.GeneratedFiles.Kind;
 import org.springframework.aot.generate.InMemoryGeneratedFiles;
@@ -112,6 +114,14 @@ class ClewHandlerAotProcessorTest {
     @ClewCompletion(prompt = "greeting", argument = "name")
     public List<String> names(String value) {
       return List.of(value);
+    }
+  }
+
+  public static class CallerHandlers {
+
+    @ClewTool(description = "Caller")
+    public ClewIdentity caller(ClewToolContext context) {
+      return context.identity();
     }
   }
 
@@ -454,6 +464,14 @@ class ClewHandlerAotProcessorTest {
           .matches(REFLECTION.onMethodInvocation(Note.class, "text"))
           .matches(REFLECTION.onType(Total.class))
           .matches(REFLECTION.onMethodInvocation(Total.class, "cents"));
+    }
+
+    @Test
+    void a_returned_identity_s_claims_can_be_written_and_read() {
+      assertThat(hintsFor(CallerHandlers.class))
+          .matches(REFLECTION.onMethodInvocation(ClewIdentity.class, "claims"))
+          .matches(REFLECTION.onMethodInvocation(ClewClaims.class, "asMap"))
+          .matches(REFLECTION.onMethodInvocation(ClewClaims.class, "of"));
     }
 
     @Test

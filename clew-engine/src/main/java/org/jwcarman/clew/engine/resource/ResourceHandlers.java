@@ -21,8 +21,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import org.jwcarman.clew.api.ClewResourceContext;
-import org.jwcarman.clew.api.ProtocolError;
+import org.jwcarman.clew.api.error.ProtocolError;
+import org.jwcarman.clew.api.resource.ClewResourceContext;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.apps.AppListing;
@@ -121,7 +121,7 @@ public final class ResourceHandlers {
     for (RegisteredResource resource : resources.resources()) {
       resourceEntries.add(
           new VisibleList.Entry(
-              resource.invoker(), appsOnly && ViewUris.isView(resource.signature().uri())));
+              resource.invoker().gate(), appsOnly && ViewUris.isView(resource.signature().uri())));
     }
     for (StaticResource content : listedStatics()) {
       resourceEntries.add(VisibleList.Entry.open(appsOnly && ViewUris.isView(content.uri())));

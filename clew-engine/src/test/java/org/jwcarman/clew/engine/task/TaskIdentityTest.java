@@ -29,8 +29,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -43,20 +44,21 @@ class TaskIdentityTest {
       new ClewIdentity(
           "https://kc/realms/a",
           "u\"1\",[x]",
-          Map.of(
-              "email",
-              "u@x",
-              "level",
-              3L,
-              "big",
-              5_000_000_000L,
-              "score",
-              0.5,
-              "admin",
-              true,
-              "groups",
-              List.of("a", "b")));
-  private static final ClewIdentity BOB = new ClewIdentity(null, "bob", Map.of());
+          ClewClaims.of(
+              Map.of(
+                  "email",
+                  "u@x",
+                  "level",
+                  3L,
+                  "big",
+                  5_000_000_000L,
+                  "score",
+                  0.5,
+                  "admin",
+                  true,
+                  "groups",
+                  List.of("a", "b"))));
+  private static final ClewIdentity BOB = new ClewIdentity(null, "bob", ClewClaims.NONE);
 
   private static TaskRequest request(String owner, ObjectNode attributes) {
     return new TaskRequest(
@@ -109,7 +111,8 @@ class TaskIdentityTest {
     @Test
     void numbers_are_written_as_longs_and_doubles() {
       ClewIdentity caller =
-          new ClewIdentity(null, "bob", Map.of("small", 7, "fraction", 1.5f, "exact", 2.25));
+          new ClewIdentity(
+              null, "bob", ClewClaims.of(Map.of("small", 7, "fraction", 1.5f, "exact", 2.25)));
 
       ObjectNode claims = (ObjectNode) TaskIdentity.attributes(caller, WIRE).get("identity");
 
@@ -120,12 +123,12 @@ class TaskIdentityTest {
 
     @Test
     void a_whole_double_keeps_its_kind() {
-      ClewIdentity caller = new ClewIdentity(null, "bob", Map.of("whole", 2.0));
+      ClewIdentity caller = new ClewIdentity(null, "bob", ClewClaims.of(Map.of("whole", 2.0)));
 
       ObjectNode claims = (ObjectNode) TaskIdentity.attributes(caller, WIRE).get("identity");
 
       assertThat(claims.get("claims").get("whole").isDouble()).isTrue();
-      assertThat(TaskIdentity.of(request(caller)).claims()).containsEntry("whole", 2.0d);
+      assertThat(TaskIdentity.of(request(caller)).claims().getDouble("whole")).contains(2.0);
     }
   }
 
@@ -162,7 +165,7 @@ class TaskIdentityTest {
                   + "\"claims\":{\"email\":\"b@x\",\"phone\":null}}}");
 
       assertThat(TaskIdentity.of(request(BOB.key(), attributes)).claims())
-          .isEqualTo(Map.of("email", "b@x"));
+          .isEqualTo(ClewClaims.of(Map.of("email", "b@x")));
     }
 
     @Test
@@ -174,17 +177,16 @@ class TaskIdentityTest {
                   + "\"fraction\":0.5,\"flag\":false,\"name\":\"b\",\"tags\":[\"x\",\"y\"],"
                   + "\"none\":[],\"whole\":2.0}}}");
 
-      Map<String, Object> claims = TaskIdentity.of(request(BOB.key(), attributes)).claims();
+      ClewClaims claims = TaskIdentity.of(request(BOB.key(), attributes)).claims();
 
-      assertThat(claims)
-          .containsEntry("int", 3L)
-          .containsEntry("long", 5_000_000_000L)
-          .containsEntry("fraction", 0.5)
-          .containsEntry("flag", false)
-          .containsEntry("name", "b")
-          .containsEntry("tags", List.of("x", "y"))
-          .containsEntry("none", List.of())
-          .containsEntry("whole", 2.0d);
+      assertThat(claims.getLong("int")).contains(3L);
+      assertThat(claims.getLong("long")).contains(5_000_000_000L);
+      assertThat(claims.getDouble("fraction")).contains(0.5);
+      assertThat(claims.getBoolean("flag")).contains(false);
+      assertThat(claims.getString("name")).contains("b");
+      assertThat(claims.getStrings("tags")).containsExactly("x", "y");
+      assertThat(claims.asMap()).containsEntry("none", List.of());
+      assertThat(claims.getDouble("whole")).contains(2.0);
     }
 
     @Test
@@ -193,7 +195,7 @@ class TaskIdentityTest {
       ((ObjectNode) attributes.get("identity").get("claims")).put("ratio", new BigDecimal("0.250"));
 
       assertThat(TaskIdentity.of(request(BOB.key(), attributes)).claims())
-          .isEqualTo(Map.of("ratio", 0.25));
+          .isEqualTo(ClewClaims.of(Map.of("ratio", 0.25)));
     }
 
     @Test

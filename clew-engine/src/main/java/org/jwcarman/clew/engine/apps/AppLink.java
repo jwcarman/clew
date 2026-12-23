@@ -20,8 +20,8 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
-import org.jwcarman.clew.api.AppVisibility;
-import org.jwcarman.clew.api.ClewApp;
+import org.jwcarman.clew.api.app.AppVisibility;
+import org.jwcarman.clew.api.app.ClewApp;
 import org.jwcarman.specular.TypeRef;
 
 /**

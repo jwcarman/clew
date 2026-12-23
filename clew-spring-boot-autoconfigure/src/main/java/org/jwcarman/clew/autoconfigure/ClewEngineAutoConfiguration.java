@@ -24,8 +24,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
-import org.jwcarman.clew.api.ClewExceptionTranslator;
-import org.jwcarman.clew.api.ClewPromptTemplates;
+import org.jwcarman.clew.api.error.ClewExceptionTranslator;
+import org.jwcarman.clew.api.prompt.ClewPromptTemplates;
 import org.jwcarman.clew.autoconfigure.apps.ConventionViews;
 import org.jwcarman.clew.autoconfigure.skills.SkillLoader;
 import org.jwcarman.clew.autoconfigure.skills.SkillLocations;
@@ -33,6 +33,8 @@ import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.completion.CompletionRegistry;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
+import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.IconSources;
@@ -42,7 +44,6 @@ import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.prompt.PromptRegistry;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
@@ -66,6 +67,10 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySource;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.boot.context.properties.source.ConfigurationPropertyState;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.task.SimpleAsyncTaskSchedulerBuilder;
@@ -88,8 +93,8 @@ import tools.jackson.databind.json.JsonMapper;
  * The same goes for tasks: {@code tasks/get}, {@code tasks/update} and {@code tasks/cancel}, and
  * the advertised tasks extension, appear only when some tool is a {@code @ClewTask}. Likewise
  * {@code skills/list}, {@code skills/get} and {@code resources/directory/read}, and the advertised
- * skills extension, appear only when {@code clew.skills.locations} holds at least one skill. It
- * needs no web server.
+ * skills extension, appear only when {@code clew.skills.locations} holds at least one skill. {@code
+ * ClewEventsAutoConfiguration} adds events. It needs no web server.
  *
  * <p>Two Jackson mappers are in play. Clew's own {@link JsonMapper} writes only the MCP wire: the
  * JSON-RPC envelope, the {@code clew-model} records and the {@code requestState} token's envelope,
@@ -119,15 +124,15 @@ import tools.jackson.databind.json.JsonMapper;
  * registry, names and keys them in place of the defaults. The duration buckets come from a separate
  * filter, in {@code ClewMetricsAutoConfiguration}.
  *
- * <p>Exactly seven beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
- * ExceptionTranslators}, {@link StringConverter} or {@link TaskStore} replaces clew's (see those
- * classes for what users may rely on, since they live in internal packages), as does a {@link
- * ClewPromptTemplates} bean, which swaps the prompt template engine, a {@code ClewIdentityResolver}
- * bean for the HTTP transport, and, with Spring Security, an {@code IdentityAuthentications} bean.
- * The transports' settings come from their properties only. Every other bean is internal and is not
- * an extension point: a plain user bean of another clew type fails startup with {@code
- * NoUniqueBeanDefinitionException}, and a {@code @Primary} one, which Spring would silently prefer,
- * is unsupported.
+ * <p>Exactly nine beans are supported overrides: a user bean of type {@link ToolRegistry}, {@link
+ * ExceptionTranslators}, {@link StringConverter}, {@link EncryptionKeys}, {@link TaskStore} or
+ * {@link EventStore} replaces clew's (see those classes for what users may rely on, since they live
+ * in internal packages), as does a {@link ClewPromptTemplates} bean, which swaps the prompt
+ * template engine, a {@code ClewIdentityResolver} bean for the HTTP transport, and, with Spring
+ * Security, an {@code IdentityAuthentications} bean. The transports' settings come from their
+ * properties only. Every other bean is internal and is not an extension point: a plain user bean of
+ * another clew type fails startup with {@code NoUniqueBeanDefinitionException}, and a
+ * {@code @Primary} one, which Spring would silently prefer, is unsupported.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(ClewProperties.class)
@@ -246,17 +251,55 @@ public class ClewEngineAutoConfiguration {
   }
 
   /**
-   * The keys that seal {@code requestState} tokens: the configured ones, or an ephemeral key when
-   * neither an active key nor a previous key is set. A blank active key, or previous keys without
-   * an active key, fail startup.
+   * The keys that seal {@code requestState} tokens and event cursors: the configured ones, or an
+   * ephemeral key when neither an active key nor a previous key is set. A blank active key, or
+   * previous keys without an active key, fail startup; so does an active key given as a list, which
+   * does not bind. An application's own {@link EncryptionKeys} bean replaces them, and then the
+   * properties are not read.
    */
   @Bean
-  ReplayKeys clewReplayKeys(ClewProperties properties) {
-    ClewProperties.Replay replay = properties.replay();
-    if (replay.activeKey() == null && replay.previousKeys().isEmpty()) {
-      return ReplayKeys.ephemeral();
+  @ConditionalOnMissingBean
+  EncryptionKeys clewEncryptionKeys(ClewProperties properties, Environment environment) {
+    ClewProperties.Encryption encryption = properties.encryption();
+    if (encryption.activeKey() == null && encryption.previousKeys().isEmpty()) {
+      if (isSet(environment, "clew.encryption.active-key")) {
+        throw new IllegalStateException(
+            "clew.encryption.active-key: must be one key, not a list or a map");
+      }
+      return EncryptionKeys.ephemeral();
     }
-    return ReplayKeys.of(replay.activeKey(), replay.previousKeys());
+    try {
+      return EncryptionKeys.of(encryption.activeKey(), encryption.previousKeys());
+    } catch (IllegalArgumentException e) {
+      // The message starts with which key is wrong, named as the property is.
+      throw new IllegalStateException("clew.encryption." + e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Fails startup if a key still has its {@code clew.replay} name, in any relaxed form: ignored, it
+   * would leave the server on an ephemeral key. The value is neither resolved nor shown.
+   */
+  private static void rejectRenamedKeys(Environment environment) {
+    for (String key : List.of("active-key", "previous-keys")) {
+      if (isSet(environment, "clew.replay." + key)) {
+        throw new IllegalStateException(
+            "clew.replay.%s is now clew.encryption.%s, and the old name is not read; rename it"
+                .formatted(key, key));
+      }
+    }
+  }
+
+  /** Whether a property, or anything below it, is set in any relaxed form. */
+  private static boolean isSet(Environment environment, String property) {
+    ConfigurationPropertyName name = ConfigurationPropertyName.of(property);
+    for (ConfigurationPropertySource source : ConfigurationPropertySources.get(environment)) {
+      if (source.getConfigurationProperty(name) != null
+          || source.containsDescendantOf(name) == ConfigurationPropertyState.PRESENT) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -288,6 +331,8 @@ public class ClewEngineAutoConfiguration {
       ObjectProvider<JsonMapper> applicationMapper,
       Environment environment,
       ClewObservations observations) {
+    // Here, not where the keys are made: an application's own keys replace that bean.
+    rejectRenamedKeys(environment);
     ClewProperties.Replay replay = properties.replay();
     ReplaySettings settings =
         new ReplaySettings(
@@ -305,7 +350,7 @@ public class ClewEngineAutoConfiguration {
   /** The codec and every round share the one wire mapper, so they agree on canonical arguments. */
   @Bean
   Replay clewReplay(
-      ReplayKeys keys, Round.Services services, ObjectProvider<Clock> applicationClock) {
+      EncryptionKeys keys, Round.Services services, ObjectProvider<Clock> applicationClock) {
     return new Replay(new RequestStateCodec(keys, WIRE), services, clock(applicationClock));
   }
 
@@ -552,14 +597,14 @@ public class ClewEngineAutoConfiguration {
       ClewHandlerScanner.HandlerServices services,
       MethodRegistry methods,
       ClewHandlerScanner.Identity identity,
-      ReplayKeys replayKeys,
+      EncryptionKeys encryptionKeys,
       Environment environment,
       ObjectProvider<JsonMapper> applicationMapper) {
     return new ClewHandlerScanner(
         beanFactory,
         services,
         methods,
-        replayKeys,
+        encryptionKeys,
         identity,
         new ClewHandlerScanner.Mappers(WIRE, binding(applicationMapper)),
         environment);
@@ -577,7 +622,7 @@ public class ClewEngineAutoConfiguration {
       PromptRegistry prompts,
       ResourceRegistry resources,
       CompletionRegistry completions,
-      ReplayKeys replayKeys,
+      EncryptionKeys encryptionKeys,
       ClewProperties properties,
       ApplicationContext context) {
     return new ClewStartupBanner(
@@ -585,7 +630,7 @@ public class ClewEngineAutoConfiguration {
         prompts,
         resources,
         completions,
-        replayKeys,
+        encryptionKeys,
         transport(context, properties),
         context);
   }

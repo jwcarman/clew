@@ -47,7 +47,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
@@ -246,7 +246,7 @@ class ClewObservationAutoConfigurationTest {
                   ClewHttpAutoConfiguration.class,
                   DispatcherServletAutoConfiguration.class,
                   WebMvcAutoConfiguration.class))
-          .withPropertyValues("clew.replay.active-key=" + "A".repeat(43) + "=")
+          .withPropertyValues("clew.encryption.active-key=" + "A".repeat(43) + "=")
           .withBean(Greeter.class)
           .withBean(ObservationRegistry.class, () -> registry)
           .run(context -> {

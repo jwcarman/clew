@@ -22,8 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import org.jwcarman.clew.api.ClewExceptionTranslator;
-import org.jwcarman.clew.api.TranslatedError;
+import org.jwcarman.clew.api.error.ClewExceptionTranslator;
+import org.jwcarman.clew.api.error.TranslatedError;
 
 /**
  * The registered {@link ClewExceptionTranslator}s, resolved per exception class.

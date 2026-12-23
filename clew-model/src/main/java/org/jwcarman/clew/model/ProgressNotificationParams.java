@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Spec type {@code ProgressNotificationParams}: the params of {@code notifications/progress}. The
@@ -27,7 +28,7 @@ import java.util.Map;
 @JsonInclude(Include.NON_NULL)
 public record ProgressNotificationParams(
     @JsonProperty("_meta") Map<String, Object> meta,
-    Object progressToken,
+    JsonNode progressToken,
     double progress,
     Double total,
     String message) {}

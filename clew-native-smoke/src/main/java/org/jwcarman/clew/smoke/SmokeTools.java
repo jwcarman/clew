@@ -23,9 +23,9 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import org.jwcarman.clew.api.ClewTask;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
+import org.jwcarman.clew.api.tool.ClewTask;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.specular.TypeRef;
 import org.springframework.stereotype.Component;
 

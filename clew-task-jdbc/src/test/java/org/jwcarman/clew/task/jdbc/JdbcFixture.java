@@ -23,7 +23,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
-import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
 import org.springframework.jdbc.core.JdbcTemplate;

@@ -17,7 +17,7 @@ package org.jwcarman.clew.task.tck.memory;
 
 import java.time.Duration;
 import java.time.Instant;
-import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import org.jwcarman.clew.engine.task.InMemoryTaskStore;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;

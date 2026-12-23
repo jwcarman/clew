@@ -28,14 +28,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import org.jwcarman.clew.api.ClewApp;
-import org.jwcarman.clew.api.ClewCompletion;
 import org.jwcarman.clew.api.ClewInteractiveContext;
-import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.api.ClewResource;
-import org.jwcarman.clew.api.ClewResourceTemplate;
-import org.jwcarman.clew.api.ClewTask;
-import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.app.ClewApp;
+import org.jwcarman.clew.api.completion.ClewCompletion;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.resource.ClewResource;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
+import org.jwcarman.clew.api.tool.ClewTask;
+import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.autoconfigure.apps.ConventionViews;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.apps.AppViews;
@@ -48,6 +48,12 @@ import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.completion.RegisteredCompletion;
 import org.jwcarman.clew.engine.discover.DiscoverHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
+import org.jwcarman.clew.engine.event.EventBean;
+import org.jwcarman.clew.engine.event.EventCatalog;
+import org.jwcarman.clew.engine.event.EventDeclaration;
+import org.jwcarman.clew.engine.event.EventHandlers;
+import org.jwcarman.clew.engine.event.EventsExtension;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
@@ -58,7 +64,6 @@ import org.jwcarman.clew.engine.prompt.PromptResultMapper;
 import org.jwcarman.clew.engine.prompt.PromptSignature;
 import org.jwcarman.clew.engine.prompt.RegisteredPrompt;
 import org.jwcarman.clew.engine.replay.Replay;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.resource.RegisteredResource;
 import org.jwcarman.clew.engine.resource.RegisteredResourceTemplate;
 import org.jwcarman.clew.engine.resource.ResourceHandlers;
@@ -105,8 +110,9 @@ import tools.jackson.databind.node.ObjectNode;
  * resource templates, the views the tools link to that no method declares (loaded by {@link
  * ConventionViews}), the skill files (unlisted resources from the {@link SkillCatalog} bean), the
  * completers (which are checked against the prompts and templates), their JSON-RPC handlers, the
- * Skills methods, and {@code server/discover}. A primitive with no entry registers no method and is
- * not advertised; the same goes for skills.
+ * Skills methods, the Events methods (from the {@link EventCatalog} bean, when events are enabled),
+ * and {@code server/discover}. A primitive with no entry registers no method and is not advertised;
+ * the same goes for skills and events.
  *
  * <p>This runs in {@link SmartInitializingSingleton#afterSingletonsInstantiated()}, which is the
  * end of context refresh's singleton phase, so it completes before the embedded web server starts
@@ -214,7 +220,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final ObjectProvider<ToolHandlers.Tasks> taskServices;
   private final HandlerAccess access;
   private final MethodRegistry methods;
-  private final ReplayKeys replayKeys;
+  private final EncryptionKeys encryptionKeys;
   private final Identity identity;
   private final ObjectMapper wire;
   private final ObjectMapper binding;
@@ -229,7 +235,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
       ConfigurableListableBeanFactory beanFactory,
       HandlerServices services,
       MethodRegistry methods,
-      ReplayKeys replayKeys,
+      EncryptionKeys encryptionKeys,
       Identity identity,
       Mappers mappers,
       Environment environment) {
@@ -249,7 +255,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     this.taskServices = services.execution().tasks();
     this.access = services.execution().access();
     this.methods = methods;
-    this.replayKeys = replayKeys;
+    this.encryptionKeys = encryptionKeys;
     this.identity = identity;
     this.wire = mappers.wire();
     this.binding = mappers.binding();
@@ -305,6 +311,13 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     new SkillHandlers(skills, wire).registerWith(methods);
     new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
+    // Asked for only now, so that the catalog gets the application's beans once they all exist.
+    EventCatalog events = beanFactory.getBeanProvider(EventCatalog.class).getIfAvailable();
+    boolean anyEvents = events != null && !events.isEmpty();
+    if (anyEvents) {
+      beanFactory.getBean(EventHandlers.class).registerWith(methods);
+      events.all().forEach(event -> logRegistered(event.declaration()));
+    }
     // Capabilities are computed after registration: they depend on which primitives have entries.
     Map<String, Map<String, Object>> extensions = new LinkedHashMap<>();
     if (anyTasks) {
@@ -315,6 +328,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
     if (!skills.isEmpty()) {
       extensions.put(SkillsExtension.ID, SkillsExtension.settings());
+    }
+    if (anyEvents) {
+      extensions.put(EventsExtension.ID, EventsExtension.settings());
     }
     new DiscoverHandler(
             identity.serverInfo(),
@@ -340,17 +356,17 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   }
 
   /**
-   * Warns once when the replay key is ephemeral and some handler takes a {@link
+   * Warns once when the encryption key is ephemeral and some handler takes a {@link
    * ClewInteractiveContext}, the only way a request can wait for input. It is logged here, once
    * every handler is known and registered, because only the scanner can tell which signatures take
    * a context.
    */
   private void warnIfEphemeralKey(List<Found> found) {
-    if (replayKeys.isEphemeral() && anyTakesInteractiveContext(found)) {
+    if (encryptionKeys.isEphemeral() && anyTakesInteractiveContext(found)) {
       LOG.warn(
-          "No clew.replay.active-key is configured; using an ephemeral key. Requests waiting for"
-              + " input will not survive a restart or work across nodes. Set"
-              + " clew.replay.active-key (generate one with openssl rand -base64 32).");
+          "No encryption key is configured; using an ephemeral key. Requests waiting for input will"
+              + " not survive a restart or work across nodes. Configure an encryption key, usually"
+              + " with clew.encryption.active-key (generate one with openssl rand -base64 32).");
     }
   }
 
@@ -496,6 +512,21 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
               .withGate(access.gate(signature.handler(), handler.bean())));
       logRegistered("completion", ClewStartupBanner.completionName(signature), handler);
     }
+  }
+
+  /** Logs one event at DEBUG, naming its beans, so that a missing access bean can be seen. */
+  private static void logRegistered(EventDeclaration event) {
+    LOG.debug(
+        "Registered event '{}' → {} (access: {}, predicate: {}, source: {})",
+        event.name(),
+        event.payloadType().getName(),
+        beanClass(event.access()),
+        beanClass(event.predicate()),
+        beanClass(event.source()));
+  }
+
+  private static String beanClass(EventBean<?> bean) {
+    return bean == null ? "none" : bean.beanClass().getName();
   }
 
   /**

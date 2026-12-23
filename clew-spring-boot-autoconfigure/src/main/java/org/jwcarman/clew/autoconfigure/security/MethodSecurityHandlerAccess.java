@@ -305,6 +305,12 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
         name, listInvocation, argumentFree, withoutCalling, callers, unannotated);
   }
 
+  /** The gate that only runs the code as its caller, as for a handler with no annotation. */
+  @Override
+  public HandlerGate unannotatedGate() {
+    return unannotated;
+  }
+
   /**
    * Whether the handler asks, with {@code @HandleAuthorizationDenied} on its method or its class
    * (found as Spring finds it), for a refusal to become a value. Spring substitutes the value only

@@ -34,7 +34,6 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Supplier;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.AfterEach;
@@ -45,8 +44,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.ClewTask;
+import org.jwcarman.clew.api.tool.ClewTask;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.HandlerKind;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
@@ -90,7 +90,7 @@ import org.springframework.security.util.SimpleMethodInvocation;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class MethodSecurityHandlerAccessTest {
 
-  private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", Map.of());
+  private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", ClewClaims.NONE);
 
   private final List<AnnotationConfigApplicationContext> contexts = new ArrayList<>();
 

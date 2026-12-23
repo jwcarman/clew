@@ -16,19 +16,18 @@
 package org.jwcarman.clew.engine.replay;
 
 import java.lang.reflect.Type;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
-import org.jwcarman.clew.api.ElicitForm;
-import org.jwcarman.clew.api.ElicitResult;
-import org.jwcarman.clew.api.ElicitResult.Accepted;
-import org.jwcarman.clew.api.ElicitResult.Cancelled;
-import org.jwcarman.clew.api.ElicitResult.Declined;
 import org.jwcarman.clew.api.StepKey;
+import org.jwcarman.clew.api.elicit.ElicitForm;
+import org.jwcarman.clew.api.elicit.ElicitResult;
+import org.jwcarman.clew.api.elicit.ElicitResult.Accepted;
+import org.jwcarman.clew.api.elicit.ElicitResult.Cancelled;
+import org.jwcarman.clew.api.elicit.ElicitResult.Declined;
 import org.jwcarman.clew.engine.LogSafe;
 import org.jwcarman.clew.engine.internal.RandomIds;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -780,18 +779,8 @@ public final class Round {
       append(new JournalEntry(position, Kind.ELICIT, key, fingerprint, null));
     }
     checkCap();
-    Map<String, Object> requestedSchema =
-        services
-            .wire()
-            .convertValue(
-                schema,
-                services
-                    .wire()
-                    .getTypeFactory()
-                    .constructMapType(Map.class, String.class, Object.class));
     pendingInput =
-        new PendingInput(
-            key, ElicitRequest.of(ElicitRequestFormParams.of(message, requestedSchema)));
+        new PendingInput(key, ElicitRequest.of(ElicitRequestFormParams.of(message, schema)));
     suspended = true;
     stop = new InputRequiredSignal();
     return stop;

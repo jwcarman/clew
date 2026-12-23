@@ -17,7 +17,7 @@ package org.jwcarman.clew.conformance;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
-import org.jwcarman.clew.api.ClewPrompt;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
 import org.jwcarman.clew.model.Role;
 import org.jwcarman.clew.model.content.EmbeddedResource;
 import org.jwcarman.clew.model.content.ImageContent;

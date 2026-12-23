@@ -17,7 +17,7 @@
 package org.jwcarman.clew.smoke;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.tool.ClewTool;
 import org.springframework.stereotype.Component;
 
 /**

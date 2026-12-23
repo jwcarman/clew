@@ -26,12 +26,12 @@ import java.util.Base64;
 public final class TestKeys {
 
   /** The property that names the key clew seals {@code requestState} with. */
-  public static final String REPLAY_KEY_PROPERTY = "clew.replay.active-key";
+  public static final String ENCRYPTION_KEY_PROPERTY = "clew.encryption.active-key";
 
   private static final SecureRandom RANDOM = new SecureRandom();
 
-  /** A random 256-bit replay key in base64, as {@code openssl rand -base64 32} prints one. */
-  public static final String REPLAY_KEY = randomKey();
+  /** A random 256-bit encryption key in base64, as {@code openssl rand -base64 32} prints one. */
+  public static final String ENCRYPTION_KEY = randomKey();
 
   private TestKeys() {}
 

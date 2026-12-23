@@ -45,9 +45,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewTask;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
+import org.jwcarman.clew.api.tool.ClewTask;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.SpringBootConfiguration;
@@ -131,7 +131,7 @@ class MethodSecurityIT {
     byte[] key = new byte[32];
     new SecureRandom().nextBytes(key);
     String encoded = Base64.getEncoder().encodeToString(key);
-    registry.add("clew.replay.active-key", () -> encoded);
+    registry.add("clew.encryption.active-key", () -> encoded);
   }
 
   @LocalServerPort private int port;

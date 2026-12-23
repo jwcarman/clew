@@ -19,23 +19,24 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 
 /**
- * Context runners for tests that are not about task-store selection. With a durable store module on
- * the classpath, the engine refuses to fall back to memory unless it is asked to, so these runners
- * ask.
+ * Context runners for tests that are not about store selection. With a durable store module on the
+ * classpath, the engine refuses to fall back to memory unless it is asked to, so these runners ask.
  */
 public final class ClewTestRunners {
 
-  private static final String MEMORY_STORE = "clew.tasks.store=memory";
+  private static final String[] MEMORY_STORES = {
+    "clew.tasks.store=memory", "clew.events.store=memory"
+  };
 
   private ClewTestRunners() {}
 
-  /** Returns a runner that keeps tasks in memory. */
+  /** Returns a runner that keeps tasks and events in memory. */
   public static ApplicationContextRunner applicationContext() {
-    return new ApplicationContextRunner().withPropertyValues(MEMORY_STORE);
+    return new ApplicationContextRunner().withPropertyValues(MEMORY_STORES);
   }
 
-  /** Returns a web runner that keeps tasks in memory. */
+  /** Returns a web runner that keeps tasks and events in memory. */
   public static WebApplicationContextRunner webApplicationContext() {
-    return new WebApplicationContextRunner().withPropertyValues(MEMORY_STORE);
+    return new WebApplicationContextRunner().withPropertyValues(MEMORY_STORES);
   }
 }

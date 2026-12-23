@@ -18,9 +18,9 @@ package org.jwcarman.clew.examples.everything;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Optional;
-import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.api.ClewProtocolException;
-import org.jwcarman.clew.api.ProtocolError;
+import org.jwcarman.clew.api.error.ClewProtocolException;
+import org.jwcarman.clew.api.error.ProtocolError;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
 import org.jwcarman.clew.examples.everything.Labyrinth.Room;
 import org.springframework.stereotype.Component;
 

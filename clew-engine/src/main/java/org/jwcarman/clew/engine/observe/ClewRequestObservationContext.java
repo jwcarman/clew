@@ -53,6 +53,8 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   private boolean timedOut;
   private String target;
   private String shortTaskId;
+  private Integer eventsServed;
+  private Integer eventsSkipped;
 
   /**
    * What a request is for, sanitised: the registered method and the resource URI.
@@ -125,9 +127,9 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   }
 
   /**
-   * The registered target the request names: a tool or prompt name, or the URI or URI template of
-   * the resource that reads the URI; null for none, or one that is not registered. The handler sets
-   * it once it finds the registered entry, so it is null until then.
+   * The registered target the request names: a tool, prompt or event name, or the URI or URI
+   * template of the resource that reads the URI; null for none, or one that is not registered. The
+   * handler sets it once it finds the registered entry, so it is null until then.
    */
   public String getTarget() {
     return target;
@@ -229,6 +231,25 @@ public final class ClewRequestObservationContext extends ReceiverContext<JsonNod
   public void setCancelled(boolean timedOut) {
     this.cancelled = true;
     this.timedOut = timedOut;
+  }
+
+  /** How many events a poll gave its client; null for any other request, or a poll that failed. */
+  public Integer getEventsServed() {
+    return eventsServed;
+  }
+
+  /**
+   * How many stored events a poll passed over because they no longer read; null for any other
+   * request, or a poll that failed.
+   */
+  public Integer getEventsSkipped() {
+    return eventsSkipped;
+  }
+
+  /** Records what a poll of an event gave. */
+  public void setEventsPolled(int served, int skipped) {
+    this.eventsServed = served;
+    this.eventsSkipped = skipped;
   }
 
   /** The short ID of the task this request changed; null if it changed none. */

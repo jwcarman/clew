@@ -19,22 +19,25 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Spec type {@code ElicitRequestFormParams}: the parameters of a form-mode elicitation request.
  *
  * <p>Build one with {@link #of}, which leaves {@code mode} absent (the spec's default, a form). The
  * canonical constructor gains a parameter whenever the spec adds a field.
+ *
+ * <p>{@code requestedSchema} is held as given, not copied, so it must not be changed afterwards.
  */
 @JsonInclude(Include.NON_NULL)
 public record ElicitRequestFormParams(
     @JsonProperty("_meta") Map<String, Object> meta,
     String mode,
     String message,
-    Map<String, Object> requestedSchema) {
+    ObjectNode requestedSchema) {
 
   /** Returns form parameters that show the message and collect the requested schema. */
-  public static ElicitRequestFormParams of(String message, Map<String, Object> requestedSchema) {
+  public static ElicitRequestFormParams of(String message, ObjectNode requestedSchema) {
     return new ElicitRequestFormParams(null, null, message, requestedSchema);
   }
 }

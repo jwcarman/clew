@@ -45,10 +45,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.ClewToolContext;
 import org.jwcarman.clew.api.Progress;
-import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.tool.ClewToolContext;
+import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
@@ -2490,7 +2491,8 @@ class TaskRunnerTest {
           new ClewIdentity(
               "https://kc/realms/a",
               "u\"1\",[x]",
-              Map.of("email", "u@x", "level", 3L, "admin", true, "groups", List.of("a", "b")));
+              ClewClaims.of(
+                  Map.of("email", "u@x", "level", 3L, "admin", true, "groups", List.of("a", "b"))));
 
       runAs(caller);
 
@@ -2506,7 +2508,16 @@ class TaskRunnerTest {
           new ClewIdentity(
               "https://kc/realms/a",
               "alice",
-              Map.of("tenant", 5_000_000_000L, "level", 3L, "score", 0.5, "groups", List.of("a")));
+              ClewClaims.of(
+                  Map.of(
+                      "tenant",
+                      5_000_000_000L,
+                      "level",
+                      3L,
+                      "score",
+                      0.5,
+                      "groups",
+                      List.of("a"))));
       SerializingTaskStore durable = new SerializingTaskStore();
       TaskRecord base = claimed(ID, NODE_A, TakeoverPolicy.RESUME);
       TaskRequest request =
@@ -2546,7 +2557,7 @@ class TaskRunnerTest {
 
     @Test
     void a_rebuilt_identity_must_match_the_stored_owner() throws InterruptedException {
-      ClewIdentity bob = new ClewIdentity(null, "bob", Map.of());
+      ClewIdentity bob = new ClewIdentity(null, "bob", ClewClaims.NONE);
 
       runOwned(TaskFixtures.ALICE, TaskIdentity.attributes(bob, JSON));
 

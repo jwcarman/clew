@@ -20,13 +20,14 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 import java.util.Map;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Extension type {@code Skill} (ext-skills v0.1.0): one skill a server serves.
  *
  * @param uri the skill's {@code SKILL.md} URI, {@code skill://<skill-path>/SKILL.md}
  * @param frontmatter the {@code SKILL.md} YAML frontmatter, verbatim and in source order, explicit
- *     nulls included
+ *     nulls included. The tree is held as given, not copied, so it must not be changed afterwards
  * @param resources the complete manifest: every file of the skill, {@code SKILL.md} and nested
  *     skills' files included, never split across pages. The spec also allows {@code "dynamic"}
  *     here; clew never sends it, and supporting dynamic skills later will change this component's
@@ -36,6 +37,6 @@ import java.util.Map;
 @JsonInclude(Include.NON_NULL)
 public record Skill(
     String uri,
-    Map<String, Object> frontmatter,
+    ObjectNode frontmatter,
     List<SkillResource> resources,
     @JsonProperty("_meta") Map<String, Object> meta) {}

@@ -21,11 +21,11 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import java.util.ArrayList;
 import java.util.List;
-import org.jwcarman.clew.api.ClewTask;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
-import org.jwcarman.clew.api.Hint;
 import org.jwcarman.clew.api.Progress;
+import org.jwcarman.clew.api.tool.ClewTask;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
+import org.jwcarman.clew.api.tool.Hint;
 import org.springframework.stereotype.Component;
 
 /** A trail survey that takes a while, and a status lookup that does not. */

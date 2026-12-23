@@ -11,6 +11,11 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
     },
     {
+      "name": "clew.encryption",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Encryption",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    },
+    {
       "name": "clew.replay",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
@@ -29,6 +34,21 @@
       "name": "clew.tasks.jdbc",
       "type": "org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreProperties",
       "sourceType": "org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreProperties"
+    },
+    {
+      "name": "clew.events.redis",
+      "type": "org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreProperties"
+    },
+    {
+      "name": "clew.events.jdbc",
+      "type": "org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties"
+    },
+    {
+      "name": "clew.events.kafka",
+      "type": "org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreProperties"
     },
     {
       "name": "clew.tools",
@@ -64,6 +84,16 @@
       "name": "clew.skills",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Skills",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    },
+    {
+      "name": "clew.events",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
+    },
+    {
+      "name": "clew.events.memory",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Memory",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events"
     },
     {
       "name": "clew.oauth2",
@@ -187,16 +217,16 @@
       "defaultValue": "10s"
     },
     {
-      "name": "clew.replay.active-key",
+      "name": "clew.encryption.active-key",
       "type": "java.lang.String",
-      "description": "The key that seals requestState tokens: standard base64 of exactly 32 bytes (openssl rand -base64 32). When it and clew.replay.previous-keys are both unset, an ephemeral key is generated at startup (a blank key fails startup): tokens then open only in this process, so requests waiting for input do not survive a restart or work across nodes. Configure one for more than one node, or for restarts that must not strand waiting requests.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay"
+      "description": "Secret: the key that seals what clew hands to clients, requestState tokens and event cursors. Keep it in a secret manager or an environment variable, never in version control. Standard base64 of exactly 32 bytes (openssl rand -base64 32). When it and clew.encryption.previous-keys are both unset, an ephemeral key is generated at startup (a blank key fails startup): tokens then open only in this process, so requests waiting for input and event cursors do not survive a restart or work across nodes. Configure one for more than one node, or for restarts that must not strand them. An application's own EncryptionKeys bean replaces both properties.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Encryption"
     },
     {
-      "name": "clew.replay.previous-keys",
+      "name": "clew.encryption.previous-keys",
       "type": "java.util.List<java.lang.String>",
-      "description": "Keys that still open tokens sealed before a rotation, in the same format as the active key; they need an active key. Rotate periodically: make the new key active and keep the old one here for one token-ttl.",
-      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Replay"
+      "description": "Secret: keys that still open the requestState tokens and event cursors sealed before a rotation, in the same format as the active key; they need an active key. Keep them where the active key is kept, never in version control. Counted from when every server has the new active key, keep an old key for one clew.replay.token-ttl, or for the longest event retention if that is longer; with events from an application's own source, for as long as a client may go between polls. Without it a paused tool call cannot be resumed, and an event cursor starts again from now, truncated. Never put a leaked key here: remove it at once.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Encryption"
     },
     {
       "name": "clew.replay.token-ttl",
@@ -434,6 +464,89 @@
       "description": "How long a client may cache a skill result or a skill file; 0 or more, and 0 in development keeps hosts from caching between restarts. A negative value fails startup.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Skills",
       "defaultValue": "5m"
+    },
+    {
+      "name": "clew.events.enabled",
+      "type": "boolean",
+      "description": "Beta: whether clew serves the application's @ClewEvent records to clients that poll. Off by default, because the extension it implements is itself a beta.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": false
+    },
+    {
+      "name": "clew.events.store",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$EventStoreType",
+      "description": "Which store keeps the published events: memory, which is per node and lost on restart, redis, jdbc or kafka. When unset, Redis if clew-event-redis is on the classpath, else JDBC if clew-event-jdbc is, else Kafka if clew-event-kafka is, else memory. A blank value fails startup. Redis needs a Redis connection factory; JDBC needs a DataSource and its transaction manager; Kafka needs spring.kafka.* and a topic for each event. The application's own EventStore bean replaces it.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events"
+    },
+    {
+      "name": "clew.events.retention",
+      "type": "java.time.Duration",
+      "description": "How long a published event is kept, unless its annotation says; must be positive and at least twice the event's poll interval.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": "1h"
+    },
+    {
+      "name": "clew.events.poll-interval",
+      "type": "java.time.Duration",
+      "description": "How long a client is asked to wait between polls, unless the event's annotation says; must be positive.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": "30s"
+    },
+    {
+      "name": "clew.events.default-max-events",
+      "type": "int",
+      "description": "The most events one poll returns to a client that does not say; at least 1 and at most clew.events.max-events.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": 100
+    },
+    {
+      "name": "clew.events.max-events",
+      "type": "int",
+      "description": "The most events one poll returns, whatever the client asks for; at least 1.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": 1000
+    },
+    {
+      "name": "clew.events.scan-limit",
+      "type": "int",
+      "description": "The most stored events one poll reads, whether they match the subscription or not; at least 1.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": 10000
+    },
+    {
+      "name": "clew.events.trim-interval",
+      "type": "java.time.Duration",
+      "description": "How often events older than their retention are removed from the store; must be positive.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
+      "defaultValue": "1m"
+    },
+    {
+      "name": "clew.events.memory.capacity",
+      "type": "int",
+      "description": "The most events the in-memory store keeps of each name; at least 1. The oldest go first.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Memory",
+      "defaultValue": 10000
+    },
+    {
+      "name": "clew.events.redis.key-prefix",
+      "type": "java.lang.String",
+      "description": "What every Redis key of the event store starts with, when clew-event-redis keeps the events: each event name has one stream, at <prefix><name>. Redis must be 7.0 or later.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreProperties",
+      "defaultValue": "clew:events:"
+    },
+    {
+      "name": "clew.events.jdbc.table-prefix",
+      "type": "java.lang.String",
+      "description": "What the names of the two event tables start with, when clew-event-jdbc keeps the events: an identifier, optionally schema-qualified. Create the tables from the schema script for your database; clew never runs DDL.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties",
+      "defaultValue": "clew_"
+    },
+    {
+      "name": "clew.events.kafka.topic-prefix",
+      "type": "java.lang.String",
+      "description": "What the name of every Kafka topic of the event store starts with, when clew-event-kafka keeps the events: each event name has one topic, <prefix><name>. Create the topics with one partition and message.timestamp.type=LogAppendTime; clew never creates one.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreProperties",
+      "defaultValue": "clew.events."
     },
     {
       "name": "clew.oauth2.resource",

@@ -7,6 +7,87 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Two properties are renamed: `clew.replay.active-key` is now `clew.encryption.active-key`, and
+  `clew.replay.previous-keys` is now `clew.encryption.previous-keys`. As environment variables they
+  are `CLEW_ENCRYPTION_ACTIVEKEY` and `CLEW_ENCRYPTION_PREVIOUSKEYS`. Startup fails while an old
+  name is set. Keep the keys themselves: tokens sealed before the upgrade still open.
+  `clew.replay.token-ttl` and `clew.replay.max-journal-size` keep their names.
+- With `clew-task-jdbc` and JPA, a journaled step or a due status write inside a transaction now
+  takes a second connection from the pool: the pool may need to grow. See `clew-task-jdbc` under
+  Fixed.
+- `clew-api` is split into a package per feature. Only the imports change; the types shared by
+  every feature, such as `ClewParam`, `ClewIcon` and `ClewIdentity`, stay in
+  `org.jwcarman.clew.api`.
+  - `ClewTool`, `ClewToolContext`, `Hint`, `ToolResult`, `ClewTask` and `TakeoverPolicy` move to
+    `org.jwcarman.clew.api.tool`.
+  - `ClewPrompt`, `ClewPromptContext`, `ClewPromptTemplate` and `ClewPromptTemplates` move to
+    `org.jwcarman.clew.api.prompt`.
+  - `ClewResource`, `ClewResourceTemplate` and `ClewResourceContext` move to
+    `org.jwcarman.clew.api.resource`.
+  - `ClewCompletion` and `ClewCompletionContext` move to `org.jwcarman.clew.api.completion`.
+  - `ElicitForm`, `ElicitResult` and `ClewElicitationDeclinedException` move to
+    `org.jwcarman.clew.api.elicit`.
+  - `ClewExceptionTranslator`, `TranslatedError`, `ProtocolError`, `ToolError`,
+    `ClewProtocolException` and `ClewToolException` move to `org.jwcarman.clew.api.error`.
+  - `ClewApp` and `AppVisibility` move to `org.jwcarman.clew.api.app`.
+- `clew-model` carries free-form JSON as Jackson trees instead of maps, and depends on
+  `jackson-databind`. These components are now `ObjectNode`: `Tool.inputSchema` and
+  `Tool.outputSchema`, `CallToolRequestParams.arguments` and `CallToolRequestParams.inputResponses`,
+  `ElicitRequestFormParams.requestedSchema`, `GetTaskResult.result` and `GetTaskResult.error`, and
+  `Skill.frontmatter`. `ProgressNotificationParams.progressToken` is now `JsonNode`. The JSON on the
+  wire is unchanged.
+- `ClewIdentity.claims()` is a `ClewClaims`, read by kind, instead of a `Map<String, Object>`.
+  Before: `(String) ctx.identity().claims().get("email")`, null when absent. Now:
+  `ctx.identity().claims().getString("email")`, an `Optional`, empty when the claim is absent or of
+  another kind; `getBoolean`, `getLong` and `getDouble` are alike, and `getStrings` returns a list.
+  A `ClewIdentityResolver` that builds an identity passes `ClewClaims.of(map)` or
+  `ClewClaims.NONE`. Change your own SpEL too: `claims()['tier']` still parses and fails only when
+  evaluated; write `claims().getString('tier').orElse('')`.
+
+### Added
+
+- MCP Events (`io.modelcontextprotocol/events`, SEP-3415, `ext-events@537c03d`), as a beta that may
+  change in any minor version. A record annotated with `@ClewEvent` and published with Spring's
+  `ApplicationEventPublisher` is stored, and clients read it with `events/list` and `events/poll`.
+  Off until `clew.events.enabled=true`. Push and webhook delivery are not supported yet. See the
+  [Events guide](https://jwcarman.org/clew/guides/events/).
+  - A client's arguments filter by equality; a `ClewEventPredicate` bean filters in code, a
+    `ClewEventAccess` bean decides who may subscribe, and a `ClewEventSource` bean serves events the
+    application already keeps.
+  - Four stores: in memory, and the new modules `clew-event-jdbc`, `clew-event-redis` and
+    `clew-event-kafka`. With `clew-event-jdbc` an event commits with the application's transaction.
+    You create the JDBC tables, from the scripts in the module, and the Kafka topics, one for each
+    event. Redis must be 7.0 or later.
+    `clew-event-tck` has the tests a store of your own must pass.
+- `@ClewBeta` marks the API types that may change in any minor version.
+- An `events` example (port 8101).
+- An application may supply the encryption keys as an `EncryptionKeys` bean, made with
+  `EncryptionKeys.of(active, previous)`; the `clew.encryption` properties are then not read.
+
+### Fixed
+
+- **A startup failure could print an encryption key.** Since 0.1.0: when the indexes of
+  `previous-keys` had a gap, the startup failure printed a key. It now names the property only. If
+  a key of yours is in a log, replace it. An `active-key` given as a list now fails startup too; it
+  was ignored, and an ephemeral key was used.
+- `clew-task-jdbc`, since 0.1.0: when the application's transaction was JPA's, on the store's
+  `DataSource`, the task store worked on that transaction's connection. In a `@Transactional` task
+  tool, `ctx.step`, and `ctx.progress` when a status write was due, committed the tool's changes so
+  far, so a later rollback did not undo them; a store write that failed rolled them back, and the
+  transaction then committed nothing, without an error; and the store read uncommitted changes.
+  Applications with only JDBC transactions are not affected. The store now takes its own connection.
+- Since 0.1.0, over HTTP and stdio: a handler's thread had the system class loader as its context
+  class loader. In an executable jar (`java -jar`) and in a WAR in a servlet container, a library
+  that loads classes by name there, such as the Kafka client, failed with "Class ... could not be
+  found" or a `ClassNotFoundException`; with DevTools it got a second copy of the application's
+  classes. A handler now has the loader of the thread that received the request.
+- Since 0.1.0: a request whose handler threw an `Error` got no response. Over HTTP the client waited
+  for `clew.http.request-timeout`; over stdio, or with that timeout at `0`, without limit. It now
+  gets an internal error (-32603) at once. The `Error`, which was printed on stderr as `Exception in
+  thread "clew-request-N"`, is now an ERROR log entry: change any alert on that text.
+
 ## [0.3.0] - 2026-12-22
 
 ### Breaking changes

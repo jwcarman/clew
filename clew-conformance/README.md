@@ -39,10 +39,10 @@ and port 8081 free. The script:
 7. stops the app, however the run ends, and exits non-zero if any pass failed, reporting all four
    statuses and naming any tasks or Skills scenario that failed.
 
-The app signs its replay tokens with `clew.replay.active-key`. The script generates a fresh key
-for each run (`openssl rand -base64 32`) and passes it as `CLEW_REPLAY_ACTIVE_KEY`, which Spring's
-relaxed binding maps to that property; set the variable first to use your own. No key is
-committed.
+The app seals its `requestState` tokens with `clew.encryption.active-key`. The script
+generates a fresh key for each run (`openssl rand -base64 32`) and passes it as
+`CLEW_ENCRYPTION_ACTIVE_KEY`, which Spring's relaxed binding maps to that property; set the
+variable first to use your own. No key is committed.
 
 The suite version is pinned to **0.2.0**. Changing it is a deliberate step: new suite
 versions add and change scenarios.
@@ -51,7 +51,7 @@ To run the app on its own, for example to point one scenario at it:
 
 ```bash
 ./mvnw -q -pl clew-conformance -am package -DskipTests
-CLEW_REPLAY_ACTIVE_KEY=$(openssl rand -base64 32) \
+CLEW_ENCRYPTION_ACTIVE_KEY=$(openssl rand -base64 32) \
   java -jar clew-conformance/target/clew-conformance-*.jar
 npx @modelcontextprotocol/conformance@0.2.0 server \
   --url http://127.0.0.1:8081/mcp --spec-version 2026-07-28 --scenario tools-list

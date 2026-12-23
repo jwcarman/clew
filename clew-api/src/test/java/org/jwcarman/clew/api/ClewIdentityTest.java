@@ -19,46 +19,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.RecordComponent;
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewIdentityTest {
-
-  /** Values no claim may hold. */
-  static List<Object> notClaims() {
-    List<Object> values = new ArrayList<>();
-    values.add(null);
-    values.add(Map.of("k", "v"));
-    values.add(Instant.EPOCH);
-    values.add(new BigDecimal("1.5"));
-    values.add(BigInteger.valueOf(Long.MIN_VALUE).subtract(BigInteger.ONE));
-    values.add('c');
-    values.add(new Object());
-    values.add(Double.NaN);
-    values.add(Double.POSITIVE_INFINITY);
-    values.add(Float.NEGATIVE_INFINITY);
-    values.add(List.of("a", 1));
-    values.add(Arrays.asList("a", null));
-    values.add(Set.of("a"));
-    return values;
-  }
 
   /** A mapper built as clew's wire mapper is, which the key must match byte for byte. */
   private static final JsonMapper WIRE = JsonMapper.builder().build();
@@ -75,13 +49,13 @@ class ClewIdentityTest {
     void anonymous_has_no_issuer_subject_or_claims() {
       assertThat(ClewIdentity.ANONYMOUS.issuer()).isNull();
       assertThat(ClewIdentity.ANONYMOUS.subject()).isNull();
-      assertThat(ClewIdentity.ANONYMOUS.claims()).isEmpty();
+      assertThat(ClewIdentity.ANONYMOUS.claims()).isSameAs(ClewClaims.NONE);
       assertThat(ClewIdentity.ANONYMOUS.isAnonymous()).isTrue();
     }
 
     @Test
     void an_identity_with_a_subject_is_not_anonymous() {
-      assertThat(new ClewIdentity(null, "bob", Map.of()).isAnonymous()).isFalse();
+      assertThat(new ClewIdentity(null, "bob", ClewClaims.NONE).isAnonymous()).isFalse();
     }
 
     @Test
@@ -91,7 +65,7 @@ class ClewIdentityTest {
 
     @Test
     void claims_without_a_subject_are_rejected() {
-      Map<String, Object> claims = Map.of("email", "u@x");
+      ClewClaims claims = ClewClaims.of(Map.of("email", "u@x"));
 
       assertThatThrownBy(() -> new ClewIdentity(null, null, claims))
           .isExactlyInstanceOf(IllegalArgumentException.class)
@@ -101,9 +75,7 @@ class ClewIdentityTest {
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "\t\n"})
     void a_blank_subject_is_rejected(String subject) {
-      Map<String, Object> claims = Map.of();
-
-      assertThatThrownBy(() -> new ClewIdentity(null, subject, claims))
+      assertThatThrownBy(() -> new ClewIdentity(null, subject, ClewClaims.NONE))
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("subject");
     }
@@ -111,18 +83,14 @@ class ClewIdentityTest {
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "\t\n"})
     void a_blank_issuer_is_rejected(String issuer) {
-      Map<String, Object> claims = Map.of();
-
-      assertThatThrownBy(() -> new ClewIdentity(issuer, "alice", claims))
+      assertThatThrownBy(() -> new ClewIdentity(issuer, "alice", ClewClaims.NONE))
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("issuer");
     }
 
     @Test
     void an_issuer_without_a_subject_is_rejected() {
-      Map<String, Object> claims = Map.of();
-
-      assertThatThrownBy(() -> new ClewIdentity("https://kc/realms/a", null, claims))
+      assertThatThrownBy(() -> new ClewIdentity("https://kc/realms/a", null, ClewClaims.NONE))
           .isExactlyInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("subject");
     }
@@ -133,28 +101,28 @@ class ClewIdentityTest {
 
     @Test
     void an_issuer_and_subject_key_is_a_json_array() {
-      ClewIdentity identity = new ClewIdentity("https://kc/realms/a", "u1", Map.of());
+      ClewIdentity identity = new ClewIdentity("https://kc/realms/a", "u1", ClewClaims.NONE);
 
       assertThat(identity.key()).isEqualTo("[\"https://kc/realms/a\",\"u1\"]");
     }
 
     @Test
     void a_subject_without_issuer_keys_on_null_and_the_subject() {
-      assertThat(new ClewIdentity(null, "bob", Map.of()).key()).isEqualTo("[null,\"bob\"]");
+      assertThat(new ClewIdentity(null, "bob", ClewClaims.NONE).key()).isEqualTo("[null,\"bob\"]");
     }
 
     @Test
     void keys_are_unambiguous() {
-      ClewIdentity first = new ClewIdentity("a\",\"b", "c", Map.of());
-      ClewIdentity second = new ClewIdentity("a", "b\",\"c", Map.of());
+      ClewIdentity first = new ClewIdentity("a\",\"b", "c", ClewClaims.NONE);
+      ClewIdentity second = new ClewIdentity("a", "b\",\"c", ClewClaims.NONE);
 
       assertThat(first.key()).isNotEqualTo(second.key());
     }
 
     @Test
     void keys_differ_when_a_quote_moves_between_issuer_and_subject() {
-      ClewIdentity first = new ClewIdentity("a\"", "b", Map.of());
-      ClewIdentity second = new ClewIdentity("a", "\"b", Map.of());
+      ClewIdentity first = new ClewIdentity("a\"", "b", ClewClaims.NONE);
+      ClewIdentity second = new ClewIdentity("a", "\"b", ClewClaims.NONE);
 
       assertThat(first.key()).isEqualTo("[\"a\\\"\",\"b\"]");
       assertThat(second.key()).isEqualTo("[\"a\",\"\\\"b\"]");
@@ -162,8 +130,8 @@ class ClewIdentityTest {
 
     @Test
     void a_null_issuer_and_the_issuer_null_have_different_keys() {
-      ClewIdentity none = new ClewIdentity(null, "bob", Map.of());
-      ClewIdentity named = new ClewIdentity("null", "bob", Map.of());
+      ClewIdentity none = new ClewIdentity(null, "bob", ClewClaims.NONE);
+      ClewIdentity named = new ClewIdentity("null", "bob", ClewClaims.NONE);
 
       assertThat(none.key()).isEqualTo("[null,\"bob\"]");
       assertThat(named.key()).isEqualTo("[\"null\",\"bob\"]");
@@ -171,29 +139,35 @@ class ClewIdentityTest {
 
     @Test
     void control_characters_are_escaped_as_json() {
-      ClewIdentity identity = new ClewIdentity("\b\f\n\r\t", "\u0000\u001f\\/\u007f", Map.of());
+      ClewIdentity identity =
+          new ClewIdentity("\b\f\n\r\t", "\u0000\u001f\\/\u007f", ClewClaims.NONE);
 
       assertThat(identity.key()).isEqualTo("[\"\\b\\f\\n\\r\\t\",\"\\u0000\\u001F\\\\/\u007f\"]");
     }
 
     @Test
     void an_issuerless_subject_that_looks_like_a_key_does_not_share_it() {
-      ClewIdentity spoof = new ClewIdentity(null, "[\"iss\",\"sub\"]", Map.of());
-      ClewIdentity real = new ClewIdentity("iss", "sub", Map.of());
+      ClewIdentity spoof = new ClewIdentity(null, "[\"iss\",\"sub\"]", ClewClaims.NONE);
+      ClewIdentity real = new ClewIdentity("iss", "sub", ClewClaims.NONE);
 
       assertThat(spoof.key()).isNotEqualTo(real.key());
     }
 
     @Test
     void every_key_is_a_two_element_array() {
-      assertThat(new ClewIdentity(null, "bob", Map.of()).key()).startsWith("[").endsWith("]");
-      assertThat(new ClewIdentity("iss", "bob", Map.of()).key()).startsWith("[").endsWith("]");
+      assertThat(new ClewIdentity(null, "bob", ClewClaims.NONE).key())
+          .startsWith("[")
+          .endsWith("]");
+      assertThat(new ClewIdentity("iss", "bob", ClewClaims.NONE).key())
+          .startsWith("[")
+          .endsWith("]");
     }
 
     @Test
     void claims_do_not_change_the_key() {
-      ClewIdentity bare = new ClewIdentity("https://kc/realms/a", "u1", Map.of());
-      ClewIdentity rich = new ClewIdentity("https://kc/realms/a", "u1", Map.of("email", "u@x"));
+      ClewIdentity bare = new ClewIdentity("https://kc/realms/a", "u1", ClewClaims.NONE);
+      ClewIdentity rich =
+          new ClewIdentity("https://kc/realms/a", "u1", ClewClaims.of(Map.of("email", "u@x")));
 
       assertThat(rich.key()).isEqualTo(bare.key());
     }
@@ -213,7 +187,7 @@ class ClewIdentityTest {
         })
     void the_key_is_exactly_what_the_wire_mapper_writes(String text) {
       ArrayNode array = WIRE.createArrayNode().add(text).add(text + "-sub");
-      ClewIdentity identity = new ClewIdentity(text, text + "-sub", Map.of());
+      ClewIdentity identity = new ClewIdentity(text, text + "-sub", ClewClaims.NONE);
 
       assertThat(identity.key()).isEqualTo(WIRE.writeValueAsString(array));
     }
@@ -230,7 +204,7 @@ class ClewIdentityTest {
     void an_issuerless_key_is_exactly_what_the_wire_mapper_writes(String text) {
       ArrayNode array = WIRE.createArrayNode().addNull().add(text);
 
-      assertThat(new ClewIdentity(null, text, Map.of()).key())
+      assertThat(new ClewIdentity(null, text, ClewClaims.NONE).key())
           .isEqualTo(WIRE.writeValueAsString(array));
     }
 
@@ -243,7 +217,7 @@ class ClewIdentityTest {
       String text = controls.toString();
       ArrayNode array = WIRE.createArrayNode().add(text).add(text);
 
-      assertThat(new ClewIdentity(text, text, Map.of()).key())
+      assertThat(new ClewIdentity(text, text, ClewClaims.NONE).key())
           .isEqualTo(WIRE.writeValueAsString(array));
     }
   }
@@ -252,119 +226,15 @@ class ClewIdentityTest {
   class Claims {
 
     @Test
-    void claims_are_copied_and_immutable() {
-      Map<String, Object> source = new HashMap<>();
-      source.put("email", "u@x");
-      ClewIdentity identity = new ClewIdentity("https://kc/realms/a", "u1", source);
+    void the_claims_are_held_as_given() {
+      ClewClaims claims = ClewClaims.of(Map.of("email", "u@x"));
 
-      source.put("role", "admin");
-      Map<String, Object> claims = identity.claims();
-
-      assertThat(claims).containsExactly(Map.entry("email", "u@x"));
-      assertThatThrownBy(() -> claims.put("role", "admin"))
-          .isInstanceOf(UnsupportedOperationException.class);
+      assertThat(new ClewIdentity("https://kc/realms/a", "u1", claims).claims()).isSameAs(claims);
     }
 
     @Test
-    void null_claims_become_empty() {
-      assertThat(new ClewIdentity(null, "bob", null).claims()).isEmpty();
-    }
-
-    @Test
-    void a_null_claim_name_is_rejected() {
-      Map<String, Object> claims = new HashMap<>();
-      claims.put(null, "x");
-
-      assertThatThrownBy(() -> new ClewIdentity(null, "bob", claims))
-          .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("name");
-    }
-  }
-
-  @Nested
-  class Claim_kinds {
-
-    private Object kept(Object value) {
-      return new ClewIdentity(null, "bob", Map.of("c", value)).claims().get("c");
-    }
-
-    @Test
-    void strings_and_booleans_stay() {
-      assertThat(kept("text")).isEqualTo("text");
-      assertThat(kept(Boolean.TRUE)).isEqualTo(true);
-    }
-
-    @Test
-    void integral_numbers_become_longs() {
-      assertThat(kept(7)).isEqualTo(7L);
-      assertThat(kept((short) 3)).isEqualTo(3L);
-      assertThat(kept((byte) 2)).isEqualTo(2L);
-      assertThat(kept(5_000_000_000L)).isEqualTo(5_000_000_000L);
-    }
-
-    @Test
-    void a_big_integer_claim_that_fits_becomes_a_long() {
-      assertThat(kept(BigInteger.TEN)).isEqualTo(10L);
-      assertThat(kept(BigInteger.valueOf(Long.MAX_VALUE))).isEqualTo(Long.MAX_VALUE);
-      assertThat(kept(BigInteger.valueOf(Long.MIN_VALUE))).isEqualTo(Long.MIN_VALUE);
-    }
-
-    @Test
-    void an_integer_beyond_long_is_refused() {
-      Map<String, Object> claims =
-          Map.of("huge", BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE));
-
-      assertThatThrownBy(() -> new ClewIdentity(null, "bob", claims))
-          .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("huge")
-          .hasMessageContaining("java.math.BigInteger");
-    }
-
-    @Test
-    void fractions_become_doubles() {
-      assertThat(kept(2.5f)).isEqualTo(2.5d);
-      assertThat(kept(0.25d)).isEqualTo(0.25d);
-      assertThat(kept(2.0d)).isEqualTo(2.0d);
-    }
-
-    @Test
-    void a_list_of_strings_is_copied_and_immutable() {
-      List<String> source = new ArrayList<>(List.of("a", "b"));
-      Object kept = kept(source);
-
-      source.add("c");
-
-      assertThat(kept)
-          .isEqualTo(List.of("a", "b"))
-          .isInstanceOfSatisfying(
-              List.class,
-              list ->
-                  assertThatThrownBy(list::clear)
-                      .isInstanceOf(UnsupportedOperationException.class));
-    }
-
-    @Test
-    void an_empty_list_is_a_list_of_strings() {
-      assertThat(kept(List.of())).isEqualTo(List.of());
-    }
-
-    @ParameterizedTest
-    @MethodSource("org.jwcarman.clew.api.ClewIdentityTest#notClaims")
-    void any_other_value_is_rejected_naming_the_claim(Object value) {
-      Map<String, Object> claims = new HashMap<>();
-      claims.put("odd", value);
-
-      assertThatThrownBy(() -> new ClewIdentity(null, "bob", claims))
-          .isExactlyInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("odd");
-    }
-
-    @Test
-    void a_rejection_never_shows_the_value() {
-      Map<String, Object> claims = Map.of("odd", Map.of("secret", "hunter2"));
-
-      assertThatThrownBy(() -> new ClewIdentity(null, "bob", claims))
-          .hasMessageNotContaining("hunter2");
+    void null_claims_become_none() {
+      assertThat(new ClewIdentity(null, "bob", null).claims()).isSameAs(ClewClaims.NONE);
     }
   }
 
@@ -373,7 +243,7 @@ class ClewIdentityTest {
 
     @Test
     void to_string_shows_the_issuer_and_subject() {
-      ClewIdentity identity = new ClewIdentity("https://kc/realms/a", "u1", Map.of());
+      ClewIdentity identity = new ClewIdentity("https://kc/realms/a", "u1", ClewClaims.NONE);
 
       assertThat(identity).hasToString("ClewIdentity[issuer=https://kc/realms/a, subject=u1]");
     }
@@ -381,7 +251,8 @@ class ClewIdentityTest {
     @Test
     void to_string_never_shows_the_claims() {
       ClewIdentity identity =
-          new ClewIdentity("https://kc/realms/a", "u1", Map.of("email", "secret@example.com"));
+          new ClewIdentity(
+              "https://kc/realms/a", "u1", ClewClaims.of(Map.of("email", "secret@example.com")));
 
       assertThat(identity.toString()).doesNotContain("secret@example.com").doesNotContain("email");
     }

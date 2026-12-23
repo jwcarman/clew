@@ -16,23 +16,27 @@
 package org.jwcarman.clew.engine.handler;
 
 import java.util.List;
-import org.jwcarman.clew.api.ClewCompletionContext;
 import org.jwcarman.clew.api.ClewInteractiveContext;
-import org.jwcarman.clew.api.ClewPromptContext;
 import org.jwcarman.clew.api.ClewRequestContext;
-import org.jwcarman.clew.api.ClewResourceContext;
-import org.jwcarman.clew.api.ClewToolContext;
+import org.jwcarman.clew.api.completion.ClewCompletionContext;
+import org.jwcarman.clew.api.event.ClewEventAccess;
+import org.jwcarman.clew.api.event.ClewEventContext;
+import org.jwcarman.clew.api.prompt.ClewPromptContext;
+import org.jwcarman.clew.api.resource.ClewResourceContext;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 
 /**
  * The kinds of handler, each with the one context type its methods may declare: a tool (a task tool
  * included) takes a {@link ClewToolContext}, a prompt a {@link ClewPromptContext}, a resource or
- * resource template a {@link ClewResourceContext} and a completion a {@link ClewCompletionContext}.
+ * resource template a {@link ClewResourceContext}, a completion a {@link ClewCompletionContext} and
+ * an event's {@link ClewEventAccess} method a {@link ClewEventContext}.
  */
 public enum HandlerKind {
   TOOL("a tool", ClewToolContext.class),
   PROMPT("a prompt", ClewPromptContext.class),
   RESOURCE("a resource", ClewResourceContext.class),
-  COMPLETION("a completion", ClewCompletionContext.class);
+  COMPLETION("a completion", ClewCompletionContext.class),
+  EVENT("an event", ClewEventContext.class);
 
   /**
    * Every context type in clew's API, the most specific first, so the first a type is assignable to
@@ -44,6 +48,7 @@ public enum HandlerKind {
           ClewPromptContext.class,
           ClewResourceContext.class,
           ClewCompletionContext.class,
+          ClewEventContext.class,
           ClewInteractiveContext.class,
           ClewRequestContext.class);
 

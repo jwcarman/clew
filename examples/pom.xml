@@ -44,6 +44,7 @@
         <module>everything</module>
         <module>skills</module>
         <module>apps</module>
+        <module>events</module>
     </modules>
 
     <properties>

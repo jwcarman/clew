@@ -27,9 +27,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewExceptionTranslator;
-import org.jwcarman.clew.api.ToolError;
-import org.jwcarman.clew.api.TranslatedError;
+import org.jwcarman.clew.api.error.ClewExceptionTranslator;
+import org.jwcarman.clew.api.error.ToolError;
+import org.jwcarman.clew.api.error.TranslatedError;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ExceptionTranslatorsTest {

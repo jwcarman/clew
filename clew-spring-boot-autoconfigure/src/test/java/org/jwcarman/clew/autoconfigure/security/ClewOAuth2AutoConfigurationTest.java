@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
@@ -308,7 +309,7 @@ class ClewOAuth2AutoConfigurationTest {
   static class OwnResolver {
     @Bean
     ClewIdentityResolver ownResolver() {
-      return request -> new ClewIdentity(null, "own", Map.of());
+      return request -> new ClewIdentity(null, "own", ClewClaims.NONE);
     }
   }
 
@@ -399,7 +400,8 @@ class ClewOAuth2AutoConfigurationTest {
         Authentication rebuilt =
             context
                 .getBean(IdentityAuthentications.class)
-                .rebuild(new ClewIdentity(ISSUER, "alice", Map.of("scope", "mcp:tools")));
+                .rebuild(
+                    new ClewIdentity(ISSUER, "alice", ClewClaims.of(Map.of("scope", "mcp:tools"))));
         assertThat(rebuilt.getAuthorities())
             .extracting(GrantedAuthority::getAuthority)
             .contains("SCOPE_mcp:tools");

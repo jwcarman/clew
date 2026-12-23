@@ -45,11 +45,11 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.api.ClewTask;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
-import org.jwcarman.clew.api.ClewToolException;
+import org.jwcarman.clew.api.error.ClewToolException;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.tool.ClewTask;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
@@ -186,7 +186,7 @@ class ClewTracingTest {
   private static final String[] TRACING_PROPERTIES = {
     "management.tracing.sampling.probability=1.0",
     "management.opentelemetry.tracing.export.schedule-delay=10ms",
-    "clew.replay.active-key=" + "A".repeat(43) + "="
+    "clew.encryption.active-key=" + "A".repeat(43) + "="
   };
 
   /**

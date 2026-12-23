@@ -21,6 +21,7 @@ has no error key. Low-cardinality keys become metric tags:
 |---|---|
 | `mcp.method.name` | The method, when registered; else `_OTHER` |
 | `gen_ai.tool.name`, `gen_ai.prompt.name` | The registered tool or prompt (a prompt also on `completion/complete` with a prompt reference); a name the client made up is never a value |
+| `clew.event.name` | The registered event, on `events/poll` |
 | `gen_ai.operation.name` | `execute_tool` on `tools/call` |
 | `error.type` | Only for a failure; see [Errors and span status](#errors-and-span-status) |
 | `rpc.status_code` | The JSON-RPC error code, whenever the response has one, a caller error's included |
@@ -35,11 +36,13 @@ nothing. Rounds and steps carry `gen_ai.tool.name` when the task has a tool; a s
 outcome.
 
 High-cardinality keys go on spans only: `jsonrpc.request.id` (control characters removed, at most
-64 characters), `mcp.resource.uri` (sanitised the same way), `clew.task.id` and `clew.step.name`.
-`clew.task.id` is always the short task ID: the full ID is the bearer capability for the task, so
-it never appears in an observation, an MDC key or a log line. Session attributes (clew is
-stateless), the client's name, and argument, result and prompt values are never recorded. The
-client's address is recorded only when you ask: see [Client address](#client-address).
+64 characters), `mcp.resource.uri` (sanitised the same way), `clew.task.id` and `clew.step.name`,
+and on `events/poll` the number of events returned, `clew.event.served`, and of stored events that
+no longer read, `clew.event.skipped`. `clew.task.id` is always the short task ID: the full ID is
+the bearer capability for the task, so it never appears in an observation, an MDC key or a log
+line. Session attributes (clew is stateless), the client's name, and argument, result and prompt
+values are never recorded. The client's address is recorded only when you ask: see [Client
+address](#client-address).
 
 A refused call is attributed to the tool it named, since that is a registered name. A
 `tasks/cancel` that takes effect is recorded on its request (`clew.task.id`), and the round it
@@ -60,7 +63,7 @@ follows the conventions: a mistake of the caller is not.
 | Outcome | `error.type` | Span status |
 |---|---|---|
 | Success | absent | unset |
-| A caller error: `-32700` (parse), `-32600` (invalid request), `-32601` (method not found), `-32602` (invalid params, which includes an unknown tool) and `-32002` (resource not found) | absent; `rpc.status_code` holds the code | unset |
+| A caller error: `-32700` (parse), `-32600` (invalid request), `-32601` (method not found), `-32602` (invalid params, which includes an unknown tool), `-32002` (resource not found) and `-32023` (event not found) | absent; `rpc.status_code` holds the code | unset |
 | Any other JSON-RPC error, such as `-32603` or `-32001` (forbidden) | the code, as a string | ERROR, described by the error's message |
 | A tool result with `isError: true` | `_OTHER` | ERROR, with no description |
 | A request that ran out of time (`clew.http.request-timeout`) | `timeout` | ERROR |

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Objects;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.RequestContext;
+import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.apps.AppsExtension;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -39,44 +40,55 @@ public final class VisibleList {
   private VisibleList() {}
 
   /**
-   * One descriptor of a list: the handler that decides who may use it, if any, and whether only a
-   * client that renders views is shown it.
+   * One descriptor of a list: the gate that decides who may see it, and whether only a client that
+   * renders views is shown it.
    *
-   * @param invoker the descriptor's handler, or null when every caller may see it
+   * @param gate the gate of what is described, {@link HandlerGate#OPEN} when every caller may see
+   *     it
    * @param appsOnly whether the descriptor is listed only to a client that supports MCP Apps
    */
-  public record Entry(HandlerInvoker invoker, boolean appsOnly) {
+  public record Entry(HandlerGate gate, boolean appsOnly) {
+
+    /** Requires the gate. */
+    public Entry {
+      Objects.requireNonNull(gate, "gate");
+    }
 
     /** Returns the entry of a handler that every client may see, if its gate lets the caller. */
     public static Entry of(HandlerInvoker invoker) {
-      return new Entry(Objects.requireNonNull(invoker, "invoker"), false);
+      return of(invoker.gate());
+    }
+
+    /** Returns the entry of what every client may see, if {@code gate} lets the caller. */
+    public static Entry of(HandlerGate gate) {
+      return new Entry(gate, false);
     }
 
     /**
-     * Returns an entry with no handler: every caller may see it, except, when {@code appsOnly}, a
-     * client that does not support MCP Apps.
+     * Returns an entry with no gate of its own: every caller may see it, except, when {@code
+     * appsOnly}, a client that does not support MCP Apps.
      */
     public static Entry open(boolean appsOnly) {
-      return new Entry(null, appsOnly);
+      return new Entry(HandlerGate.OPEN, appsOnly);
     }
 
     private boolean visibleToAll() {
-      return !appsOnly && (invoker == null || invoker.gate().visibleToAll());
+      return !appsOnly && gate.visibleToAll();
     }
 
     private boolean visibleTo(ClewIdentity caller, boolean rendersViews) {
-      return (rendersViews || !appsOnly) && (invoker == null || invoker.permits(caller));
+      return (rendersViews || !appsOnly) && gate.permits(caller);
     }
   }
 
   /**
    * Returns the handler of a list method. It refuses a request that carries a cursor, since clew
    * never issues one, and answers with {@code prebuilt} as it is when every entry is visible to
-   * all: no entry is apps-only and every handler is visible to all. Otherwise it answers with a
-   * result like {@code prebuilt} whose {@code field} array holds only the descriptors the caller
-   * may see, in registry order, each descriptor node the one in {@code prebuilt}. An entry is seen
-   * when its handler, if any, permits the caller and, for an apps-only entry, the request's client
-   * capabilities support MCP Apps; a request with no {@code _meta} supports none.
+   * all: no entry is apps-only and every gate is visible to all. Otherwise it answers with a result
+   * like {@code prebuilt} whose {@code field} array holds only the descriptors the caller may see,
+   * in registry order, each descriptor node the one in {@code prebuilt}. An entry is seen when its
+   * gate permits the caller and, for an apps-only entry, the request's client capabilities support
+   * MCP Apps; a request with no {@code _meta} supports none.
    *
    * @param prebuilt the list result built at startup, one descriptor per entry
    * @param field the name of the result's array of descriptors

@@ -18,10 +18,10 @@ package org.jwcarman.clew.examples.secured;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.stream.Collectors;
-import org.jwcarman.clew.api.ClewTask;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
-import org.jwcarman.clew.api.Hint;
+import org.jwcarman.clew.api.tool.ClewTask;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
+import org.jwcarman.clew.api.tool.Hint;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -43,8 +43,7 @@ public class RangerTools {
   public String trailReport(
       @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
       ClewToolContext ctx) {
-    return "%s: clear and dry. Reported to %s"
-        .formatted(trailId, ctx.identity().claims().get("azp"));
+    return "%s: clear and dry. Reported to %s".formatted(trailId, client(ctx));
   }
 
   /**
@@ -90,12 +89,19 @@ public class RangerTools {
   public String surveyTrail(
       @Schema(description = "A trail id, such as fernhollow-loop") String trailId,
       ClewToolContext ctx) {
-    // azp names the client application: fine for saying which client, never for ownership.
-    Object client = ctx.identity().claims().get("azp");
+    String client = client(ctx);
     return ctx.step(
         "survey",
         String.class,
         () -> "%s surveyed by %s with %s".formatted(trailId, client, scopes()));
+  }
+
+  /**
+   * The client application the caller came through, the token's {@code azp}: fine for saying which
+   * client, never for ownership. A claim that is absent, or not a string, reads as empty.
+   */
+  private static String client(ClewToolContext ctx) {
+    return ctx.identity().claims().getString("azp").orElse("an unknown client");
   }
 
   /**

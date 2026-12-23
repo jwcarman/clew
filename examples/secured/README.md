@@ -11,7 +11,7 @@ You need Docker. From the root of a fresh clone, build the clew modules this exa
 then run it:
 
 ```shell
-./mvnw install -DskipTests -pl examples/secured -am
+./mvnw install -DskipTests -DskipITs -pl examples/secured -am
 cd examples/secured
 ../../mvnw spring-boot:run
 ```
@@ -24,8 +24,8 @@ default `spring.docker.compose.lifecycle-management=start-and-stop`. The contain
 removed, so the next run starts faster; `docker compose down` removes it. `--import-realm` skips a
 realm that already exists, so after editing `trailhead-realm.json`, run `docker compose down` first.
 
-The app logs one warning: it has no `clew.replay.active-key`, so it seals request state with a key
-it generates at startup. Set one with `openssl rand -base64 32` for real use.
+The app logs one warning: it has no `clew.encryption.active-key`, so it seals request state with a
+key it generates at startup. Set one with `openssl rand -base64 32` for real use.
 
 ## Use it outside this repo
 
@@ -181,9 +181,9 @@ The survey's result shows it: `fernhollow-loop surveyed by trailhead-ranger with
 SCOPE_trails:write`, and `SecuredExampleIT` asserts it. Without `scope` in the list, the run's
 caller would have no `SCOPE_` authorities and the proxy would fail the task with -32001.
 
-`azp` is listed so that `ctx.identity().claims().get("azp")` names the client in `trail_report`
-and in the survey. The claims are kept in the task store until the task expires, so list only the
-ones your tools need.
+`azp` is listed so that `ctx.identity().claims().getString("azp")` names the client in
+`trail_report` and in the survey. The claims are kept in the task store until the task expires, so
+list only the ones your tools need.
 
 ## Server instructions go to everyone
 

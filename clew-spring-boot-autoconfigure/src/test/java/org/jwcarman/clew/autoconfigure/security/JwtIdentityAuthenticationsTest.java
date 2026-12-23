@@ -28,6 +28,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
@@ -69,7 +70,7 @@ class JwtIdentityAuthenticationsTest {
   }
 
   private static ClewIdentity identity(Map<String, Object> claims) {
-    return new ClewIdentity(ISSUER, "alice-sub", claims);
+    return new ClewIdentity(ISSUER, "alice-sub", ClewClaims.of(claims));
   }
 
   private static List<String> authorities(Authentication authentication) {
@@ -143,7 +144,7 @@ class JwtIdentityAuthenticationsTest {
     void issuer_less_identity_rebuilds_without_authorities() {
       IdentityAuthentications identities = new JwtIdentityAuthentications(rolesConverter());
 
-      Authentication rebuilt = identities.rebuild(new ClewIdentity(null, "bob", Map.of()));
+      Authentication rebuilt = identities.rebuild(new ClewIdentity(null, "bob", ClewClaims.NONE));
 
       assertThat(rebuilt).isInstanceOf(UsernamePasswordAuthenticationToken.class);
       assertThat(rebuilt.getName()).isEqualTo("bob");

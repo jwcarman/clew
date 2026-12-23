@@ -11,7 +11,7 @@ tool is app-only, so hosts keep it from the model. Nothing here needs Docker or 
 From the root of a fresh clone, build the clew modules this example needs once, then run it:
 
 ```shell
-./mvnw install -DskipTests -pl examples/apps -am
+./mvnw install -DskipTests -DskipITs -pl examples/apps -am
 cd examples/apps
 ../../mvnw spring-boot:run
 ```

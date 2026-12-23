@@ -23,7 +23,7 @@ import java.time.Instant;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import org.jwcarman.clew.engine.task.Lease;
 import org.jwcarman.clew.engine.task.TaskRecord;
 import org.jwcarman.clew.engine.task.TaskRequest;
@@ -50,6 +50,11 @@ class PostgresTaskStoreContractIT extends JdbcTaskStoreContract {
   static void createTable() {
     dataSource = JdbcFixture.dataSource(POSTGRES);
     JdbcFixture.applySchema(dataSource, "postgresql");
+  }
+
+  @Override
+  DataSource database() {
+    return dataSource;
   }
 
   @Override

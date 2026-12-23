@@ -36,8 +36,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewPromptTemplate;
-import org.jwcarman.clew.api.ClewPromptTemplates;
+import org.jwcarman.clew.api.prompt.ClewPromptTemplate;
+import org.jwcarman.clew.api.prompt.ClewPromptTemplates;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class PlaceholderPromptTemplatesTest {

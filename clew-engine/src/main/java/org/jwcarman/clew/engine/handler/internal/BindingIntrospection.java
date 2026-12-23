@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.handler.internal;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
@@ -22,9 +23,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import tools.jackson.databind.AnnotationIntrospector;
 import tools.jackson.databind.BeanDescription;
+import tools.jackson.databind.DeserializationConfig;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.cfg.MapperConfig;
@@ -82,6 +86,75 @@ public final class BindingIntrospection {
       }
     }
     return List.copyOf(outside);
+  }
+
+  /**
+   * Requires {@code binding} to supply every component of the record {@code type} by name from a
+   * creator parameter, as it does through the canonical constructor. A creator that leaves a
+   * component out would build the record with a value the client never sent.
+   *
+   * @param subject what takes the record, to start the message with
+   * @throws IllegalStateException if a component is left out
+   */
+  public static void requireEveryComponent(ObjectMapper binding, Class<?> type, String subject) {
+    List<String> outside = outsideCanonicalConstructor(binding, type);
+    if (!outside.isEmpty()) {
+      throw new IllegalStateException(
+          ("%s is the record %s, but its creator does not take %s; remove the extra creator, or"
+                  + " make it take every component")
+              .formatted(subject, type.getName(), String.join(", ", outside)));
+    }
+  }
+
+  /**
+   * The components of the record {@code type}, by name, that {@code binding} writes and then reads
+   * back from what it wrote: neither side drops them, a creator parameter takes them, and the name
+   * they are written with is one they are read by, an alias included.
+   */
+  public static Set<String> writtenAndReadBack(ObjectMapper binding, Class<?> type) {
+    Set<String> droppedOnWrite = droppedOnWrite(binding, type);
+    Set<String> droppedOnRead = droppedOnRead(binding, type);
+    Map<String, BeanPropertyDefinition> creator = creatorProperties(binding, type);
+    Set<String> kept = new HashSet<>();
+    for (BeanPropertyDefinition written : forSerialization(binding, type).findProperties()) {
+      String component = written.getInternalName();
+      BeanPropertyDefinition read = creator.get(component);
+      if (written.couldSerialize()
+          && !droppedOnWrite.contains(component)
+          && read != null
+          && !droppedOnRead.contains(component)
+          && readsName(read, written.getName())) {
+        kept.add(component);
+      }
+    }
+    return Set.copyOf(kept);
+  }
+
+  /** Whether {@code binding} writes {@code type}'s properties as an array, without their names. */
+  public static boolean writtenAsArray(ObjectMapper binding, Class<?> type) {
+    return forSerialization(binding, type).supplier().findExpectedFormat(type).getShape()
+        == JsonFormat.Shape.ARRAY;
+  }
+
+  /**
+   * The component of the record {@code type} whose creator parameter is a {@code @JsonAnySetter},
+   * which {@code binding} fills with the properties that have no parameter of their own. A
+   * {@code @JsonAnySetter} method does not count: a record has nowhere to keep what it is given.
+   */
+  public static Optional<String> collectorOfOtherNames(ObjectMapper binding, Class<?> type) {
+    DeserializationConfig config = binding.deserializationConfig();
+    AnnotationIntrospector annotations = config.getAnnotationIntrospector();
+    return creatorProperties(binding, type).values().stream()
+        .filter(property ->
+            Boolean.TRUE.equals(
+                annotations.hasAnySetter(config, property.getConstructorParameter())))
+        .map(BeanPropertyDefinition::getInternalName)
+        .findFirst();
+  }
+
+  private static boolean readsName(BeanPropertyDefinition read, String name) {
+    return read.getName().equals(name)
+        || read.findAliases().stream().anyMatch(alias -> alias.getSimpleName().equals(name));
   }
 
   /** The creator properties of {@code type} as {@code binding} reads it, by internal name. */

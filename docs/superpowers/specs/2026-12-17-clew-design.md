@@ -636,9 +636,11 @@ interface TaskStore {
     columns it changes; the update count says whether the guard held.
     Every store write runs in its own `REQUIRES_NEW` transaction, so a
     create is visible at once even when the tool method is
-    `@Transactional`; `get` runs outside any transaction (`NOT_SUPPORTED`:
-    a caller's transaction is suspended, not joined), one `SELECT` that
-    sees what is committed. The schema (PostgreSQL, MySQL 8.0 or later, MariaDB
+    `@Transactional`; `get` is one `SELECT` that sees what is committed,
+    outside any transaction, or in a `REQUIRES_NEW` one of its own when
+    the calling thread is in a transaction. The store uses the
+    `DataSource` under a key of its own, so it never gets the connection a
+    Spring transaction of the application holds, JPA's included. The schema (PostgreSQL, MySQL 8.0 or later, MariaDB
     10.6 or later, H2) ships as reference scripts that the application
     applies (Flyway, Liquibase, `spring.sql.init` or by hand); clew never
     runs DDL, and startup fails naming the script if the table is missing.

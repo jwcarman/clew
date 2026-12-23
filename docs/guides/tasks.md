@@ -167,8 +167,11 @@ scripts also add a missing index). With `spring.sql.init`:
 
 ```properties
 spring.sql.init.mode=always
-spring.sql.init.schema-locations=classpath:org/jwcarman/clew/task/jdbc/schema-postgresql.sql
+spring.sql.init.schema-locations=optional:classpath:schema.sql,classpath:org/jwcarman/clew/task/jdbc/schema-postgresql.sql
 ```
+
+`schema-locations` replaces Spring Boot's default, `schema.sql`: list your own scripts too, as
+here. With `mode=always` your scripts, and a `data.sql`, also run at every startup.
 
 The store is created after Spring Boot's database initialization, so a table that Flyway,
 Liquibase or `spring.sql.init` creates is there in time; a migration you run some other way must be
@@ -190,11 +193,14 @@ as well. On MySQL the table uses `utf8mb4_0900_bin`, so that IDs, owners and key
 as on the other databases. One MariaDB schema serves every version from 10.6: it uses
 `utf8mb4_nopad_bin`, so MariaDB compares exactly like MySQL and PostgreSQL.
 
-Each store call that writes runs in a transaction of its own, so a task created inside an
-application transaction is kept even if that transaction rolls back. A read, such as each
-`tasks/get` poll, is one `SELECT` outside any transaction: a caller's transaction is suspended, not
-joined. Either way the `DataSource` must be able to hand out a second connection to a thread that
-already holds one. Expired rows are deleted after a task is created, at most once a minute.
+Each store call takes its own connection, not the one a caller's JDBC or JPA transaction holds. A
+call that writes runs in a transaction of its own, so a task created inside an application
+transaction is kept even if that transaction rolls back. A read, such as each `tasks/get` poll, is
+one `SELECT` outside any transaction; inside a caller's transaction it runs in one of its own. The
+`DataSource` must therefore be able to hand out a second connection to a thread that already holds
+one. Under JTA, give the store a `DataSource` that is not XA, in a `JdbcTaskStore` bean of your own:
+an XA pool enlists every connection in the caller's transaction. Expired rows are deleted after a
+task is created, at most once a minute.
 
 ## Limits
 
@@ -252,7 +258,7 @@ plain text until the task expires, so copy only the claims tasks need (see
 
 ## Running several nodes
 
-All nodes share one store and the same `clew.replay` keys. Every node needs its own
+All nodes share one store and the same `clew.encryption` keys. Every node needs its own
 `clew.tasks.node-id`, unique across the cluster and at most 255 characters (a random one is
 generated when it is unset, so only a fixed ID needs care).
 

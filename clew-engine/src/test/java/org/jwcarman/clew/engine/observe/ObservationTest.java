@@ -44,8 +44,9 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.TakeoverPolicy;
+import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import org.jwcarman.clew.engine.NetworkPeer;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
@@ -634,7 +635,7 @@ class ObservationTest {
     @Test
     void request_context_carries_the_identity() {
       ObservedServer server = server(TestObservationRegistry.create());
-      ClewIdentity alice = new ClewIdentity("https://issuer", "alice", Map.of());
+      ClewIdentity alice = new ClewIdentity("https://issuer", "alice", ClewClaims.NONE);
 
       server.result(
           "tools/call",

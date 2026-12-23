@@ -29,6 +29,7 @@ import com.github.victools.jsonschema.module.jackson.JacksonOption;
 import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Parameter;
+import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.math.BigInteger;
 import java.net.URI;
@@ -54,7 +55,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import org.jwcarman.clew.api.ToolResult;
+import org.jwcarman.clew.api.tool.ToolResult;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import org.jwcarman.clew.engine.handler.HandlerMethod;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
@@ -644,6 +645,63 @@ public final class ToolSchemaGenerator {
   }
 
   /**
+   * Returns the property name the binding mapper reads each component of the record {@code type}
+   * by, by component name and in component order. It is the name of the component's property in
+   * {@link #argumentSchema}, which has none for a component that an annotation hides from the
+   * schema only. A component the mapper ignores when reading is left out.
+   */
+  public Map<String, String> argumentNames(Class<?> type) {
+    Set<String> dropped = BindingIntrospection.droppedOnRead(mapper, type);
+    Map<String, String> read =
+        names(
+            BindingIntrospection.forDeserialization(mapper, type),
+            BeanPropertyDefinition::couldDeserialize);
+    Map<String, String> names = new LinkedHashMap<>();
+    for (RecordComponent component : type.getRecordComponents()) {
+      String name = component.getName();
+      if (!dropped.contains(name)) {
+        names.put(name, read.getOrDefault(name, name));
+      }
+    }
+    return names;
+  }
+
+  /**
+   * Returns the component of the record {@code type} that collects the names no other component
+   * has, as a {@code @JsonAnySetter} the binding mapper fills, or empty if there is none.
+   */
+  public Optional<String> collectorOfOtherNames(Class<?> type) {
+    return BindingIntrospection.collectorOfOtherNames(mapper, type);
+  }
+
+  /**
+   * Returns the components of the record {@code type}, by component name, that keep their value
+   * when the binding mapper writes the record and reads it back.
+   */
+  public Set<String> writtenAndReadBack(Class<?> type) {
+    return BindingIntrospection.writtenAndReadBack(mapper, type);
+  }
+
+  /**
+   * Returns whether the binding mapper writes the properties of {@code type} as an array, which
+   * {@link #resultSchema} does not see.
+   */
+  public boolean writtenAsArray(Class<?> type) {
+    return BindingIntrospection.writtenAsArray(mapper, type);
+  }
+
+  /**
+   * Requires the binding mapper to supply every component of the record {@code type}, as is
+   * required of a tool's record argument.
+   *
+   * @param subject what takes the record, to start the message with
+   * @throws IllegalStateException if the record's creator leaves a component out
+   */
+  public void requireEveryComponent(Class<?> type, String subject) {
+    BindingIntrospection.requireEveryComponent(mapper, type, subject);
+  }
+
+  /**
    * Returns the {@code outputSchema} for the tool's result, or empty when the result is not
    * structured: {@code void}, text, a content block or a collection, array or stream of them, a
    * {@code CallToolResult}, {@code Object} or a raw {@code JsonNode}. A stream or an iterator is
@@ -671,6 +729,22 @@ public final class ToolSchemaGenerator {
       return Optional.of(buildOutputSchema(shape.described()));
     } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
       throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
+    }
+  }
+
+  /**
+   * Returns the schema a tool's structured result of {@code type} gets, as a standalone document:
+   * its definitions sit under {@code $defs} of the returned node. A type that refers to itself is
+   * described there, and the root is a {@code $ref} to it.
+   *
+   * @throws IllegalArgumentException if a primitive component or field of the type carries a
+   *     {@code @Nullable}
+   */
+  public ObjectNode resultSchema(Class<?> type) {
+    try {
+      return buildOutputSchema(TypeRef.of(type));
+    } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
+      throw new IllegalArgumentException(type.getName() + ": " + e.getMessage(), e);
     }
   }
 

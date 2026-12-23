@@ -42,8 +42,11 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DelegatingDataSource;
+import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionException;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -63,13 +66,17 @@ import tools.jackson.databind.node.ObjectNode;
  * the guard held. An operation that returns the task reads it back afterwards, in the same
  * transaction.
  *
- * <p>Each call that writes runs in a new transaction of its own, on a transaction manager the store
- * owns, so a task created inside an application's transaction is stored even if that transaction
- * rolls back. {@link #get} is one {@code SELECT} outside any transaction the store or the calling
- * thread begins, so a poll pays no transaction round trips and sees what is committed (on a pool
- * that hands out connections with autocommit off, the driver's implicit transaction remains). The
- * data source must therefore be able to hand out a second connection to a thread that already holds
- * one.
+ * <p>Every operation takes its own connection from the data source, not the one a Spring
+ * transaction of the calling thread holds, whether its manager is for JDBC or JPA: the store does
+ * not commit, roll back or read inside the application's transaction. Under JTA, a pool of XA
+ * connections enlists every connection it hands out in the thread's transaction, which the store
+ * cannot prevent: give it a data source that is not XA. Each call that writes runs in a transaction
+ * of its own, on a transaction manager the store owns, so a task created inside an application's
+ * transaction is stored even if that transaction rolls back. {@link #get} is one {@code SELECT}
+ * outside any transaction, so a poll pays no transaction round trips and sees what is committed (on
+ * a pool that hands out connections with autocommit off, the driver's implicit transaction
+ * remains); called inside a transaction, it runs in one of its own. The data source must therefore
+ * be able to hand out a second connection to a thread that already holds one.
  *
  * <p>The store keeps no clock: {@link #get} returns a row whatever its expiry, and the caller
  * judges it. Expired rows are deleted after a successful {@link #create}, at most once a minute,
@@ -92,7 +99,6 @@ public final class JdbcTaskStore implements TaskStore {
   private final JdbcTaskStatements sql;
   private final JdbcTemplate jdbc;
   private final TransactionTemplate transactions;
-  private final TransactionTemplate reads;
   private final AtomicReference<Instant> lastSweep = new AtomicReference<>(Instant.MIN);
 
   /**
@@ -106,13 +112,26 @@ public final class JdbcTaskStore implements TaskStore {
    */
   public JdbcTaskStore(DataSource dataSource, String tableName) {
     this.sql = new JdbcTaskStatements(tableName);
-    Objects.requireNonNull(dataSource, "dataSource");
-    this.jdbc = new JdbcTemplate(dataSource);
-    DataSourceTransactionManager manager = new DataSourceTransactionManager(dataSource);
+    DataSource own = ownKey(Objects.requireNonNull(dataSource, "dataSource"));
+    this.jdbc = new JdbcTemplate(own);
+    DataSourceTransactionManager manager = new DataSourceTransactionManager(own);
     this.transactions = new TransactionTemplate(manager);
     this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-    this.reads = new TransactionTemplate(manager);
-    this.reads.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
+  }
+
+  /**
+   * The same database under a key of the store's own. Spring binds a thread's connection to the
+   * data source instance, so under the application's instance the store would be handed the
+   * connection of the application's JPA transaction, which its manager does not see as a
+   * transaction to suspend: it would commit it or roll it back. A transaction-aware proxy would
+   * hand out that connection all the same, so its target is used.
+   */
+  private static DataSource ownKey(DataSource dataSource) {
+    DataSource target =
+        dataSource instanceof TransactionAwareDataSourceProxy proxy
+            ? Objects.requireNonNull(proxy.getTargetDataSource(), "targetDataSource")
+            : dataSource;
+    return new DelegatingDataSource(target);
   }
 
   /**
@@ -138,14 +157,19 @@ public final class JdbcTaskStore implements TaskStore {
   /**
    * {@inheritDoc}
    *
-   * <p>One {@code SELECT} outside any transaction: a calling thread's transaction is suspended, not
-   * joined, so the read sees what other transactions committed, never a snapshot the caller's
-   * transaction holds.
+   * <p>One {@code SELECT}, outside any transaction, or in one of its own when the calling thread is
+   * in a transaction. Either way the read sees what other transactions committed, never a snapshot
+   * the caller's transaction holds.
    */
   @Override
   public Optional<TaskRecord> get(String taskId) {
     Objects.requireNonNull(taskId, TASK_ID_ARG);
-    return Objects.requireNonNull(reads.execute(_ -> read(sql.select, text(taskId))), "result");
+    // In a caller's transaction, Spring would keep a plain read's connection until that transaction
+    // ended, and the next read on it would see the same snapshot. A transaction of the store's own
+    // suspends the caller's and gives the connection back.
+    return TransactionSynchronizationManager.isSynchronizationActive()
+        ? inTransaction(() -> read(sql.select, text(taskId)))
+        : read(sql.select, text(taskId));
   }
 
   @Override

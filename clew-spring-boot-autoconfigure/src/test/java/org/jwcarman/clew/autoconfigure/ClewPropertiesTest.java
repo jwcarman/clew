@@ -27,6 +27,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.jwcarman.clew.engine.apps.AppListing;
 import org.jwcarman.clew.model.apps.AppPermission;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -117,6 +119,83 @@ class ClewPropertiesTest {
                     "classpath*:skill-fixtures/empty/", "classpath*:skill-fixtures/nested/");
             assertThat(skills.ttl()).isZero();
           });
+    }
+
+    @Test
+    void the_events_defaults_apply() {
+      runner.run(context ->
+          assertThat(context.getBean(ClewProperties.class).events())
+              .isEqualTo(
+                  new ClewProperties.Events(
+                      false,
+                      ClewProperties.EventStoreType.MEMORY, // which the test runner names
+                      Duration.ofHours(1),
+                      Duration.ofSeconds(30),
+                      100,
+                      1000,
+                      10_000,
+                      Duration.ofMinutes(1),
+                      new ClewProperties.Events.Memory(10_000))));
+    }
+
+    @Test
+    void the_events_properties_bind() {
+      runner
+          .withPropertyValues(
+              "clew.events.enabled=true",
+              "clew.events.store=memory",
+              "clew.events.retention=2h",
+              "clew.events.poll-interval=5s",
+              "clew.events.default-max-events=7",
+              "clew.events.max-events=7",
+              "clew.events.scan-limit=9",
+              "clew.events.trim-interval=3m",
+              "clew.events.memory.capacity=1")
+          .run(context ->
+              assertThat(context.getBean(ClewProperties.class).events())
+                  .isEqualTo(
+                      new ClewProperties.Events(
+                          true,
+                          ClewProperties.EventStoreType.MEMORY,
+                          Duration.ofHours(2),
+                          Duration.ofSeconds(5),
+                          7,
+                          7,
+                          9,
+                          Duration.ofMinutes(3),
+                          new ClewProperties.Events.Memory(1))));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "retention, 0s, PT0S",
+      "poll-interval, -1s, PT-1S",
+      "trim-interval, 0s, PT0S",
+      "default-max-events, 0, 0",
+      "max-events, 0, 0",
+      "scan-limit, -1, -1",
+      "memory.capacity, 0, 0"
+    })
+    void an_events_bound_that_is_not_positive_fails_startup(
+        String property, String value, String shown) {
+      runner
+          .withPropertyValues("clew.events." + property + "=" + value)
+          .run(context ->
+              assertThat(rootCause(context.getStartupFailure()))
+                  .isExactlyInstanceOf(IllegalArgumentException.class)
+                  .hasMessage("clew.events.%s is %s; set it to more than 0", property, shown));
+    }
+
+    @Test
+    void more_events_by_default_than_the_maximum_fails_startup() {
+      runner
+          .withPropertyValues("clew.events.max-events=99")
+          .run(context ->
+              assertThat(rootCause(context.getStartupFailure()))
+                  .isExactlyInstanceOf(IllegalArgumentException.class)
+                  .hasMessage(
+                      "clew.events.default-max-events is 100, more than"
+                          + " clew.events.max-events, which is 99"));
     }
 
     @Test
@@ -296,24 +375,24 @@ class ClewPropertiesTest {
   }
 
   @Nested
-  class Replay_text {
+  class Encryption_text {
 
     @Test
-    void the_text_of_a_replay_shows_no_key() {
+    void the_text_shows_no_key() {
       String active = "ACTIVE-KEY-TEXT-0123456789abcdefghijklmnopq=";
       String previous = "PREVIOUS-KEY-TEXT-0123456789abcdefghijklm=";
-      ClewProperties.Replay replay =
-          new ClewProperties.Replay(
-              active, List.of(previous), Duration.ofMinutes(10), DataSize.ofKilobytes(64));
+      ClewProperties.Encryption encryption =
+          new ClewProperties.Encryption(active, List.of(previous));
 
-      assertThat(replay.toString())
+      assertThat(encryption.toString())
           .contains("activeKey=set")
           .contains("previousKeys=1")
-          .contains("tokenTtl=PT10M")
           .doesNotContain(active)
           .doesNotContain(previous);
       assertThat(
-              new ClewProperties(null, null, replay, null, null, null, null, null, null).toString())
+              new ClewProperties(
+                      null, null, encryption, null, null, null, null, null, null, null, null)
+                  .toString())
           .doesNotContain(active)
           .doesNotContain(previous);
     }
@@ -321,7 +400,7 @@ class ClewPropertiesTest {
     @Test
     void an_unset_key_reads_unset() {
       runner.run(context ->
-          assertThat(context.getBean(ClewProperties.class).replay().toString())
+          assertThat(context.getBean(ClewProperties.class).encryption().toString())
               .contains("activeKey=unset")
               .contains("previousKeys=0"));
     }
@@ -402,10 +481,9 @@ class ClewPropertiesTest {
 
     @Test
     void a_blank_key_and_no_previous_keys_read_as_unset_and_none() {
-      ClewProperties.Replay replay =
-          new ClewProperties.Replay(" ", null, Duration.ofMinutes(10), DataSize.ofKilobytes(64));
+      ClewProperties.Encryption encryption = new ClewProperties.Encryption(" ", null);
 
-      assertThat(replay.toString()).contains("activeKey=unset").contains("previousKeys=0");
+      assertThat(encryption.toString()).contains("activeKey=unset").contains("previousKeys=0");
     }
   }
 }

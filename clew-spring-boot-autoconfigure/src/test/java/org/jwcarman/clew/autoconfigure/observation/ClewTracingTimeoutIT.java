@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfiguration;
 import org.jwcarman.clew.model.server.ProtocolVersion;
@@ -70,7 +70,7 @@ import org.springframework.context.annotation.Bean;
       "clew.http.request-timeout=200ms",
       "management.tracing.sampling.probability=1.0",
       "management.opentelemetry.tracing.export.schedule-delay=10ms",
-      "clew.replay.active-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      "clew.encryption.active-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     })
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ClewTracingTimeoutIT {

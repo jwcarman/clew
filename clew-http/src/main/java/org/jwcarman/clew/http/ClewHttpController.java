@@ -78,7 +78,9 @@ import tools.jackson.databind.JsonNode;
  * once a response has started, by completing its emitter with it; this controller's own exception
  * handler then answers it with one JSON-RPC internal error (-32603) carrying the request's id, and
  * logs it at ERROR. It handles only clew's own request failures: Spring answers its own exceptions,
- * a request timeout among them, as it always does.
+ * a request timeout among them, as it always does. An {@link Error} is not caught: the request is
+ * answered with the same internal error as its thread ends, and the thread's uncaught exception
+ * handler logs it at ERROR.
  *
  * <p>A plain call is cancelled only by its own exchange ending early: the client disconnects, the
  * exchange fails, or {@code clew.http.request-timeout} passes. A notification whose headers pass is
@@ -257,7 +259,12 @@ public class ClewHttpController {
     // context-propagation, such as the security context, the current observation and the MDC when
     // their libraries register them. The request thread restores it.
     ContextSnapshot snapshot = snapshots.captureAll();
-    threads.newThread(() -> run(snapshot, request, context, sink, lifecycle)).start();
+    Thread thread = threads.newThread(() -> run(snapshot, request, context, sink, lifecycle));
+    // A thread that inherits no thread-locals gets the system class loader, which cannot see the
+    // application's classes in an executable jar.
+    thread.setContextClassLoader(Thread.currentThread().getContextClassLoader());
+    thread.setUncaughtExceptionHandler((ended, thrown) -> uncaught(request, ended, thrown));
+    thread.start();
     return result;
   }
 
@@ -265,7 +272,8 @@ public class ClewHttpController {
    * Runs the request on its own thread, named {@code clew-request-N}, inside {@code snapshot}. The
    * engine sends the one response, and the exchange is then completed. The thread is the edge of
    * the request: an exception that leaves it, restoring the snapshot or from the engine, is handed
-   * to Spring MVC, which passes it to {@link #requestFailed}.
+   * to Spring MVC, which passes it to {@link #requestFailed}. An {@link Error} goes on to {@link
+   * #uncaught}, once the request is answered.
    */
   private void run(
       ContextSnapshot snapshot,
@@ -273,6 +281,7 @@ public class ClewHttpController {
       RequestContext context,
       HttpResponseSink sink,
       RequestLifecycle lifecycle) {
+    boolean errorLeaving = true;
     try (var _ = snapshot.setThreadLocals()) {
       lifecycle.bind();
       try {
@@ -281,13 +290,40 @@ public class ClewHttpController {
         lifecycle.finish();
       }
       sink.complete();
+      errorLeaving = false;
     } catch (RuntimeException e) {
-      JsonRpcError error =
-          new JsonRpcError(
-              request.id(), ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null);
-      if (sink.fail(new RequestFailure(e), engine.withServerInfo(error)) && LOG.isErrorEnabled()) {
+      errorLeaving = false;
+      if (sink.fail(new RequestFailure(e), internalError(request)) && LOG.isErrorEnabled()) {
         // Answered on the event stream, so the exception handler, which logs, is not reached.
         LOG.error("Request {} failed", LogSafe.clientString(String.valueOf(request.id())), e);
+      }
+    } finally {
+      if (errorLeaving) {
+        sink.end(internalError(request));
+      }
+    }
+  }
+
+  private JsonRpcResponse internalError(JsonRpcRequest request) {
+    return engine.withServerInfo(
+        new JsonRpcError(
+            request.id(), ErrorCodes.INTERNAL_ERROR, ErrorCodes.INTERNAL_ERROR_MESSAGE, null));
+  }
+
+  /**
+   * Logs the {@link Error} that ended a request's thread, then passes it to the JVM's default
+   * handler if the application set one, since a thread with a handler of its own bypasses it.
+   */
+  private static void uncaught(JsonRpcRequest request, Thread thread, Throwable thrown) {
+    try {
+      if (LOG.isErrorEnabled()) {
+        LOG.error("Request {} failed", LogSafe.clientString(String.valueOf(request.id())), thrown);
+      }
+    } finally {
+      // Also when logging fails, as it may after an OutOfMemoryError.
+      Thread.UncaughtExceptionHandler applications = Thread.getDefaultUncaughtExceptionHandler();
+      if (applications != null) {
+        applications.uncaughtException(thread, thrown);
       }
     }
   }

@@ -51,13 +51,16 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.ClewToolException;
-import org.jwcarman.clew.api.ElicitForm;
-import org.jwcarman.clew.api.ElicitResult;
-import org.jwcarman.clew.api.ElicitResult.Accepted;
+import org.jwcarman.clew.api.elicit.ElicitForm;
+import org.jwcarman.clew.api.elicit.ElicitResult;
+import org.jwcarman.clew.api.elicit.ElicitResult.Accepted;
+import org.jwcarman.clew.api.error.ClewToolException;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
+import org.jwcarman.clew.engine.TestReplays;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException.InternalError;
@@ -87,8 +90,8 @@ class ReplayTest {
   private static final String PRINCIPAL = "principal-7f3a";
   private static final String UNKNOWN_KEY_WARNING =
       "requestState was issued under a key this node does not have; nodes may hold different"
-          + " keys, or this node restarted with an ephemeral key; configure"
-          + " clew.replay.active-key. Key ID: ";
+          + " keys, or this node restarted with an ephemeral key; configure an"
+          + " encryption key, usually with clew.encryption.active-key. Key ID: ";
 
   record Name(String name) {}
 
@@ -154,7 +157,7 @@ class ReplayTest {
   }
 
   private final MutableClock clock = new MutableClock(Instant.parse("2026-12-18T12:00:00.123Z"));
-  private final String activeKey = ReplayKeysTest.key();
+  private final String activeKey = TestReplays.key();
   private final AtomicInteger lookups = new AtomicInteger();
   private Replay replay = replay(65_536);
 
@@ -189,10 +192,10 @@ class ReplayTest {
   }
 
   private Replay replay(int cap) {
-    return replay(ReplayKeys.of(activeKey, List.of()), cap);
+    return replay(EncryptionKeys.of(activeKey, List.of()), cap);
   }
 
-  private Replay replay(ReplayKeys keys, int cap) {
+  private Replay replay(EncryptionKeys keys, int cap) {
     return new Replay(
         new RequestStateCodec(keys, JSON),
         new Round.Services(
@@ -207,7 +210,9 @@ class ReplayTest {
     ObjectNode capabilities = (ObjectNode) JSON.readTree("{\"elicitation\":{}}");
     return new RequestContext(
         new RequestMeta("2026-07-28", capabilities, null),
-        principal == null ? ClewIdentity.ANONYMOUS : new ClewIdentity(null, principal, Map.of()),
+        principal == null
+            ? ClewIdentity.ANONYMOUS
+            : new ClewIdentity(null, principal, ClewClaims.NONE),
         Map.of(),
         Map.of());
   }
@@ -325,7 +330,7 @@ class ReplayTest {
       Outcome outcome = handle(request(null, null), context(PRINCIPAL));
 
       TokenPayload payload =
-          new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
+          new RequestStateCodec(EncryptionKeys.of(activeKey, List.of()), JSON)
               .decode(outcome.requestState(), Integer.MAX_VALUE);
 
       assertThat(payload)
@@ -334,7 +339,7 @@ class ReplayTest {
                   TOOLS_CALL,
                   GREET,
                   JSON.readTree(ARGS),
-                  new ClewIdentity(null, PRINCIPAL, Map.of()).key(),
+                  new ClewIdentity(null, PRINCIPAL, ClewClaims.NONE).key(),
                   clock.instant(),
                   outcome.round().executionId(),
                   outcome.round().journal()));
@@ -474,7 +479,7 @@ class ReplayTest {
     void the_ttl_comes_from_the_settings() {
       replay =
           new Replay(
-              new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON),
+              new RequestStateCodec(EncryptionKeys.of(activeKey, List.of()), JSON),
               new Round.Services(
                   new ElicitationShapes(JSON),
                   JSON,
@@ -565,7 +570,7 @@ class ReplayTest {
       Outcome retry = handle(call(GREET, arguments, params(first.requestState(), ADA)), ANONYMOUS);
 
       JsonNode sealed =
-          new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
+          new RequestStateCodec(EncryptionKeys.of(activeKey, List.of()), JSON)
               .decode(first.requestState(), Integer.MAX_VALUE)
               .arguments();
       assertThat(sealed.get("a").isBigDecimal()).isTrue();
@@ -609,7 +614,7 @@ class ReplayTest {
       String state = stateFor("{\"a\":1e400}");
 
       TokenPayload payload =
-          new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
+          new RequestStateCodec(EncryptionKeys.of(activeKey, List.of()), JSON)
               .decode(state, Integer.MAX_VALUE);
 
       assertThat(payload.arguments()).isEqualTo(JSON.readTree("{\"a\":\"Infinity\"}"));
@@ -741,7 +746,7 @@ class ReplayTest {
       Outcome first = run(request(null, null), ANONYMOUS, booking("12.50"));
 
       Journal opened =
-          new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
+          new RequestStateCodec(EncryptionKeys.of(activeKey, List.of()), JSON)
               .decode(first.requestState(), Integer.MAX_VALUE)
               .journal();
 
@@ -756,7 +761,7 @@ class ReplayTest {
           JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
       replay =
           new Replay(
-              new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON),
+              new RequestStateCodec(EncryptionKeys.of(activeKey, List.of()), JSON),
               new Round.Services(
                   new ElicitationShapes(binding), binding, JSON, ReplaySettings.DEFAULTS),
               clock);
@@ -833,7 +838,7 @@ class ReplayTest {
     void state_longer_than_any_valid_token_for_the_request_is_rejected_before_decoding() {
       replay = replay(200);
       int limit =
-          new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
+          new RequestStateCodec(EncryptionKeys.of(activeKey, List.of()), JSON)
               .maxLength(TOOLS_CALL, GREET, ARGS.length(), null, 200);
       String state = "!".repeat(limit + 1);
 
@@ -847,7 +852,7 @@ class ReplayTest {
     void state_at_the_length_limit_is_decoded() {
       replay = replay(200);
       int limit =
-          new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
+          new RequestStateCodec(EncryptionKeys.of(activeKey, List.of()), JSON)
               .maxLength(TOOLS_CALL, GREET, ARGS.length(), PRINCIPAL, 200);
       String state = "!".repeat(limit);
 
@@ -907,7 +912,7 @@ class ReplayTest {
     void two_tokens_within_a_minute_give_one_warn() {
       String first = firstState(ANONYMOUS);
       String second = firstState(ANONYMOUS);
-      replay = replay(ReplayKeys.ephemeral(), 65_536);
+      replay = replay(EncryptionKeys.ephemeral(), 65_536);
       String keyId =
           HexFormat.of()
               .toHexDigits(ByteBuffer.wrap(Base64.getUrlDecoder().decode(first), 1, 8).getLong());
@@ -998,7 +1003,7 @@ class ReplayTest {
       }
       clock.advance(Replay.UNKNOWN_KEY_WARNING_INTERVAL);
       Replay flooded = replay;
-      replay = replay(ReplayKeys.ephemeral(), 65_536);
+      replay = replay(EncryptionKeys.ephemeral(), 65_536);
       String genuine = firstState(ANONYMOUS);
       replay = flooded;
       String keyId =
@@ -1428,7 +1433,7 @@ class ReplayTest {
       Optional<JsonNode> first = handOff(request(null, null), this::worker);
       String state = first.orElseThrow().get("requestState").stringValue();
       String executionId =
-          new RequestStateCodec(ReplayKeys.of(activeKey, List.of()), JSON)
+          new RequestStateCodec(EncryptionKeys.of(activeKey, List.of()), JSON)
               .decode(state, Integer.MAX_VALUE)
               .executionId();
 

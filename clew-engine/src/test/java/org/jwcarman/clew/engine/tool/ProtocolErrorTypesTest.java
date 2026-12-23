@@ -25,10 +25,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.jwcarman.clew.api.ClewExceptionTranslator;
-import org.jwcarman.clew.api.ClewProtocolException;
-import org.jwcarman.clew.api.ProtocolError;
-import org.jwcarman.clew.api.TranslatedError;
+import org.jwcarman.clew.api.error.ClewExceptionTranslator;
+import org.jwcarman.clew.api.error.ClewProtocolException;
+import org.jwcarman.clew.api.error.ProtocolError;
+import org.jwcarman.clew.api.error.TranslatedError;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ProtocolErrorTypesTest {

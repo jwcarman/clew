@@ -25,6 +25,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcMessage;
@@ -279,6 +281,42 @@ class HeaderValidatorTest {
               JsonRpcException.ProtocolError.class,
               e -> assertThat(e.code()).isEqualTo(ErrorCodes.HEADER_MISMATCH))
           .hasMessage("Mcp-Name header must be sent once");
+    }
+  }
+
+  @Nested
+  class Event_methods {
+
+    private final JsonRpcRequest poll =
+        request("events/poll", "{\"name\":\"incident_opened\",\"arguments\":{}}");
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = {"events/poll", "events/stream", "events/subscribe", "events/unsubscribe"})
+    void a_method_that_names_an_event_needs_mcp_name_equal_to_params_name(String method) {
+      JsonRpcRequest named = request(method, "{\"name\":\"incident_opened\"}");
+      assertHeaderMismatch(headers(ProtocolVersion.CURRENT, method, null), named);
+      assertHeaderMismatch(headers(ProtocolVersion.CURRENT, method, "order_shipped"), named);
+      HttpHeaders matching = headers(ProtocolVersion.CURRENT, method, "incident_opened");
+      assertThatCode(() -> validator.validate(matching, named)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void a_base64_encoded_mcp_name_is_decoded_before_comparing() {
+      HttpHeaders same =
+          headers(ProtocolVersion.CURRENT, "events/poll", "=?base64?aW5jaWRlbnRfb3BlbmVk?=");
+      HttpHeaders other = headers(ProtocolVersion.CURRENT, "events/poll", "=?base64?b3RoZXI=?=");
+
+      assertThatCode(() -> validator.validate(same, poll)).doesNotThrowAnyException();
+      assertHeaderMismatch(other, poll);
+    }
+
+    @Test
+    void events_list_needs_no_mcp_name() {
+      HttpHeaders headers = headers(ProtocolVersion.CURRENT, "events/list", null);
+      JsonRpcRequest list = request("events/list", "{}");
+
+      assertThatCode(() -> validator.validate(headers, list)).doesNotThrowAnyException();
     }
   }
 

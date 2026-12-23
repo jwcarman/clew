@@ -27,7 +27,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -150,9 +149,8 @@ class SkillCatalogTest {
 
       assertThat(skill.uri()).isEqualTo("skill://labyrinth-guide/SKILL.md");
       assertThat(skill.frontmatter())
-          .containsExactly(
-              Map.entry("name", "labyrinth-guide"),
-              Map.entry("description", LABYRINTH_DESCRIPTION));
+          .hasToString(
+              "{\"name\":\"labyrinth-guide\",\"description\":\"" + LABYRINTH_DESCRIPTION + "\"}");
       assertThat(skill.meta()).isNull();
     }
 

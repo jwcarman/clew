@@ -35,9 +35,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewTestRunners;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -66,11 +67,12 @@ class ClewHttpAutoConfigurationTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
-  private static final String REPLAY_KEY = Base64.getEncoder().encodeToString(new byte[32]);
+  private static final String ENCRYPTION_KEY = Base64.getEncoder().encodeToString(new byte[32]);
 
   /** A user resolver's identity, distinct from anything the default resolver could give. */
   private static final ClewIdentity USER_IDENTITY =
-      new ClewIdentity("https://kc/realms/a", "u1", Map.of("email", "u1@example.com"));
+      new ClewIdentity(
+          "https://kc/realms/a", "u1", ClewClaims.of(Map.of("email", "u1@example.com")));
 
   private static final AutoConfigurations CLEW =
       AutoConfigurations.of(ClewEngineAutoConfiguration.class, ClewHttpAutoConfiguration.class);
@@ -233,7 +235,7 @@ class ClewHttpAutoConfigurationTest {
 
       web.run(context ->
           assertThat(context.getBean(ClewIdentityResolver.class).resolve(request))
-              .isEqualTo(new ClewIdentity(null, "bob", Map.of())));
+              .isEqualTo(new ClewIdentity(null, "bob", ClewClaims.NONE)));
     }
 
     @Test
@@ -252,12 +254,12 @@ class ClewHttpAutoConfigurationTest {
               AutoConfigurations.of(
                   DispatcherServletAutoConfiguration.class, WebMvcAutoConfiguration.class))
           // a configured key, so a context with a tool starts without the ephemeral-key WARN
-          .withPropertyValues("clew.replay.active-key=" + REPLAY_KEY)
+          .withPropertyValues("clew.encryption.active-key=" + ENCRYPTION_KEY)
           .withBean(WhoIs.class, WhoIs::new)
           .withBean(ClewIdentityResolver.class, () -> request -> USER_IDENTITY)
           .run(context ->
               assertThat(whoIs(MockMvcBuilders.webAppContextSetup(context).build()))
-                  .isEqualTo(USER_IDENTITY + " " + USER_IDENTITY.claims()));
+                  .isEqualTo(USER_IDENTITY + " u1@example.com"));
     }
 
     private static String whoIs(MockMvc mvc) throws Exception {
@@ -294,7 +296,7 @@ class ClewHttpAutoConfigurationTest {
   public static class WhoIs {
     @ClewTool(description = "Reports the caller")
     public String whoIs(ClewToolContext ctx) {
-      return ctx.identity() + " " + ctx.identity().claims();
+      return ctx.identity() + " " + ctx.identity().claims().getString("email").orElse("no email");
     }
   }
 }

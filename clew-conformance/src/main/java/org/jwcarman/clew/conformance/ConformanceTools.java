@@ -18,10 +18,10 @@ package org.jwcarman.clew.conformance;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jwcarman.clew.api.ClewParam;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
-import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.Progress;
+import org.jwcarman.clew.api.error.ClewToolException;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.model.content.AudioContent;
 import org.jwcarman.clew.model.content.EmbeddedResource;
 import org.jwcarman.clew.model.content.ImageContent;

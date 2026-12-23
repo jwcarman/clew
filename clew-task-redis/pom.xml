@@ -112,6 +112,19 @@
                     </execution>
                 </executions>
             </plugin>
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <configuration>
+                    <targetTests>
+                        <param>org.jwcarman.clew.task.redis.*</param>
+                    </targetTests>
+                    <excludedTestClasses>
+                        <!-- They start containers, far too slow to repeat for every mutant. -->
+                        <excludedTestClass>org.jwcarman.clew.task.redis.*IT</excludedTestClass>
+                    </excludedTestClasses>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>

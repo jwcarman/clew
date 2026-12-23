@@ -24,24 +24,18 @@ import java.util.Base64;
 import java.util.Objects;
 import org.jwcarman.clew.engine.replay.JournalEntry.Kind;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectWriter;
-import tools.jackson.databind.cfg.JsonNodeFeature;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Fingerprints of journal entries: SHA-256 over length-prefixed fields, base64url with no padding.
  *
  * <p>Each field is written as a 4-byte big-endian length and its UTF-8 bytes, in the order {@code
  * "clew-journal-1"}, kind, name, then the kind's own fields: for a step, the result type's
- * canonical form; for an elicit, the message and then the requested schema written with its
- * properties sorted. The schema writer is a canonical encoding, not a user value, so it comes from
- * a private plain mapper rather than the application's binding mapper.
+ * canonical form; for an elicit, the message and then the requested schema as {@link
+ * CanonicalJson}.
  */
 final class Fingerprint {
 
   private static final String DOMAIN = "clew-journal-1";
-  private static final ObjectWriter CANONICAL =
-      JsonMapper.builder().build().writer(JsonNodeFeature.WRITE_PROPERTIES_SORTED);
   private static final Base64.Encoder ENCODER = Base64.getUrlEncoder().withoutPadding();
 
   private Fingerprint() {}
@@ -62,7 +56,7 @@ final class Fingerprint {
         utf8(Kind.ELICIT.wireName()),
         utf8(name),
         utf8(message),
-        CANONICAL.writeValueAsBytes(requestedSchema));
+        CanonicalJson.write(requestedSchema));
   }
 
   private static String digest(byte[]... fields) {

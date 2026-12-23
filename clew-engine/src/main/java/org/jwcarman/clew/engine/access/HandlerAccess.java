@@ -38,4 +38,16 @@ public interface HandlerAccess {
    *     enforced
    */
   HandlerGate gate(HandlerMethod handler, Object bean);
+
+  /**
+   * Returns the gate of application code whose security annotations, if any, clew does not read,
+   * such as an event's predicate or source: it admits every caller, and is visible to all, but may
+   * run the code as its caller. Such a bean may carry annotations: Spring applies them through its
+   * proxy, as for any bean, and clew does not check that it has one.
+   *
+   * @return {@link HandlerGate#OPEN} unless an integration has something to do around the code
+   */
+  default HandlerGate unannotatedGate() {
+    return HandlerGate.OPEN;
+  }
 }

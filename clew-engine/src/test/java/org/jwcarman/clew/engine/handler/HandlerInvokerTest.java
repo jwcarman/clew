@@ -35,12 +35,14 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.jwcarman.clew.api.ClewCompletionContext;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewParam;
-import org.jwcarman.clew.api.ClewPromptContext;
-import org.jwcarman.clew.api.ClewResourceContext;
-import org.jwcarman.clew.api.ClewToolContext;
+import org.jwcarman.clew.api.ClewRequestContext;
+import org.jwcarman.clew.api.completion.ClewCompletionContext;
+import org.jwcarman.clew.api.event.ClewEventContext;
+import org.jwcarman.clew.api.prompt.ClewPromptContext;
+import org.jwcarman.clew.api.resource.ClewResourceContext;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
@@ -121,6 +123,8 @@ class HandlerInvokerTest {
     }
   }
 
+  record StubEventContext(ClewIdentity identity) implements ClewEventContext {}
+
   static class KindHandlers {
     public Object tool(ClewToolContext ctx) {
       return ctx;
@@ -135,6 +139,10 @@ class HandlerInvokerTest {
     }
 
     public Object completion(ClewCompletionContext ctx) {
+      return ctx;
+    }
+
+    public Object event(ClewEventContext ctx) {
       return ctx;
     }
   }
@@ -477,7 +485,8 @@ class HandlerInvokerTest {
               "Handler method",
               kind);
       var invoker = new HandlerInvoker(method, new KindHandlers());
-      ClewToolContext context = stubContext();
+      ClewRequestContext context =
+          kind == HandlerKind.EVENT ? new StubEventContext(ClewIdentity.ANONYMOUS) : stubContext();
 
       assertThat(invoker.invoke(null, context)).isSameAs(context).isInstanceOf(kind.contextType());
     }

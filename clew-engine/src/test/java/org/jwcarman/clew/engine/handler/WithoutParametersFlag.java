@@ -34,7 +34,7 @@ final class WithoutParametersFlag {
       """
       package compiled;
 
-      import org.jwcarman.clew.api.ClewToolContext;
+      import org.jwcarman.clew.api.tool.ClewToolContext;
       import org.jwcarman.clew.api.ClewParam;
 
       public class NoParameterNames {

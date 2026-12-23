@@ -21,6 +21,8 @@ import static org.awaitility.Awaitility.await;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxy;
+import ch.qos.logback.core.AppenderBase;
 import ch.qos.logback.core.read.ListAppender;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
@@ -34,10 +36,13 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.awaitility.core.ConditionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -76,6 +81,18 @@ class StdioTransportTest {
   public static class Unserializable {
     public String getValue() {
       throw new IllegalStateException("cannot read the value");
+    }
+  }
+
+  /** An error a handler dies of, with a message no client may see. */
+  static final class Broken extends LinkageError {
+    private static final long serialVersionUID = 1L;
+
+    /** The request's thread, for a test to wait for its end. */
+    final transient Thread thread = Thread.currentThread();
+
+    Broken() {
+      super("a secret detail");
     }
   }
 
@@ -131,7 +148,8 @@ class StdioTransportTest {
                     .put("carriesHeaders", ctx.carriesHeaders())
                     .put("thread", Thread.currentThread().getName())
                     .put("virtual", Thread.currentThread().isVirtual())
-                    .put("inherited", INHERITED.get()))
+                    .put("inherited", INHERITED.get())
+                    .put("loader", Thread.currentThread().getContextClassLoader().getName()))
         .register("test/progress", (params, ctx, sink) -> progress(params, sink))
         .register("test/block", (params, ctx, sink) -> block(sink))
         .register("test/stubborn", (params, ctx, sink) -> stubborn())
@@ -371,6 +389,23 @@ class StdioTransportTest {
       transport().run();
 
       assertThat(outputLines().getFirst().path("result").path("inherited").isNull()).isTrue();
+    }
+
+    /** In an executable jar the system class loader cannot see the application's classes. */
+    @Test
+    void a_request_thread_has_the_readers_context_class_loader() {
+      Thread reader = Thread.currentThread();
+      ClassLoader original = reader.getContextClassLoader();
+      reader.setContextClassLoader(new ClassLoader("application", original) {});
+      in.line(request(1, "test/context")).end();
+      try {
+        transport().run();
+      } finally {
+        reader.setContextClassLoader(original);
+      }
+
+      assertThat(outputLines().getFirst().path("result").path("loader").asString())
+          .isEqualTo("application");
     }
 
     @Test
@@ -1108,6 +1143,176 @@ class StdioTransportTest {
           .satisfies(r ->
               assertThat(r.path("error").path("code").asInt())
                   .isEqualTo(ErrorCodes.INVALID_REQUEST));
+    }
+  }
+
+  @Nested
+  class Errors_that_end_the_request_thread {
+
+    @BeforeEach
+    void registerBroken() {
+      registry
+          .register(
+              "test/broken",
+              (params, ctx, sink) -> {
+                throw new Broken();
+              })
+          .register(
+              "test/progress-then-broken",
+              (params, ctx, sink) -> {
+                progress(params, sink);
+                throw new Broken();
+              })
+          .register(
+              "test/block-then-broken",
+              (params, ctx, sink) -> {
+                try {
+                  return block(sink);
+                } catch (IllegalStateException _) {
+                  throw new Broken();
+                }
+              });
+    }
+
+    /** Awaitility would rethrow the Error, which reaches the JVM's default handler. */
+    private static ConditionFactory awaitDespiteErrors() {
+      return await().dontCatchUncaughtExceptions();
+    }
+
+    /** Waits for the request's thread to end, after which it cannot log again. */
+    private void assertLoggedOnce(String method) throws InterruptedException {
+      awaitDespiteErrors()
+          .until(() -> logged(Level.ERROR, "Request thread for " + method + " failed"));
+      Broken error = (Broken) ((ThrowableProxy) onlyWarning().getThrowableProxy()).getThrowable();
+      awaitEnd(error.thread);
+      onlyWarning();
+    }
+
+    /** The one event at WARN or above; more or none fail the test. */
+    private ILoggingEvent onlyWarning() {
+      synchronized (logs) {
+        return assertThat(logs.list)
+            .filteredOn(event -> event.getLevel().isGreaterOrEqual(Level.WARN))
+            .singleElement()
+            .actual();
+      }
+    }
+
+    private static void assertInternalError(JsonNode answer) {
+      assertThat(answer.path("id").asInt()).isEqualTo(1);
+      assertThat(answer.path("error"))
+          .hasToString("{\"code\":-32603,\"message\":\"Internal error\"}");
+    }
+
+    @Test
+    void the_client_gets_one_internal_error_and_the_next_request_works()
+        throws InterruptedException {
+      in.line(request(1, "test/broken"));
+      Thread reader = runInBackground(transport());
+      awaitDespiteErrors().until(() -> out.lines().size() == 1);
+      in.line(request(2, "test/echo")).end();
+      awaitDespiteErrors().until(() -> !reader.isAlive());
+
+      assertThat(outputLines()).hasSize(2);
+      assertInternalError(outputLines().get(0));
+      assertThat(outputLines().get(1).path("result").path("ok").asBoolean()).isTrue();
+      assertLoggedOnce("test/broken");
+    }
+
+    @Test
+    void after_a_notification_the_internal_error_is_the_last_line() throws InterruptedException {
+      in.line(request(1, "test/progress-then-broken", WIRE.createObjectNode().put("count", 1)))
+          .end();
+
+      transport().run();
+
+      assertThat(outputLines()).hasSize(2);
+      assertThat(outputLines().get(0).path("method").asString())
+          .isEqualTo("notifications/progress");
+      assertInternalError(outputLines().get(1));
+      assertLoggedOnce("test/progress-then-broken");
+    }
+
+    @Test
+    void after_the_response_nothing_more_is_sent() throws InterruptedException {
+      ObservationRegistry observations = ObservationRegistry.create();
+      observations
+          .observationConfig()
+          .observationHandler(
+              new ObservationHandler<>() {
+                @Override
+                public void onStop(Observation.Context context) {
+                  throw new Broken();
+                }
+
+                @Override
+                public boolean supportsContext(Observation.Context context) {
+                  return true;
+                }
+              });
+      in.line(request(1, "test/echo")).end();
+
+      new StdioTransport(
+              new ClewEngine(registry, null, new ClewObservations(observations)),
+              WIRE,
+              in,
+              out,
+              DEFAULTS)
+          .run();
+
+      assertThat(outputLines())
+          .singleElement()
+          .satisfies(response -> assertThat(response.has("result")).isTrue());
+      assertLoggedOnce("test/echo");
+    }
+
+    @Test
+    void a_cancelled_request_is_not_answered() throws InterruptedException {
+      StdioTransport transport = transport();
+      Thread reader = runInBackground(transport);
+      in.line(request(1, "test/block-then-broken"));
+      awaitQuietly(entered);
+
+      transport.close();
+
+      awaitEnd(reader);
+      assertLoggedOnce("test/block-then-broken");
+      assertThat(out.lines()).isEmpty();
+    }
+
+    @Test
+    void the_error_still_reaches_the_jvms_default_handler() throws InterruptedException {
+      BlockingQueue<Throwable> uncaught = new LinkedBlockingQueue<>();
+      Thread.UncaughtExceptionHandler original = Thread.getDefaultUncaughtExceptionHandler();
+      Thread.setDefaultUncaughtExceptionHandler((_, thrown) -> uncaught.add(thrown));
+      try {
+        in.line(request(1, "test/broken")).end();
+
+        transport().run();
+
+        assertThat(uncaught.poll(5, TimeUnit.SECONDS)).isInstanceOf(Broken.class);
+      } finally {
+        Thread.setDefaultUncaughtExceptionHandler(original);
+      }
+    }
+
+    @Test
+    void the_error_reaches_the_jvms_default_handler_even_if_logging_fails()
+        throws InterruptedException {
+      AppenderBase<ILoggingEvent> failing =
+          new AppenderBase<>() {
+            @Override
+            protected void append(ILoggingEvent event) {
+              throw new AssertionError("no memory to log with");
+            }
+          };
+      failing.start();
+      clewLogger.addAppender(failing);
+      try {
+        the_error_still_reaches_the_jvms_default_handler();
+      } finally {
+        clewLogger.detachAppender(failing);
+      }
     }
   }
 

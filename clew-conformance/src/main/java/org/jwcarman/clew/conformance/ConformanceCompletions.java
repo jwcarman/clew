@@ -16,7 +16,7 @@
 package org.jwcarman.clew.conformance;
 
 import java.util.List;
-import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.completion.ClewCompletion;
 
 /** The completer the conformance suite's {@code completion-complete} scenario asks for. */
 public class ConformanceCompletions {

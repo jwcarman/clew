@@ -3,4 +3,5 @@ org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHints
 org.springframework.beans.factory.aot.BeanRegistrationAotProcessor=\
 org.jwcarman.clew.autoconfigure.ClewHandlerAotProcessor
 org.springframework.beans.factory.aot.BeanFactoryInitializationAotProcessor=\
-org.jwcarman.clew.autoconfigure.aot.ClewSkillsAotProcessor
+org.jwcarman.clew.autoconfigure.aot.ClewSkillsAotProcessor,\
+org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessor

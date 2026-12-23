@@ -26,13 +26,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.jwcarman.clew.api.ClewParam;
-import org.jwcarman.clew.api.ClewTool;
-import org.jwcarman.clew.api.ClewToolContext;
-import org.jwcarman.clew.api.ClewToolException;
 import org.jwcarman.clew.api.Progress;
+import org.jwcarman.clew.api.error.ClewToolException;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
+import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
@@ -41,7 +42,6 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.replay.ElicitationShapes;
 import org.jwcarman.clew.engine.replay.Replay;
-import org.jwcarman.clew.engine.replay.ReplayKeys;
 import org.jwcarman.clew.engine.replay.ReplaySettings;
 import org.jwcarman.clew.engine.replay.RequestStateCodec;
 import org.jwcarman.clew.engine.replay.Round;
@@ -66,7 +66,7 @@ final class TestEngines {
   /** The replay the tools, and the hand-registered methods that build a context, run in. */
   static final Replay REPLAY =
       new Replay(
-          new RequestStateCodec(ReplayKeys.ephemeral(), JSON),
+          new RequestStateCodec(EncryptionKeys.ephemeral(), JSON),
           new Round.Services(new ElicitationShapes(JSON), JSON, JSON, ReplaySettings.DEFAULTS),
           Clock.systemUTC());
 
@@ -87,6 +87,18 @@ final class TestEngines {
   /** What the {@code ask} tool asks for. */
   public record Name(String name) {}
 
+  /** An error a tool dies of, with a message no client may see. */
+  static final class Broken extends LinkageError {
+    private static final long serialVersionUID = 1L;
+
+    /** The request's thread, for a test to wait for its end. */
+    final transient Thread thread = Thread.currentThread();
+
+    Broken() {
+      super("a secret detail");
+    }
+  }
+
   /** Tools the transport tests call. */
   public static class Tools {
     @ClewTool(description = "Greet")
@@ -99,6 +111,18 @@ final class TestEngines {
       throw new ClewToolException("kaboom");
     }
 
+    @ClewTool(description = "Broken")
+    public String broken() {
+      throw new Broken();
+    }
+
+    /** Reports progress, which starts the event stream, then dies of an error. */
+    @ClewTool(description = "Progress then broken")
+    public String progressThenBroken(ClewToolContext ctx) {
+      ctx.progress(Progress.of(1));
+      throw new Broken();
+    }
+
     /** Reports the propagated caller and the name of the thread the tool runs on. */
     @ClewTool(description = "Who am i")
     public String whoAmI() {
@@ -108,7 +132,7 @@ final class TestEngines {
     /** Reports the identity the handler's context carries, claims included. */
     @ClewTool(description = "Who is")
     public String whoIs(ClewToolContext ctx) {
-      return ctx.identity() + " " + ctx.identity().claims();
+      return ctx.identity() + " " + ctx.identity().claims().getString("email").orElse("no email");
     }
 
     /** Fails with an interrupt in its cause chain although nothing interrupted the thread. */

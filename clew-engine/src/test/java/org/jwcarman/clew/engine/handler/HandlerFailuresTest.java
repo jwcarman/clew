@@ -32,12 +32,14 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewElicitationDeclinedException;
-import org.jwcarman.clew.api.ClewExceptionTranslator;
-import org.jwcarman.clew.api.ClewProtocolException;
-import org.jwcarman.clew.api.ClewToolException;
-import org.jwcarman.clew.api.ProtocolError;
-import org.jwcarman.clew.api.ToolError;
+import org.jwcarman.clew.api.elicit.ClewElicitationDeclinedException;
+import org.jwcarman.clew.api.error.ClewExceptionTranslator;
+import org.jwcarman.clew.api.error.ClewProtocolException;
+import org.jwcarman.clew.api.error.ClewToolException;
+import org.jwcarman.clew.api.error.ProtocolError;
+import org.jwcarman.clew.api.error.ToolError;
+import org.jwcarman.clew.api.error.TranslatedError;
+import org.jwcarman.clew.engine.access.DenialTranslator;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.methodical.MethodInvocationException;
@@ -589,6 +591,150 @@ class HandlerFailuresTest {
       assertThatThrownBy(() -> HandlerFailures.write(LABEL, failing))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("renderer bug");
+      assertThat(warnings()).isEmpty();
+    }
+  }
+
+  @Nested
+  class For_events {
+
+    static class Refused extends RuntimeException {
+      @Serial private static final long serialVersionUID = 1L;
+
+      Refused() {
+        super("refused secret");
+      }
+    }
+
+    static class RefusedByVote extends Refused {
+      @Serial private static final long serialVersionUID = 1L;
+    }
+
+    /** The integration's own translator. */
+    private final DenialTranslator<Refused> integrations =
+        new DenialTranslator<>() {
+          @Override
+          public Class<Refused> exceptionType() {
+            return Refused.class;
+          }
+
+          @Override
+          public TranslatedError translate(Refused exception) {
+            return ProtocolError.of(-32001, "Forbidden");
+          }
+        };
+
+    private HandlerFailures policy(ClewExceptionTranslator<?>... translators) {
+      return new HandlerFailures(new ExceptionTranslators(List.of(translators)), json, json);
+    }
+
+    private JsonRpcException eventFailure(HandlerFailures policy, RuntimeException thrown) {
+      return policy.forEvents().withoutExceptionMessages().toProtocolFailure(LABEL, thrown);
+    }
+
+    private void assertForbidden(JsonRpcException error) {
+      assertThat(error.code()).isEqualTo(-32024);
+      assertThat(error).hasMessage("Forbidden");
+      assertThat(error.data()).isNull();
+      assertThat(logs.list)
+          .noneSatisfy(event -> assertThat(event.getFormattedMessage()).contains("secret"));
+      assertThat(warnings()).isEmpty();
+    }
+
+    @Test
+    void a_denial_an_integrations_translator_recognises_is_the_events_forbidden() {
+      HandlerFailures policy = policy(integrations);
+
+      assertForbidden(eventFailure(policy, new RefusedByVote()));
+      assertThat(policy.toProtocolFailure(LABEL, new RefusedByVote()).code()).isEqualTo(-32001);
+    }
+
+    @Test
+    void a_translator_for_every_exception_does_not_take_denials_from_the_integration() {
+      var every =
+          ClewExceptionTranslator.of(
+              RuntimeException.class, e -> ProtocolError.of(-32050, "Something failed"));
+
+      assertForbidden(eventFailure(policy(every, integrations), new Refused()));
+    }
+
+    @Test
+    void an_applications_translator_for_the_denial_wins() {
+      var same = ClewExceptionTranslator.of(Refused.class, e -> ProtocolError.of(-32050, "No"));
+      var narrower =
+          ClewExceptionTranslator.of(RefusedByVote.class, e -> ProtocolError.of(-32051, "Voted"));
+      HandlerFailures policy = policy(same, narrower, integrations);
+
+      assertThat(eventFailure(policy, new Refused()).code()).isEqualTo(-32050);
+      assertThat(eventFailure(policy, new RefusedByVote()).code()).isEqualTo(-32051);
+    }
+
+    @Test
+    void any_other_failure_is_answered_as_a_handlers() {
+      JsonRpcException error = eventFailure(policy(integrations), new RuntimeException("secret"));
+
+      assertInternalError(error, "secret");
+    }
+  }
+
+  @Nested
+  class Without_exception_messages {
+
+    private final HandlerFailures quiet = failures.withoutExceptionMessages();
+
+    /**
+     * No warning carries the exception or {@code secret}, its message, and each is logged again at
+     * DEBUG with the exception.
+     */
+    private void assertQuiet(String secret) {
+      assertThat(warnings())
+          .isNotEmpty()
+          .allSatisfy(event -> {
+            assertThat(event.getThrowableProxy()).isNull();
+            assertThat(event.getFormattedMessage()).contains(LABEL).doesNotContain(secret);
+          });
+      assertThat(logs.list)
+          .filteredOn(event -> event.getLevel() == Level.DEBUG)
+          .hasSameSizeAs(warnings())
+          .allSatisfy(event -> assertThat(event.getThrowableProxy()).isNotNull());
+    }
+
+    @Test
+    void a_failure_is_warned_about_by_its_class() {
+      JsonRpcException error = quiet.toProtocolFailure(LABEL, new RuntimeException("secret"));
+
+      assertInternalError(error, "secret");
+      assertQuiet("secret");
+      assertThat(warnings().getFirst().getFormattedMessage())
+          .contains(RuntimeException.class.getName());
+    }
+
+    @Test
+    void a_translator_that_throws_is_warned_about_by_its_class() {
+      JsonRpcException error = quiet.toProtocolFailure(LABEL, new Fragile());
+
+      assertInternalError(error, "secret");
+      assertQuiet("secret");
+      assertThat(warnings()).hasSize(2);
+      assertThat(warnings().getFirst().getFormattedMessage())
+          .contains(Fragile.class.getName(), IllegalStateException.class.getName());
+    }
+
+    @Test
+    void data_that_will_not_serialize_is_warned_about_without_its_message() {
+      JsonRpcException error =
+          quiet.fromProtocolError(
+              LABEL, ProtocolError.of(-32000, "bad").withData(new Unserializable()));
+
+      assertInternalError(error, "cannot serialize");
+      assertQuiet("cannot serialize");
+    }
+
+    @Test
+    void a_translator_still_applies() {
+      JsonRpcException error = quiet.toProtocolFailure(LABEL, new Translated());
+
+      assertThat(error).hasMessage("translated");
       assertThat(warnings()).isEmpty();
     }
   }

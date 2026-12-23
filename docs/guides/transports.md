@@ -12,10 +12,10 @@ it with 202, stdio drops it). A handler answers with its result, or by throwing 
 `ClewProtocolException` for its JSON-RPC error; tools, prompts, resources and completers turn their
 other exceptions into the errors their guides describe. An exception that still leaves clew's
 engine is answered by the transport with one internal error (-32603) that carries the request's
-id, and logged at ERROR. An `Error` is never caught: it ends the request's thread, and the request
-may go unanswered (over HTTP it is held until `clew.http.request-timeout`, or with `0` until the
-client disconnects). `notifications/cancelled` is accepted and ignored on both: cancel a
-task with `tasks/cancel` (see [Tasks and Task Stores](tasks.md)).
+id, and logged at ERROR. An `Error` is never caught: it ends the request's thread, but the client
+gets the same internal error, and the `Error` is logged at ERROR and passed to the JVM's default
+uncaught exception handler if you set one. `notifications/cancelled` is accepted and ignored on
+both: cancel a task with `tasks/cancel` (see [Tasks and Task Stores](tasks.md)).
 
 ## Streamable HTTP
 
@@ -27,10 +27,10 @@ A request must carry:
 
 - `Accept` that allows `application/json` and `text/event-stream` (else 406);
 - `Content-Type: application/json`, parameters such as `charset` allowed (else 415);
-- the MCP routing headers, which clew checks against the body: `MCP-Protocol-Version`, `Mcp-Method`,
-  and `Mcp-Name` on the methods that name a target (a tool or prompt name, a resource URI or a task
-  ID; the `=?base64?...?=` form is decoded first). A mismatch is -32020 with HTTP 400. See
-  [Tools](tools.md#mirroring-an-argument-into-a-header) for `Mcp-Param-*`;
+- the MCP routing headers, which clew checks against the body: `MCP-Protocol-Version`,
+  `Mcp-Method`, and `Mcp-Name` on the methods that name a target (a tool, prompt or event name, a
+  resource URI or a task ID; the `=?base64?...?=` form is decoded first). A mismatch is -32020 with
+  HTTP 400. See [Tools](tools.md#mirroring-an-argument-into-a-header) for `Mcp-Param-*`;
 - `_meta` in the params with `io.modelcontextprotocol/protocolVersion` and
   `io.modelcontextprotocol/clientCapabilities` (an object), and a `progressToken`, when present,
   that is a string or an integer. Otherwise the client gets -32602 with HTTP 400.

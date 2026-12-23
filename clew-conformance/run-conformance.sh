@@ -101,16 +101,16 @@ if curl -s --max-time 2 -o /dev/null "http://127.0.0.1:${PORT}/"; then
   exit 1
 fi
 
-# The key that signs replay tokens: generated per run unless the caller supplies one. Spring's
-# relaxed binding maps it to clew.replay.active-key.
-if [[ -z "${CLEW_REPLAY_ACTIVE_KEY:-}" ]]; then
+# The key that seals requestState tokens: generated per run unless the caller supplies one. Spring's
+# relaxed binding maps it to clew.encryption.active-key.
+if [[ -z "${CLEW_ENCRYPTION_ACTIVE_KEY:-}" ]]; then
   if ! command -v openssl >/dev/null 2>&1; then
-    echo "openssl is required to generate a replay key; install it or set CLEW_REPLAY_ACTIVE_KEY." >&2
+    echo "openssl is required to generate an encryption key; install it or set CLEW_ENCRYPTION_ACTIVE_KEY." >&2
     exit 1
   fi
-  CLEW_REPLAY_ACTIVE_KEY="$(openssl rand -base64 32)"
+  CLEW_ENCRYPTION_ACTIVE_KEY="$(openssl rand -base64 32)"
 fi
-export CLEW_REPLAY_ACTIVE_KEY
+export CLEW_ENCRYPTION_ACTIVE_KEY
 
 echo "Starting the conformance app on port ${PORT} (log: ${LOG})..."
 "${APP[@]}" --server.port="${PORT}" --server.address=127.0.0.1 >"${LOG}" 2>&1 &

@@ -34,13 +34,14 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.jwcarman.clew.api.ClewCompletion;
+import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewParam;
-import org.jwcarman.clew.api.ClewPrompt;
-import org.jwcarman.clew.api.ClewResource;
-import org.jwcarman.clew.api.ClewResourceTemplate;
-import org.jwcarman.clew.api.ClewTool;
+import org.jwcarman.clew.api.completion.ClewCompletion;
+import org.jwcarman.clew.api.prompt.ClewPrompt;
+import org.jwcarman.clew.api.resource.ClewResource;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
+import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.engine.ClewEngine;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.RequestContext;
@@ -92,8 +93,8 @@ import tools.jackson.databind.node.JsonNodeFactory;
 class HandlerGatesTest {
 
   private static final StringConverter STRINGS = new DefaultStringConverter();
-  private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", Map.of());
-  private static final ClewIdentity BOB = new ClewIdentity(null, "bob", Map.of());
+  private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", ClewClaims.NONE);
+  private static final ClewIdentity BOB = new ClewIdentity(null, "bob", ClewClaims.NONE);
   private static final String BAD_ROUTE = "{\"name\":\"route\",\"arguments\":{\"count\":\"nope\"}}";
   private static final String HEADERLESS_ROUTE =
       "{\"name\":\"route\",\"arguments\":{\"region\":\"eu\",\"count\":1}}";

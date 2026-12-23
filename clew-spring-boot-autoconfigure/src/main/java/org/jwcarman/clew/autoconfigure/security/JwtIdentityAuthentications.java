@@ -67,7 +67,7 @@ final class JwtIdentityAuthentications implements IdentityAuthentications {
         Jwt.withTokenValue(TOKEN_VALUE)
             .header("alg", "none")
             .claims(claims -> {
-              claims.putAll(identity.claims());
+              claims.putAll(identity.claims().asMap());
               TIME_CLAIMS.forEach(name -> claims.computeIfPresent(name, (_, v) -> instant(v)));
             })
             .claim(JwtClaimNames.ISS, identity.issuer())
