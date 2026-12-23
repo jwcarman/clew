@@ -17,6 +17,7 @@
 package org.jwcarman.clew.event.multinode;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -59,8 +60,12 @@ import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.admin.RecordsToDelete;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.Producer;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -229,7 +234,12 @@ class EventMultiNodeIT {
               incidents(cursor),
               BodyHandlers.ofInputStream());
       lines = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
-      assertThat(next("active").required("truncated").booleanValue()).isFalse();
+      boolean truncated = next("active").required("truncated").booleanValue();
+      if (truncated) {
+        // Nobody else can, and the HTTP client would wait for the open answer when it closes.
+        close();
+      }
+      assertThat(truncated).as("truncated").isFalse();
     }
 
     /** Waits for the next incident and returns its ID. */
@@ -706,6 +716,51 @@ class EventMultiNodeIT {
         assertThat(resumed.next(2)).containsExactly("missed-1", "missed-2");
         publish(a, "new");
         assertThat(resumed.next()).isEqualTo("new");
+      }
+    }
+
+    /**
+     * The topic ends with a record that is no event when the node reads it. The node's memory goes
+     * on after it: the client that comes back gets both events, which the topic no longer has.
+     */
+    @Test
+    void a_record_in_kafka_that_is_no_event_does_not_break_the_nodes_memory() {
+      Node node = start(KAFKA, SHARED_KEY);
+      Logger kafka = (Logger) LoggerFactory.getLogger(STORE_CLASSES.get(KAFKA));
+      ListAppender<ILoggingEvent> logs = new ListAppender<>();
+      logs.start();
+      kafka.addAppender(logs);
+      try (Push staying = new Push(node, null)) {
+        String start = staying.cursor;
+        publish(node, "before");
+        assertThat(staying.next()).isEqualTo("before");
+
+        appendNoEvent();
+        await()
+            .atMost(DEADLINE)
+            .until(() ->
+                List.copyOf(logs.list).stream()
+                    .anyMatch(line -> line.getFormattedMessage().contains("skipped records")));
+        publish(node, "after");
+        assertThat(staying.next()).isEqualTo("after");
+        trimAll(KAFKA, node);
+
+        // Opening it fails if it is told of a gap, as it would be by the store.
+        try (Push back = new Push(node, start)) {
+          assertThat(back.next(2)).containsExactly("before", "after");
+        }
+      } finally {
+        kafka.detachAppender(logs);
+      }
+    }
+
+    private static void appendNoEvent() {
+      Map<String, Object> settings =
+          Map.of(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, KAFKA_BROKER.getBootstrapServers());
+      try (Producer<String, String> producer =
+          new KafkaProducer<>(settings, new StringSerializer(), new StringSerializer())) {
+        producer.send(new ProducerRecord<>(TOPIC, "x", "no event"));
+        producer.flush();
       }
     }
 

@@ -34,6 +34,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -54,6 +55,7 @@ import org.jwcarman.clew.autoconfigure.LogCapture;
 import org.jwcarman.clew.autoconfigure.events.wire.WireApp;
 import org.jwcarman.clew.autoconfigure.events.wire.WireApp.ByCarrier;
 import org.jwcarman.clew.autoconfigure.events.wire.WireApp.ParcelDelayed;
+import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.http.ClewIdentityResolver;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
@@ -345,6 +347,39 @@ class EventStreamHttpIT {
     assertThat(client.nextParcel()).isEqualTo("p-1");
     publish("p-2");
     assertThat(client.nextParcel()).isEqualTo("p-2");
+  }
+
+  /**
+   * Has a client come back that has missed two events, which the store has lost, while another
+   * stream keeps the node's memory. The tail has read each event by itself.
+   *
+   * @return whether the client is told of a gap
+   */
+  private boolean truncatedAfterTheStoreLostTwo() throws IOException {
+    Client staying = stream(null, null);
+    String start = staying.next("active").required("cursor").stringValue();
+    publish("p-1");
+    assertThat(staying.nextParcel()).isEqualTo("p-1");
+    publish("p-2");
+    assertThat(staying.nextParcel()).isEqualTo("p-2");
+    server.getBean(EventStore.class).trim(EVENT, Instant.now().plusSeconds(60));
+    return stream(start, null).next("active").required("truncated").booleanValue();
+  }
+
+  @Test
+  void a_client_that_comes_back_is_served_from_memory() throws Exception {
+    serve();
+
+    assertThat(truncatedAfterTheStoreLostTwo()).isFalse();
+    assertThat(clients.getLast().nextParcel()).isEqualTo("p-1");
+    assertThat(clients.getLast().nextParcel()).isEqualTo("p-2");
+  }
+
+  @Test
+  void with_a_buffer_size_of_zero_only_what_was_read_last_is_in_memory() throws Exception {
+    serve("clew.events.push.buffer-size=0");
+
+    assertThat(truncatedAfterTheStoreLostTwo()).isTrue();
   }
 
   @Test
