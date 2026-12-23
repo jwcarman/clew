@@ -325,6 +325,16 @@ class HttpResponseSinkTest {
     }
 
     @Test
+    void an_emitter_made_after_keep_open_has_no_timeout() {
+      HttpResponseSink sink = sink(Duration.ofSeconds(60), System.nanoTime());
+
+      sink.keepOpen();
+      sink.notify(progress());
+
+      assertThat(emitter().getTimeout()).isZero();
+    }
+
+    @Test
     void a_request_started_at_nano_time_zero_still_has_a_deadline() {
       long started = 0L;
 

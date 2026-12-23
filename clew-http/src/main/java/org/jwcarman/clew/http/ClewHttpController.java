@@ -83,10 +83,11 @@ import tools.jackson.databind.JsonNode;
  * handler logs it at ERROR.
  *
  * <p>A plain call is cancelled only by its own exchange ending early: the client disconnects, the
- * exchange fails, or {@code clew.http.request-timeout} passes. A notification whose headers pass is
- * answered with 202 on the servlet thread and logged at DEBUG; a {@code notifications/cancelled}
- * does not touch the running call. The caller's identity is what the {@link ClewIdentityResolver}
- * makes of the servlet request.
+ * exchange fails, or {@code clew.http.request-timeout} passes. That timeout does not end an event
+ * stream whose handler keeps it open, such as {@code events/stream}. A notification whose headers
+ * pass is answered with 202 on the servlet thread and logged at DEBUG; a {@code
+ * notifications/cancelled} does not touch the running call. The caller's identity is what the
+ * {@link ClewIdentityResolver} makes of the servlet request.
  */
 @Controller
 @RequestMapping("${clew.http.path:/mcp}")
