@@ -32,6 +32,7 @@ import org.jwcarman.clew.engine.completion.CompletionSignature;
 import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.event.EventCatalog;
 import org.jwcarman.clew.engine.event.EventStore;
+import org.jwcarman.clew.engine.event.EventStreams;
 import org.jwcarman.clew.engine.event.InMemoryEventStore;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.StringConverter;
@@ -232,19 +233,22 @@ final class ClewStartupBanner implements ApplicationListener<ApplicationStartedE
   }
 
   /**
-   * How many events there are, where the published ones are kept, and the pinned commit they
-   * follow.
+   * How many events there are, where the published ones are kept, how clients get them, and the
+   * pinned commit they follow.
    */
   private String events(EventCatalog events) {
     EventStore store = context.getBeanProvider(EventStore.class).getObject();
     int count = events.all().size();
-    return "%d %s · %s store · beta (ext-events 537c03d)"
+    return "%d %s · %s store · %s · beta (ext-events 537c03d)"
         .formatted(
             count,
             count == 1 ? "event" : "events",
             store instanceof InMemoryEventStore
                 ? "in-memory (per node)"
-                : nameOf(store, EventStore.class));
+                : nameOf(store, EventStore.class),
+            context.getBeanProvider(EventStreams.class).getIfAvailable() == null
+                ? "poll"
+                : "poll and push");
   }
 
   /** The task store's class, marked not durable when it is clew's in-memory default. */

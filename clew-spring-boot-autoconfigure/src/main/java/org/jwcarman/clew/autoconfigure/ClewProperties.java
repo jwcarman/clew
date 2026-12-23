@@ -93,8 +93,8 @@ public record ClewProperties(
   }
 
   /**
-   * Events (beta): the records with {@code @ClewEvent}, which clients list and poll. A bound that
-   * is not positive fails startup.
+   * Events (beta): the records with {@code @ClewEvent}, which clients list, poll and get pushed. A
+   * bound that is not positive fails startup.
    *
    * @param enabled whether clew serves events; {@code false} by default, because the extension it
    *     implements is itself a beta
@@ -116,6 +116,7 @@ public record ClewProperties(
    * @param trimInterval how often events older than their retention are removed, one minute by
    *     default
    * @param memory the in-memory store
+   * @param push how events are pushed to the clients that keep a stream open
    */
   public record Events(
       @DefaultValue("false") boolean enabled,
@@ -126,7 +127,8 @@ public record ClewProperties(
       @DefaultValue("1000") int maxEvents,
       @DefaultValue("10000") int scanLimit,
       @DefaultValue("1m") Duration trimInterval,
-      @DefaultValue Memory memory) {
+      @DefaultValue Memory memory,
+      @DefaultValue Push push) {
 
     /**
      * Rejects a bound that is not positive, and a default above the maximum.
@@ -161,6 +163,54 @@ public record ClewProperties(
        */
       public Memory {
         requirePositive("memory.capacity", capacity);
+      }
+    }
+
+    /**
+     * Push delivery: a client keeps an {@code events/stream} request open, and gets each event as
+     * it comes. Only the events clew stores are pushed; one that a source supplies is polled.
+     *
+     * @param enabled whether events are pushed; {@code true} by default. Without it {@code
+     *     events/stream} is answered as unsupported, and clients poll
+     * @param interval how often each node looks for new events while it has a stream open, one
+     *     second by default; one small query, however many streams there are
+     * @param maxDuration the longest a stream stays open, one hour by default, after which its
+     *     client opens the next one; each ends up to a tenth earlier, at random
+     * @param maxStreams the most streams each node keeps open, 4000 by default; keep it below what
+     *     the web server allows in connections
+     * @param maxStreamsPerCaller the most streams one caller has open on each node, 100 by default;
+     *     anonymous callers cannot be told apart, so only {@code maxStreams} applies to them
+     */
+    public record Push(
+        @DefaultValue("true") boolean enabled,
+        @DefaultValue("1s") Duration interval,
+        @DefaultValue("1h") Duration maxDuration,
+        @DefaultValue("4000") int maxStreams,
+        @DefaultValue("100") int maxStreamsPerCaller) {
+
+      /** The longest time; a little more no longer fits in a count of nanoseconds. */
+      private static final int MOST_DAYS = 100_000;
+
+      /**
+       * Rejects a bound that is not positive, and a time too long to be counted.
+       *
+       * @throws IllegalArgumentException naming the property
+       */
+      public Push {
+        requirePositive("push.interval", interval);
+        requireCountable("push.interval", interval);
+        requirePositive("push.max-duration", maxDuration);
+        requireCountable("push.max-duration", maxDuration);
+        requirePositive("push.max-streams", maxStreams);
+        requirePositive("push.max-streams-per-caller", maxStreamsPerCaller);
+      }
+
+      private static void requireCountable(String property, Duration value) {
+        if (value.compareTo(Duration.ofDays(MOST_DAYS)) > 0) {
+          throw new IllegalArgumentException(
+              "clew.events.%s is %s; set it to at most %d days"
+                  .formatted(property, value, MOST_DAYS));
+        }
       }
     }
 

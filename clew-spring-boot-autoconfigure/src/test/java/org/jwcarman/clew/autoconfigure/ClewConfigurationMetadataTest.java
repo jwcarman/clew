@@ -253,6 +253,11 @@ class ClewConfigurationMetadataTest {
                   entry("scan-limit", "10000"),
                   entry("trim-interval", "1m"),
                   entry("memory.capacity", "10000"),
+                  entry("push.enabled", "true"),
+                  entry("push.interval", "1s"),
+                  entry("push.max-duration", "1h"),
+                  entry("push.max-streams", "4000"),
+                  entry("push.max-streams-per-caller", "100"),
                   entry("redis.key-prefix", "clew:events:"),
                   entry("jdbc.table-prefix", "clew_"),
                   entry("kafka.topic-prefix", "clew.events."),
@@ -323,12 +328,14 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.skills.", ClewProperties.Skills.class);
       addComponents(expected, "clew.events.", ClewProperties.Events.class);
       addComponents(expected, "clew.events.memory.", ClewProperties.Events.Memory.class);
+      addComponents(expected, "clew.events.push.", ClewProperties.Events.Push.class);
       addComponents(expected, "clew.events.redis.", ClewRedisEventStoreProperties.class);
       addComponents(expected, "clew.events.jdbc.", ClewJdbcEventStoreProperties.class);
       addComponents(expected, "clew.events.kafka.", ClewKafkaEventStoreProperties.class);
       addComponents(expected, "clew.events.nats.", ClewNatsEventStoreProperties.class);
       // Nested records are groups, not properties.
       expected.remove("clew.events.memory");
+      expected.remove("clew.events.push");
       expected.remove("clew.apps.defaults");
       expected.remove("clew.apps.defaults.csp");
 
@@ -446,12 +453,14 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.skills.", ClewProperties.Skills.class);
       addTypes(expected, "clew.events.", ClewProperties.Events.class);
       addTypes(expected, "clew.events.memory.", ClewProperties.Events.Memory.class);
+      addTypes(expected, "clew.events.push.", ClewProperties.Events.Push.class);
       addTypes(expected, "clew.events.redis.", ClewRedisEventStoreProperties.class);
       addTypes(expected, "clew.events.jdbc.", ClewJdbcEventStoreProperties.class);
       addTypes(expected, "clew.events.kafka.", ClewKafkaEventStoreProperties.class);
       addTypes(expected, "clew.events.nats.", ClewNatsEventStoreProperties.class);
       // Nested records are groups, not properties.
       expected.remove("clew.events.memory");
+      expected.remove("clew.events.push");
       expected.remove("clew.apps.defaults");
       expected.remove("clew.apps.defaults.csp");
 

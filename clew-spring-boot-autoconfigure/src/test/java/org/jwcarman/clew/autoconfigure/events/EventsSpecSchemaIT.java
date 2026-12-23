@@ -31,6 +31,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Instant;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -149,8 +150,23 @@ class EventsSpecSchemaIT {
 
   // ---------------------------------------------------------------- requests
 
-  /** One JSON-RPC request over HTTP, with its routing headers; returns the response body. */
+  /** Sends one JSON-RPC request over HTTP and returns the response body. */
   private JsonNode send(String method, ObjectNode params) {
+    try {
+      JsonNode response =
+          JSON.readTree(http.send(request(method, params), BodyHandlers.ofString()).body());
+      assertThat(response.required("id").intValue()).isEqualTo(1);
+      return response;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** One JSON-RPC request with its routing headers. */
+  private HttpRequest request(String method, ObjectNode params) {
     ObjectNode meta = params.putObject("_meta");
     meta.put("io.modelcontextprotocol/protocolVersion", ProtocolVersion.CURRENT);
     meta.putObject("io.modelcontextprotocol/clientCapabilities")
@@ -171,16 +187,7 @@ class EventsSpecSchemaIT {
     if (params.has("name")) {
       request.header("Mcp-Name", params.required("name").stringValue());
     }
-    try {
-      JsonNode response = JSON.readTree(http.send(request.build(), BodyHandlers.ofString()).body());
-      assertThat(response.required("id").intValue()).isEqualTo(1);
-      return response;
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException(e);
-    }
+    return request.build();
   }
 
   private static ObjectNode params(String json) {
@@ -243,7 +250,12 @@ class EventsSpecSchemaIT {
     assertMatches("ListEventsResult", result);
     assertThat(result.required("resultType").stringValue()).isEqualTo("complete");
     assertThat(result.required("events").valueStream())
-        .allSatisfy(event -> assertThat(event.required("delivery")).hasToString("[\"poll\"]"));
+        .allSatisfy(event ->
+            assertThat(event.required("delivery"))
+                .hasToString(
+                    event.required("name").stringValue().equals("stock_low")
+                        ? "[\"poll\"]"
+                        : "[\"poll\",\"push\"]"));
     assertThat(result.required("events").valueStream())
         .extracting(event -> event.required("name").stringValue())
         .containsExactly("heartbeat", "parcel_delayed", "stock_low", "vault_opened");
@@ -313,7 +325,8 @@ class EventsSpecSchemaIT {
     JsonNode forbidden = error("events/poll", "{\"name\":\"vault_opened\"}");
     assertMatches("ForbiddenError", forbidden);
 
-    JsonNode unsupported = error("events/stream", "{\"name\":\"heartbeat\"}");
+    JsonNode unsupported =
+        error("events/stream", "{\"name\":\"stock_low\",\"arguments\":{\"warehouse\":\"north\"}}");
     assertMatches("UnsupportedError", unsupported);
 
     // The schema has no definition of its own for invalid params; this is JSON-RPC's error.
@@ -321,6 +334,29 @@ class EventsSpecSchemaIT {
         error("events/poll", "{\"name\":\"parcel_delayed\",\"arguments\":{\"carrier\":5}}");
     assertMatches("Error", invalid);
     assertThat(invalid.required("code").intValue()).isEqualTo(-32602);
+  }
+
+  @Test
+  void a_stream_sends_what_the_schema_says() throws Exception {
+    HttpRequest open = request("events/stream", pollParams("parcel_delayed", null));
+    try (Stream<String> lines = http.send(open, BodyHandlers.ofLines()).body()) {
+      Iterator<JsonNode> messages =
+          lines
+              .filter(line -> line.startsWith("data: "))
+              .map(line -> JSON.readTree(line.substring(6)))
+              .iterator();
+
+      JsonNode active = messages.next();
+      assertMatches("EventsActiveNotification", active);
+      publisher.publishEvent(new ParcelDelayed("p-1", "acme", Optional.of("snow")));
+
+      JsonNode event = messages.next();
+      assertMatches("EventNotification", event);
+      assertValid(
+          payloadSchema("parcel_delayed"),
+          event.required("params").required("data"),
+          "parcel_delayed's payloadSchema");
+    }
   }
 
   /** The messages of a stream, as clew's wire types write them. */

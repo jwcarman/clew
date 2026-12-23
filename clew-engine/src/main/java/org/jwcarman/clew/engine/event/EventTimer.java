@@ -16,9 +16,6 @@
 package org.jwcarman.clew.engine.event;
 
 import java.time.Duration;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import java.util.concurrent.TimeUnit;
 
 /** Runs tasks later, each on a thread of its own. Tests move its time by hand. */
 @FunctionalInterface
@@ -28,20 +25,30 @@ interface EventTimer {
   void after(Duration delay, Runnable task);
 
   /**
-   * Returns a timer that runs each task on a new virtual thread, which has the context class loader
-   * of the thread that calls this. A task's own would be the system's, which cannot see the
-   * application's classes in an executable jar, and a store may load some by name.
+   * Returns a timer that runs each task on a new virtual thread, which also waits for its time: a
+   * shared timer thread would keep the class loader of the request that happened to start it, which
+   * Tomcat warns of when the application stops. The virtual thread has the context class loader of
+   * the thread that calls this. Its own would be the system's, which cannot see the application's
+   * classes in an executable jar, and a store may load some by name.
    */
   static EventTimer onVirtualThreads() {
     ClassLoader application = Thread.currentThread().getContextClassLoader();
-    Executor threads =
-        task -> {
-          Thread thread = Thread.ofVirtual().name("clew-event-watch").unstarted(task);
-          thread.setContextClassLoader(application);
-          thread.start();
-        };
-    return (delay, task) ->
-        CompletableFuture.delayedExecutor(delay.toNanos(), TimeUnit.NANOSECONDS, threads)
-            .execute(task);
+    return (delay, task) -> {
+      Thread thread =
+          Thread.ofVirtual().name("clew-event-watch").unstarted(() -> runAfter(delay, task));
+      thread.setContextClassLoader(application);
+      thread.start();
+    };
+  }
+
+  private static void runAfter(Duration delay, Runnable task) {
+    try {
+      Thread.sleep(delay);
+    } catch (InterruptedException _) {
+      // Nothing interrupts this thread; if something does, it wants it to end.
+      Thread.currentThread().interrupt();
+      return;
+    }
+    task.run();
   }
 }

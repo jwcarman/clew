@@ -16,12 +16,14 @@
 package org.jwcarman.clew.autoconfigure.observation;
 
 import io.micrometer.core.instrument.Meter;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.config.MeterFilter;
 import io.micrometer.core.instrument.distribution.DistributionStatisticConfig;
 import org.jwcarman.clew.engine.observe.DefaultClewRequestObservationConvention;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -29,13 +31,16 @@ import org.springframework.context.annotation.Bean;
  * conventions advise, whatever the meter registry. Without them every registry would pick its own
  * (or none), and dashboards built on the semantic conventions would not line up.
  *
- * <p>It also drops Micrometer's {@code error} tag from clew's meters (see {@link ClewMeterTags}).
+ * <p>It also drops Micrometer's {@code error} tag from clew's meters (see {@link ClewMeterTags}),
+ * and meters the event streams (see {@link EventStreamMeters}).
  *
  * <p>Boot applies {@link MeterFilter} beans to its meter registries. An application that wants
  * other buckets declares its own bean named {@value #BEAN_NAME}, which replaces this one, as do the
  * {@code management.metrics.distribution.*} properties for a meter they name.
  */
-@AutoConfiguration
+@AutoConfiguration(
+    afterName =
+        "org.springframework.boot.micrometer.metrics.autoconfigure.CompositeMeterRegistryAutoConfiguration")
 @ConditionalOnClass(MeterFilter.class)
 public class ClewMetricsAutoConfiguration {
 
@@ -56,6 +61,13 @@ public class ClewMetricsAutoConfiguration {
   @Bean
   MeterFilter clewMeterErrorTag() {
     return ClewMeterTags.dropMicrometerErrorTag();
+  }
+
+  /** Counts the event streams, in the application's registry if it has one. */
+  @Bean
+  @ConditionalOnSingleCandidate(MeterRegistry.class)
+  EventStreamMeters clewEventStreamMeters(MeterRegistry meters) {
+    return new EventStreamMeters(meters);
   }
 
   @Bean(BEAN_NAME)
