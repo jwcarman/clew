@@ -152,7 +152,7 @@ this standalone `pom.xml` builds the same app, the `frontend` profile included:
       <dependency>
         <groupId>org.jwcarman.clew</groupId>
         <artifactId>clew-bom</artifactId>
-        <version>0.3.0</version>
+        <version>0.4.0</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>

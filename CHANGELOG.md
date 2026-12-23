@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 ### Breaking changes
 
 - Two properties are renamed: `clew.replay.active-key` is now `clew.encryption.active-key`, and
@@ -1119,7 +1121,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stdio subprocess tests, and clew everything over HTTP and stdio, each against a native image,
   run weekly.
 
-[Unreleased]: https://github.com/jwcarman/clew/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/jwcarman/clew/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/jwcarman/clew/releases/tag/0.4.0
 [0.3.0]: https://github.com/jwcarman/clew/releases/tag/0.3.0
 [0.2.0]: https://github.com/jwcarman/clew/releases/tag/0.2.0
 [0.1.1]: https://github.com/jwcarman/clew/releases/tag/0.1.1
