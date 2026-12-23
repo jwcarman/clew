@@ -25,9 +25,11 @@ import ch.qos.logback.core.read.ListAppender;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.AbstractMap.SimpleImmutableEntry;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,10 +49,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.jwcarman.clew.engine.event.EventTail.Listener;
 import org.slf4j.LoggerFactory;
 
+@Timeout(60)
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class EventWatchTest {
 
@@ -111,6 +116,41 @@ class EventWatchTest {
 
     /** Whether a check gets no map at all. */
     private volatile boolean mute;
+
+    /** The hints that are subscribed to, one entry for each subscription, in the order made. */
+    private final List<Map.Entry<String, Runnable>> hints = new CopyOnWriteArrayList<>();
+
+    private final AtomicInteger subscribed = new AtomicInteger();
+    private final CountDownLatch ready = new CountDownLatch(1);
+    private volatile Runnable whileSubscribing = () -> {};
+    private volatile boolean closeFails;
+
+    @Override
+    public EventSubscription subscribe(String name, Runnable onAppend) {
+      subscribed.incrementAndGet();
+      whileSubscribing.run();
+      Map.Entry<String, Runnable> hint = new SimpleImmutableEntry<>(name, onAppend);
+      hints.add(hint);
+      ready.countDown();
+      return () -> {
+        // By identity: two streams' hints of one name are not the same.
+        hints.removeIf(each -> each == hint);
+        if (closeFails) {
+          throw new IllegalStateException("SECRET");
+        }
+      };
+    }
+
+    private List<String> hinting() {
+      return hints.stream().map(Map.Entry::getKey).toList();
+    }
+
+    /** Tells of new events, as the backend does after an append. */
+    private void hint(String name) {
+      hints.stream()
+          .filter(each -> each.getKey().equals(name))
+          .forEach(each -> each.getValue().run());
+    }
 
     /** What the next read returns in place of the log's own events. */
     private volatile EventRead instead;
@@ -629,8 +669,8 @@ class EventWatchTest {
 
       assertThat(meanwhile)
           .containsExactly(
-              "The check for new events has taken more than 10 seconds; until the store answers, the"
-                  + " streams of this node get no new events");
+              "The check for new events has taken more than 10 seconds; until the store answers, only a"
+                  + " store that tells of new events delivers any on this node");
       assertThat(logged(Level.WARN)).isEqualTo(meanwhile);
       assertThat(logged(Level.INFO))
           .containsExactly("The check for new events that took so long is over");
@@ -691,6 +731,209 @@ class EventWatchTest {
           .filteredOn(event -> event.getThrowableProxy() != null)
           .isNotEmpty()
           .allSatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.DEBUG));
+    }
+  }
+
+  /** What a store tells of new events, between the checks. */
+  @Nested
+  class Hints {
+
+    private void now() {
+      timer.advance(Duration.ZERO);
+    }
+
+    private void hinted(String name, String... ids) {
+      publish(name, ids);
+      store.hint(name);
+      now();
+    }
+
+    @Test
+    void a_node_subscribes_once_for_each_event_that_has_a_stream() {
+      Listener first = watch.open(A);
+      Listener second = watch.open(A);
+      Listener other = watch.open(B);
+      assertThat(store.subscribed).as("on the opening thread").hasValue(0);
+
+      now();
+      assertThat(store.hinting()).containsExactlyInAnyOrder(A, B);
+
+      first.close();
+      first.close();
+      now();
+      assertThat(store.hinting()).containsExactlyInAnyOrder(A, B);
+      second.close();
+      assertThat(store.hinting()).as("on the closing thread").hasSize(2);
+      now();
+      assertThat(store.hinting()).containsExactly(B);
+      other.close();
+      now();
+      assertThat(store.hinting()).isEmpty();
+      assertThat(store.subscribed).hasValue(2);
+    }
+
+    @Test
+    void an_event_is_read_at_once_and_not_again_by_the_next_check() {
+      Listener listener = opened(A);
+      Listener other = opened(B);
+
+      hinted(A, "1");
+      assertThat(woken(listener)).isTrue();
+      assertThat(ids(listener.latest())).containsExactly("1");
+
+      timer.advance(Duration.ofSeconds(5));
+      assertThat(store.reads).containsExactly(A);
+      assertThat(woken(other)).isFalse();
+    }
+
+    @Test
+    void one_that_comes_before_the_first_check_starts_the_tail() {
+      Listener listener = watch.open(A);
+      timer.after(Duration.ZERO, () -> store.hint(A));
+
+      now();
+
+      assertThat(listener.latest().next()).isEqualTo(store.store.head(A));
+    }
+
+    /** A burst: however many come during a read, one more read finds what they are about. */
+    @Test
+    void those_that_come_during_a_read_are_answered_by_one_more() {
+      Listener listener = opened(A);
+      store.beforeRead =
+          _ -> {
+            store.beforeRead = _ -> {};
+            for (int i = 2; i <= 50; i++) {
+              store.hint(A);
+            }
+          };
+      store.instead = new EventRead(List.of(), listener.latest().next(), false, true);
+
+      hinted(A, "1");
+
+      assertThat(store.reads).hasSize(2);
+      assertThat(ids(listener.latest())).containsExactly("1");
+    }
+
+    @Test
+    void they_do_not_shorten_the_wait_after_a_failure() {
+      opened(A);
+      List<Long> tries = new ArrayList<>();
+      Duration start = timer.now;
+      store.beforeRead = _ -> tries.add(timer.now.minus(start).toMillis());
+      store.broken.add(A);
+
+      for (int i = 0; i < 160; i++) {
+        store.hint(A);
+        timer.advance(Duration.ofMillis(100));
+      }
+
+      assertThat(tries).containsExactly(0L, 1_000L, 3_000L, 7_000L, 15_000L);
+    }
+
+    @Test
+    void a_late_one_after_the_last_stream_has_closed_reads_nothing() {
+      Listener listener = opened(A);
+      Runnable late = store.hints.getFirst().getValue();
+      listener.close();
+      publish(A, "1");
+
+      late.run();
+      timer.advance(Duration.ofMinutes(5));
+
+      assertThat(store.reads).isEmpty();
+      assertThat(timer.tasks).isEmpty();
+    }
+
+    /** The checks and the hints fail apart. */
+    @Test
+    void they_deliver_while_a_check_hangs() {
+      Listener listener = opened(A);
+      List<String> meanwhile = new ArrayList<>();
+      store.beforeCheck =
+          () -> {
+            store.beforeCheck = () -> {};
+            hinted(A, "1");
+            meanwhile.addAll(ids(listener.latest()));
+            timer.advance(Duration.ofMinutes(1));
+          };
+
+      check();
+
+      assertThat(meanwhile).containsExactly("1");
+      assertThat(logged(Level.WARN)).hasSize(1).first().asString().startsWith("The check for new");
+    }
+
+    @Test
+    void a_store_that_cannot_give_them_is_asked_again_and_that_is_logged_once() {
+      List<Long> tries = new ArrayList<>();
+      store.whileSubscribing =
+          () -> {
+            tries.add(timer.now.toSeconds());
+            throw new IllegalStateException("SECRET");
+          };
+      Listener listener = opened(A);
+      publish(A, "1");
+      check();
+      assertThat(ids(listener.latest())).as("by the check").containsExactly("1");
+
+      timer.advance(Duration.ofSeconds(1_200));
+
+      assertThat(tries)
+          .containsExactly(0L, 1L, 3L, 7L, 15L, 31L, 63L, 127L, 255L, 511L, 811L, 1_111L);
+      assertThat(logged(Level.WARN))
+          .containsExactly(
+              "Event 'a.happened': the store cannot tell of new events"
+                  + " (java.lang.IllegalStateException); until it can, they wait for the next check");
+
+      store.whileSubscribing = () -> {};
+      timer.advance(Duration.ofMinutes(5));
+      hinted(A, "2");
+      assertThat(ids(listener.latest())).containsExactly("2");
+      assertThat(logged(Level.INFO))
+          .containsExactly("Event 'a.happened': the store tells of new events again");
+      assertThat(store.hinting()).containsExactly(A);
+    }
+
+    @Test
+    void the_tries_to_subscribe_end_with_the_last_stream() {
+      store.whileSubscribing =
+          () -> {
+            throw new IllegalStateException("down");
+          };
+      opened(A).close();
+      int tried = store.subscribed.get();
+      store.whileSubscribing = () -> {};
+
+      timer.advance(Duration.ofMinutes(10));
+
+      assertThat(store.subscribed).hasValue(tried);
+      assertThat(timer.tasks).isEmpty();
+    }
+
+    @Test
+    void a_subscription_that_is_made_too_late_is_closed_again() {
+      Listener listener = watch.open(A);
+      store.whileSubscribing = listener::close;
+
+      now();
+
+      assertThat(store.subscribed).hasValue(1);
+      assertThat(store.hinting()).isEmpty();
+    }
+
+    @Test
+    void one_that_does_not_close_harms_nobody() {
+      Listener listener = opened(A);
+      store.closeFails = true;
+
+      listener.close();
+      now();
+
+      assertThat(logged(Level.WARN)).isEmpty();
+      Listener next = opened(A);
+      hinted(A, "1");
+      assertThat(ids(next.latest())).containsExactly("1");
     }
   }
 
@@ -825,6 +1068,43 @@ class EventWatchTest {
         position = read.next();
       } while (!read.endOfLog());
       return position;
+    }
+
+    /** The checks are an hour apart, so a hint that is lost shows. */
+    @RepeatedTest(5)
+    void hints_from_many_threads_lose_no_event() throws Exception {
+      int publishers = 8;
+      int each = 250;
+      EventWatch hinted = new EventWatch(store, Duration.ofHours(1));
+      Set<String> got = new HashSet<>();
+      try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+          Listener listener = hinted.open(A)) {
+        assertThat(await(listener, LONG)).isTrue();
+        assertThat(store.ready.await(10, TimeUnit.SECONDS)).isTrue();
+        String position = listener.latest().next();
+        for (int i = 0; i < publishers; i++) {
+          int first = i * each;
+          executor.submit(() -> {
+            for (int id = first; id < first + each; id++) {
+              publish(A, id, id + 1);
+              store.hint(A);
+            }
+          });
+        }
+        while (got.size() < publishers * each) {
+          assertThat(await(listener, LONG)).isTrue();
+          List<String> read = new ArrayList<>();
+          // Up to where the tail has come, and no further.
+          String end = listener.latest().next();
+          while (!position.equals(end)) {
+            EventRead next = store.store.read(A, position, null, 1);
+            position = next.next();
+            read.addAll(next.events().stream().map(StoredEvent::eventId).toList());
+          }
+          got.addAll(read);
+        }
+      }
+      assertThat(got).hasSize(publishers * each);
     }
 
     /** The index of the first event of a batch after a position, or -1 if it is not in there. */

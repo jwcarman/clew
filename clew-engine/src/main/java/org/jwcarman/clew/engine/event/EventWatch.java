@@ -29,7 +29,8 @@ import org.slf4j.LoggerFactory;
  * Finds out for a node which of its events have something new. While a stream is open, it asks the
  * store at every interval for the heads of all the events that have one, in one call, and has the
  * {@link EventTail} of each event whose head has moved read on. So the store's load does not depend
- * on how many streams there are.
+ * on how many streams there are. A store that tells of new events has a tail read at once, without
+ * a check; the checks go on, since a store may fail to tell.
  *
  * <p>The call fails for all events if it fails for one. Each tail then reads for itself, and one
  * that fails is not asked for again until it has succeeded, so that it does not hold up the others.
@@ -105,9 +106,16 @@ public final class EventWatch {
   Listener open(String name) {
     lock.lock();
     try {
-      EventTail tail =
-          tails.computeIfAbsent(name, key -> new EventTail(key, store, timer, this::close));
+      EventTail tail = tails.get(name);
+      boolean first = tail == null;
+      if (first) {
+        tail = new EventTail(name, store, timer, this::close);
+        tails.put(name, tail);
+      }
       Listener listener = tail.listen();
+      if (first) {
+        tail.open();
+      }
       if (!checking) {
         checking = true;
         checks++;
@@ -127,9 +135,9 @@ public final class EventWatch {
     lock.lock();
     try {
       EventTail tail = listener.tail();
-      if (tail.remove(listener)) {
-        // Not the tail that a later stream has opened, if this listener is closed twice.
-        tails.remove(tail.name(), tail);
+      // Not the tail that a later stream has opened, if this listener is closed twice.
+      if (tail.remove(listener) && tails.remove(tail.name(), tail)) {
+        tail.close();
       }
     } finally {
       lock.unlock();
@@ -204,8 +212,8 @@ public final class EventWatch {
     if (now == seen && !hanging) {
       hanging = true;
       LOG.warn(
-          "The check for new events has taken more than {} seconds; until the store answers, the"
-              + " streams of this node get no new events",
+          "The check for new events has taken more than {} seconds; until the store answers, only a"
+              + " store that tells of new events delivers any on this node",
           tooLong.toSeconds());
     }
     lookAgain(now);

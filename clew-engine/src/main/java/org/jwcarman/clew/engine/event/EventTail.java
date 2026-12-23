@@ -28,14 +28,15 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The end of one event's log, read once for all the streams of this node that follow it. When the
- * {@link EventWatch} finds that the head has moved, the tail reads what is new on a thread of its
- * own, keeps the latest batch, and wakes its listeners.
+ * {@link EventWatch} finds that the head has moved, or the store gives a hint, the tail reads what
+ * is new on a thread of its own, keeps the latest batch, and wakes its listeners. It makes one read
+ * at a time: all hints that come during one are answered by one more.
  *
  * <p>It starts at the first head it learns, with an empty batch there, so that a stream that has
  * read as far has nothing to do and any other reads the store.
  *
  * <p>When the store fails, the tail tells its listeners once, and tries again after 1 second,
- * doubling to 30, until it succeeds or nobody listens.
+ * doubling to 30, until it succeeds or nobody listens. A hint does not shorten that wait.
  */
 final class EventTail {
 
@@ -48,10 +49,14 @@ final class EventTail {
   private final EventStore store;
   private final EventTimer timer;
   private final Consumer<Listener> closing;
+  private final TailSubscription hints;
   private final Set<Listener> listeners = ConcurrentHashMap.newKeySet();
 
   private volatile EventBatch latest;
   private volatile boolean failing;
+
+  /** Set by a hint, and cleared when a read begins that will find what it is about. */
+  private final AtomicBoolean hinted = new AtomicBoolean();
 
   /** Set while a read runs or waits to be tried again. Only who has set it uses what follows. */
   private final AtomicBoolean busy = new AtomicBoolean();
@@ -77,6 +82,17 @@ final class EventTail {
     this.store = store;
     this.timer = timer;
     this.closing = closing;
+    this.hints = new TailSubscription(name, store, timer, this::hint);
+  }
+
+  /** Asks the store for its hints; called once, when the tail has its first listener. */
+  void open() {
+    hints.open();
+  }
+
+  /** Ends the store's hints; called when the last listener has gone. */
+  void close() {
+    hints.close();
   }
 
   String name() {
@@ -104,7 +120,7 @@ final class EventTail {
    * Takes the log's head, and reads the log if the head is news.
    *
    * @param head null if it is not known, as when the check of all heads has failed: the tail then
-   *     asks the store by itself
+   *     reads by itself
    */
   void check(String head) {
     if (busy.getAndSet(true)) {
@@ -120,9 +136,27 @@ final class EventTail {
       }
     } finally {
       if (!reading) {
-        busy.set(false);
+        done();
       }
     }
+  }
+
+  /** Reads the log soon, since the store says that it has gone on; callable from any thread. */
+  private void hint() {
+    hinted.set(true);
+    readIfHinted();
+  }
+
+  private void readIfHinted() {
+    if (hinted.get() && !listeners.isEmpty() && !busy.getAndSet(true)) {
+      timer.after(Duration.ZERO, () -> read(null));
+    }
+  }
+
+  /** Lets the next read begin, and begins it if a hint came too late for this one. */
+  private void done() {
+    busy.set(false);
+    readIfHinted();
   }
 
   /**
@@ -135,6 +169,7 @@ final class EventTail {
 
   private void read(String head) {
     boolean again = false;
+    hinted.set(false);
     try {
       if (listeners.isEmpty()) {
         return;
@@ -150,7 +185,7 @@ final class EventTail {
       failed(e);
     } finally {
       if (!again) {
-        busy.set(false);
+        done();
       }
     }
     if (again) {
