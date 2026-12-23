@@ -30,13 +30,13 @@ more than one.
 
 - Webhooks. They need stored subscriptions, retries and signing, and wait for the extension to be Stable.
 - Push for events served by a `ClewEventSource` (section 8, decision 1).
-- A native signal from a store, such as Redis `XREAD BLOCK` or PostgreSQL `LISTEN` (section 7).
+- A signal from JDBC or Kafka, such as PostgreSQL `LISTEN` (section 7).
 - `subscriptions/listen`, and pushing anything but events.
 
 **Anti-goals**
 
-- A change to any type an application writes against, or a new method that an `EventStore` must implement. One optional
-  method, with a default, is fine (5.2).
+- A change to any type an application writes against, or a new method that an `EventStore` must implement. Optional
+  methods, with a default, are fine (5.2).
 - State shared between nodes. A stream lives and dies with its request.
 - An in-memory queue per client. A slow client reads from the store at its own speed.
 
@@ -47,9 +47,10 @@ more than one.
 | **A. Every stream reads the store on a timer** | Simplest | Store reads grow with streams: 5,000 streams are 5,000 reads a second |
 | **B. A timer per node asks for the head and wakes the streams, which read for themselves** | Idle streams cost nothing | One event still makes every stream read the store at once |
 | **C. One check per node for all event types, then one shared read of each type that changed** (recommended) | Store load does not depend on streams, busy or idle, and hardly on event types | A stream has to join the shared batches at the right place (5.3) |
-| **D. Native signals from each store** | Lowest delay | Five implementations and an SPI change before anyone has asked for less than a second |
+| **D. Native signals from each store** | Lowest delay | An implementation for each store, and signals that can be lost |
 
-C is B plus sharing, and D can be added to C later without redesign: a signal only makes the check come sooner.
+C is B plus sharing. D is added to C for Redis and NATS (5.2): a signal only makes a read come sooner, so C still
+delivers when one is lost.
 
 ## 4. What the client sees
 
@@ -128,8 +129,32 @@ Each tail then asks and reads for itself. One that succeeds is part of the next 
 wakes its streams to tell their clients, and tries again after 1 s, doubling to 30 s; until it succeeds, the check leaves
 it out. So a type that fails does not hold up the others. A type that the answer has no head for asks for itself too.
 
-Only one check runs at a time, so a store call that never returns stops push on the node. Clew logs a warning when a check
-has run for more than ten intervals, and at least 10 s, and a line when it is over.
+Only one check runs at a time, so a store call that never returns stops the checks on the node; only hints from the store
+then deliver. Clew logs a warning when a check has run for more than ten intervals, and at least 10 s, and a line when it
+is over.
+
+**Hints.** A second method with a default lets a store say at once that something was appended, on any node:
+
+```java
+default EventSubscription subscribe(String name, Runnable onAppend) {
+  return () -> {};
+}
+```
+
+A hint carries no event, and may come late, repeated or never. The checks go on beside it, for every store. A node has one
+subscription for each event type with a stream, made and closed on threads of its own. A hint makes the tail read at once;
+all hints that come during a read are answered by one more read, and one that comes while a tail waits after a failure does
+not shorten the wait. A subscription that cannot be made is tried again after 1 s, doubling to 5 minutes, with one warning,
+and one line when it works.
+
+| Store | Hint |
+|---|---|
+| Redis | the append's script ends with `PUBLISH` on the channel named like the stream's key, with `pcall`, so that it cannot fail the append. One listener container for each store holds the one connection |
+| NATS | once every event is confirmed, one empty message for each event name on `_clew.appended.<subject>`. Not the event's own subject: its subscribers get a message before the replicas have stored it, and each node would get every payload twice |
+| JDBC, Kafka, memory | none: an event waits for the next check |
+
+Both need rights that a restricted user may lack; it then works as without hints. Redis refuses the subscription, so clew
+warns. NATS accepts it and reports the refusal to the connection's `ErrorListener`, also for each append.
 
 ### 5.3 The stream
 
@@ -238,8 +263,9 @@ clew served about 8,470 empty polls a second from PostgreSQL and 23,600 from Red
 
 **The store, when busy:** one read more per node for each type that changed, whatever the number of its streams.
 
-**Delay:** the check does not make events arrive sooner, since the delay is the interval, half of it on average. But it is
-cheap enough that an application may set the interval to 250 ms.
+**Delay:** with Redis and NATS, that of a hint and a read. For the other stores the check does not make events arrive
+sooner, since the delay is the interval, half of it on average. But it is cheap enough that an application may set the
+interval to 250 ms. A burst costs one read at a time for each type and node, however many hints it brings.
 
 **Idle streams:** a parked virtual thread, a connection, and a heartbeat every 30 s. 4,000 streams write about 133
 heartbeats a second.
@@ -255,11 +281,9 @@ None of this is measured yet. The benchmark in section 9 decides whether the def
 
 ## 7. Later
 
-- **A nudge from this node.** After an append, the node can run its own check at once, which removes the delay on a
-  single node.
-- **Native signals.** An optional small interface that a store module of ours implements (never an application), whose only
-  job is to make the check come early: Redis, NATS and Kafka could do so, and JDBC would keep the timer. This keeps the
-  earlier idea of one interface per delivery, but nothing needs it in the first version.
+- **A nudge from this node.** After an append, the node can read at once, which removes the delay on a single node for the
+  stores without hints.
+- **Hints from more stores**, such as PostgreSQL `LISTEN`.
 - **Webhooks** can take their events from the same tails.
 
 ## 8. Decisions
@@ -282,6 +306,8 @@ James, 2026-12-23:
   no event lost or repeated while publishing races with opening a stream; a filtered-out event moves the heartbeat's
   cursor; revoked access on a busy stream; each limit; each reason to end.
 - **Each store, in containers:** `heads` agrees with `head` for every name, one never published included; publish on one node, receive on another; resume on the other node.
+- **Hints:** with a long interval, an event over Redis and NATS still comes at once; without rights, and after a cut
+  connection, events still come with the checks.
 - **HTTP:** a stream outlives `request-timeout`; a graceful stop with open streams whose clients read takes seconds, not 30; a client that
   vanishes is released; a client that stops reading does not delay another.
 - **stdio:** cancel by id stops only that stream; end of input ends the process at once.

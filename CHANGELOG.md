@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Push delivery of events (beta): a client that keeps an `events/stream` request open gets each
-  stored event about a second after it is published, over HTTP and stdio, from every store and on
-  every node. It is on when events are; `clew.events.push.enabled=false` turns it off. A stream ends
+  stored event over HTTP and stdio, from every store and on every node: at once with Redis and NATS,
+  and within about a second with the others. It is on when events are; `clew.events.push.enabled=false` turns it off. A stream ends
   after an hour at most, or when the caller's JWT expires; `ClewIdentityResolver.credentialExpiry`
   gives the time for other credentials. Clients still poll an event that a `ClewEventSource`
   supplies. New properties are under `clew.events.push`, and new meters are `clew.event.streams`,
@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [Events](https://jwcarman.org/clew/guides/events/#push).
 - `EventStore.heads` asks a store for the ends of several logs at once, which push does every second.
   It has a default, so a store of your own works as it is.
+- `EventStore.subscribe` lets a store tell a node at once that an event was appended on any node. Its
+  default does nothing. Redis does it with an empty message on the channel `clew:events:<name>`, and
+  NATS on the subject `_clew.appended.clew.events.<name>`; a user with restricted rights needs the
+  right to them. See [Events](https://jwcarman.org/clew/guides/events/#push).
 
 ## [0.6.0] - 2026-12-23
 

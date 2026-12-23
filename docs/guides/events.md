@@ -409,7 +409,8 @@ clew uses the store whose module is present. With several, Redis comes before JD
 Kafka and Kafka before NATS, so set `clew.events.store` (`memory`, `jdbc`, `redis`, `kafka` or
 `nats`) to choose on purpose.
 Naming a store whose module is missing fails startup. An `EventStore` bean of your own replaces
-them all; `EventStoreContract` in `clew-event-tck` tests it.
+them all; `EventStoreContract` in `clew-event-tck` tests it. If its backend can tell its clients of
+an append, override `subscribe`, and [push](#push) delivers at once.
 
 **Give each application a prefix of its own when several share a database, Redis, Kafka or
 NATS**,
@@ -489,6 +490,14 @@ spring.data.redis.timeout=2s
 
 Do not trim the streams yourself (`XTRIM`, or `XADD` with `MAXLEN`): clients would not be told of
 the gap.
+
+**For push without delay, the Redis user needs the channels.** Each publish sends an empty message on
+the channel `clew:events:<name>`, named like the stream, and a node with an open stream listens there
+on one more connection. A user made with `ACL SETUSER` has no channels unless you add them, here with
+`&clew:events:*`. Without them events are stored, polled and pushed all the same, up to
+`clew.events.push.interval` later. A node that may not listen logs a warning, and Spring's
+`RedisMessageListenerContainer` an error at each new try, after 1 second at first and every 5 minutes
+at most.
 
 ### Kafka
 
@@ -579,6 +588,11 @@ Connection nats() throws IOException, InterruptedException, JetStreamApiExceptio
 - **When NATS does not answer, a publisher waits about two seconds** after its commit, the client's
   connection timeout, and keeps its database connection meanwhile. A `JetStreamOptions` bean with a
   `requestTimeout` changes that; it can also name a JetStream domain or prefix.
+- **For push without delay, the NATS user needs one more subject**, to publish and to subscribe:
+  `_clew.appended.>`. Each publish sends an empty message to `_clew.appended.clew.events.<name>`, and
+  a node with an open stream listens there. Give the subject to no stream. Without the right, events
+  are stored, polled and pushed all the same, up to `clew.events.push.interval` later, but the NATS
+  client logs an error for every event you publish.
 
 ## Cursors and keys
 
@@ -634,9 +648,14 @@ stream or with a poll, on any node that shares the store and the
 [encryption key](#cursors-and-keys), and misses nothing that the store still has. An `active` with
 `truncated` true may carry the cursor from before the gap; the next event has a newer one.
 
-**An event arrives about a second after it is stored, or sooner.** While a node has a stream open, it
-looks for new events every `clew.events.push.interval`, one second by default. That is one small
-query, or with Redis and NATS one for each event name, whatever the number of streams.
+**With Redis and NATS an event arrives at once**, on every node: the store tells the nodes that have a
+stream of it. It needs [a right on Redis](#redis) and [on NATS](#nats) that a restricted user may not
+have.
+
+**With every other store it arrives within a second.** While a node has a stream open, it looks for
+new events every `clew.events.push.interval`, one second by default. That is one small query, or
+with Redis and NATS one for each event name, whatever the number of streams. These two are checked as
+well, because a message to a node can get lost: the event then comes with the next check.
 
 ### When a stream ends
 
