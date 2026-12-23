@@ -24,5 +24,7 @@ import java.time.Duration;
  * @param maxStreams the most streams open at once
  * @param maxStreamsPerCaller the most of them that one identified caller may have; anonymous
  *     callers cannot be told apart, so it does not apply to them
+ * @param maxCatchUps the most streams that read the store for themselves at the same time
  */
-public record StreamLimits(Duration maxDuration, int maxStreams, int maxStreamsPerCaller) {}
+public record StreamLimits(
+    Duration maxDuration, int maxStreams, int maxStreamsPerCaller, int maxCatchUps) {}

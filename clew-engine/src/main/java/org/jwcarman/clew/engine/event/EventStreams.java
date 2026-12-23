@@ -59,6 +59,7 @@ public final class EventStreams {
   private final EventSubscribers subscribers;
   private final StreamTime time;
   private final StreamListener listener;
+  private final CatchUps catchUps;
 
   /** Guards the fields that follow. */
   private final ReentrantLock lock = new ReentrantLock();
@@ -107,6 +108,7 @@ public final class EventStreams {
     this.subscribers = new EventSubscribers(binding, failures);
     this.time = Objects.requireNonNull(time, "time");
     this.listener = Objects.requireNonNull(listener, "listener");
+    this.catchUps = new CatchUps(limits.maxCatchUps(), time);
   }
 
   /**
@@ -138,10 +140,12 @@ public final class EventStreams {
             subscribers.subscriber(event, input, context),
             access,
             params.cursor(),
-            params.cursor() == null ? null : PollLimits.notBefore(params.maxAgeMs(), time.now()));
+            params.cursor() == null ? null : PollLimits.notBefore(params.maxAgeMs(), time.now()),
+            event.declaration().retention());
     EventStream stream =
         new EventStream(
             watch.store(),
+            catchUps,
             cursors,
             subscription,
             channel,
@@ -149,7 +153,8 @@ public final class EventStreams {
             () -> listener.pushed(name));
     String caller = context.identity().key();
     admit(stream, caller);
-    try (Listener news = watch.open(name)) {
+    try (stream;
+        Listener news = watch.open(name)) {
       stream.open(news);
       follow(name, stream, channel);
     } finally {

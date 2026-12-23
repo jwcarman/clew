@@ -26,7 +26,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -54,6 +56,7 @@ import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.encryption.Sealer;
+import org.jwcarman.clew.engine.event.CatchUps.Turn;
 import org.jwcarman.clew.engine.event.EventStream.Subscription;
 import org.jwcarman.clew.engine.event.EventStream.Timing;
 import org.jwcarman.clew.engine.event.EventTail.Listener;
@@ -205,6 +208,7 @@ class EventStreamTest {
   private static final CursorBinding BINDING = CursorBinding.of(ORDER, null, ALICE);
   private static final Duration HEARTBEAT = Duration.ofSeconds(30);
   private static final Duration LIFETIME = Duration.ofSeconds(100);
+  private static final Duration RETENTION = Duration.ofHours(1);
 
   private final JsonMapper wire = JsonRpcCodec.wireMapper();
   private final JsonMapper binding = JsonMapper.builder().build();
@@ -214,7 +218,7 @@ class EventStreamTest {
   private final WatchedStore store = new WatchedStore(new InMemoryEventStore(time, 100_000));
   private final EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), time);
   private final NotingSink sink = new NotingSink();
-  private final List<String> pushed = new ArrayList<>();
+  private final List<String> pushed = Collections.synchronizedList(new ArrayList<>());
   private final Logger logger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew.engine");
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
 
@@ -223,6 +227,7 @@ class EventStreamTest {
 
   private Runnable access = () -> {};
   private Duration lifetime = LIFETIME;
+  private CatchUps catchUps = new CatchUps(4, time);
   private EventStream stream;
 
   @BeforeEach
@@ -299,8 +304,9 @@ class EventStreamTest {
       EventStore from, ResponseSink to, String cursor, Instant notBefore, StreamTime clock) {
     return new EventStream(
         from,
+        catchUps,
         cursors,
-        new Subscription(BINDING, subscriber(), () -> access.run(), cursor, notBefore),
+        new Subscription(BINDING, subscriber(), () -> access.run(), cursor, notBefore, RETENTION),
         new StreamChannel(to, wire, ID),
         new Timing(HEARTBEAT, lifetime, null, clock),
         () -> pushed.add("event"));
@@ -309,9 +315,10 @@ class EventStreamTest {
   /** Opens a stream and follows it to its end. */
   private StreamEnd run(String cursor, Instant notBefore) {
     stream = stream(store, sink, cursor, notBefore, time);
-    try (Listener listener = watch.open(ORDER)) {
-      stream.open(listener);
-      return stream.follow();
+    try (EventStream opened = stream;
+        Listener listener = watch.open(ORDER)) {
+      opened.open(listener);
+      return opened.follow();
     }
   }
 
@@ -455,12 +462,14 @@ class EventStreamTest {
 
     @Test
     void at_an_event_of_a_batch_the_rest_is_taken() {
-      // The tail starts at the head before event 1. The stream reads 1 and 2 itself, and the tail's
-      // first batch has 1 to 4.
+      // The tail starts at the head before event 1, and the cursor is older. The stream reads 0 to
+      // 2
+      // itself, and the tail's first batch has 1 to 4.
+      String start = cursorNow();
+      publish(0, 0);
       try (Listener first = watch.open(ORDER)) {
         time.advance(Duration.ofMillis(500));
         assertThat(first.latest()).isNotNull();
-        String start = cursorNow();
         publish(1, 2);
         time.at(0.7, () -> publish(3, 4));
         endAt(3);
@@ -469,28 +478,30 @@ class EventStreamTest {
       }
 
       assertThat(sink.sent)
-          .containsExactly("0 active", "0 event 1", "0 event 2", "1 event 3", "1 event 4");
+          .containsExactly(
+              "0 active", "0 event 0", "0 event 1", "0 event 2", "1 event 3", "1 event 4");
       assertThat(store.readsByStreams()).isEqualTo(1);
     }
 
     @Test
     void at_the_last_event_of_a_batch_nothing_is_left_to_do() {
+      String start = cursorNow();
+      publish(0, 0);
       try (Listener first = watch.open(ORDER)) {
         time.advance(Duration.ofMillis(500));
         assertThat(first.latest()).isNotNull();
-        String start = cursorNow();
         publish(1, 2);
         endAt(3);
 
         run(start);
       }
 
-      assertThat(sink.sent).containsExactly("0 active", "0 event 1", "0 event 2");
+      assertThat(sink.sent).containsExactly("0 active", "0 event 0", "0 event 1", "0 event 2");
       assertThat(store.reads).extracting(Read::limit).containsExactlyInAnyOrder(100, 500);
     }
 
     @Test
-    void a_slow_stream_that_missed_batches_reads_the_store() {
+    void a_slow_stream_that_missed_batches_reads_them_from_memory() {
       time.at(0.5, () -> publish(1, 1));
       time.at(1.5, () -> publish(2, 3));
       time.at(2.5, () -> publish(4, 5));
@@ -515,8 +526,8 @@ class EventStreamTest {
               "5 event 4",
               "5 event 5",
               "7 event 6");
-      // One when it opened and one for what it missed; event 6 came with a shared batch.
-      assertThat(store.readsByStreams()).isEqualTo(2);
+      // The one when it opened.
+      assertThat(store.readsByStreams()).isEqualTo(1);
     }
 
     @Test
@@ -559,11 +570,17 @@ class EventStreamTest {
       sink.onMessage =
           message -> {
             if (message.equals("event 1")) {
+              // The tail reads across the gap too, and this batch is not in its memory with event
+              // 1.
               publish(2, 3);
-              time.advance(Duration.ofSeconds(2));
+              time.block(Duration.ofSeconds(1));
               store.trim(ORDER, time.instant());
               publish(4, 4);
-              time.advance(Duration.ofSeconds(2));
+              time.advance(Duration.ofSeconds(1));
+              publish(5, 5);
+              store.trim(ORDER, time.instant().plusSeconds(1));
+              publish(6, 6);
+              time.advance(Duration.ofSeconds(1));
             }
           };
       endAt(8);
@@ -571,7 +588,7 @@ class EventStreamTest {
       run(null);
 
       assertThat(sink.sent)
-          .containsExactly("0 active", "1 event 1", "5 active truncated", "5 event 4");
+          .containsExactly("0 active", "1 event 1", "4 active truncated", "4 event 6");
     }
 
     @Test
@@ -616,6 +633,336 @@ class EventStreamTest {
 
       assertThat(sink.sent).containsExactly("0 active", "1 event 1");
       assertThat(store.readsByStreams()).isEqualTo(2);
+    }
+  }
+
+  /** What the tail still holds, for as long as another stream keeps it. */
+  @Nested
+  class From_memory {
+
+    private Listener other;
+
+    /** Lets the tail start, and read what the test then publishes. */
+    @BeforeEach
+    void open_another() {
+      other = watch.open(ORDER);
+      time.advance(Duration.ofMillis(500));
+    }
+
+    @AfterEach
+    void close_the_other() {
+      other.close();
+    }
+
+    private void tailReads() {
+      time.advance(Duration.ofSeconds(1));
+    }
+
+    private StreamEnd runFor(double seconds, String cursor, Instant notBefore) {
+      time.at(time.elapsed().toMillis() / 1000.0 + seconds, () -> stream.end());
+      return run(cursor, notBefore);
+    }
+
+    @Test
+    void a_stream_that_comes_back_reads_no_store() {
+      publish(1, 3);
+      tailReads();
+      String afterThree = cursorNow();
+      publish(4, 5);
+      tailReads();
+      publish(6, 6);
+      tailReads();
+
+      runFor(0.1, afterThree, null);
+
+      assertThat(sink.sent).containsExactly("3 active", "3 event 4", "3 event 5", "3 event 6");
+      assertThat(position(sink.params.getFirst().required("cursor").stringValue()))
+          .isEqualTo(position(afterThree));
+      assertThat(store.readsByStreams()).isZero();
+    }
+
+    @Test
+    void nor_does_one_that_has_missed_nothing() {
+      publish(1, 3);
+      tailReads();
+      time.at(1.7, () -> publish(4, 4));
+
+      runFor(2, cursorNow(), null);
+
+      assertThat(sink.sent).containsExactly("1 active", "2 event 4");
+      assertThat(store.readsByStreams()).isZero();
+    }
+
+    @Test
+    void a_position_from_before_the_memory_is_read_from_the_store() {
+      publish(1, 3);
+      String afterThree = cursorNow();
+      publish(4, 4);
+      store.trim(ORDER, time.instant().plusSeconds(1));
+      publish(5, 5);
+      tailReads();
+
+      runFor(0.1, afterThree, null);
+
+      assertThat(sink.sent).containsExactly("1 active truncated", "1 event 5");
+      assertThat(store.readsByStreams()).isEqualTo(1);
+    }
+
+    @Test
+    void a_gap_that_the_tail_has_read_is_told_from_memory() {
+      String start = cursorNow();
+      publish(1, 3);
+      store.trim(ORDER, time.instant().plusSeconds(1));
+      publish(4, 4);
+      tailReads();
+
+      runFor(0.1, start, null);
+
+      assertThat(sink.sent).containsExactly("1 active truncated", "1 event 4");
+      assertThat(store.readsByStreams()).isZero();
+    }
+
+    /** The tail read events 1 to 3 ten seconds before 4, and the client wants the last five. */
+    @Test
+    void an_event_that_is_older_than_the_client_wants_is_left_to_the_store() {
+      String start = cursorNow();
+      publish(1, 3);
+      time.advance(Duration.ofSeconds(10));
+      publish(4, 4);
+      tailReads();
+
+      runFor(0.1, start, time.instant().minusSeconds(5));
+
+      assertThat(sink.sent).containsExactly("11 active truncated", "11 event 4");
+      assertThat(store.reads.getLast().notBefore()).isEqualTo(Simulation.START.plusMillis(6500));
+    }
+
+    /**
+     * Nothing new has come for longer than the retention, so the tail still has what is deleted.
+     */
+    @Test
+    void an_event_past_its_retention_is_left_to_the_store() {
+      String start = cursorNow();
+      publish(1, 3);
+      tailReads();
+      time.block(RETENTION);
+      store.trim(ORDER, time.instant().minus(RETENTION));
+
+      runFor(0.1, start, null);
+
+      assertThat(sink.sent).containsExactly("3601 active truncated");
+      assertThat(store.readsByStreams()).isEqualTo(1);
+    }
+
+    @Test
+    void it_ends_with_the_last_stream() {
+      String start = cursorNow();
+      publish(1, 3);
+      tailReads();
+      other.close();
+
+      runFor(0.1, start, null);
+
+      assertThat(sink.events()).isEqualTo(ids(1, 3));
+      assertThat(store.readsByStreams()).isEqualTo(1);
+    }
+  }
+
+  /** One read at a time is allowed, and another stream has it. */
+  @Nested
+  class Waiting_for_a_turn {
+
+    private Turn others;
+    private String start;
+
+    @BeforeEach
+    void let_another_read() {
+      lifetime = Duration.ofSeconds(1000);
+      catchUps = new CatchUps(1, time);
+      others = catchUps.turn(() -> {});
+      assertThat(others.request()).isTrue();
+      start = cursorNow();
+      publish(1, 3);
+    }
+
+    /** The stream has left, with no turn kept and no place in the queue. */
+    @AfterEach
+    void nothing_is_left() {
+      others.close();
+      assertThat(others.request()).isTrue();
+    }
+
+    @Test
+    void the_stream_is_open_and_catches_up_when_its_turn_comes() {
+      time.at(65, () -> others.close());
+      endAt(70);
+
+      run(start);
+
+      assertThat(sink.sent)
+          .containsExactly(
+              "0 active", "30 heartbeat", "60 heartbeat", "65 event 1", "65 event 2", "65 event 3");
+      assertThat(position(sink.params.get(1).required("cursor").stringValue()))
+          .isEqualTo(position(start));
+      assertThat(store.readsByStreams()).isEqualTo(1);
+    }
+
+    @Test
+    void what_it_has_missed_is_told_once_it_has_read() {
+      time.block(Duration.ofSeconds(1));
+      store.trim(ORDER, time.instant());
+      publish(4, 4);
+      time.at(5, () -> others.close());
+      endAt(10);
+
+      run(start);
+
+      assertThat(sink.sent).containsExactly("1 active", "5 active truncated", "5 event 4");
+    }
+
+    @Test
+    void one_that_starts_from_now_waits_only_for_the_tail_to_start() {
+      time.at(1.5, () -> publish(4, 4));
+      endAt(5);
+
+      run(null);
+
+      assertThat(sink.sent).containsExactly("0 active", "2 event 4");
+      assertThat(store.readsByStreams()).isZero();
+    }
+
+    @Test
+    void one_whose_cursor_does_not_open_is_told_so_all_the_same() {
+      endAt(1);
+
+      run("forged");
+
+      assertThat(sink.sent).containsExactly("0 active truncated");
+    }
+
+    @Test
+    void one_that_starts_from_now_fails_if_the_store_does() {
+      store.broken = true;
+
+      assertThatThrownBy(() -> run(null)).isInstanceOf(JsonRpcException.InternalError.class);
+
+      assertThat(sink.sent).isEmpty();
+    }
+
+    @Test
+    void one_that_starts_from_now_and_is_told_to_end_before_it_knows_where_fails() {
+      stream = stream(store, sink, null, null, time);
+      stream.end();
+
+      try (EventStream opening = stream;
+          Listener listener = watch.open(ORDER)) {
+        assertThatThrownBy(() -> opening.open(listener))
+            .isInstanceOf(JsonRpcException.InternalError.class);
+      }
+
+      assertThat(sink.sent).isEmpty();
+    }
+
+    /** The cursor is past where the tail has come, which then reads as far. */
+    @Test
+    void what_the_tail_reads_meanwhile_needs_no_turn() {
+      try (Listener other = watch.open(ORDER)) {
+        time.advance(Duration.ofMillis(500));
+        assertThat(other.latest()).isNotNull();
+        publish(4, 5);
+        String afterFive = cursorNow();
+        publish(6, 6);
+        endAt(5);
+
+        run(afterFive);
+      }
+
+      assertThat(sink.sent).containsExactly("0 active", "1 event 6");
+      assertThat(store.readsByStreams()).isZero();
+    }
+
+    @Test
+    void it_is_checked_and_ends_like_any_other() {
+      access =
+          () -> {
+            throw new JsonRpcException.ProtocolError(
+                ErrorCodes.EVENT_FORBIDDEN, ErrorCodes.EVENT_FORBIDDEN_MESSAGE);
+          };
+
+      assertThat(run(start)).isEqualTo(StreamEnd.REVOKED);
+
+      assertThat(sink.sent).containsExactly("0 active", "30 terminated -32024");
+    }
+
+    @Test
+    void it_ends_with_its_lifetime() {
+      lifetime = Duration.ofSeconds(20);
+
+      assertThat(run(start)).isEqualTo(StreamEnd.LIFETIME);
+
+      assertThat(time.elapsed()).isEqualTo(Duration.ofSeconds(20));
+    }
+
+    @Test
+    void it_ends_when_it_is_told_to() {
+      endAt(3);
+
+      assertThat(run(start)).isEqualTo(StreamEnd.SHUTDOWN);
+
+      assertThat(time.elapsed()).isEqualTo(Duration.ofSeconds(3));
+    }
+
+    @Test
+    void it_leaves_at_once_when_the_client_goes() {
+      time.at(
+          3,
+          () -> {
+            sink.cancelled = true;
+            Thread.currentThread().interrupt();
+          });
+
+      assertThat(run(start)).isEqualTo(StreamEnd.CLIENT);
+
+      assertThat(time.elapsed()).isEqualTo(Duration.ofSeconds(3));
+    }
+
+    @Test
+    void a_read_that_fails_gives_the_turn_back() {
+      others.close();
+      store.beforeRead =
+          read -> {
+            if (read.limit() == 100) {
+              throw new IllegalStateException("SECRET");
+            }
+          };
+
+      assertThatThrownBy(() -> run(start)).hasMessage("SECRET");
+    }
+
+    /** The client reads its heartbeat slowly, just when the stream's turn has come. */
+    @Test
+    void its_turn_does_not_wait_for_a_slow_client() {
+      Turn next = catchUps.turn(() -> {});
+      List<Boolean> nextMayRead = new ArrayList<>();
+      time.at(
+          30,
+          () -> {
+            others.close();
+            assertThat(next.request()).isFalse();
+          });
+      sink.onMessage =
+          message -> {
+            if (message.equals("heartbeat")) {
+              nextMayRead.add(next.request());
+              next.close();
+            }
+          };
+      endAt(31);
+
+      run(start);
+
+      assertThat(nextMayRead).containsExactly(true);
+      assertThat(sink.events()).isEqualTo(ids(1, 3));
     }
   }
 
@@ -1038,6 +1385,53 @@ class EventStreamTest {
     }
   }
 
+  /** A client that goes after a number of events that is random, and takes some of them slowly. */
+  private static final class Returning implements ResponseSink {
+
+    private final List<String> noted = new ArrayList<>();
+    private final Random random;
+    private String cursor;
+    private int left;
+
+    Returning(int seed, String cursor) {
+      this.random = new Random(seed);
+      this.cursor = cursor;
+    }
+
+    void begin() {
+      left = 1 + random.nextInt(150);
+    }
+
+    boolean finished() {
+      return !noted.isEmpty() && noted.getLast().equals("" + On_real_threads.EVENTS);
+    }
+
+    @Override
+    public void notify(JsonRpcNotification n) {
+      if (n.params().path("truncated").booleanValue(false)) {
+        noted.add(SlowSink.GAP);
+      }
+      if (n.params().has("eventId")) {
+        noted.add(n.params().required("eventId").stringValue());
+        left--;
+        if (random.nextInt(50) == 0) {
+          Thread.yield();
+        }
+      }
+      cursor = n.params().path("cursor").stringValue(cursor);
+    }
+
+    @Override
+    public void respond(JsonRpcResponse r) {
+      throw new UnsupportedOperationException("the engine sends the result");
+    }
+
+    @Override
+    public boolean cancelRequested() {
+      return left <= 0 || finished();
+    }
+  }
+
   /** Takes an event only when it may, and notes the events and the gaps. */
   private static final class SlowSink implements ResponseSink {
 
@@ -1073,7 +1467,7 @@ class EventStreamTest {
     }
 
     /** Requires that each event is the next one, or a later one right after a gap was told. */
-    private void assertGapsTold() {
+    private static void assertGapsTold(List<String> noted) {
       int before = 0;
       boolean gap = false;
       for (String next : noted) {
@@ -1141,6 +1535,57 @@ class EventStreamTest {
       assertThat(shared.readsByStreams()).isLessThan(STREAMS * EVENTS / 10 / 2);
     }
 
+    /**
+     * Clients that come, take a few events and go, and later go on from their last cursor, while
+     * events are published and trimmed at random. Two may read the store at the same time.
+     */
+    @RepeatedTest(10)
+    void clients_that_come_and_go_get_every_event_once_or_are_told() throws Exception {
+      Clock clock = Clock.systemUTC();
+      WatchedStore shared = new WatchedStore(new InMemoryEventStore(clock, 100_000));
+      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1));
+      StreamTime realTime = StreamTime.of(clock);
+      catchUps = new CatchUps(2, realTime);
+      lifetime = Duration.ofMinutes(5);
+      String start = cursorAt(shared.head(ORDER));
+      List<Returning> clients =
+          IntStream.range(0, 12).mapToObj(seed -> new Returning(seed, start)).toList();
+      try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+        List<Future<?>> done = new ArrayList<>();
+        for (Returning client : clients) {
+          done.add(
+              threads.submit(() -> {
+                while (!client.finished()) {
+                  client.begin();
+                  try (EventStream opened = stream(shared, client, client.cursor, null, realTime);
+                      Listener listener = realWatch.open(ORDER)) {
+                    opened.open(listener);
+                    opened.follow();
+                  }
+                }
+              }));
+        }
+        Random random = new Random(42);
+        int published = 0;
+        while (published < EVENTS) {
+          int more = Math.min(EVENTS, published + 1 + random.nextInt(8));
+          shared.append(
+              IntStream.rangeClosed(published + 1, more).mapToObj(EventStreamTest::order).toList());
+          published = more;
+          if (published < EVENTS && random.nextInt(20) == 0) {
+            shared.trim(ORDER, clock.instant().minusMillis(random.nextInt(3)));
+          }
+          // Gives the streams a chance to keep up, so that some of what they do is.
+          Thread.yield();
+        }
+        for (Future<?> each : done) {
+          each.get(30, TimeUnit.SECONDS);
+        }
+      }
+
+      assertThat(clients).allSatisfy(client -> SlowSink.assertGapsTold(client.noted));
+    }
+
     /** Five streams that take one event of ten, of a log that keeps the last fifty. */
     @RepeatedTest(5)
     void a_stream_that_the_log_outruns_is_told_of_every_gap_and_reaches_the_end() throws Exception {
@@ -1173,7 +1618,7 @@ class EventStreamTest {
       assertThat(slow)
           .allSatisfy(each -> {
             assertThat(each.noted).contains(SlowSink.GAP);
-            each.assertGapsTold();
+            SlowSink.assertGapsTold(each.noted);
             assertThat(each.noted.getLast()).isEqualTo("" + EVENTS);
           });
     }
@@ -1215,7 +1660,8 @@ class EventStreamTest {
     }
 
     private static StreamEnd follow(EventWatch watch, EventStream stream) {
-      try (Listener listener = watch.open(ORDER)) {
+      try (stream;
+          Listener listener = watch.open(ORDER)) {
         stream.open(listener);
         return stream.follow();
       }

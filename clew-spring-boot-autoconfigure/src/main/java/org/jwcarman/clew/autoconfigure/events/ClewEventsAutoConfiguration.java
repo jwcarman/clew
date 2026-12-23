@@ -236,7 +236,11 @@ public class ClewEventsAutoConfiguration {
       return new EventStreams(
           watch,
           cursors,
-          new StreamLimits(push.maxDuration(), push.maxStreams(), push.maxStreamsPerCaller()),
+          new StreamLimits(
+              push.maxDuration(),
+              push.maxStreams(),
+              push.maxStreamsPerCaller(),
+              push.maxCatchUps()),
           binding(applicationMapper),
           clock(applicationClock),
           failures,

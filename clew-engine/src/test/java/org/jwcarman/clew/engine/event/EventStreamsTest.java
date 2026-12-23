@@ -33,10 +33,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
@@ -219,7 +222,7 @@ class EventStreamsTest {
   private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", ClewClaims.NONE);
   private static final ClewIdentity BOB = new ClewIdentity(null, "bob", ClewClaims.NONE);
   private static final JsonNode ID = JsonNodeFactory.instance.numberNode(7);
-  private static final StreamLimits LIMITS = new StreamLimits(Duration.ofSeconds(100), 10, 10);
+  private static final StreamLimits LIMITS = new StreamLimits(Duration.ofSeconds(100), 10, 10, 4);
 
   private final JsonMapper wire = JsonRpcCodec.wireMapper();
   private final JsonMapper binding = JsonMapper.builder().build();
@@ -359,7 +362,7 @@ class EventStreamsTest {
 
     @Test
     void one_more_than_the_node_may_have_is_refused_until_a_place_is_free() {
-      serve(new StreamLimits(Duration.ofSeconds(100), 1, 10));
+      serve(new StreamLimits(Duration.ofSeconds(100), 1, 10, 4));
 
       whileOpen(ALICE, () -> assertExhausted(refused(BOB), "streams", 1));
       Client later = new Client();
@@ -370,7 +373,7 @@ class EventStreamsTest {
 
     @Test
     void one_more_than_a_caller_may_have_is_refused_and_takes_no_place() {
-      serve(new StreamLimits(Duration.ofSeconds(100), 2, 1));
+      serve(new StreamLimits(Duration.ofSeconds(100), 2, 1, 4));
       Client bob = new Client();
 
       whileOpen(
@@ -388,7 +391,7 @@ class EventStreamsTest {
 
     @Test
     void a_caller_with_two_streams_gives_back_one_place_at_a_time() {
-      serve(new StreamLimits(Duration.ofSeconds(100), 10, 2));
+      serve(new StreamLimits(Duration.ofSeconds(100), 10, 2, 4));
 
       whileOpen(
           ALICE,
@@ -400,7 +403,7 @@ class EventStreamsTest {
 
     @Test
     void anonymous_callers_share_only_the_nodes_limit() {
-      serve(new StreamLimits(Duration.ofSeconds(100), 2, 1));
+      serve(new StreamLimits(Duration.ofSeconds(100), 2, 1, 4));
       ClewIdentity anonymous = ClewIdentity.ANONYMOUS;
 
       whileOpen(
@@ -438,7 +441,7 @@ class EventStreamsTest {
             }
           };
       EventWatch watch = new EventWatch(failsOnce, Duration.ofSeconds(1), time);
-      StreamLimits one = new StreamLimits(Duration.ofSeconds(100), 1, 1);
+      StreamLimits one = new StreamLimits(Duration.ofSeconds(100), 1, 1, 4);
       serve(new EventStreams(watch, cursors, one, binding, simulated, failures, counting));
       Client client = new Client();
 
@@ -463,6 +466,115 @@ class EventStreamsTest {
           .allSatisfy(lasted ->
               assertThat(lasted).isBetween(Duration.ofSeconds(90), Duration.ofSeconds(100)));
       assertThat(counting.lasted.stream().distinct().count()).isGreaterThan(1);
+    }
+  }
+
+  /** After a restart every client comes back at once. */
+  @Nested
+  class Many_that_come_back {
+
+    private static final int STREAMS = 60;
+
+    /** Holds each read of a stream until it is let go, and counts them. */
+    private final class SlowStore implements EventStore {
+
+      private final Semaphore let = new Semaphore(0);
+      private final AtomicInteger reading = new AtomicInteger();
+      private final AtomicInteger mostReading = new AtomicInteger();
+      private final Semaphore begun = new Semaphore(0);
+
+      @Override
+      public void append(List<NewEvent> events) {
+        store.append(events);
+      }
+
+      @Override
+      public String head(String name) {
+        return store.head(name);
+      }
+
+      @Override
+      public EventRead read(String name, String after, Instant notBefore, int limit) {
+        if (limit == 100) {
+          mostReading.accumulateAndGet(reading.incrementAndGet(), Math::max);
+          begun.release();
+          let.acquireUninterruptibly();
+          reading.decrementAndGet();
+        }
+        return store.read(name, after, notBefore, limit);
+      }
+
+      @Override
+      public void trim(String name, Instant appendedBefore) {
+        store.trim(name, appendedBefore);
+      }
+    }
+
+    @Test
+    void never_read_the_store_more_at_once_than_they_may_and_do_not_hold_up_the_others()
+        throws Exception {
+      SlowStore slow = new SlowStore();
+      StreamLimits limits = new StreamLimits(Duration.ofMinutes(5), 1000, 1000, 3);
+      serve(
+          new EventStreams(
+              new EventWatch(slow, Duration.ofMillis(1)),
+              cursors,
+              limits,
+              binding,
+              StreamTime.of(time),
+              failures,
+              counting));
+      publish(1, 1);
+      String old = pollCursor();
+      publish(2, 250);
+      CountDownLatch active = new CountDownLatch(STREAMS - 3);
+      Semaphore events = new Semaphore(0);
+      List<Client> back =
+          Stream.generate(() ->
+                  new Client(kind -> {
+                    if (kind.equals("active")) {
+                      active.countDown();
+                    } else if (kind.equals("event")) {
+                      events.release();
+                    }
+                  }))
+              .limit(STREAMS)
+              .toList();
+      Semaphore toCaughtUp = new Semaphore(0);
+      Client caughtUp = new Client(_ -> toCaughtUp.release());
+      try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+        List<Future<?>> open = new ArrayList<>();
+        slow.let.release();
+        open.add(threads.submit(() -> stream(ALICE, caughtUp)));
+        assertThat(toCaughtUp.tryAcquire(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(slow.begun.tryAcquire(10, TimeUnit.SECONDS)).isTrue();
+        for (Client client : back) {
+          open.add(threads.submit(() -> call("events/stream", ALICE, params(old, ""), client)));
+        }
+
+        try {
+          // Those that must wait are open already; the three that read are not.
+          assertThat(slow.begun.tryAcquire(3, 10, TimeUnit.SECONDS)).isTrue();
+          assertThat(active.await(10, TimeUnit.SECONDS)).isTrue();
+          publish(251, 251);
+          assertThat(toCaughtUp.tryAcquire(10, TimeUnit.SECONDS)).as("the one at the end").isTrue();
+          assertThat(caughtUp.events()).containsExactly("251");
+          assertThat(slow.reading).hasValue(3);
+
+          slow.let.release(10 * STREAMS);
+          assertThat(events.tryAcquire(250 * STREAMS, 20, TimeUnit.SECONDS)).isTrue();
+        } finally {
+          slow.let.release(1000 * STREAMS);
+          streams.shutdown(Duration.ofSeconds(30));
+        }
+        for (Future<?> each : open) {
+          each.get(10, TimeUnit.SECONDS);
+        }
+      }
+
+      assertThat(slow.mostReading).hasValue(3);
+      List<String> expected = IntStream.rangeClosed(2, 251).mapToObj(Integer::toString).toList();
+      assertThat(back).allSatisfy(client -> assertThat(client.events()).isEqualTo(expected));
     }
   }
 

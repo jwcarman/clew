@@ -23,7 +23,7 @@
 
 ## Rulings
 
-Where the design is silent, or an exact reading of it would lose something. R1 to R6 are built in Tasks 1 to 3, R7, R8, R10, R11 and R13 to R18 in Tasks 4 to 7, R9, R12 and R19 to R23 in Tasks 8 to 10, R24 to R36 after them. The design's sections 5.2, 5.4, 5.5, 5.6, 5.8 and 5.9 say what R1 to R3, R10, R12, R19, R20, R22, R24, R25, R27, R30 to R33, R35, R8 and R18 decided.
+Where the design is silent, or an exact reading of it would lose something. R1 to R6 are built in Tasks 1 to 3, R7, R8, R10, R11 and R13 to R18 in Tasks 4 to 7, R9, R12 and R19 to R23 in Tasks 8 to 10, R24 to R42 after them. The design's sections 5.2, 5.3, 5.4, 5.5, 5.6, 5.8 and 5.9 say what R1 to R3, R10, R12, R19, R20, R22, R24, R25, R27, R30 to R33, R35, R37 to R41, R8 and R18 decided.
 
 - **R1. A tail's first batch is empty.** The design does not say where a tail starts. A tail starts at the first head it learns, and publishes an empty batch there (`from` = `next` = that head). A stream that has caught up to the same place has nothing to do; one that is elsewhere reads the store, as for any batch that does not fit. Without it, an event published between a stream's catch-up and the tail's first check would reach the stream only with the next event.
 - **R2. A truncated read is published even when it is empty.** Section 5.2 says "each non-empty batch". But when a log was trimmed to its end, or lost and made again, the read has no events and is truncated. A stream not told then keeps a position that the store no longer knows, and its next read reports a gap *and skips the events published since*.
@@ -61,6 +61,12 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 - **R34. The first moments of a stream have no hints.** The subscription is made while the stream opens, not before, so an event stored in between waits for the next check. Waiting for the backend before `active` would make a slow one hold up every stream.
 - **R35. A hang of the shared check does not stop hinted reads.** They are calls of their own. So the warning of R30 says that only a store that gives hints still delivers.
 - **R36. `RedisEventStore` starts its listener container in its constructor.** Without a listener that opens no connection and starts no thread, and the store needs no state of its own for the first subscription. The connection comes with the first subscription and ends with the last. The store is a `DisposableBean`; an application that makes one outside Spring calls `destroy()`.
+- **R37. A stream whose cursor is the tail's newest position asks no store.** An event stored since the tail last read comes with the next hint or check, as for every open stream, and not with the opening. That is the price of opening without a read.
+- **R38. The memory applies `notBefore` and the retention at each look, to the batch it would read.** R11 said that what the tails share is always newer than `maxAgeMs` allows; with older batches kept that no longer holds. Other ways in which a store drops events, such as the capacity of the in-memory store or a limit of a NATS stream, are not looked at: a stream then gets an event that the store has lost, which is no harm.
+- **R39. A stream that must wait while it opens sends `active` first.** The spec allows nothing before it but an error. It says `truncated: false`, since nothing is known to be missed, and a second `active` corrects that. If it waited in silence instead, the request could time out and the client would come back for more.
+- **R40. A stream that starts from now does not wait for a turn.** It starts where the tail has come, which is one check behind at most, so it may get an event stored just before it opened. Only if the tail has no position yet does it wait, for the tail and not for a turn; if the tail fails or the server stops meanwhile, the request fails.
+- **R41. A turn is not held while the stream does something else.** It is given for one read. When a heartbeat or an access check is due, the next stream goes first and this one keeps the first place in the queue.
+- **R42. Stuck reads are noticed by the streams that wait**, at the latest at their next heartbeat. If nobody waits, a read that hangs holds up only its own stream, as before, and is not logged.
 
 ## File Structure
 

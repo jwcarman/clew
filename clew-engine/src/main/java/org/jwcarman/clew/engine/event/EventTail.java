@@ -16,7 +16,9 @@
 package org.jwcarman.clew.engine.event;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
@@ -29,8 +31,8 @@ import org.slf4j.LoggerFactory;
 /**
  * The end of one event's log, read once for all the streams of this node that follow it. When the
  * {@link EventWatch} finds that the head has moved, or the store gives a hint, the tail reads what
- * is new on a thread of its own, keeps the latest batch, and wakes its listeners. It makes one read
- * at a time: all hints that come during one are answered by one more.
+ * is new on a thread of its own, keeps it in an {@link EventBuffer}, and wakes its listeners. It
+ * makes one read at a time: all hints that come during one are answered by one more.
  *
  * <p>It starts at the first head it learns, with an empty batch there, so that a stream that has
  * read as far has nothing to do and any other reads the store.
@@ -52,7 +54,7 @@ final class EventTail {
   private final TailSubscription hints;
   private final Set<Listener> listeners = ConcurrentHashMap.newKeySet();
 
-  private volatile EventBatch latest;
+  private final EventBuffer buffer = new EventBuffer();
   private volatile boolean failing;
 
   /** Set by a hint, and cleared when a read begins that will find what it is about. */
@@ -220,7 +222,7 @@ final class EventTail {
   }
 
   private void publish(EventBatch batch) {
-    latest = batch;
+    buffer.add(batch);
     listeners.forEach(Listener::wake);
   }
 
@@ -273,7 +275,17 @@ final class EventTail {
 
     /** Returns the latest batch; null until the tail knows where the log ends. */
     EventBatch latest() {
-      return latest;
+      return buffer.latest();
+    }
+
+    /**
+     * Reads on after a position from memory, as {@link EventStore#read} does from the store.
+     *
+     * @param earliest the earliest append time of an event that may be read from memory
+     * @return what comes next; empty if the store has to be asked
+     */
+    Optional<EventRead> readOn(String after, Instant earliest) {
+      return buffer.readOn(after, earliest);
     }
 
     /** Returns whether the tail's last read failed. */

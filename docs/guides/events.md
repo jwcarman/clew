@@ -657,6 +657,12 @@ new events every `clew.events.push.interval`, one second by default. That is one
 with Redis and NATS one for each event name, whatever the number of streams. These two are checked as
 well, because a message to a node can get lost: the event then comes with the next check.
 
+**A client that comes back soon costs the store nothing.** While a node has a stream of an event, it
+keeps the newest events in memory: about 4 MB for each event name, up to twice that if the payloads
+have text outside Latin-1, and more only while the last 500 events are larger. A stream that opens with a recent cursor, or is a little slow, goes on
+from there. Events past their retention, or older than the client's `maxAgeMs`, are never served from
+memory.
+
 ### When a stream ends
 
 - **After an hour**, `clew.events.push.max-duration`, less up to a tenth at random, so that not all
@@ -698,6 +704,13 @@ public class IntrospectedCaller implements ClewIdentityResolver {
 
 ### Running it
 
+- **After a restart, clients catch up a few at a time.** They all come back at once, the node's memory
+  is empty, and those that have missed events must read the store. At most four streams on a node do
+  so at the same time (`clew.events.push.max-catch-ups`), so that they do not take every connection of
+  a JDBC pool from your tools. The others are open meanwhile: each gets its `active` and its
+  heartbeats, and its events when its turn comes. If it has missed events that the store no longer
+  has, a second `active` with `truncated` true says so then. When no read ends for 10 seconds and
+  others wait, clew logs a warning.
 - **Leave connections for everything else.** Over HTTP/1.1 every stream holds a connection. Tomcat
   accepts 8192 (`server.tomcat.max-connections`), and a node keeps at most 4000 streams
   (`clew.events.push.max-streams`). To allow more streams, raise both. Over HTTP/2
@@ -726,6 +739,7 @@ public class IntrospectedCaller implements ClewIdentityResolver {
 | Events of one name kept in memory | 10,000 | `clew.events.memory.capacity` |
 | Streams open on one node | 4000 | `clew.events.push.max-streams` |
 | Streams of one caller open on one node | 100 | `clew.events.push.max-streams-per-caller` |
+| Streams that read the store at the same time on one node | 4 | `clew.events.push.max-catch-ups` |
 
 A client that sends a larger `maxEvents` gets the most it may have, not an error. A poll that stops
 at a limit says `hasMore`, and the next one goes on from there; one that reached the scan limit may

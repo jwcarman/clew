@@ -138,7 +138,7 @@ class ClewPropertiesTest {
                       Duration.ofMinutes(1),
                       new ClewProperties.Events.Memory(10_000),
                       new ClewProperties.Events.Push(
-                          true, Duration.ofSeconds(1), Duration.ofHours(1), 4000, 100))));
+                          true, Duration.ofSeconds(1), Duration.ofHours(1), 4000, 100, 4))));
     }
 
     @Test
@@ -158,7 +158,8 @@ class ClewPropertiesTest {
               "clew.events.push.interval=250ms",
               "clew.events.push.max-duration=10m",
               "clew.events.push.max-streams=3",
-              "clew.events.push.max-streams-per-caller=2")
+              "clew.events.push.max-streams-per-caller=2",
+              "clew.events.push.max-catch-ups=1")
           .run(context ->
               assertThat(context.getBean(ClewProperties.class).events())
                   .isEqualTo(
@@ -173,7 +174,7 @@ class ClewPropertiesTest {
                           Duration.ofMinutes(3),
                           new ClewProperties.Events.Memory(1),
                           new ClewProperties.Events.Push(
-                              false, Duration.ofMillis(250), Duration.ofMinutes(10), 3, 2))));
+                              false, Duration.ofMillis(250), Duration.ofMinutes(10), 3, 2, 1))));
     }
 
     @ParameterizedTest
@@ -188,7 +189,8 @@ class ClewPropertiesTest {
       "push.interval, 0s, PT0S",
       "push.max-duration, -1s, PT-1S",
       "push.max-streams, 0, 0",
-      "push.max-streams-per-caller, 0, 0"
+      "push.max-streams-per-caller, 0, 0",
+      "push.max-catch-ups, 0, 0"
     })
     void an_events_bound_that_is_not_positive_fails_startup(
         String property, String value, String shown) {

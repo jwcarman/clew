@@ -182,13 +182,17 @@ public record ClewProperties(
      *     the web server allows in connections
      * @param maxStreamsPerCaller the most streams one caller has open on each node, 100 by default;
      *     anonymous callers cannot be told apart, so only {@code maxStreams} applies to them
+     * @param maxCatchUps the most streams on each node that read the store for themselves at the
+     *     same time, 4 by default: those that open with an old cursor, or have fallen far behind.
+     *     Each read may take a connection that the application's own work needs too
      */
     public record Push(
         @DefaultValue("true") boolean enabled,
         @DefaultValue("1s") Duration interval,
         @DefaultValue("1h") Duration maxDuration,
         @DefaultValue("4000") int maxStreams,
-        @DefaultValue("100") int maxStreamsPerCaller) {
+        @DefaultValue("100") int maxStreamsPerCaller,
+        @DefaultValue("4") int maxCatchUps) {
 
       /** The longest time; a little more no longer fits in a count of nanoseconds. */
       private static final int MOST_DAYS = 100_000;
@@ -205,6 +209,7 @@ public record ClewProperties(
         requireCountable("push.max-duration", maxDuration);
         requirePositive("push.max-streams", maxStreams);
         requirePositive("push.max-streams-per-caller", maxStreamsPerCaller);
+        requirePositive("push.max-catch-ups", maxCatchUps);
       }
 
       private static void requireCountable(String property, Duration value) {

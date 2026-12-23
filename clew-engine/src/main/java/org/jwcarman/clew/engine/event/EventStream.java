@@ -33,16 +33,16 @@ import tools.jackson.databind.node.JsonNodeFactory;
  * One open {@code events/stream}: sends the subscriber each event after its position, in order. It
  * runs on the request's own thread, and only {@link #end} may be called from another.
  *
- * <p>The stream reads the store until its log ends, and from then on takes the batches that the
- * {@link EventTail} has read for all streams. It can go on with a batch only if it stands at the
- * batch's start or at one of its events. Otherwise it was too slow and has missed one, and it reads
- * the store again. So a mismatch costs a read, and never loses or repeats an event.
+ * <p>The stream goes on from its position with what the {@link EventTail} has read for all streams
+ * and still holds. If the position is not there, or events after it have become too old, it reads
+ * the store, as one of the few that {@link CatchUps} allows at the same time. So a mismatch costs a
+ * read, and never loses or repeats an event.
  *
  * <p>What fails is tried again, after 1 second at first and 30 at most, and the client is told once
  * for each run of failures. The position does not move past an event whose predicate or payload
  * fails, as it does not in a poll.
  */
-final class EventStream {
+final class EventStream implements AutoCloseable {
 
   /** The most events the stream reads at once. */
   private static final int BATCH = 100;
@@ -58,13 +58,15 @@ final class EventStream {
    *     ErrorCodes#EVENT_FORBIDDEN} is a refusal, and any other error a failure to find out
    * @param cursor where to start, as the client sent it; null for now
    * @param notBefore the earliest append time of an event that is sent; null for no limit
+   * @param retention how long the store keeps an event
    */
   record Subscription(
       CursorBinding binding,
       Subscriber subscriber,
       Runnable access,
       String cursor,
-      Instant notBefore) {}
+      Instant notBefore,
+      Duration retention) {}
 
   /**
    * The times a stream keeps.
@@ -87,6 +89,7 @@ final class EventStream {
   }
 
   private final EventStore store;
+  private final CatchUps.Turn turn;
   private final EventCursors cursors;
   private final Subscription subscription;
   private final StreamChannel channel;
@@ -116,16 +119,17 @@ final class EventStream {
 
   private int sent;
 
-  /** Whether the log may have events that are neither pending nor in a batch still to come. */
+  /** Whether the log may have events that are neither pending nor still to come from the tail. */
   private boolean behind;
 
-  /** The last batch that holds nothing more for this stream. */
+  /** The tail's newest batch when this stream last read on. */
   private EventBatch seen;
 
   /**
    * Creates a stream that is not open yet.
    *
    * @param store holds the events
+   * @param catchUps says when the stream may read them
    * @param cursors seals and opens the cursors
    * @param subscription what to send
    * @param channel takes the messages
@@ -134,12 +138,14 @@ final class EventStream {
    */
   EventStream(
       EventStore store,
+      CatchUps catchUps,
       EventCursors cursors,
       Subscription subscription,
       StreamChannel channel,
       Timing timing,
       Runnable pushed) {
     this.store = store;
+    this.turn = catchUps.turn(this::wake);
     this.cursors = cursors;
     this.subscription = subscription;
     this.channel = channel;
@@ -156,19 +162,53 @@ final class EventStream {
    * Finds the start and confirms the subscription. If the store fails, nothing has been sent, and
    * the request fails as a poll would.
    *
+   * <p>If too many others read the store, the client does not wait for the confirmation, which
+   * could take longer than the request may. The stream then starts at the cursor and says that
+   * nothing was missed; if its first read finds otherwise, a second {@code active} says so.
+   *
    * @param listener hears of the event's news; opened before this call, so that the stream hears of
    *     everything it does not read itself
    */
   void open(Listener listener) {
     this.listener = listener;
     Optional<String> start = start();
-    position = start.orElseGet(() -> store.head(name));
-    EventRead first = read();
-    take(first);
+    position = start.orElseGet(this::now);
+    seen = listener.latest();
+    Optional<EventRead> first = fromMemory().or(this::fromStoreIfFree);
+    first.ifPresentOrElse(this::take, () -> behind = true);
     channel.keepOpen();
     lifetime.in(timing.lifetime());
     accessCheck.in(timing.heartbeat());
-    active(first.truncated() || (start.isEmpty() && subscription.cursor() != null));
+    active(
+        first.map(EventRead::truncated).orElse(false)
+            || (start.isEmpty() && subscription.cursor() != null));
+  }
+
+  /**
+   * The log's end. If it is not this stream's turn to ask the store, that is where the tail has
+   * come: it lags by one check at most, and does not wait for a turn.
+   */
+  private String now() {
+    while (!turn.request()) {
+      EventBatch latest = listener.latest();
+      if (latest != null) {
+        return latest.next();
+      }
+      if (ending || listener.failing()) {
+        throw internalError();
+      }
+      try {
+        timing.time().await(listener, timing.heartbeat());
+      } catch (InterruptedException _) {
+        Thread.currentThread().interrupt();
+        throw internalError();
+      }
+    }
+    try {
+      return store.head(name);
+    } finally {
+      turn.close();
+    }
   }
 
   /** The position to start from; empty for now, also when the cursor does not open. */
@@ -218,6 +258,16 @@ final class EventStream {
   /** Ends the stream soon; callable from any thread, also before the stream is open. */
   void end() {
     ending = true;
+    wake();
+  }
+
+  /** Lets others read the store; the stream is over. */
+  @Override
+  public void close() {
+    turn.close();
+  }
+
+  private void wake() {
     Listener waiting = listener;
     if (waiting != null) {
       waiting.wake();
@@ -237,6 +287,10 @@ final class EventStream {
     }
     if (timing.isExpired()) {
       return Optional.of(StreamEnd.EXPIRED);
+    }
+    if (accessCheck.isDue() || silence.isDue()) {
+      // Either may take long: the bean may be slow, and the client may not read.
+      turn.putOff();
     }
     if (accessCheck.isDue() && isRevoked()) {
       return Optional.of(StreamEnd.REVOKED);
@@ -268,21 +322,19 @@ final class EventStream {
 
   /** Does the next piece of work; returns false if there is none that may be done now. */
   private boolean advance() {
-    if (access.told || !retry.isDue()) {
+    if (access.told) {
+      turn.close();
+      return false;
+    }
+    if (!retry.isDue()) {
       return false;
     }
     if (sent < pending.size()) {
       send(pending.get(sent));
       return true;
     }
-    if (behind) {
-      catchUp();
-      return true;
-    }
-    EventBatch latest = listener.latest();
-    if (latest != seen) {
-      join(latest);
-      return true;
+    if (behind || listener.latest() != seen) {
+      return readOn();
     }
     if (listener.failing()) {
       reading.tell(internalError());
@@ -311,10 +363,33 @@ final class EventStream {
     }
   }
 
+  /** Reads on from the position; returns false if the stream has to wait for its turn. */
+  private boolean readOn() {
+    seen = listener.latest();
+    Optional<EventRead> recent = fromMemory();
+    if (recent.isPresent()) {
+      goOn(recent.get());
+      return true;
+    }
+    behind = true;
+    if (!turn.request()) {
+      return false;
+    }
+    catchUp();
+    return true;
+  }
+
+  private void goOn(EventRead read) {
+    take(read);
+    if (read.truncated()) {
+      active(true);
+    }
+  }
+
   private void catchUp() {
     EventRead read;
     try {
-      read = read();
+      read = fromStore();
     } catch (RuntimeException e) {
       if (channel.closed()) {
         // The transport interrupts the read of a client that has gone.
@@ -333,56 +408,46 @@ final class EventStream {
     if (!listener.failing()) {
       reading.isOver();
     }
-    take(read);
-    if (read.truncated()) {
-      active(true);
-    }
+    goOn(read);
   }
 
-  /** Reads on from the position. A batch the tail has now holds nothing that this cannot find. */
-  private EventRead read() {
-    seen = listener.latest();
-    return store.read(name, position, subscription.notBefore(), BATCH);
+  /**
+   * What the tail still holds after the position, unless it is too old: the store would withhold an
+   * event before {@code notBefore}, and has deleted, or soon will, one past its retention.
+   */
+  private Optional<EventRead> fromMemory() {
+    Instant kept = timing.time().now().minus(subscription.retention());
+    Instant notBefore = subscription.notBefore();
+    Optional<EventRead> recent =
+        listener.readOn(position, notBefore == null || notBefore.isBefore(kept) ? kept : notBefore);
+    recent.ifPresent(_ -> turn.close());
+    return recent;
+  }
+
+  private Optional<EventRead> fromStoreIfFree() {
+    return turn.request() ? Optional.of(fromStore()) : Optional.empty();
+  }
+
+  /** Reads the store, in this stream's turn, which is then over. */
+  private EventRead fromStore() {
+    try {
+      return store.read(name, position, subscription.notBefore(), BATCH);
+    } finally {
+      turn.close();
+    }
   }
 
   private void take(EventRead read) {
     behind = !read.endOfLog();
-    take(read.events(), read.next());
-    if (behind && read.events().isEmpty()) {
-      // The store's backend timed out: reading on at once could go on for ever.
-      retry.in(RetryDelay.FIRST);
-    }
-  }
-
-  private void take(List<StoredEvent> events, String next) {
-    pending = events;
+    pending = read.events();
     sent = 0;
-    if (events.isEmpty()) {
-      position = next;
-    }
-  }
-
-  /** Takes what a batch has after the position, or reads the store if the two do not meet. */
-  private void join(EventBatch batch) {
-    seen = batch;
-    if (position.equals(batch.next())) {
-      return;
-    }
-    if (position.equals(batch.from())) {
-      take(batch.events(), batch.next());
-      if (batch.truncated()) {
-        active(true);
-      }
-      return;
-    }
-    List<StoredEvent> events = batch.events();
-    for (int i = 0; i < events.size(); i++) {
-      if (position.equals(events.get(i).position())) {
-        take(events.subList(i + 1, events.size()), batch.next());
-        return;
+    if (pending.isEmpty()) {
+      position = read.next();
+      if (behind) {
+        // The store's backend timed out: reading on at once could go on for ever.
+        retry.in(RetryDelay.FIRST);
       }
     }
-    behind = true;
   }
 
   private void active(boolean truncated) {

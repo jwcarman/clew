@@ -573,6 +573,13 @@
       "defaultValue": 100
     },
     {
+      "name": "clew.events.push.max-catch-ups",
+      "type": "int",
+      "description": "The most streams on each node that read the store for themselves at the same time, because they open with an old cursor or have fallen far behind; at least 1. The others wait their turn. With JDBC each read takes a connection of the pool, so keep this well below its size.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "defaultValue": 4
+    },
+    {
       "name": "clew.events.redis.key-prefix",
       "type": "java.lang.String",
       "description": "What every Redis key of the event store starts with, when clew-event-redis keeps the events: each event name has one stream, at <prefix><name>. Redis must be 7.0 or later.",

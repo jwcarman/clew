@@ -111,8 +111,9 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   open and have events pushed; webhooks are not supported yet.
   - Push is on with events and needs no code. It covers stored events only: one with a
     `ClewEventSource` is polled. Properties: `clew.events.push.enabled`, `.interval` (1s),
-    `.max-duration` (1h), `.max-streams` (4000) and `.max-streams-per-caller` (100). A stream also
-    ends when the caller's JWT expires; for other credentials override
+    `.max-duration` (1h), `.max-streams` (4000), `.max-streams-per-caller` (100) and
+    `.max-catch-ups` (4), which protects the JDBC pool when many clients reconnect. A stream
+    also ends when the caller's JWT expires; for other credentials override
     `ClewIdentityResolver.credentialExpiry`. A proxy's idle timeout must be longer than 60 seconds.
   - Publish by default, inside the `@Transactional` method that makes the change, never from an
     after-commit listener. Every store but JDBC writes after the commit, and a failure there is only

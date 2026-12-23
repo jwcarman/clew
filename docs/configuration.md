@@ -162,6 +162,7 @@ Kafka and NATS stores are in the next four sections.
 | `clew.events.push.max-duration` | `Duration` | `1h` | The longest a stream stays open, after which its client opens the next one; must be positive. Each stream ends up to a tenth earlier, at random, so that not all clients come back at once, and no later than the caller's access token expires, if that time is known. |
 | `clew.events.push.max-streams` | `int` | `4000` | The most streams each node keeps open; at least 1. A stream may hold a connection of its own, so keep this well below what the web server accepts. |
 | `clew.events.push.max-streams-per-caller` | `int` | `100` | The most streams one caller has open on each node; at least 1. Anonymous callers cannot be told apart, so only clew.events.push.max-streams applies to them. |
+| `clew.events.push.max-catch-ups` | `int` | `4` | The most streams on each node that read the store for themselves at the same time, because they open with an old cursor or have fallen far behind; at least 1. The others wait their turn. With JDBC each read takes a connection of the pool, so keep this well below its size. |
 
 ### Redis event store
 

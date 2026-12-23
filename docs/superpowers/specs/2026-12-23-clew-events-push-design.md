@@ -113,13 +113,19 @@ default Map<String, String> heads(Collection<String> names) {
 
 For each type whose head differs from the one seen last time, its `EventTail` reads up to 500 events after its position,
 and again at once while the log has not ended. It publishes each batch as an immutable value `(from, events, next,
-truncated)`, keeps only the latest, and wakes its streams. Heads are compared only for equality, since they are opaque.
+truncated)`, keeps the newest ones (below), and wakes its streams. Heads are compared only for equality, since they are opaque.
 Tails read on virtual threads of their own, so that one slow log does not hold up the others.
 
 A read that found nothing is not published, unless it is truncated: a stream left at a position that the store has lost
 would miss what is published next too. A tail starts at the first head it learns, with an empty batch there. A stream that
 has read as far has nothing to do, and any other reads the store, so an event published between a stream's catch-up and
 the tail's first check is not late.
+
+**The batches kept** are an unbroken run up to the newest: each batch's `from` is the `next` of the one before. A truncated
+batch, or one that does not fit, empties the run and starts it again. A map finds the place of a position in one lookup.
+The run takes about 4 MB for each event type, counted as a byte for each character of the payload and 400 bytes for each
+event (text outside Latin-1 takes twice as much); the oldest batches go
+first, and the newest stays whatever its size. It goes with the type's last stream.
 
 This costs one more round trip when there is something new, and saves one for every type when there is not, which is
 nearly always.
@@ -161,14 +167,18 @@ warns. NATS accepts it and reports the refusal to the connection's `ErrorListene
 A stream runs on its request's own virtual thread, as the caller. It is a loop with one deadline, so no separate
 heartbeat thread is needed:
 
-1. **Catch up.** Read the store from its own position, 100 events at a time, until the log ends.
-2. **Wait** on a semaphore that the tail releases, until the next heartbeat or access check is due.
-3. **Take the latest batch**, if the stream's position is the batch's `from` or the position of one of its events: send
-   what comes after it. A stream at the `from` of a truncated batch sends a second `active` first. If the position is the batch's `next`, there is nothing to do. In every other case, go to 1.
+1. **Read on from memory**, if the stream's position is in the run of batches that the tail keeps: send what comes after
+   it, to the end of the run. A stream at the `from` of a truncated batch sends an `active` that says so first.
+2. **Otherwise read the store** from its own position, 100 events, when it is its turn (5.5). Go to 1 until the log ends.
+3. **Wait** on a semaphore that the tail releases, until the next heartbeat or access check is due.
 
-Step 3 needs no order between positions, which are opaque strings, only equality. A stream that was too slow and missed a
-batch does not match and reads the store, so falling behind costs that stream a read and nobody else anything. The worst
-a mismatch can do is an extra read, never a lost or repeated event.
+Step 1 needs no order between positions, which are opaque strings, only equality. A stream that was too slow, or comes
+with an older cursor, does not match and reads the store. The worst a mismatch can do is an extra read, never a lost or
+repeated event.
+
+The memory serves nothing that the store would have withheld. If an event after the position is older than the client's
+`maxAgeMs` allows, or past the event's retention, the stream asks the store. A quiet event type may hold events past their
+retention in memory until the next batch pushes them out or its last stream leaves, but does not send them.
 
 A heartbeat goes out whenever `heartbeatMs` passes with nothing sent, also in the middle of a long catch-up. The client
 may suggest `heartbeatMs`; clew grants it within 5 s to 60 s, and 30 s if it says nothing.
@@ -206,8 +216,20 @@ it.
 |---|---|---|
 | `clew.events.push.max-streams` | 4000 per node | Tomcat accepts 8192 connections by default, and a stream may hold one of its own: streams must not use up those that tool calls need |
 | `clew.events.push.max-streams-per-caller` | 100 per node | one account, or one client in a loop, must not take the node's share. Anonymous callers cannot be told apart, so only the node's limit applies to them. They are not counted by peer address: behind a proxy that is the proxy's |
+| `clew.events.push.max-catch-ups` | 4 per node | the reads that streams do for themselves. When thousands of clients come back after a restart they must not take every connection of a JDBC pool |
 
-Past either, `events/stream` answers `ResourceExhausted` (-32025) with `data.limit` and `data.max`.
+Past one of the first two, `events/stream` answers `ResourceExhausted` (-32025) with `data.limit` and `data.max`.
+
+**Turns to read.** A stream past the third limit waits in a queue, in order, for each single read. It does not block: it
+sends its heartbeats, checks access and ends like any other, and is woken when its turn comes. Then it looks in memory
+first. When a heartbeat or an access check is due just then, it lets the next one read first, since either may take long.
+The check, the tails and polls do not wait for a turn.
+
+A stream that must wait while it opens sends its `active` at once, from the client's own cursor and with `truncated`
+false. So the wait does not count against the request's time limit. If the first read finds a gap, a second `active` says
+so. A stream that starts from now takes the tail's newest position instead of asking the store.
+
+If a stream waits and no read has been allowed for more than 10 s, clew logs a warning, and a line when one is again.
 
 A client that stops reading blocks only its own thread, inside its own write. Clew notices a client that has gone when a
 write fails. If the client closed its connection, that is within about one heartbeat. A client that vanished without
@@ -239,7 +261,8 @@ bound for such a stream is `max-duration`, and until then it keeps its place.
 ### 5.8 Settings
 
 All under `clew.events.push`: `enabled` (true when events are on), `interval` (1s), `max-duration` (1h), `max-streams`
-(4000), `max-streams-per-caller` (100). The heartbeat's bounds are constants until someone needs them. Startup refuses
+(4000), `max-streams-per-caller` (100), `max-catch-ups` (4). The heartbeat's bounds are constants until someone needs
+them. Startup refuses
 values that are not positive, and times over 100,000 days, naming the property.
 
 ### 5.9 Metrics
