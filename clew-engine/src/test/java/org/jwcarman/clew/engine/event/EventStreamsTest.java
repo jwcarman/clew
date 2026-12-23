@@ -835,6 +835,18 @@ class EventStreamsTest {
     }
 
     @Test
+    void after_a_restart_streams_stay_open_again() {
+      serve(LIMITS);
+      shutdown(Duration.ZERO);
+
+      streams.start();
+      Client client = new Client();
+      stream(ALICE, client);
+
+      assertThat(client.kinds()).contains("heartbeat");
+    }
+
+    @Test
     void shutdown_waits_until_the_streams_have_ended() throws Exception {
       serveInRealTime();
       CountDownLatch active = new CountDownLatch(3);

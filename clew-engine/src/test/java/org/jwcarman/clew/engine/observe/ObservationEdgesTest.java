@@ -31,6 +31,8 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.engine.ClewEngine;
@@ -217,6 +219,16 @@ class ObservationEdgesTest {
     void it_supports_only_request_contexts() {
       assertThat(convention.supportsContext(request("tools/list", null))).isTrue();
       assertThat(convention.supportsContext(new Observation.Context())).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"events/poll", "events/stream"})
+    void a_request_for_events_carries_the_events_name(String method) {
+      assertThat(
+              value(
+                  convention.getLowCardinalityKeyValues(request(method, "shipped")),
+                  "clew.event.name"))
+          .isEqualTo("shipped");
     }
 
     @Test

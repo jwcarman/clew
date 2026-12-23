@@ -223,10 +223,20 @@ public final class EventStreams {
         JsonNodeFactory.instance.objectNode().put("limit", limit).put("max", max));
   }
 
+  /** Lets streams stay open; needed only after a {@link #shutdown}, when the server runs again. */
+  public void start() {
+    lock.lock();
+    try {
+      stopping = false;
+    } finally {
+      lock.unlock();
+    }
+  }
+
   /**
-   * Ends every stream with its result, and from now on each new one right after it has opened, so
-   * that its client goes on elsewhere. The engine sends a result once the stream has ended, so the
-   * last ones may still be on their way when this returns.
+   * Ends every stream with its result, and until the next {@link #start} each new one right after
+   * it has opened, so that its client goes on elsewhere. The engine sends a result once the stream
+   * has ended, so the last ones may still be on their way when this returns.
    *
    * @param grace the longest to wait for the streams to end: a client that does not read holds its
    *     stream in a write
