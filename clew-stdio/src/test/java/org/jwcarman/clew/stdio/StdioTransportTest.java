@@ -974,6 +974,8 @@ class StdioTransportTest {
               new ClewEngine(registry, null, ClewObservations.NOOP), WIRE, stuck, out, DEFAULTS);
       Thread reader = runInBackground(transport);
       awaitQuietly(entered);
+      // Past its look at whether the transport is closed, or it would cancel the request too.
+      awaitQuietly(stuck.blocked);
 
       transport.close();
       transport.close();
