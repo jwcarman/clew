@@ -70,7 +70,7 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.context.annotation.Bean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -281,10 +281,9 @@ class EventMultiNodeIT {
                 "spring.kafka.bootstrap-servers=" + KAFKA_BROKER.getBootstrapServers()));
     properties.addAll(List.of(keys));
     ConfigurableApplicationContext context =
-        new SpringApplicationBuilder(EventMultiNodeApp.class)
+        new SpringApplicationBuilder(sources(store))
             .web(WebApplicationType.SERVLET)
             .properties(properties.toArray(String[]::new))
-            .initializers(EventMultiNodeIT::connectToNats)
             .run();
     Node node = new Node(((WebServerApplicationContext) context).getWebServer().getPort(), context);
     nodes.add(node);
@@ -293,16 +292,20 @@ class EventMultiNodeIT {
     return node;
   }
 
-  /** Gives a node a connection of its own, made when its store asks for one. */
-  private static void connectToNats(ConfigurableApplicationContext node) {
-    ((GenericApplicationContext) node)
-        .registerBean(
-            Connection.class, EventMultiNodeIT::natsConnection, bean -> bean.setLazyInit(true));
+  private static Class<?>[] sources(String store) {
+    return store.equals(NATS)
+        ? new Class<?>[] {EventMultiNodeApp.class, NatsNode.class}
+        : new Class<?>[] {EventMultiNodeApp.class};
   }
 
-  /** Connects, and creates the stream unless it is there, as an application may do. */
-  private static Connection natsConnection() {
-    try {
+  /**
+   * What a node over NATS adds to the application: a connection, which creates the stream unless it
+   * is there. It has no annotation, so that the application's scan does not find it for the others.
+   */
+  static class NatsNode {
+
+    @Bean
+    Connection natsConnection() throws IOException, InterruptedException, JetStreamApiException {
       Connection connection =
           Nats.connect("nats://" + NATS_SERVER.getHost() + ":" + NATS_SERVER.getMappedPort(4222));
       connection
@@ -314,11 +317,6 @@ class EventMultiNodeIT {
                   .allowDirect(true)
                   .build());
       return connection;
-    } catch (IOException | JetStreamApiException e) {
-      throw new IllegalStateException(e);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException(e);
     }
   }
 
