@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 
-package org.jwcarman.clew.engine.skill;
+package org.jwcarman.clew.engine.resource;
 
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * The MIME type of a skill file, from a table clew owns rather than the JDK's guess, which differs
+ * The MIME type of a file, from a table clew owns rather than the JDK's guess, which differs
  * between platforms and in a native image.
  */
-public final class SkillMimeTypes {
+final class FileMimeTypes {
 
   private static final String MARKDOWN = "text/markdown";
 
@@ -54,23 +54,19 @@ public final class SkillMimeTypes {
           Map.entry("pdf", "application/pdf"),
           Map.entry("webp", "image/webp"));
 
-  private SkillMimeTypes() {}
+  private FileMimeTypes() {}
 
   /**
    * Returns the MIME type of the file at {@code path}.
    *
-   * @param path the file's path relative to its skill folder, separated by {@code /}
+   * @param path the file's path or name, its folders separated by {@code /}
    * @param text whether the file's bytes are valid UTF-8; decides the fallback for an extension the
    *     table does not hold
-   * @return {@code text/markdown} for {@code SKILL.md}, else the type of the file name's extension
-   *     (in any case), else {@code text/plain} for text and {@code application/octet-stream} for
-   *     anything else
+   * @return the type of the file name's extension (in any case), else {@code text/plain} for text
+   *     and {@code application/octet-stream} for anything else
    */
-  public static String of(String path, boolean text) {
+  static String of(String path, boolean text) {
     String name = path.substring(path.lastIndexOf('/') + 1);
-    if (name.equals("SKILL.md")) {
-      return MARKDOWN;
-    }
     int dot = name.lastIndexOf('.');
     String type =
         dot < 0 ? null : BY_EXTENSION.get(name.substring(dot + 1).toLowerCase(Locale.ROOT));

@@ -24,7 +24,9 @@ import java.util.function.Predicate;
 import org.jwcarman.clew.api.app.ClewApp;
 import org.jwcarman.clew.api.completion.ClewCompletionContext;
 import org.jwcarman.clew.api.prompt.ClewPromptContext;
+import org.jwcarman.clew.api.resource.ClewResource;
 import org.jwcarman.clew.api.resource.ClewResourceContext;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.autoconfigure.aot.Supertypes;
@@ -149,6 +151,15 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
     return Arrays.stream(HandlerKind.values()).anyMatch(kind -> kind.contextType() == type);
   }
 
+  /**
+   * Whether {@code handler} is a resource that returns a file: read as bytes, not bound to JSON.
+   */
+  private static boolean isReturnedFile(Method handler) {
+    return SpringResources.RETURN_TYPE.type().isAssignableFrom(handler.getReturnType())
+        && (handler.isAnnotationPresent(ClewResource.class)
+            || handler.isAnnotationPresent(ClewResourceTemplate.class));
+  }
+
   private void register(RuntimeHints hints, Method handler, Class<?> userClass) {
     hints.reflection().registerMethod(handler, ExecutableMode.INVOKE);
     registerDeclaringSupertypes(hints, handler, userClass);
@@ -160,7 +171,9 @@ final class ClewHandlerAotProcessor implements BeanRegistrationAotProcessor {
         bind(hints, types[i], userClass);
       }
     }
-    bind(hints, handler.getGenericReturnType(), userClass);
+    if (!isReturnedFile(handler)) {
+      bind(hints, handler.getGenericReturnType(), userClass);
+    }
     ClewTool tool = handler.getAnnotation(ClewTool.class);
     if (tool != null) {
       for (String schema : List.of(tool.inputSchema(), tool.outputSchema())) {

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A `@ClewResource` or `@ClewResourceTemplate` method may return a Spring
+  `org.springframework.core.io.Resource`. Its bytes are sent as text if they are valid UTF-8, else
+  as a base64 blob; its MIME type comes from its file name unless the annotation sets one; and one
+  that does not exist is "Resource not found". See
+  [Resources](https://jwcarman.org/clew/guides/resources/#a-file).
+
 ### Fixed
 
 - A Jakarta Validation constraint on a type argument is no longer ignored. On a tool parameter,
