@@ -236,8 +236,8 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 
 **Files:** `clew-event-multinode/.../EventMultiNodeIT.java`.
 
-- [ ] **Step 1: Tests** on PostgreSQL, Redis, Kafka and NATS: `an_event_published_on_one_node_reaches_a_stream_on_the_other`; `a_stream_resumes_on_the_other_node_and_misses_nothing`; `a_client_switches_between_poll_and_push`.
-- [ ] **Step 2:** `MVN -pl clew-event-multinode -am -Pci verify`. **Commit** `test(events): push across nodes`.
+- [x] **Step 1: Tests** on PostgreSQL, Redis, Kafka and NATS: `an_event_published_on_one_node_reaches_a_stream_on_the_other`; `a_stream_resumes_on_the_other_node_and_misses_nothing`; `a_client_switches_between_poll_and_push`; and, with both nodes publishing at once, `streams_on_both_nodes_get_every_event_once_and_in_the_order_of_a_poll`.
+- [x] **Step 2:** `MVN -pl clew-event-multinode -am -Pci verify`. **Commit** `test(events): push across nodes`.
 
 ---
 
