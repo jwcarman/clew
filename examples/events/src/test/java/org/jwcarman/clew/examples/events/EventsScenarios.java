@@ -19,12 +19,15 @@ package org.jwcarman.clew.examples.events;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.jwcarman.clew.examples.support.McpResponse;
 import org.jwcarman.clew.examples.support.McpTestClient;
 import tools.jackson.databind.JsonNode;
@@ -85,6 +88,26 @@ abstract class EventsScenarios {
   }
 
   @Test
+  @Timeout(30)
+  void an_incident_is_pushed_to_an_open_stream() {
+    McpTestClient alice = caller("alice");
+    ObjectNode params = params(INCIDENT_OPENED, Map.of("team", "payments"), null);
+    String id = "INC-" + UUID.randomUUID();
+
+    try (Stream<JsonNode> stream = alice.stream("events/stream", INCIDENT_OPENED, params)) {
+      Iterator<JsonNode> messages = stream.iterator();
+      assertThat(messages.next().path("method").asString())
+          .isEqualTo("notifications/events/active");
+      openIncident(alice, "INC-" + UUID.randomUUID(), "search", "HIGH");
+      openIncident(alice, id, "payments", "HIGH");
+
+      JsonNode pushed = messages.next();
+      assertThat(pushed.path("method").asString()).isEqualTo("notifications/events/event");
+      assertThat(pushed.at("/params/data/incidentId").asString()).isEqualTo(id);
+    }
+  }
+
+  @Test
   void orders_are_read_from_the_outbox_source() {
     McpTestClient alice = caller("alice");
     Map<String, Object> mine = Map.of("customerId", "alice");
@@ -142,14 +165,19 @@ abstract class EventsScenarios {
       Map<String, Object> arguments,
       String cursor,
       int maxEvents) {
-    ObjectNode params = JSON.createObjectNode();
-    params.put("name", event);
-    params.set("arguments", JSON.valueToTree(arguments));
-    params.put("cursor", cursor);
+    ObjectNode params = params(event, arguments, cursor);
     if (maxEvents > 0) {
       params.put("maxEvents", maxEvents);
     }
     return client.send("events/poll", event, params);
+  }
+
+  private static ObjectNode params(String event, Map<String, Object> arguments, String cursor) {
+    ObjectNode params = JSON.createObjectNode();
+    params.put("name", event);
+    params.set("arguments", JSON.valueToTree(arguments));
+    params.put("cursor", cursor);
+    return params;
   }
 
   protected static JsonNode poll(
