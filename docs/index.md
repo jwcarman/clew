@@ -31,6 +31,6 @@ HTTP or stdio, with progress notifications. Elicitation and journaled steps work
 ask the user a question mid-call and replay safely. Tasks work on one node with an in-memory
 store, or on many nodes with a Redis or JDBC store. A tool's result can render as an
 [MCP Apps](guides/apps.md) view in hosts that show them. As a beta, clients can poll
-[events](guides/events.md) the application publishes. `clew-oauth2` makes the endpoint an OAuth2
-resource server. Servers build as GraalVM native images and report Micrometer observations and
+[events](guides/events.md) the application publishes, or have them pushed.
+`clew-oauth2` makes the endpoint an OAuth2 resource server. Servers build as GraalVM native images and report Micrometer observations and
 audit events through Spring Boot Actuator. Start with [Getting Started](guides/getting-started.md).

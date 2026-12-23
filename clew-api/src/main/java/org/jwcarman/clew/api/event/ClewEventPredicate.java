@@ -59,12 +59,12 @@ public interface ClewEventPredicate<E, S> {
 
   /**
    * Returns whether the subscriber gets this occurrence. It runs for every stored occurrence a poll
-   * reads, so keep it fast and in memory: look up what the caller may see once, not per occurrence.
-   * To leave an occurrence out, return false; do not throw.
+   * or a stream reads, so keep it fast and in memory: look up what the caller may see once, not per
+   * occurrence. To leave an occurrence out, return false; do not throw.
    *
    * @param event the occurrence's payload
    * @param subscription the subscriber's arguments; null when the event takes none
-   * @param ctx the poll, with the caller's identity
+   * @param ctx the poll or stream, with the caller's identity
    * @return true to send the occurrence, false to leave it out
    */
   boolean accepts(E event, S subscription, ClewEventContext ctx);

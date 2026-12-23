@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 /**
- * MCP Events: declaring an event a client can poll for, deciding who may subscribe to it and which
+ * MCP Events: declaring an event clients can follow, deciding who may subscribe to it and which
  * occurrences a subscriber gets, and serving occurrences from a feed the application already has.
  *
  * <p>Start from {@link ClewEvent}. Clew serves events only when {@code clew.events.enabled} is

@@ -49,7 +49,7 @@ Choose clew if:
 | Long-running tasks | [`@ClewTask`](guides/tasks.md), with memory, Redis and JDBC stores | [Not yet in the SDK](https://github.com/modelcontextprotocol/java-sdk/issues/1013) |
 | MCP Apps | [`@ClewApp`](guides/apps.md) | [Not yet in the SDK](https://github.com/modelcontextprotocol/java-sdk/issues/999) |
 | Skills | [`skills/` folders](guides/skills.md) | [Not yet in the SDK](https://github.com/modelcontextprotocol/java-sdk/pull/1214) |
-| Events | [Beta](guides/events.md), by polling | Not documented |
+| Events | [Beta](guides/events.md), by polling and by push | Not documented |
 | Tools that change at run time | No | Yes, and clients are told through `subscriptions/listen` |
 | OAuth2 | [`clew-oauth2`](guides/security.md) | [MCP Security](https://docs.spring.io/spring-ai/reference/mcp/security.html), a community project |
 | Metrics and traces of MCP calls | [Built in](guides/observability.md) | Not documented for the server |

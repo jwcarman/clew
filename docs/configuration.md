@@ -142,12 +142,13 @@ Agent Skills served from folders. See [Skills](guides/skills.md).
 
 ## Events
 
-MCP events, a beta feature. See [Events](guides/events.md). The properties of the Redis, JDBC,
+MCP events, a beta feature. See [Events](guides/events.md). The `clew.events.push` properties are for
+[push](guides/events.md#push). The properties of the Redis, JDBC,
 Kafka and NATS stores are in the next four sections.
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
-| `clew.events.enabled` | `boolean` | `false` | Beta: whether clew serves the application's @ClewEvent records to clients that poll. Off by default, because the extension it implements is itself a beta. |
+| `clew.events.enabled` | `boolean` | `false` | Beta: whether clew serves the application's @ClewEvent records to clients, which poll for them or have them pushed. Off by default, because the extension it implements is itself a beta. |
 | `clew.events.store` | `memory, redis, jdbc, kafka or nats` | none | Which store keeps the published events: memory, which is per node and lost on restart, redis, jdbc, kafka or nats. When unset, Redis if clew-event-redis is on the classpath, else JDBC if clew-event-jdbc is, else Kafka if clew-event-kafka is, else NATS if clew-event-nats is, else memory. A blank value fails startup. Redis needs a Redis connection factory; JDBC needs a DataSource and its transaction manager; Kafka needs spring.kafka.* and a topic for each event; NATS needs a Connection bean and a stream for each event. The application's own EventStore bean replaces it. |
 | `clew.events.retention` | `Duration` | `1h` | How long a published event is kept, unless its annotation says; must be positive and at least twice the event's poll interval. |
 | `clew.events.poll-interval` | `Duration` | `30s` | How long a client is asked to wait between polls, unless the event's annotation says; must be positive. |
@@ -156,6 +157,11 @@ Kafka and NATS stores are in the next four sections.
 | `clew.events.scan-limit` | `int` | `10000` | The most stored events one poll reads, whether they match the subscription or not; at least 1. |
 | `clew.events.trim-interval` | `Duration` | `1m` | How often events older than their retention are removed from the store; must be positive. |
 | `clew.events.memory.capacity` | `int` | `10000` | The most events the in-memory store keeps of each name; at least 1. The oldest go first. |
+| `clew.events.push.enabled` | `boolean` | `true` | Whether published events are also pushed, to the clients that keep an events/stream request open. Without it, clients poll. |
+| `clew.events.push.interval` | `Duration` | `1s` | How often each node looks for new events in the store while it has a stream open, whatever the number of streams; must be positive. |
+| `clew.events.push.max-duration` | `Duration` | `1h` | The longest a stream stays open, after which its client opens the next one; must be positive. Each stream ends up to a tenth earlier, at random, so that not all clients come back at once, and no later than the caller's access token expires, if that time is known. |
+| `clew.events.push.max-streams` | `int` | `4000` | The most streams each node keeps open; at least 1. A stream may hold a connection of its own, so keep this well below what the web server accepts. |
+| `clew.events.push.max-streams-per-caller` | `int` | `100` | The most streams one caller has open on each node; at least 1. Anonymous callers cannot be told apart, so only clew.events.push.max-streams applies to them. |
 
 ### Redis event store
 

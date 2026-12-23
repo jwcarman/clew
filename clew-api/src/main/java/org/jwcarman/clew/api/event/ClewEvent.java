@@ -24,7 +24,8 @@ import org.jwcarman.clew.api.ClewBeta;
 
 /**
  * Declares an MCP event, on the record that is its payload. Clients find it with {@code
- * events/list} and poll it with {@code events/poll}.
+ * events/list}. They poll it with {@code events/poll}, or keep an {@code events/stream} request
+ * open and get each occurrence as it comes.
  *
  * <pre>{@code
  * @ClewEvent(
@@ -43,7 +44,7 @@ import org.jwcarman.clew.api.ClewBeta;
  * {@code @SpringBootApplication} class and those beneath it.
  *
  * <p><strong>Publishing.</strong> Publish the payload with Spring's {@code
- * ApplicationEventPublisher}; clew stores it and serves it to the clients that poll, once {@code
+ * ApplicationEventPublisher}; clew stores it and serves it to its subscribers, once {@code
  * clew.events.enabled} is true. While it is false, the default, clew drops what is published and
  * logs a warning:
  *
@@ -63,7 +64,7 @@ import org.jwcarman.clew.api.ClewBeta;
  * the application's {@code JsonMapper} cannot write, read back and write again.
  *
  * <p>An event whose occurrences the application already keeps is served by a {@link
- * ClewEventSource} bean instead, and is not published.
+ * ClewEventSource} bean instead, and is not published. Clients can only poll it.
  *
  * <p><strong>Schemas.</strong> The payload's schema is generated from the record as a tool's output
  * schema is, and the arguments' schema from {@link #input()} as the schema of a tool's record

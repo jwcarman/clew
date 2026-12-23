@@ -2,7 +2,8 @@
 
 An MCP event tells a client that something happened in your application: an incident was opened, an
 order was shipped. You publish it with Spring's `ApplicationEventPublisher`. clew stores it, and a
-client asks from time to time what is new since its last poll.
+client either asks from time to time what is new, or keeps a stream open and gets each event as it
+comes.
 
 !!! warning "Beta"
 
@@ -88,6 +89,9 @@ published in between:
 
 `truncated` is true when the client may have missed events, for example because they were too old
 to be kept. With `hasMore` true, more are waiting and the client polls again at once.
+
+A client that does not want to wait for its next poll opens a stream with `events/stream`, and needs
+nothing more from you: see [Push](#push).
 
 This much keeps events in memory, on one node, until a restart. For anything else, [choose a
 store](#choosing-a-store) and [set an encryption key](#cursors-and-keys). To send polls by hand,
@@ -235,11 +239,11 @@ public class AtLeastAsSevere implements ClewEventPredicate<IncidentOpened, Incid
 ```
 
 clew finds the event by the bean's generic types; for an event with no `input`, the second one is
-`Void` and the argument null. `accepts` runs for every stored event a poll reads, so keep it fast
-and make no remote call in it.
+`Void` and the argument null. `accepts` runs for every stored event a poll reads, and for every new
+event once for each open stream, so keep it fast and make no remote call in it.
 
 Return false to leave an event out; do not throw. A poll whose predicate throws fails, and the
-client polls again from the same cursor. So a predicate that always throws on one event blocks its
+client polls again from the same cursor. A stream tries the same event again too. So a predicate that always throws on one event blocks its
 subscribers until that event is too old to be kept.
 
 ## Access
@@ -258,7 +262,8 @@ public class IncidentOpenedAccess implements ClewEventAccess<IncidentOpened, Inc
 }
 ```
 
-It runs on every poll, once the arguments are read and before any event is. When it returns false
+It runs on every poll, once the arguments are read and before any event is, and for a
+[stream](#push) when it opens and then at every heartbeat interval. When it returns false
 the client gets -32024, `Forbidden`. If the check reads a claim, an absent claim must refuse the
 caller: `contains` does that, `containsAll` over the caller's own list does not (see [The
 caller](security.md#the-caller)).
@@ -268,7 +273,7 @@ client may leave it out and then gets every team's events: refuse the caller who
 
 The check can also be a Spring Security annotation on `allows`. One that reads no argument, such as
 `@PreAuthorize("hasRole('ONCALL')")`, also hides the event: a caller it refuses does not see it in
-`events/list`, and a poll gets -32023, `Event not found`. See [Security](security.md#events).
+`events/list`, and a request for it gets -32023, `Event not found`. See [Security](security.md#events).
 
 To hide single events, such as incidents of other teams, use a predicate: only there are the caller
 (`ctx.identity()`) and the event both known. An access bean and a predicate work together.
@@ -282,7 +287,8 @@ access bean.
 ## Events you already keep
 
 A `ClewEventSource` bean serves an event from a feed the application already has. clew stores
-nothing for that event, and you do not publish it. The declaration is the same:
+nothing for that event, and you do not publish it. Clients can only poll it: clew
+[pushes](#push) stored events only. The declaration is the same:
 
 ```java
 @ClewEvent(
@@ -523,7 +529,7 @@ NewTopic incidentOpenedTopic() {
 
 - **clew makes its own Kafka clients** from `spring.kafka.*`. Your `KafkaTemplate` and consumer
   factory customizers do not apply to them.
-- **Kafka's client logs two INFO lines for every poll that reads the topic**, `Assigned to
+- **Kafka's client logs two INFO lines each time clew reads the topic**, `Assigned to
   partition(s)` and `Seeking to offset`, which soon fill a log. Turn them off:
 
     ```properties
@@ -579,8 +585,8 @@ Connection nats() throws IOException, InterruptedException, JetStreamApiExceptio
 A cursor is sealed: a client can neither read nor change it. It belongs to one event, one set of
 arguments and one caller (issuer and subject).
 
-A cursor that does not open, whatever the reason, is not an error. The poll starts from now, with
-`truncated` true, and the client has missed what was published since its last poll.
+A cursor that does not open, whatever the reason, is not an error. The poll or stream starts from
+now, with `truncated` true, and the client has missed what was published since its last cursor.
 
 **Set `clew.encryption.active-key` with any store but memory.** Without it the key is new at every
 start and different on every node, so each restart is a gap for every client. clew logs a warning
@@ -600,6 +606,93 @@ fails startup, and so does one on an event with a source.
 A client may also send `maxAgeMs` to skip events older than that. For a published event, retention
 and `maxAgeMs` both count from when clew stored it, not from its own timestamp.
 
+## Push
+
+A client that keeps an `events/stream` request open gets each event as it comes. Push is on whenever
+events are; `clew.events.push.enabled=false` turns it off. The declaration, the filter, the access
+bean and the store are the ones a poll uses.
+
+`events/list` gives an event that clew stores as `"delivery": ["poll", "push"]`. An event from a
+[source](#events-you-already-keep) is `["poll"]`, and a stream of it gets -32026.
+
+Over HTTP the answer is a Server-Sent Events response that stays open; over stdio each message is a
+line. To see one, copy the `curl -N` command from the [events
+example](https://github.com/jwcarman/clew/tree/main/examples/events#keep-a-stream-open). The client
+gets:
+
+| Message | When |
+|---|---|
+| `notifications/events/active` | First, when the stream is open. Again, with `truncated` true, if the client may have missed events |
+| `notifications/events/event` | For each event, with the id, time and data a poll would give |
+| `notifications/events/heartbeat` | When nothing else was sent for `heartbeatMs`: 30 seconds, or what the client asked for, from 5 to 60 seconds |
+| `notifications/events/error` | When the store, or a bean of yours, fails. The stream stays open and clew tries again, after 1 second at first and every 30 at most |
+| `notifications/events/terminated` | When the caller may no longer subscribe. The result follows |
+| The result | When the stream ends |
+
+`active`, `event` and `heartbeat` carry a cursor. The client goes on from the last one with another
+stream or with a poll, on any node that shares the store and the
+[encryption key](#cursors-and-keys), and misses nothing that the store still has.
+
+**An event arrives about a second after it is stored, or sooner.** While a node has a stream open, it
+looks for new events every `clew.events.push.interval`, one second by default. That is one small
+query, or with Redis and NATS one for each event name, whatever the number of streams.
+
+### When a stream ends
+
+- **After an hour**, `clew.events.push.max-duration`, less up to a tenth at random, so that not all
+  clients come back at once.
+- **When the caller's access token expires**, if that comes first. The client comes back with a new
+  token.
+- **When the access bean refuses the caller**, after `terminated`. The bean runs again at each
+  heartbeat interval. It sees the caller as they were when the stream opened, so a role removed at
+  the identity provider goes unseen until the stream ends. If an hour is too long for that, lower
+  `max-duration`.
+- **When the server stops.**
+
+clew knows when a token expires if it is a JWT and you use [`clew-oauth2`](security.md). For any
+other credential, only `max-duration` ends the stream, unless a `ClewIdentityResolver` bean of yours
+overrides `credentialExpiry`. This one does it for opaque tokens:
+
+```java
+@Component
+public class IntrospectedCaller implements ClewIdentityResolver {
+
+  private final ClewIdentityResolver byName = ClewIdentityResolver.fromUserPrincipal();
+
+  @Override
+  public ClewIdentity resolve(HttpServletRequest request) {
+    return byName.resolve(request);
+  }
+
+  @Override
+  public Optional<Instant> credentialExpiry(HttpServletRequest request) {
+    return request.getUserPrincipal() instanceof BearerTokenAuthentication caller
+        ? Optional.ofNullable(caller.getToken().getExpiresAt())
+        : Optional.empty();
+  }
+}
+```
+
+### Running it
+
+- **Leave connections for everything else.** Over HTTP/1.1 every stream holds a connection. Tomcat
+  accepts 8192 (`server.tomcat.max-connections`), and a node keeps at most 4000 streams
+  (`clew.events.push.max-streams`). To allow more streams, raise both. Over HTTP/2
+  (`server.http2.enabled=true`) the streams of one client share a connection, up to 100 at a time.
+- **A proxy must wait longer than the heartbeat.** One that closes a quiet connection after 30
+  seconds or less cuts off most streams. Give it more than 60 seconds, the longest heartbeat a client
+  can have. In nginx that is `proxy_read_timeout`, which is 60 seconds unless you set it. The proxy
+  must not buffer the response either; clew sends `X-Accel-Buffering: no`, which nginx obeys.
+- **A client that has stopped reading can hold up a graceful stop.** The other streams end at once
+  with their results. For one that does not read, clew waits 5 seconds, and the web server then up to
+  `spring.lifecycle.timeout-per-shutdown-phase`, 30 seconds by default. You can lower that, but it is
+  also the time running tool calls have to finish. While the server runs, such a stream ends once a
+  write has waited for `server.tomcat.connection-timeout`, 60 seconds unless you set it.
+- **With `server.shutdown=immediate`** the last result may not reach the client. It loses no event: it
+  goes on from its last cursor.
+- **Boot's `http.server.requests` counts a stream as one long request**, once it ends. For how long
+  requests take, use clew's own metric: see [Event streams](observability.md#event-streams).
+
 ## Limits
 
 | Limit | Default | Property |
@@ -608,11 +701,16 @@ and `maxAgeMs` both count from when clew stored it, not from its own timestamp.
 | Events in one poll, whatever the client asks for | 1000 | `clew.events.max-events` |
 | Stored events one poll reads, matching or not | 10,000 | `clew.events.scan-limit` |
 | Events of one name kept in memory | 10,000 | `clew.events.memory.capacity` |
+| Streams open on one node | 4000 | `clew.events.push.max-streams` |
+| Streams of one caller open on one node | 100 | `clew.events.push.max-streams-per-caller` |
 
 A client that sends a larger `maxEvents` gets the most it may have, not an error. A poll that stops
 at a limit says `hasMore`, and the next one goes on from there; one that reached the scan limit may
 have no events at all. So a narrow filter over a busy event costs many reads. If most clients want
 one team's events, split the event by its name rather than raise the limit.
+
+Anonymous callers cannot be told apart, so only the limit of the node applies to them. A stream over
+either limit is refused with -32025, and the client can poll instead.
 
 [Configuration](../configuration.md#events) lists every property. Which errors a client gets:
 
@@ -622,7 +720,8 @@ one team's events, split the event by its name rather than raise the limit.
 | -32020 | what is wrong | Over HTTP, the `Mcp-Method` or `Mcp-Name` header is missing or does not match the body |
 | -32023 | `Event not found` | There is no such event, or it is hidden from the caller |
 | -32024 | `Forbidden` | An access bean, a predicate or a source refused the caller |
-| -32026 | `Unsupported` | The client asked for push or webhook delivery; `data` names it |
+| -32025 | `Resource exhausted` | Too many streams are open; `data` has the limit |
+| -32026 | `Unsupported` | The client asked for a stream of an event with a source, for a stream while push is off, or for webhook delivery; `data` names it |
 | -32603 | `Internal error` | A bean threw something else, or the store failed; the log has the cause |
 
 ## Changing an event's record
@@ -652,7 +751,7 @@ Kafka. Better, publish ids and let a tool, with its own access check, give the d
 
 ## Not supported yet
 
-- **Push and webhook delivery** (`events/stream`, `events/subscribe`, `events/unsubscribe`).
-  `events/list` offers `poll` only.
+- **Webhook delivery** (`events/subscribe`, `events/unsubscribe`).
+- **Push of an event with a source.** Clients poll it.
 - **Telling a client that the list of events changed.** The list is fixed at startup.
 - **Event arguments in `Mcp-Param-*` headers**, as [tools](tools.md) have.

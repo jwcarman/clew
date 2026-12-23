@@ -334,7 +334,7 @@ public final class EventCatalog {
    * The gate of the access bean's {@code allows}. An event with no access bean gets the gate of
    * unannotated code. So does a lambda or method reference, whose class is synthetic, when it
    * implements {@link ClewEventAccess} itself, which carries no security annotation; its {@code
-   * allows} still runs on each poll.
+   * allows} still runs for each poll and stream.
    */
   private static HandlerGate gate(
       String subject, EventDeclaration declaration, HandlerAccess access) {

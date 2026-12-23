@@ -24,9 +24,9 @@ import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewBeta;
 
 /**
- * Where published events are kept, so that clients can poll for them. Each event name is a log of
- * its own: an append adds to its end, a read goes forward from a position, and a trim drops its
- * oldest events.
+ * Where published events are kept, so that clients can poll for them or have them pushed. Each
+ * event name is a log of its own: an append adds to its end, a read goes forward from a position,
+ * and a trim drops its oldest events.
  *
  * <p><strong>Positions.</strong> A position is a string that the store encodes as it likes. Only
  * the store that made it can compare it: a caller keeps it and hands it back. It starts with the

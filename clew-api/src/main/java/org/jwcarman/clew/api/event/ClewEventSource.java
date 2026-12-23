@@ -51,6 +51,8 @@ import org.jwcarman.clew.api.error.ClewProtocolException;
  * }
  * }</pre>
  *
+ * <p>Clients poll such an event; clew does not push it.
+ *
  * <p>Here {@code OrderOutbox.Row} holds a position and the {@link ClewEventOccurrence} at it. A
  * source may ignore {@link ClewEventReadContext#notBefore()}, as this one does, because clew drops
  * what is older and reports the gap. Starting there instead only saves reading, and the source must

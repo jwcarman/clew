@@ -15,7 +15,7 @@
  */
 /**
  * The Events extension ({@code io.modelcontextprotocol/events}): event types, their occurrences,
- * and the {@code events/list} and {@code events/poll} messages.
+ * and the {@code events/list}, {@code events/poll} and {@code events/stream} messages.
  *
  * <p><strong>Beta.</strong> These types mirror {@code
  * modelcontextprotocol/ext-events@537c03d0815f422ce2b347651185164d53abbd32} and may change between

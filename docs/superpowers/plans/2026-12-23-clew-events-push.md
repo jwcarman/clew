@@ -245,7 +245,7 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 
 **Files:** `docs/guides/events.md` (a "Push" section: what a client sees, delay, limits, the proxy's idle timeout, HTTP/2, a rejected stream, the end at the token's expiry and `ClewIdentityResolver.credentialExpiry` for other credentials; and the lines that say clew only polls), `docs/configuration.md`, `docs/guides/observability.md`, `docs/guides/transports.md` (stdio cancel), `README.md`, `llms.txt`, `CHANGELOG.md` (`EventStore.heads` too), `examples/events` (a stream by hand with `curl -N`, and one scenario for every store).
 
-- [ ] Write; `mkdocs build --strict`; the example's ITs. **Commit** `docs: push delivery of events`.
+- [x] Write; `mkdocs build --strict`; the example's ITs. **Commit** `docs: push delivery of events`.
 
 ---
 

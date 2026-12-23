@@ -112,9 +112,9 @@ Requests: `requests.http`.
 
 ## events
 
-Trailhead operations: two [events](guides/events.md) a client polls. `incident_opened` is published
-by the app and kept by clew; `order_shipped` is read from the app's own outbox table. HTTP Basic
-users show who may subscribe to what. The same code runs on all five stores:
+Trailhead operations: two [events](guides/events.md). `incident_opened` is published by the app and
+kept by clew, so a client can poll it or have it pushed; `order_shipped` is read from the app's own
+outbox table. HTTP Basic users show who may subscribe to what. The same code runs on all five stores:
 
 ```shell
 cd examples/events

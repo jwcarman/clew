@@ -291,15 +291,18 @@ reaches the endpoint may read it.
   above work on the `allows` method too, and on the methods of a predicate or a source. Startup
   fails if no proxy applies them.
 - **What a refused caller gets.** With an argument-free check, `events/list` leaves the event out
-  and a poll gets -32023 `Event not found`. With one that reads `#subscription`, or in plain code,
-  the event is listed and a poll gets -32024 `Forbidden`. A
+  and a poll or a stream gets -32023 `Event not found`. With one that reads `#subscription`, or in
+  plain code, the event is listed and a poll or a stream gets -32024 `Forbidden`. A
   `ClewExceptionTranslator<AccessDeniedException>` of yours outranks the -32024 of an annotation,
   not that of a returned false.
 - **`@HandleAuthorizationDenied`** on `allows` needs a handler that returns a `Boolean`. One that
-  returns null makes the poll fail with an internal error.
+  returns null makes the request fail with an internal error.
+- **An open [stream](events.md#when-a-stream-ends) is checked again** at every heartbeat interval, and
+  ends when the caller's token expires. A role removed at the identity provider goes unseen until
+  the stream ends, after `clew.events.push.max-duration` at the latest.
 - **Do not guard an event with a rule on the `Mcp-Name` header**, in a `SecurityFilterChain` or a
   proxy. The header may hold the name in its `=?base64?...?=` form, which a rule for the plain name
-  misses, so the rule lets the poll through. Use an access bean: it also works over stdio.
+  misses, so the rule lets the request through. Use an access bean: it also works over stdio.
 - **To read an argument in the annotation**, write `#subscription`:
   `@PreAuthorize("@teams.isMember(authentication, #subscription.team())")` on an `allows` that
   returns true.

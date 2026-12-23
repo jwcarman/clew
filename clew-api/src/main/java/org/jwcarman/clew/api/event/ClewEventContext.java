@@ -19,9 +19,9 @@ import org.jwcarman.clew.api.ClewBeta;
 import org.jwcarman.clew.api.ClewRequestContext;
 
 /**
- * The poll being served, as the beans that serve an event see it: clew passes it to {@link
- * ClewEventAccess}, {@link ClewEventPredicate} and {@link ClewEventSource}. It holds the caller's
- * identity only. Serving a poll neither steps, elicits nor reports progress.
+ * The poll or stream being served, as the beans that serve an event see it: clew passes it to
+ * {@link ClewEventAccess}, {@link ClewEventPredicate} and {@link ClewEventSource}. It holds the
+ * caller's identity only. Serving an event neither steps, elicits nor reports progress.
  *
  * <p><strong>Beta.</strong> This type implements {@code
  * modelcontextprotocol/ext-events@537c03d0815f422ce2b347651185164d53abbd32} and may change between

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Push delivery of events (beta): a client that keeps an `events/stream` request open gets each
+  stored event about a second after it is published, over HTTP and stdio, from every store and on
+  every node. It is on when events are; `clew.events.push.enabled=false` turns it off. A stream ends
+  after an hour at most, or when the caller's JWT expires; `ClewIdentityResolver.credentialExpiry`
+  gives the time for other credentials. Clients still poll an event that a `ClewEventSource`
+  supplies. New properties are under `clew.events.push`, and new meters are `clew.event.streams`,
+  `clew.event.pushed` and `clew.event.stream.duration`. See
+  [Events](https://jwcarman.org/clew/guides/events/#push).
+- `EventStore.heads` asks a store for the ends of several logs at once, which push does every second.
+  It has a default, so a store of your own works as it is.
+
 ## [0.6.0] - 2026-12-23
 
 ### Breaking changes

@@ -27,7 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Seals and opens the cursors of {@code events/poll}.
+ * Seals and opens the cursors of {@code events/poll} and {@code events/stream}.
  *
  * <p>A cursor is a {@link Sealer} token whose plaintext is {@code {"b":digest, "p":position}}: the
  * {@linkplain CursorBinding#digest() digest} of the subscription it belongs to, and the position to
