@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   length of each string too.
 - An elicitation form shows a limit placed inside an `Optional`, such as
   `Optional<@Size(max = 40) String>`. Before, the answer was held to a limit the form did not show.
+- An `Optional` inside a list, array or map, such as `List<Optional<BigDecimal>>` or
+  `Map<String, Optional<Integer>>`, is described as its value or `null`, at any depth, on a tool
+  parameter, a record component and a result. Before, most were described as an `object`, so a valid
+  call such as `{"v": [1]}` was refused, and `null`, which is read and written as the empty
+  `Optional`, was not allowed.
 
 ## [0.5.0] - 2026-12-23
 

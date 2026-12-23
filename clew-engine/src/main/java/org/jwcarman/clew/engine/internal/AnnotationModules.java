@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.internal;
 
+import com.fasterxml.classmate.ResolvedType;
 import com.fasterxml.classmate.TypeResolver;
 import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.module.swagger2.Swagger2Module;
@@ -22,6 +23,7 @@ import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.Type;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -99,23 +101,30 @@ public final class AnnotationModules {
   }
 
   /**
-   * Describes the type of a tool method parameter, with the keywords of the Jakarta Validation
-   * constraints inside it: on the elements of a collection or array, and on the keys and values of
-   * a map, at any depth. {@link #applyTo} adds the keywords of the parameter itself.
+   * Describes the type of a tool method parameter, or of the value inside when that is an {@code
+   * Optional} of any kind, with the keywords of the Jakarta Validation constraints inside it: on
+   * the elements of a collection or array, and on the keys and values of a map, at any depth.
+   * {@link #applyTo} adds the keywords of the parameter itself.
    *
    * @param parameter the parameter
    * @param type its type, with the type variables of its bean resolved
-   * @param standard the generator's own schema of a type, an {@code Optional} already unwrapped
+   * @param standard the generator's own schema of a type
    * @param where the parameter as an error names it
    * @throws UnsupportedAnnotationException if a constraint sits where no keyword can carry it
    */
   public static ObjectNode parameterSchema(
       Parameter parameter, Type type, Function<Type, ObjectNode> standard, String where) {
+    ResolvedType resolved = new TypeResolver().resolve(type);
     if (JAKARTA && TypeArgumentConstraints.constrained(parameter.getAnnotatedType())) {
       return new TypeArgumentConstraints(standard::apply, where)
-          .describe(parameter.getAnnotatedType(), new TypeResolver().resolve(type), true);
+          .describe(parameter.getAnnotatedType(), resolved, true);
     }
-    return standard.apply(type);
+    Optional<ResolvedType> value = OptionalValues.valueType(resolved);
+    while (value.isPresent()) {
+      resolved = value.get();
+      value = OptionalValues.valueType(resolved);
+    }
+    return standard.apply(resolved);
   }
 
   /** The schema's single {@code type}, or null when it states none or several. */

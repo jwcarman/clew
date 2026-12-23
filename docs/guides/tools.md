@@ -83,8 +83,10 @@ type.
 An optional field that is not a primitive may also be `null`: its schema admits `null`
 (`"type": ["string", "null"]`, say), in input and output schemas alike. A top-level argument of any
 `Optional` kind, or a non-primitive `@Nullable` one, is left out or sent as `null`, and the method
-receives the empty `Optional` or `null`. `OptionalInt` and `OptionalLong` are described as
-`integer`, `OptionalDouble` as `number`.
+receives the empty `Optional` or `null`. An `Optional` inside a list, array or map, such as
+`List<Optional<String>>` or `Map<String, Optional<Integer>>`, admits `null` too, read and written as
+the empty `Optional`; any other element may not be `null`. `OptionalInt` and `OptionalLong` are
+described as `integer`, `OptionalDouble` as `number`.
 
 A result's schema is stricter about what it promises. A property is `required` there only if the
 mapper always writes it: the effective `@JsonInclude` (resolved in Jackson's order) is `ALWAYS`,

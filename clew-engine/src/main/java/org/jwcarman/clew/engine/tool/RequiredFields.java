@@ -107,9 +107,13 @@ final class RequiredFields {
 
   /**
    * Whether the field's schema admits {@code null}: an {@code Optional} of any kind, or a
-   * non-primitive {@code @Nullable}.
+   * non-primitive {@code @Nullable}. An item of a container field admits it only as an {@code
+   * Optional}: a {@code @Nullable} on the field is not about its items.
    */
   boolean isNullable(FieldScope field) {
+    if (field.isFakeContainerItemScope()) {
+      return isOptionalType(field);
+    }
     refuseOptionalityAnnotation(field);
     Introspected bean = introspected(ToolSchemaGenerator.describedType(field));
     List<Annotated> members = bean.members(field);

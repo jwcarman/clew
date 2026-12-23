@@ -80,15 +80,16 @@ final class TypeArgumentConstraints {
   record Place(
       AnnotatedType type, ResolvedType resolved, List<Annotation> annotations, boolean declared) {
 
-    /** The value itself, or the one inside when it is an {@code Optional}. */
+    /** The value itself, or the one inside when it is an {@code Optional} of any kind. */
     private Place unwrapped() {
-      if (resolved.getErasedType() != Optional.class) {
+      ResolvedType value = OptionalValues.valueType(resolved).orElse(null);
+      if (value == null) {
         return this;
       }
       AnnotatedType inner = argument(type, 0, 1);
       List<Annotation> all = new ArrayList<>(annotations);
       all.addAll(annotationsOf(inner));
-      return new Place(inner, parameter(resolved, Optional.class, 0), all, false).unwrapped();
+      return new Place(inner, value, all, false).unwrapped();
     }
   }
 
@@ -159,21 +160,21 @@ final class TypeArgumentConstraints {
   }
 
   /**
-   * Describes a value. Its own keywords, and those of the value inside an {@code Optional}, are the
-   * caller's to add.
+   * Describes a value, or the one inside when it is an {@code Optional}. Its own keywords, and
+   * whether it may be {@code null}, are the caller's to add.
    *
    * @throws UnsupportedAnnotationException if a constraint inside {@code type} has no place in a
    *     schema
    */
   ObjectNode describe(AnnotatedType type, ResolvedType resolved, boolean declared) {
     requirePlaces(type, resolved, declared);
-    return value(type, resolved, declared);
+    return value(new Place(type, resolved, List.of(), declared).unwrapped());
   }
 
-  private ObjectNode value(AnnotatedType type, ResolvedType resolved, boolean declared) {
-    if (resolved.getErasedType() == Optional.class) {
-      return element(argument(type, 0, 1), parameter(resolved, Optional.class, 0));
-    }
+  /** Describes the value at a place that is not an {@code Optional}. */
+  private ObjectNode value(Place place) {
+    AnnotatedType type = place.type();
+    ResolvedType resolved = place.resolved();
     if (first(type).isEmpty()) {
       return standard.apply(resolved);
     }
@@ -181,7 +182,9 @@ final class TypeArgumentConstraints {
       AnnotatedType component = array.getAnnotatedGenericComponentType();
       ResolvedType componentType = resolved.getArrayElementType();
       return arrayOf(
-          declared ? value(component, componentType, true) : element(component, componentType));
+          place.declared()
+              ? element(new Place(component, componentType, List.of(), true))
+              : element(component, componentType));
     }
     if (resolved.isInstanceOf(Collection.class)) {
       return arrayOf(element(argument(type, 0, 1), parameter(resolved, Collection.class, 0)));
@@ -194,9 +197,15 @@ final class TypeArgumentConstraints {
 
   /** The schema of a value in a type argument or array element, with its own keywords. */
   private ObjectNode element(AnnotatedType type, ResolvedType resolved) {
-    ObjectNode schema = value(type, resolved, false);
-    JakartaParameterKeywords.apply(annotationsOf(type), where, schema);
-    return schema;
+    return element(new Place(type, resolved, annotationsOf(type), false));
+  }
+
+  /** As the element's own, with {@code null} admitted when it is an {@code Optional}. */
+  private ObjectNode element(Place element) {
+    Place place = element.unwrapped();
+    ObjectNode schema = value(place);
+    JakartaParameterKeywords.apply(place.annotations(), where, schema);
+    return place == element ? schema : OptionalValues.orNull(schema);
   }
 
   private static ObjectNode arrayOf(ObjectNode items) {
