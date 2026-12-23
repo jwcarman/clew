@@ -108,7 +108,24 @@ class TypeArgumentConstraintsTest {
     private static final long serialVersionUID = 1L;
   }
 
+  /** A map through its second parent; the first is generic too, but no map. */
+  interface Tagged<T, V> extends Comparable<T>, Map<String, V> {}
+
+  /** A map whose type argument is not its value, as its parent has it. */
+  static class Deep<T> extends Multi<String, T> {
+    private static final long serialVersionUID = 1L;
+  }
+
+  /** No container, though its parent is generic. */
+  record Ranked<T>(@Schema(description = "d") T content) implements Comparable<Ranked<T>> {
+    @Override
+    public int compareTo(Ranked<T> other) {
+      return 0;
+    }
+  }
+
   record Subclasses(
+      @Schema(description = "d") Tagged<String, @Size(max = 4) String> tagged,
       @Schema(description = "d") ByName<@Size(max = 4) String> byName,
       @Schema(description = "d") Swapped<@Size(max = 4) String, @Size(max = 3) String> swapped,
       @Schema(description = "d") Multi<@Size(max = 3) String, String> multi) {}
@@ -270,6 +287,7 @@ class TypeArgumentConstraintsTest {
 
     @ClewTool(description = "Subclasses")
     public String subclasses(
+        @Schema(description = "d") Tagged<String, @Size(max = 4) String> tagged,
         @Schema(description = "d") ByName<@Size(max = 4) String> byName,
         @Schema(description = "d") Swapped<@Size(max = 4) String, @Size(max = 3) String> swapped,
         @Schema(description = "d") Multi<@Size(max = 3) String, String> multi) {
@@ -283,6 +301,16 @@ class TypeArgumentConstraintsTest {
 
     @ClewTool(description = "Multi")
     public String multi(@Schema(description = "d") Multi<String, @Size(max = 4) String> map) {
+      return "";
+    }
+
+    @ClewTool(description = "Deep")
+    public String deep(@Schema(description = "d") Deep<@Size(max = 4) String> map) {
+      return "";
+    }
+
+    @ClewTool(description = "Ranked")
+    public String ranked(@Schema(description = "d") Ranked<@Size(max = 4) String> ranked) {
       return "";
     }
 
@@ -470,6 +498,7 @@ class TypeArgumentConstraintsTest {
 
     @ParameterizedTest
     @CsvSource({
+      "tagged, /additionalProperties/maxLength, 4",
       "byName, /additionalProperties/maxLength, 4",
       "swapped, /additionalProperties/maxLength, 4",
       "swapped, /propertyNames/maxLength, 3",
@@ -543,6 +572,8 @@ class TypeArgumentConstraintsTest {
           "boxInOptional | parameter 'optional' | @Size | Box",
           "pair | parameter 'pair' | @Size | Pair",
           "multi | parameter 'map' | @Size | Multi",
+          "deep | parameter 'map' | @Size | Deep",
+          "ranked | parameter 'ranked' | @Size | Ranked",
           "multiComponent | component multi of record Multis | @Size | Multi",
           "gridList | parameter 'grid' | @Size | Grid",
           "gridComponent | component grid of record Grids | @Size | Grid",
