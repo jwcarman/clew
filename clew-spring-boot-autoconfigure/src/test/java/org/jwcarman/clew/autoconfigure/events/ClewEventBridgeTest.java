@@ -859,8 +859,7 @@ class ClewEventBridgeTest {
     private void publish(TestStore store, Consumer<ApplicationEventPublisher> work) {
       serving(store)
           .withBean(ObservationRegistry.class, () -> registry)
-          .run(context ->
-              checkout.observe(() -> work.accept(context)));
+          .run(context -> checkout.observe(() -> work.accept(context)));
     }
 
     @Test

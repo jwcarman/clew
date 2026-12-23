@@ -11,6 +11,8 @@ beans fail startup.
 | `mcp.server.operation.duration` | request (a SERVER span) | `{method} {target}` for `tools/call`, `prompts/get` and `completion/complete` with a prompt reference (`tools/call get_weather`), else the method |
 | `clew.task.round.duration` | task execution round | `clew.task.round {tool}` |
 | `clew.step.duration` | executed step; a step replayed from the journal runs nothing and is not observed | `clew.step {step}` |
+| `clew.event.append.duration` | write of an [event](events.md) to its store; a transaction's events are one write, observed once for each event name | `clew.event.append {event}` |
+| `clew.event.trim.duration` | removal of an event's expired occurrences, every `clew.events.trim-interval` on every server | `clew.event.trim {event}` |
 
 The names and keys follow the OpenTelemetry MCP semantic conventions, with a `clew.` prefix for
 clew's own. Each key is present only when it applies, as the conventions have it, so the keys of
@@ -21,7 +23,7 @@ has no error key. Low-cardinality keys become metric tags:
 |---|---|
 | `mcp.method.name` | The method, when registered; else `_OTHER` |
 | `gen_ai.tool.name`, `gen_ai.prompt.name` | The registered tool or prompt (a prompt also on `completion/complete` with a prompt reference); a name the client made up is never a value |
-| `clew.event.name` | The registered event, on `events/poll` |
+| `clew.event.name` | The registered event, on `events/poll`, `clew.event.append.duration` and `clew.event.trim.duration` |
 | `gen_ai.operation.name` | `execute_tool` on `tools/call` |
 | `error.type` | Only for a failure; see [Errors and span status](#errors-and-span-status) |
 | `rpc.status_code` | The JSON-RPC error code, whenever the response has one, a caller error's included |
@@ -38,7 +40,8 @@ outcome.
 High-cardinality keys go on spans only: `jsonrpc.request.id` (control characters removed, at most
 64 characters), `mcp.resource.uri` (sanitised the same way), `clew.task.id` and `clew.step.name`,
 and on `events/poll` the number of events returned, `clew.event.served`, and of stored events that
-no longer read, `clew.event.skipped`. `clew.task.id` is always the short task ID: the full ID is
+no longer read, `clew.event.skipped`. A write has `clew.event.count`, its number of occurrences of
+the event. `clew.task.id` is always the short task ID: the full ID is
 the bearer capability for the task, so it never appears in an observation, an MDC key or a log
 line. Session attributes (clew is stateless), the client's name, and argument, result and prompt
 values are never recorded. The client's address is recorded only when you ask: see [Client
@@ -55,6 +58,22 @@ thread and is not a child of the `tools/call` span that created it.
 has been found, and the long-task timer takes its tags when the observation starts. The finished
 timer and the span carry the names.
 
+## Published events
+
+`clew.event.append.duration` covers every event store, and only the events that clew stores:
+one from a [source](events.md#events-you-already-keep) is never written. Its span is under whatever
+published the event, such as a request or a job, even when clew writes it after the commit or on
+another thread.
+
+- **It times writes and counts them, not events.** A transaction that publishes three
+  `incident_opened` is one write.
+- **A failure is the metric to alert on.** With a store that writes after the commit, it means that
+  an event may be [lost](events.md#in-a-transaction), and `publishEvent` threw nothing.
+- **The JDBC store writes before the commit.** A write that succeeded is not stored if the
+  transaction then rolls back.
+
+A trim runs on a thread of its own, so its span is a root.
+
 ## Errors and span status
 
 A response with a JSON-RPC error code always has `rpc.status_code`. Whether it is also a failure
@@ -69,6 +88,7 @@ follows the conventions: a mistake of the caller is not.
 | A request that ran out of time (`clew.http.request-timeout`) | `timeout` | ERROR |
 | A request whose client went away | `_OTHER` | ERROR |
 | An exception that escaped the engine | its canonical class name (`Outer.Inner`) | ERROR |
+| A write or trim that the event store failed | the canonical class name of what it threw; `_OTHER` for a Java `Error` | ERROR, described by that name only: the store's message may quote an event |
 
 A failed operation's span also carries an exception event, recorded by Micrometer's tracing
 handler, with `exception.type` `org.jwcarman.clew.engine.observe.OperationFailed` and, for a
@@ -133,11 +153,13 @@ wins over them. To replace them, declare your own `MeterFilter` bean with that n
 The keys of a meter vary by operation, so write queries for that. In Prometheus a missing label
 matches the empty string, so failures are `error_type!=""` and successes `error_type=""`; do not
 look for a placeholder value such as `none`. The series are
-`mcp_server_operation_duration_seconds_*`, `clew_task_round_duration_seconds_*` and
-`clew_step_duration_seconds_*`.
+`mcp_server_operation_duration_seconds_*`, `clew_task_round_duration_seconds_*`,
+`clew_step_duration_seconds_*`, `clew_event_append_duration_seconds_*` and
+`clew_event_trim_duration_seconds_*`.
 
 ```promql
 sum by (gen_ai_tool_name) (rate(mcp_server_operation_duration_seconds_count{error_type!=""}[5m]))
+sum by (clew_event_name) (rate(clew_event_append_duration_seconds_count{error_type!=""}[5m]))
 ```
 
 Prometheus keeps series with different label sets under one name with the Micrometer version
@@ -161,8 +183,9 @@ in seconds.
 ## Your own names and keys
 
 Declare a bean that implements `GlobalObservationConvention<ClewRequestObservationContext>` (or
-`<ClewTaskObservationContext>`), which Boot registers on the `ObservationRegistry`. It replaces the
-default convention for that context. Extend the default to change only what you must:
+`<ClewTaskObservationContext>` or `<ClewEventObservationContext>`), which Boot registers on the
+`ObservationRegistry`. It replaces the default convention for that context. Extend the default to
+change only what you must:
 
 ```java
 @Component
@@ -176,18 +199,20 @@ class TenantConvention extends DefaultClewRequestObservationConvention
 }
 ```
 
-`DefaultClewRequestObservationConvention` and `DefaultClewTaskObservationConvention` are in
-`org.jwcarman.clew.engine.observe`, with the contexts `ClewRequestObservationContext` and
-`ClewTaskObservationContext`. A task convention whose `getName()` returns a name renames rounds and
-steps alike; `ObservationFilter` and `ObservationPredicate` beans apply as Boot applies them to
-any observation.
+`DefaultClewRequestObservationConvention`, `DefaultClewTaskObservationConvention` and
+`DefaultClewEventObservationConvention` are in `org.jwcarman.clew.engine.observe`, with the contexts
+`ClewRequestObservationContext`, `ClewTaskObservationContext` and `ClewEventObservationContext`. A
+task convention whose `getName()` returns a name renames rounds and steps alike, and an event
+convention writes and trims; `ObservationFilter` and `ObservationPredicate` beans apply as Boot
+applies them to any observation.
 
 ## Turning observations off
 
 `management.observations.enable.*` and `ObservationPredicate` beans see each observation's name.
 `enable.mcp=false` turns off requests (`mcp.server.operation.duration`) only; `enable.clew=false`
-turns off task rounds and steps; `enable.clew.task=false` turns off rounds only, and
-`enable.clew.step=false` steps only. A task convention that renames them is switched by its own
+turns off task rounds, steps, and the writes and trims of events; `enable.clew.task=false` turns off
+rounds only, `enable.clew.step=false` steps only, `enable.clew.event=false` writes and trims, and
+`enable.clew.event.trim=false` trims only. A convention that renames them is switched by its own
 name. Turning off requests also turns off their audit (see [Audit](#audit)); to drop a metric only,
 use `management.metrics.enable.*`.
 

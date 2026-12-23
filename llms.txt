@@ -185,8 +185,10 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   list `scope` in `clew.oauth2.identity-claims`. Startup also refuses `@AuthorizeReturnObject`
   and `SecurityContextHolder` `MODE_GLOBAL`.
 - Observations come from Boot's one `ObservationRegistry` (two registries or two `Clock` beans fail
-  startup): `mcp.server.operation.duration`, `clew.task.round.duration` and `clew.step.duration`
-  (spans `{method} {target}`, `clew.task.round {tool}`, `clew.step {step}`). Keys follow the
+  startup): `mcp.server.operation.duration`, `clew.task.round.duration`, `clew.step.duration`,
+  `clew.event.append.duration` (a write to the event store; its `error.type` is the sign of a lost
+  event) and `clew.event.trim.duration` (spans `{method} {target}`, `clew.task.round {tool}`,
+  `clew.step {step}`, `clew.event.append {event}`, `clew.event.trim {event}`). Keys follow the
   OpenTelemetry MCP conventions and appear only when they apply, so a meter's keys vary by
   operation (in Prometheus a missing label is `error_type=""`). A caller error (-32700, -32600,
   -32601, -32602, -32002) has `rpc.status_code` and no `error.type`; an `isError` result is
@@ -195,7 +197,8 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   `clew.observability.record-client-address=true` puts `client.address` and `client.port` on
   spans only. For OTLP in seconds, set `management.otlp.metrics.export.base-time-unit=seconds`.
   Rename or rekey them with a bean implementing
-  `GlobalObservationConvention<ClewRequestObservationContext>` (or `ClewTaskObservationContext`),
+  `GlobalObservationConvention<ClewRequestObservationContext>` (or `ClewTaskObservationContext`,
+  `ClewEventObservationContext`),
   usually extending `DefaultClewRequestObservationConvention`. With an `AuditEventRepository`,
   each call is an `MCP_TOOL_CALL`, `MCP_PROMPT_GET` or `MCP_RESOURCE_READ` audit event.
 - Over HTTP, `clew.http.request-timeout` (not `spring.mvc.async.request-timeout`) bounds a request.

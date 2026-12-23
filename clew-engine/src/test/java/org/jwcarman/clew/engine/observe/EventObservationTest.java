@@ -90,7 +90,10 @@ class EventObservationTest {
         observations.observeEventAppend(
             new TreeMap<>(Map.of("opened", 1, "shipped", 2)),
             () ->
-                assertThat(registry.getCurrentObservation().getContextView()).isInstanceOfSatisfying(ClewEventObservationContext.class, write -> assertThat(write.getEventName()).isEqualTo("opened")));
+                assertThat(registry.getCurrentObservation().getContextView())
+                    .isInstanceOfSatisfying(
+                        ClewEventObservationContext.class,
+                        write -> assertThat(write.getEventName()).isEqualTo("opened")));
       }
 
       assertThat(stopped)
