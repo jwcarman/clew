@@ -42,9 +42,6 @@ final class EventTail {
   /** The most events of a batch. */
   private static final int BATCH = 500;
 
-  private static final Duration FIRST_RETRY = Duration.ofSeconds(1);
-  private static final Duration LONGEST_RETRY = Duration.ofSeconds(30);
-
   private static final Logger LOG = LoggerFactory.getLogger(EventTail.class);
 
   private final String name;
@@ -65,7 +62,7 @@ final class EventTail {
   /** The head up to which the log has been read. */
   private String seen;
 
-  private Duration retry = FIRST_RETRY;
+  private final RetryDelay retry = new RetryDelay();
 
   /**
    * Creates a tail that has no position yet.
@@ -147,10 +144,7 @@ final class EventTail {
       }
     }
     if (again) {
-      Duration delay = retry;
-      Duration doubled = retry.multipliedBy(2);
-      retry = doubled.compareTo(LONGEST_RETRY) > 0 ? LONGEST_RETRY : doubled;
-      timer.after(delay, () -> read(head));
+      timer.after(retry.afterFailure(), () -> read(head));
     }
   }
 
@@ -186,7 +180,7 @@ final class EventTail {
   }
 
   private void succeeded() {
-    retry = FIRST_RETRY;
+    retry.reset();
     if (failing) {
       failing = false;
       LOG.info("Event '{}': new events can be read again", name);
