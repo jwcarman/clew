@@ -379,58 +379,58 @@ classPath:
   hierarchicalHash: 107b3162a}
 - {name: org.jwcarman.clew.engine.event.BeanCalls, hash: 3616057915, hierarchicalHash: d788aa3b}
 - {name: org.jwcarman.clew.engine.event.CursorBinding, hash: 2768634327, hierarchicalHash: a50601d7}
-- {name: org.jwcarman.clew.engine.event.EventAppender, hash: 713860079, hierarchicalHash: 2a8ca3ef}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest, hash: 3578492221, hierarchicalHash: d54b753d}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Anything_but_an_object, hash: 3602340570,
-  hierarchicalHash: 1ac02d017}
+- {name: org.jwcarman.clew.engine.event.EventAppender, hash: 4101541982, hierarchicalHash: f478905e}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest, hash: 637056720, hierarchicalHash: 25f8b6d0}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Anything_but_an_object, hash: 1212128694,
+  hierarchicalHash: '6e385486'}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Anything_but_an_object$AsName,
-  hash: 2244878034, hierarchicalHash: 15df05d29}
+  hash: 2411208414, hierarchicalHash: d962a011}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Anything_but_an_object$AsNothing,
-  hash: 3352104954, hierarchicalHash: 19fef4e51}
+  hash: 3517648902, hierarchicalHash: 11b559139}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Anything_but_an_object$WrittenAsNull,
-  hash: 797398167, hierarchicalHash: 1063eaf71}
+  hash: 1064785062, hierarchicalHash: 87b6f25c}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Anything_but_an_object$WrittenAsText,
-  hash: 49762554, hierarchicalHash: d9aeabd4}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Appending, hash: 2562574437,
-  hierarchicalHash: 16e093da2}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Identity_and_time, hash: 1461194253,
-  hierarchicalHash: 12c63834a}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$IncidentOpened, hash: 2425678842,
-  hierarchicalHash: '165e06137'}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Invoice, hash: 1116780090,
-  hierarchicalHash: 117dc2b77}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$OrderShipped, hash: 1195677651,
-  hierarchicalHash: 11c900d10}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$OrderSource, hash: 842171213,
-  hierarchicalHash: 1077df88a}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Reading, hash: 1024065162,
-  hierarchicalHash: 1125573c7}
+  hash: 317149449, hierarchicalHash: 5b26eebf}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Appending, hash: 3522021537,
+  hierarchicalHash: f7e67f71}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Identity_and_time, hash: 3230928453,
+  hierarchicalHash: e68cc515}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$IncidentOpened, hash: 2541022208,
+  hierarchicalHash: bd6da2d0}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Invoice, hash: 1476572741,
+  hierarchicalHash: 7dfb6d15}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$OrderShipped, hash: 1273993176,
+  hierarchicalHash: 71e84ea8}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$OrderSource, hash: 933921618,
+  hierarchicalHash: 5da33a22}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Reading, hash: 1176764049,
+  hierarchicalHash: 6c1cb561}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Reading_the_payload_back,
-  hash: 2496650830, hierarchicalHash: 16a1b538b}
+  hash: 2541755671, hierarchicalHash: bd78d3e7}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Reading_the_payload_back$AsText,
-  hash: 1209883427, hierarchicalHash: dced3971}
+  hash: 1392073517, hierarchicalHash: ea797844}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Reading_the_payload_back$CustomInclusion,
-  hash: 3935617396, hierarchicalHash: 17f649fc2}
+  hash: 4193829248, hierarchicalHash: 19178de97}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Reading_the_payload_back$DefaultsOfItsOwn,
-  hash: 84570077, hierarchicalHash: 99da4e2b}
+  hash: 480276461, hierarchicalHash: b4208d04}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Reading_the_payload_back$Derived,
-  hash: 1653794267, hierarchicalHash: f762c429}
+  hash: 1876616679, hierarchicalHash: 1075b02fe}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Reading_the_payload_back$Ignored,
-  hash: 1306660338, hierarchicalHash: e2b1ec40}
+  hash: 1539313150, hierarchicalHash: f3402b15}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Reading_the_payload_back$Paid,
-  hash: 2706582787, hierarchicalHash: 136230b51}
+  hash: 3008310545, hierarchicalHash: 14acf4a28}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest$Reading_the_payload_back$Seven,
-  hash: 1424942203, hierarchicalHash: e9bec2c9}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$RecordingStore, hash: 1340585108,
-  hierarchicalHash: 1253329d1}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Unlisted, hash: 1273728440,
-  hierarchicalHash: 1213702f5}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Unwritable, hash: 2408254204,
-  hierarchicalHash: 164d68039}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Which_types, hash: 1200348700,
-  hierarchicalHash: 11cd75359}
-- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Writing_the_payload, hash: 1700967081,
-  hierarchicalHash: 13aae27e6}
+  hash: 1478550657, hierarchicalHash: efa10198}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$RecordingStore, hash: 1499772059,
+  hierarchicalHash: 7f5d6b6b}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Unlisted, hash: 1352043965,
+  hierarchicalHash: 768f448d}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Unwritable, hash: 2491157249,
+  hierarchicalHash: ba74c1d1}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Which_types, hash: 4269679190,
+  hierarchicalHash: 12476d926}
+- {name: org.jwcarman.clew.engine.event.EventAppenderTest$Writing_the_payload, hash: 717861109,
+  hierarchicalHash: 50c267c5}
 - {name: org.jwcarman.clew.engine.event.EventBean, hash: 2117340784, hierarchicalHash: 7e340e70}
 - {name: org.jwcarman.clew.engine.event.EventBeans, hash: 1801843442, hierarchicalHash: 6b65f2f2}
 - {name: org.jwcarman.clew.engine.event.EventCatalog, hash: 111161679, hierarchicalHash: 6a0314f}
@@ -587,58 +587,58 @@ classPath:
 - {name: org.jwcarman.clew.engine.event.HostedPoll, hash: 1022228253, hierarchicalHash: 3cedf71d}
 - {name: org.jwcarman.clew.engine.event.HostedPoll$Page, hash: 1153045110, hierarchicalHash: 81a80993}
 - {name: org.jwcarman.clew.engine.event.HostedPoll$Subscription, hash: 834477501, hierarchicalHash: 6eab14da}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest, hash: 3748131366, hierarchicalHash: df67f226}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$Access, hash: 3376262692, hierarchicalHash: 1a8a5a04a}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest, hash: 1117259661, hierarchicalHash: 4298078d}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$Access, hash: 3376262692, hierarchicalHash: 10bd5b5b1}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$AllowsAll, hash: 2171371518,
-  hierarchicalHash: 160d47224}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$BySecret, hash: 3746465357, hierarchicalHash: 1beb67873}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$ByTeam, hash: 3076620166, hierarchicalHash: 196c971ac}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$ByTicket, hash: 2216151112, hierarchicalHash: 1637fba6e}
+  hierarchicalHash: c404878b}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$BySecret, hash: 3746465357, hierarchicalHash: 121e68dda}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$ByTeam, hash: 3076620166, hierarchicalHash: f9f98713}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$ByTicket, hash: 2216151112, hierarchicalHash: c6afcfd5}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$Concurrently, hash: 1982143873,
-  hierarchicalHash: 1558d0fa7}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$Customer, hash: 3175944846, hierarchicalHash: 19cb504b4}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$Failures, hash: 1334916120, hierarchicalHash: 12ef9263e}
+  hierarchicalHash: b8bd250e}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$Customer, hash: 3175944846, hierarchicalHash: ffe51a1b}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$Failures, hash: 1334916120, hierarchicalHash: 92293ba5}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$Finding_the_event, hash: 3968696691,
-  hierarchicalHash: 1cbf57399}
+  hierarchicalHash: 12f258900}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$IncidentOpened, hash: 470266689,
-  hierarchicalHash: fb6fa567}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$Invoice, hash: 3090750545, hierarchicalHash: 197a10e77}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$Limits, hash: 775458902, hierarchicalHash: 10da0827c}
+  hierarchicalHash: 5e9fbace}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$Invoice, hash: 3090750545, hierarchicalHash: fad123de}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$Limits, hash: 775458902, hierarchicalHash: 70d097e3}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$ManualClock, hash: 3634704551,
-  hierarchicalHash: 1b80d22cd}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$Max_age, hash: 3232202550, hierarchicalHash: 1a00f715c}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$NoSecrets, hash: 943531680, hierarchicalHash: 117a518c6}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$Observed, hash: 420392017, hierarchicalHash: f8769e77}
+  hierarchicalHash: 11b3d3834}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$Max_age, hash: 3232202550, hierarchicalHash: 1033f86c3}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$NoSecrets, hash: 943531680, hierarchicalHash: 7ad52e2d}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$Observed, hash: 420392017, hierarchicalHash: 5ba6b3de}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$OrderShipped, hash: 4057829379,
-  hierarchicalHash: 1d1458229}
+  hierarchicalHash: '134759790'}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$Ordinary_payloads, hash: 3772874851,
-  hierarchicalHash: 1c0497289}
+  hierarchicalHash: 1237987f0}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$Ordinary_payloads$Everything,
   hash: 3782944720, hierarchicalHash: 1c25ca833}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$Ordinary_payloads$Line, hash: 2688212426,
   hierarchicalHash: 1811c5e2d}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$Ordinary_payloads$Severity, hash: 2435028895,
   hierarchicalHash: '172051802'}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$Reading, hash: 34043616, hierarchicalHash: e16f6906}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$Reading, hash: 34043616, hierarchicalHash: 449f7e6d}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$The_arguments, hash: 2530192169,
-  hierarchicalHash: 176379d4f}
+  hierarchicalHash: d967b2b6}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$The_arguments$BadPattern, hash: 3163616262,
   hierarchicalHash: 153609f2f}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$The_cursor, hash: 185701573,
-  hierarchicalHash: ea7986eb}
+  hierarchicalHash: 4da99c52}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$The_events, hash: 2619436437,
-  hierarchicalHash: 17b895fbb}
+  hierarchicalHash: deb97522}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$The_params, hash: 1774708913,
-  hierarchicalHash: 1492fdad7}
+  hierarchicalHash: ac5ff03e}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$TicketMoved, hash: 1837535479,
-  hierarchicalHash: 14cee831d}
+  hierarchicalHash: b01e9884}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$TimedOutStore, hash: 4069051279,
-  hierarchicalHash: 1d1f0bdb5}
+  hierarchicalHash: 13520d31c}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$Unreadable, hash: 1624090691,
-  hierarchicalHash: 140359a69}
+  hierarchicalHash: a365afd0}
 - {name: org.jwcarman.clew.engine.event.HostedPollTest$WatchedStore, hash: 3950682154,
-  hierarchicalHash: 1cae29250}
-- {name: org.jwcarman.clew.engine.event.HostedPollTest$Window, hash: 1454832687, hierarchicalHash: 1361eee55}
+  hierarchicalHash: 12e12a7b7}
+- {name: org.jwcarman.clew.engine.event.HostedPollTest$Window, hash: 1454832687, hierarchicalHash: 994f03bc}
 - {name: org.jwcarman.clew.engine.event.InMemoryEventStore, hash: 3358255862, hierarchicalHash: c82aeaf6}
 - {name: org.jwcarman.clew.engine.event.InMemoryEventStore$EventLog, hash: 3832819871,
   hierarchicalHash: 1ac9f1b95}
@@ -1135,6 +1135,10 @@ classPath:
 - {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse, hash: 1985570536, hierarchicalHash: '765966e8'}
 - {name: org.jwcarman.clew.engine.jsonrpc.JsonRpcResult, hash: 1016242348, hierarchicalHash: 3c92a0ac}
 - {name: org.jwcarman.clew.engine.jsonrpc.package-info, hash: 403121615, hierarchicalHash: 180725cf}
+- {name: org.jwcarman.clew.engine.observe.ClewEventObservationContext, hash: 2279702525,
+  hierarchicalHash: dc050c79}
+- {name: org.jwcarman.clew.engine.observe.ClewEventObservationContext$Kind, hash: 2212915929,
+  hierarchicalHash: 10bc7ead6}
 - {name: org.jwcarman.clew.engine.observe.ClewMdc, hash: 3031451333, hierarchicalHash: b4b046c5}
 - {name: org.jwcarman.clew.engine.observe.ClewMdc$Saved, hash: 856713594, hierarchicalHash: e7c0b03f}
 - {name: org.jwcarman.clew.engine.observe.ClewMdc$Scope, hash: 2113096082, hierarchicalHash: 132a39057}
@@ -1143,7 +1147,7 @@ classPath:
 - {name: org.jwcarman.clew.engine.observe.ClewMdcTest$Requests$1, hash: 2084288938,
   hierarchicalHash: 15e2c837f}
 - {name: org.jwcarman.clew.engine.observe.ClewMdcTest$Tasks, hash: 3552161502, hierarchicalHash: 1a208246c}
-- {name: org.jwcarman.clew.engine.observe.ClewObservations, hash: 389122882, hierarchicalHash: 17318b42}
+- {name: org.jwcarman.clew.engine.observe.ClewObservations, hash: 2067770691, hierarchicalHash: 7b3fad43}
 - {name: org.jwcarman.clew.engine.observe.ClewRequestObservationContext, hash: 3315953328,
   hierarchicalHash: '156556304'}
 - {name: org.jwcarman.clew.engine.observe.ClewRequestObservationContext$Subject, hash: 597085638,
@@ -1154,10 +1158,18 @@ classPath:
   hierarchicalHash: ca5372c1}
 - {name: org.jwcarman.clew.engine.observe.ClewTaskObservationContext$Outcome, hash: 2683822288,
   hierarchicalHash: e916ec62}
+- {name: org.jwcarman.clew.engine.observe.DefaultClewEventObservationConvention, hash: 968793190,
+  hierarchicalHash: 39be9c66}
 - {name: org.jwcarman.clew.engine.observe.DefaultClewRequestObservationConvention, hash: 2199954551,
   hierarchicalHash: 8320a477}
 - {name: org.jwcarman.clew.engine.observe.DefaultClewTaskObservationConvention, hash: 331096550,
   hierarchicalHash: 13bc21e6}
+- {name: org.jwcarman.clew.engine.observe.EventObservationTest, hash: 2488212134, hierarchicalHash: 944f1aa6}
+- {name: org.jwcarman.clew.engine.observe.EventObservationTest$1, hash: 564764371, hierarchicalHash: b5f8b979}
+- {name: org.jwcarman.clew.engine.observe.EventObservationTest$A_write, hash: 3275515622,
+  hierarchicalHash: 1578b818c}
+- {name: org.jwcarman.clew.engine.observe.EventObservationTest$Work_for_another_thread,
+  hash: 3484308906, hierarchicalHash: 163fd7050}
 - {name: org.jwcarman.clew.engine.observe.ObservationEdgesTest, hash: 4182774086, hierarchicalHash: f9501146}
 - {name: org.jwcarman.clew.engine.observe.ObservationEdgesTest$Engine_requests, hash: 1063443404,
   hierarchicalHash: 138b2ed12}
@@ -7273,6 +7285,46 @@ files:
       killingTest: org.jwcarman.clew.engine.ClewEngineTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.ClewEngineTest]/[nested-class:ServerInfo]/[method:a_server_info_the_handler_set_is_not_replaced()]
       killingTestClass: org.jwcarman.clew.engine.ClewEngineTest
       coveringTestClasses: [org.jwcarman.clew.engine.ClewEngineTest]
+- name: ClewEventObservationContext.java
+  classes:
+  - name: org.jwcarman.clew.engine.observe.ClewEventObservationContext
+    mutants:
+    - line: 57
+      method: getKind
+      methodDesc: ()Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext$Kind;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[method:a_trim_is_named_by_its_event_and_has_no_count()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 62
+      method: getEventName
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[method:a_trim_is_named_by_its_event_and_has_no_count()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 67
+      method: getCount
+      methodDesc: ()I
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:is_named_by_its_event_and_counts_it_on_the_span_only()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 72
+      method: getErrorType
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
 - name: ClewMdc.java
   classes:
   - name: org.jwcarman.clew.engine.observe.ClewMdc
@@ -7459,7 +7511,7 @@ files:
   classes:
   - name: org.jwcarman.clew.engine.observe.ClewObservations
     mutants:
-    - line: 69
+    - line: 74
       method: isNoop
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -7475,7 +7527,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 69
+    - line: 74
       method: isNoop
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -7491,7 +7543,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 78
+    - line: 83
       method: lambda$request$0
       methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;)Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -7502,7 +7554,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 78
+    - line: 83
       method: request
       methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;)Lio/micrometer/observation/Observation;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -7513,7 +7565,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 87
+    - line: 92
       method: task
       methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;)Lio/micrometer/observation/Observation;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -7525,7 +7577,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.TaskTakeoverTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 89
+    - line: 94
       method: task
       methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;)Lio/micrometer/observation/Observation;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7537,7 +7589,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.TaskTakeoverTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 89
+    - line: 94
       method: task
       methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;)Lio/micrometer/observation/Observation;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7549,7 +7601,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.TaskTakeoverTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 92
+    - line: 97
       method: lambda$task$0
       methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;)Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -7559,7 +7611,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 106
+    - line: 111
       method: observeStep
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7572,7 +7624,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.TaskTakeoverTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 106
+    - line: 111
       method: observeStep
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7587,7 +7639,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.TaskTakeoverTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 107
+    - line: 112
       method: observeStep
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -7601,7 +7653,7 @@ files:
         org.jwcarman.clew.engine.replay.RoundTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.TaskTakeoverTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 109
+    - line: 114
       method: observeStep
       methodDesc: (Ljava/lang/String;Ljava/util/function/Supplier;)Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -7611,7 +7663,207 @@ files:
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationEdgesTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 114
+    - line: 125
+      method: observeEventAppend
+      methodDesc: (Ljava/util/Map;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:still_runs_when_nothing_is_observed()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest,
+        org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 127
+      method: lambda$observeEventAppend$0
+      methodDesc: (Ljava/util/Map;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [15]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 129
+      method: lambda$observeEventAppend$1
+      methodDesc: (Ljava/util/Map$Entry;)Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [18]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 144
+      method: observeEventTrim
+      methodDesc: (Ljava/lang/String;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[method:a_trim_is_named_by_its_event_and_has_no_count()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 146
+      method: lambda$observeEventTrim$0
+      methodDesc: (Ljava/lang/String;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[method:a_trim_is_named_by_its_event_and_has_no_count()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 157
+      method: observeEvents
+      methodDesc: (Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/observe/DefaultClewEventObservationConvention;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [6]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest,
+        org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 157
+      method: observeEvents
+      methodDesc: (Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/observe/DefaultClewEventObservationConvention;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:is_named_by_its_event_and_counts_it_on_the_span_only()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest,
+        org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 158
+      method: observeEvents
+      methodDesc: (Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/observe/DefaultClewEventObservationConvention;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:still_runs_when_nothing_is_observed()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest,
+        org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 165
+      method: lambda$observeEvents$0
+      methodDesc: (Lorg/jwcarman/clew/engine/observe/DefaultClewEventObservationConvention;Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;)Lio/micrometer/observation/Observation;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 165
+      method: lambda$observeEvents$1
+      methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;)Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [4]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 170
+      method: observeEvents
+      methodDesc: (Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/observe/DefaultClewEventObservationConvention;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [55]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 176
+      method: observeEvents
+      methodDesc: (Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/observe/DefaultClewEventObservationConvention;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [98, 164]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 176
+      method: observeEvents
+      methodDesc: (Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/observe/DefaultClewEventObservationConvention;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [98, 164]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 177
+      method: observeEvents
+      methodDesc: (Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/observe/DefaultClewEventObservationConvention;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [102, 168]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 177
+      method: observeEvents
+      methodDesc: (Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/observe/DefaultClewEventObservationConvention;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [102, 168]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:is_named_by_its_event_and_counts_it_on_the_span_only()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 178
+      method: observeEvents
+      methodDesc: (Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/observe/DefaultClewEventObservationConvention;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [176, 110]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 182
+      method: observeEvents
+      methodDesc: (Ljava/util/function/Supplier;Lorg/jwcarman/clew/engine/observe/DefaultClewEventObservationConvention;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [130, 196]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 195
+      method: underCurrent
+      methodDesc: (Ljava/lang/Runnable;)Ljava/lang/Runnable;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:Work_for_another_thread]/[method:is_left_alone_when_this_thread_does_nothing_observed()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 195
+      method: underCurrent
+      methodDesc: (Ljava/lang/Runnable;)Ljava/lang/Runnable;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:Work_for_another_thread]/[method:is_under_what_this_thread_was_doing()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 196
+      method: underCurrent
+      methodDesc: (Ljava/lang/Runnable;)Ljava/lang/Runnable;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [14]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:Work_for_another_thread]/[method:is_left_alone_when_this_thread_does_nothing_observed()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 198
+      method: underCurrent
+      methodDesc: (Ljava/lang/Runnable;)Ljava/lang/Runnable;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [21]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:Work_for_another_thread]/[method:is_under_what_this_thread_was_doing()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 200
+      method: lambda$underCurrent$0
+      methodDesc: (Lio/micrometer/observation/Observation;Ljava/lang/Runnable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [9]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:Work_for_another_thread]/[method:is_under_what_this_thread_was_doing()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 207
       method: stepContext
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7621,7 +7873,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 114
+    - line: 207
       method: stepContext
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7631,7 +7883,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 115
+    - line: 208
       method: stepContext
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -7641,7 +7893,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationEdgesTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 119
+    - line: 212
       method: stepContext
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7651,7 +7903,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationEdgesTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 119
+    - line: 212
       method: stepContext
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7661,7 +7913,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 120
+    - line: 213
       method: stepContext
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -7670,7 +7922,7 @@ files:
       killingTest: org.jwcarman.clew.engine.observe.ObservationEdgesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.ObservationEdgesTest]/[nested-class:Steps]/[method:a_step_returns_what_its_work_returns()]
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationEdgesTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest]
-    - line: 123
+    - line: 216
       method: stepContext
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7680,7 +7932,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 123
+    - line: 216
       method: stepContext
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7690,7 +7942,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationEdgesTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 126
+    - line: 219
       method: stepContext
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/observe/ClewTaskObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -7700,7 +7952,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 131
+    - line: 224
       method: currentRequest
       methodDesc: ()Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7717,7 +7969,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 131
+    - line: 224
       method: currentRequest
       methodDesc: ()Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7736,7 +7988,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 131
+    - line: 224
       method: currentRequest
       methodDesc: ()Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -7755,7 +8007,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 146
+    - line: 239
       method: targetNamed
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7773,7 +8025,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 146
+    - line: 239
       method: targetNamed
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7791,7 +8043,7 @@ files:
         org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest, org.jwcarman.clew.engine.tool.ToolHandlersTaskTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
-    - line: 147
+    - line: 240
       method: targetNamed
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -7801,7 +8053,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.access.HandlerGatesTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest, org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 159
+    - line: 252
       method: taskChanged
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7812,7 +8064,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 159
+    - line: 252
       method: taskChanged
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7823,7 +8075,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ClewMdcTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.task.TaskRunnerTest, org.jwcarman.clew.engine.task.wire.TaskHandlersTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest]
-    - line: 160
+    - line: 253
       method: taskChanged
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -7832,7 +8084,7 @@ files:
       killingTest: org.jwcarman.clew.engine.observe.ObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.ObservationTest]/[nested-class:Tasks]/[method:a_cancel_is_on_the_request_once_and_stops_the_round()]
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 173
+    - line: 266
       method: eventsPolled
       methodDesc: (II)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7841,7 +8093,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.SourcedPollTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.SourcedPollTest]/[nested-class:The_result]/[method:the_observation_carries_the_served_count_and_none_skipped()]
       killingTestClass: org.jwcarman.clew.engine.event.SourcedPollTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 173
+    - line: 266
       method: eventsPolled
       methodDesc: (II)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7851,7 +8103,7 @@ files:
         java.lang.reflect.Type, java.lang.Object)]/[test-template-invocation:#5]
       killingTestClass: org.jwcarman.clew.engine.event.SourcedPollTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 174
+    - line: 267
       method: eventsPolled
       methodDesc: (II)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -7860,7 +8112,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.SourcedPollTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.SourcedPollTest]/[nested-class:The_result]/[method:the_observation_carries_the_served_count_and_none_skipped()]
       killingTestClass: org.jwcarman.clew.engine.event.SourcedPollTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 186
+    - line: 279
       method: requestId
       methodDesc: (Ltools/jackson/databind/JsonNode;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7876,7 +8128,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 186
+    - line: 279
       method: requestId
       methodDesc: (Ltools/jackson/databind/JsonNode;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7892,7 +8144,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 187
+    - line: 280
       method: requestId
       methodDesc: (Ltools/jackson/databind/JsonNode;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -7901,7 +8153,7 @@ files:
       killingTest: org.jwcarman.clew.engine.observe.ObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.ObservationTest]/[nested-class:Conventions]/[method:a_request_id_is_its_text()]
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationTest
       coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 190
+    - line: 283
       method: requestId
       methodDesc: (Ltools/jackson/databind/JsonNode;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7917,7 +8169,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 190
+    - line: 283
       method: requestId
       methodDesc: (Ltools/jackson/databind/JsonNode;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -7933,7 +8185,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 192
+    - line: 285
       method: requestId
       methodDesc: (Ltools/jackson/databind/JsonNode;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -7949,7 +8201,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 194
+    - line: 287
       method: requestId
       methodDesc: (Ltools/jackson/databind/JsonNode;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -7965,7 +8217,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 194
+    - line: 287
       method: requestId
       methodDesc: (Ltools/jackson/databind/JsonNode;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -7981,7 +8233,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.task.TaskRunnerTest,
         org.jwcarman.clew.engine.task.wire.TaskHandlersTest, org.jwcarman.clew.engine.tool.ToolHandlersReturnsTest,
         org.jwcarman.clew.engine.tool.ToolHandlersTaskTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
-    - line: 200
+    - line: 293
       method: requestIn
       methodDesc: (Lio/micrometer/observation/ObservationView;)Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -7992,7 +8244,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 200
+    - line: 293
       method: requestIn
       methodDesc: (Lio/micrometer/observation/ObservationView;)Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -8003,7 +8255,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 201
+    - line: 294
       method: requestIn
       methodDesc: (Lio/micrometer/observation/ObservationView;)Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -8014,7 +8266,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 201
+    - line: 294
       method: requestIn
       methodDesc: (Lio/micrometer/observation/ObservationView;)Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -8025,7 +8277,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest, org.jwcarman.clew.engine.observe.ObservationEdgesTest,
         org.jwcarman.clew.engine.observe.ObservationTest]
-    - line: 202
+    - line: 295
       method: requestIn
       methodDesc: (Lio/micrometer/observation/ObservationView;)Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -11189,6 +11441,116 @@ files:
       killingTest: org.jwcarman.clew.engine.tool.CustomInputSchemaTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.tool.CustomInputSchemaTest]/[nested-class:With_input_schema]/[test-template:an_x_mcp_header_outside_the_top_level_properties_fails(java.lang.String)]/[test-template-invocation:#1]
       killingTestClass: org.jwcarman.clew.engine.tool.CustomInputSchemaTest
       coveringTestClasses: [org.jwcarman.clew.engine.tool.CustomInputSchemaTest]
+- name: DefaultClewEventObservationConvention.java
+  classes:
+  - name: org.jwcarman.clew.engine.observe.DefaultClewEventObservationConvention
+    mutants:
+    - line: 81
+      method: getName
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[method:a_trim_is_named_by_its_event_and_has_no_count()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 86
+      method: getContextualName
+      methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[method:a_trim_is_named_by_its_event_and_has_no_count()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 86
+      method: getContextualName
+      methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:is_named_by_its_event_and_counts_it_on_the_span_only()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 86
+      method: getContextualName
+      methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [21]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[method:a_trim_is_named_by_its_event_and_has_no_count()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 93
+      method: supportsContext
+      methodDesc: (Lio/micrometer/observation/Observation$Context;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 93
+      method: supportsContext
+      methodDesc: (Lio/micrometer/observation/Observation$Context;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [5]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 99
+      method: getLowCardinalityKeyValues
+      methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;)Lio/micrometer/common/KeyValues;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 99
+      method: getLowCardinalityKeyValues
+      methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;)Lio/micrometer/common/KeyValues;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [12]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 99
+      method: getLowCardinalityKeyValues
+      methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;)Lio/micrometer/common/KeyValues;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [24]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 104
+      method: getHighCardinalityKeyValues
+      methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;)Lio/micrometer/common/KeyValues;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[method:a_trim_is_named_by_its_event_and_has_no_count()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 104
+      method: getHighCardinalityKeyValues
+      methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;)Lio/micrometer/common/KeyValues;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:is_named_by_its_event_and_counts_it_on_the_span_only()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
+    - line: 104
+      method: getHighCardinalityKeyValues
+      methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewEventObservationContext;)Lio/micrometer/common/KeyValues;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [22]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.observe.EventObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.EventObservationTest]/[nested-class:A_write]/[method:that_ends_in_an_error_is_no_success()]
+      killingTestClass: org.jwcarman.clew.engine.observe.EventObservationTest
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest]
 - name: DefaultClewRequestObservationConvention.java
   classes:
   - name: org.jwcarman.clew.engine.observe.DefaultClewRequestObservationConvention
@@ -11685,8 +12047,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.observe.ObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.ObservationTest]/[nested-class:Requests]/[method:an_anonymous_exception_is_named_by_its_binary_name()]
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationTest
-      coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest]
     - line: 266
       method: errorTypeOf
       methodDesc: (Ljava/lang/Throwable;)Ljava/lang/String;
@@ -11695,8 +12057,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.observe.ObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.ObservationTest]/[nested-class:Requests]/[method:an_escaping_exception_is_named_canonically()]
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationTest
-      coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest]
     - line: 266
       method: errorTypeOf
       methodDesc: (Ljava/lang/Throwable;)Ljava/lang/String;
@@ -11705,8 +12067,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.engine.observe.ObservationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.observe.ObservationTest]/[nested-class:Requests]/[method:an_anonymous_exception_is_named_by_its_binary_name()]
       killingTestClass: org.jwcarman.clew.engine.observe.ObservationTest
-      coveringTestClasses: [org.jwcarman.clew.engine.observe.ObservationEdgesTest,
-        org.jwcarman.clew.engine.observe.ObservationTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.observe.EventObservationTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest]
     - line: 271
       method: errorType
       methodDesc: (Lorg/jwcarman/clew/engine/observe/ClewRequestObservationContext;)Lio/micrometer/common/KeyValue;
@@ -16419,7 +16781,7 @@ files:
   classes:
   - name: org.jwcarman.clew.engine.event.EventAppender
     mutants:
-    - line: 63
+    - line: 72
       method: lambda$new$0
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventType;)Ljava/lang/Class;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -16428,7 +16790,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Appending]/[method:appending_nothing_does_not_call_the_store()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 88
+    - line: 98
       method: toNewEvent
       methodDesc: (Ljava/lang/Object;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16437,7 +16799,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Identity_and_time]/[method:an_occurrence_with_no_time_gets_the_clocks_and_keeps_its_id()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 88
+    - line: 98
       method: toNewEvent
       methodDesc: (Ljava/lang/Object;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -16446,7 +16808,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Which_types]/[method:a_sourced_or_unknown_type_is_not_appended()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 91
+    - line: 101
       method: toNewEvent
       methodDesc: (Ljava/lang/Object;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -16455,48 +16817,71 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Identity_and_time]/[method:an_occurrence_with_no_time_gets_the_clocks_and_keeps_its_id()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 104
+    - line: 114
       method: append
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [5]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Appending]/[method:append_sorts_by_event_name_and_keeps_order_within_a_name()]
+      killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Appending]/[method:appending_nothing_does_not_call_the_store()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 104
+    - line: 114
       method: append
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [5]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Appending]/[method:appending_nothing_does_not_call_the_store()]
+      killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Appending]/[method:append_sorts_by_event_name_and_keeps_order_within_a_name()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 105
+    - line: 119
       method: append
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [16]
+      indexes: [30]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
+    - line: 120
+      method: append
+      methodDesc: (Ljava/util/List;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [39]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Appending]/[method:append_sorts_by_event_name_and_keeps_order_within_a_name()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 113
+    - line: 120
+      method: lambda$append$1
+      methodDesc: (Ljava/util/List;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Appending]/[method:append_sorts_by_event_name_and_keeps_order_within_a_name()]
+      killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
+      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
+    - line: 130
+      method: underPublisher
+      methodDesc: (Ljava/lang/Runnable;)Ljava/lang/Runnable;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [7]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 137
       method: joinsTransactions
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
       indexes: [6]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 113
+    - line: 137
       method: joinsTransactions
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [6]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 118
+    - line: 142
       method: serves
       methodDesc: (Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -16505,7 +16890,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Which_types]/[method:hosted_and_sourced_events_are_both_served()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest]
-    - line: 118
+    - line: 142
       method: serves
       methodDesc: (Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -16514,7 +16899,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Which_types]/[method:hosted_and_sourced_events_are_both_served()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest]
-    - line: 132
+    - line: 156
       method: hosted
       methodDesc: (Ljava/lang/Class;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -16523,7 +16908,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Writing_the_payload]/[method:a_payload_the_mapper_cannot_write_is_named_without_its_value()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 137
+    - line: 161
       method: newEvent
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/api/event/ClewEventOccurrence;)Lorg/jwcarman/clew/engine/event/NewEvent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -16533,7 +16918,7 @@ files:
         java.lang.Record)]/[test-template-invocation:#6]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 140
+    - line: 164
       method: newEvent
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/api/event/ClewEventOccurrence;)Lorg/jwcarman/clew/engine/event/NewEvent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -16542,7 +16927,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Identity_and_time]/[method:an_occurrence_with_no_time_gets_the_clocks_and_keeps_its_id()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 142
+    - line: 166
       method: newEvent
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/api/event/ClewEventOccurrence;)Lorg/jwcarman/clew/engine/event/NewEvent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16551,7 +16936,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Writing_the_payload]/[method:the_payload_is_written_with_the_binding_mapper()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 142
+    - line: 166
       method: newEvent
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/api/event/ClewEventOccurrence;)Lorg/jwcarman/clew/engine/event/NewEvent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -16560,7 +16945,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Identity_and_time]/[method:an_occurrence_with_no_time_gets_the_clocks_and_keeps_its_id()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 143
+    - line: 167
       method: newEvent
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/api/event/ClewEventOccurrence;)Lorg/jwcarman/clew/engine/event/NewEvent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16569,7 +16954,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Identity_and_time]/[method:an_occurrence_with_no_time_gets_the_clocks_and_keeps_its_id()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 143
+    - line: 167
       method: newEvent
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/api/event/ClewEventOccurrence;)Lorg/jwcarman/clew/engine/event/NewEvent;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -16578,7 +16963,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Identity_and_time]/[method:an_occurrence_with_no_id_gets_one_and_keeps_its_time()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 152
+    - line: 176
       method: requireDeliverable
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16587,14 +16972,14 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventAppenderTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventAppenderTest]/[nested-class:Identity_and_time]/[method:an_occurrence_with_no_time_gets_the_clocks_and_keeps_its_id()]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 152
+    - line: 176
       method: requireDeliverable
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [17]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 169
+    - line: 193
       method: write
       methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -16604,7 +16989,7 @@ files:
         java.lang.String, java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.event.EventAppenderTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 170
+    - line: 194
       method: write
       methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator

@@ -713,45 +713,47 @@ classPath:
   hierarchicalHash: 7eea0595}
 - {name: org.jwcarman.clew.autoconfigure.apps.package-info, hash: 32384909, hierarchicalHash: 1ee278d}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridge, hash: 1016383605, hierarchicalHash: e1de319e}
-- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest, hash: 209862067,
-  hierarchicalHash: c823db3}
-- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$1, hash: 409588766,
-  hierarchicalHash: 24ec11d1}
-- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$2, hash: 4111388263,
-  hierarchicalHash: 101910c1a}
-- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$3, hash: 3360216307,
-  hierarchicalHash: d4cb12a6}
-- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$AddsAPackage, hash: 2680415240,
-  hierarchicalHash: ac4621bb}
+- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest, hash: 3280952538,
+  hierarchicalHash: c38f5cda}
+- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$1, hash: 500028458,
+  hierarchicalHash: e15d3104}
+- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$2, hash: 4185312883,
+  hierarchicalHash: 1bd062b4d}
+- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$3, hash: 3450655999,
+  hierarchicalHash: 1913c31d9}
+- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$AddsAPackage, hash: 2701911052,
+  hierarchicalHash: 1649b40e6}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$AfterCommitListener,
-  hash: 1647734989, hierarchicalHash: 6eb8ae80}
+  hash: 1757573337, hierarchicalHash: 12c51cdb3}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$An_event_clew_does_not_store,
-  hash: 3820834495, hierarchicalHash: f03f8c72}
-- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$Append, hash: 2042109113,
-  hierarchicalHash: 863a5a6c}
+  hash: 3283706598, hierarchicalHash: 18748bfc0}
+- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$Append, hash: 2648710357,
+  hierarchicalHash: 1616f79af}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$In_a_transaction,
-  hash: 3797693509, hierarchicalHash: eede71f8}
-- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$OrderPlaced, hash: 1890951763,
-  hierarchicalHash: 7d37e006}
+  hash: 3987027377, hierarchicalHash: 1b134928b}
+- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$Observed, hash: 560902901,
+  hierarchicalHash: e4fe0fcf}
+- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$OrderPlaced, hash: 2204213863,
+  hierarchicalHash: 146f0ff41}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$Outside_a_transaction,
-  hash: 760101896, hierarchicalHash: 39d079bb}
+  hash: 2608413832, hierarchicalHash: 15f089962}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$PublishesEarly,
-  hash: 1341402346, hierarchicalHash: 5c766a9d}
-- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$Supplier, hash: 4054494430,
-  hierarchicalHash: fe2cea91}
-- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$TestStore, hash: 3385983127,
-  hierarchicalHash: d6543e4a}
+  hash: 1490562302, hierarchicalHash: 11c6789d8}
+- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$Supplier, hash: 127511794,
+  hierarchicalHash: cb2909cc}
+- {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$TestStore, hash: 3568042291,
+  hierarchicalHash: 1983b5e0d}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$When_the_store_fails,
-  hash: 705489034, hierarchicalHash: 368f263d}
+  hash: 35907711, hierarchicalHash: c5b34559}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$While_a_transaction_ends,
-  hash: 1145871494, hierarchicalHash: 50ceda39}
+  hash: 654221138, hierarchicalHash: ea8dfc2c}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest$With_events_off,
-  hash: 410999995, hierarchicalHash: 25019a6e}
+  hash: 3426438232, hierarchicalHash: 18fcaa932}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventListener, hash: 2773051689,
   hierarchicalHash: a5496929}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventStores, hash: 3965959686, hierarchicalHash: ec63be06}
-- {name: org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfiguration, hash: 3669039503,
-  hierarchicalHash: dab1198f}
+- {name: org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfiguration, hash: 426349032,
+  hierarchicalHash: '196991e8'}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, hash: 1406870186,
   hierarchicalHash: 53db22aa}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest$Declarations,
@@ -909,22 +911,22 @@ classPath:
   hierarchicalHash: 15fa25e45}
 - {name: org.jwcarman.clew.autoconfigure.events.EventRecordScannerTest, hash: 1302140398,
   hierarchicalHash: 4d9d15ee}
-- {name: org.jwcarman.clew.autoconfigure.events.EventTrimmer, hash: 3957352947, hierarchicalHash: ebe069f3}
-- {name: org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, hash: 3327578818,
-  hierarchicalHash: c656d2c2}
-- {name: org.jwcarman.clew.autoconfigure.events.EventTrimmerTest$Trim, hash: 3813521857,
-  hierarchicalHash: 1a9a48c83}
-- {name: org.jwcarman.clew.autoconfigure.events.EventTrimmerTest$TrimmedStore, hash: 3064603899,
-  hierarchicalHash: 17d00f7bd}
+- {name: org.jwcarman.clew.autoconfigure.events.EventTrimmer, hash: 584130889, hierarchicalHash: 22d12149}
+- {name: org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, hash: 2481313549,
+  hierarchicalHash: 93e5d70d}
+- {name: org.jwcarman.clew.autoconfigure.events.EventTrimmerTest$Trim, hash: 4138908115,
+  hierarchicalHash: 18a9890e0}
+- {name: org.jwcarman.clew.autoconfigure.events.EventTrimmerTest$TrimmedStore, hash: 3740542230,
+  hierarchicalHash: 172d9fc23}
 - {name: org.jwcarman.clew.autoconfigure.events.EventWriter, hash: 143693268, hierarchicalHash: 89095d4}
 - {name: org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, hash: 4173370123,
   hierarchicalHash: f8c0930b}
 - {name: org.jwcarman.clew.autoconfigure.events.RecordedEvents, hash: 1675411753, hierarchicalHash: 63dcc129}
 - {name: org.jwcarman.clew.autoconfigure.events.Shipment, hash: 3359455964, hierarchicalHash: c83d3adc}
-- {name: org.jwcarman.clew.autoconfigure.events.TransactionalEventWriter, hash: 1608042510,
-  hierarchicalHash: 5fd8c80e}
+- {name: org.jwcarman.clew.autoconfigure.events.TransactionalEventWriter, hash: 3526616083,
+  hierarchicalHash: d233e413}
 - {name: org.jwcarman.clew.autoconfigure.events.TransactionalEventWriter$TransactionEvents,
-  hash: 4116645111, hierarchicalHash: 15537cd05}
+  hash: 354157849, hierarchicalHash: e74fe92c}
 - {name: org.jwcarman.clew.autoconfigure.events.app.ByTeam, hash: 530603497, hierarchicalHash: 1fa05de9}
 - {name: org.jwcarman.clew.autoconfigure.events.app.EventsApp, hash: 204379625, hierarchicalHash: c2e95e9}
 - {name: org.jwcarman.clew.autoconfigure.events.app.IncidentOpened, hash: 358273689,
@@ -993,16 +995,16 @@ classPath:
 - {name: org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest$WhoIs, hash: 3120698964,
   hierarchicalHash: 181f70afd}
 - {name: org.jwcarman.clew.autoconfigure.http.package-info, hash: 108472217, hierarchicalHash: '6772799'}
-- {name: org.jwcarman.clew.autoconfigure.observation.ClewMeterTags, hash: 2319761504,
-  hierarchicalHash: 8a44c060}
-- {name: org.jwcarman.clew.autoconfigure.observation.ClewMeterTags$1, hash: 1563999927,
-  hierarchicalHash: e77d7f17}
+- {name: org.jwcarman.clew.autoconfigure.observation.ClewMeterTags, hash: 3990490464,
+  hierarchicalHash: edda0d60}
+- {name: org.jwcarman.clew.autoconfigure.observation.ClewMeterTags$1, hash: 2478227181,
+  hierarchicalHash: 18190cc4d}
 - {name: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, hash: 3686623239,
   hierarchicalHash: dbbd6807}
 - {name: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest$Prometheus, hash: 3970334256,
   hierarchicalHash: 1c863e637}
-- {name: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest$Tag_keys, hash: 853206406,
-  hierarchicalHash: 10e984d8d}
+- {name: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest$Tag_keys, hash: 4196338296,
+  hierarchicalHash: 1d5dc727f}
 - {name: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest$The_error_tag,
   hash: 2997687052, hierarchicalHash: 18e6a7b13}
 - {name: org.jwcarman.clew.autoconfigure.observation.ClewMetricsAutoConfiguration, hash: 2690114414,
@@ -1328,80 +1330,80 @@ classPath:
   hash: 3924588287, hierarchicalHash: 10662cf77}
 - {name: org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties, hash: 1327063302,
   hierarchicalHash: 4f196106}
-- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, hash: 4205357792,
-  hierarchicalHash: faa8aae0}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, hash: 1892925408,
+  hierarchicalHash: 70d3bfe0}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$A_denial_thrown_during_a_poll,
-  hash: 1033099846, hierarchicalHash: 1383c8526}
+  hash: 1033099846, hierarchicalHash: ae679a26}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$A_payload_accessor,
-  hash: 1033961908, hierarchicalHash: 13849ac94}
+  hash: 1033961908, hierarchicalHash: ae74c194}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$An_access_bean_with_only_code,
-  hash: 2348663028, hierarchicalHash: 186a66bd4}
+  hash: 2348663028, hierarchicalHash: fcd180d4}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$An_annotated_access_bean,
-  hash: 174090104, hierarchicalHash: '105091258'}
+  hash: 174090104, hierarchicalHash: 7b342758}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$An_annotated_predicate_or_source,
-  hash: 3808346775, hierarchicalHash: 1dda76d77}
+  hash: 3808346775, hierarchicalHash: 153d28277}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$AnyOnCallAccess,
-  hash: 3034219368, hierarchicalHash: 1af832e48}
+  hash: 3034219368, hierarchicalHash: 125ae4348}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$AnyOnCallPredicate,
-  hash: 626955535, hierarchicalHash: 120073fef}
+  hash: 626955535, hierarchicalHash: 963254ef}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$ByTeam, hash: 2608772259,
-  hierarchicalHash: 196275f83}
+  hierarchicalHash: 10c527483}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$CglibProxies,
-  hash: 948954932, hierarchicalHash: '133389214'}
+  hash: 948954932, hierarchicalHash: a963a714}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Code, hash: 455184932,
-  hierarchicalHash: 115ca3d04}
+  hierarchicalHash: 8bf55204}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$CodeAccess,
-  hash: 461893850, hierarchicalHash: 116309bba}
+  hash: 461893850, hierarchicalHash: 8c5bb0ba}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Code_with_no_annotation,
-  hash: 2294560563, hierarchicalHash: 1836ce213}
+  hash: 2294560563, hierarchicalHash: f997f713}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Code_with_no_annotation$RunningSource,
   hash: 3551857682, hierarchicalHash: 15c794345}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$ContractOnCallAccess,
-  hash: 2126082403, hierarchicalHash: 179621c43}
+  hash: 2126082403, hierarchicalHash: ef8d3143}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$IgnoringSink,
-  hash: 3150450711, hierarchicalHash: 1b670baf7}
+  hash: 3150450711, hierarchicalHash: 12c9bcff7}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$IncidentOpened,
-  hash: 2623134076, hierarchicalHash: 19702845c}
+  hash: 2623134076, hierarchicalHash: 10d2d995c}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$InheritedOnCallAccess,
-  hash: 2992006143, hierarchicalHash: 261d99247}
+  hash: 2992006143, hierarchicalHash: 1d804a747}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$JdkProxies,
-  hash: 2231885189, hierarchicalHash: 17fb08865}
+  hash: 2231885189, hierarchicalHash: f5db9d65}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$NamesakeAccess,
-  hash: 1835272635, hierarchicalHash: 1680cb49b}
+  hash: 1835272635, hierarchicalHash: de37c99b}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$NoMethodSecurity,
-  hash: 1567408353, hierarchicalHash: 158156bc1}
+  hash: 1567408353, hierarchicalHash: ce4080c1}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallAccess,
-  hash: 463862831, hierarchicalHash: 1164ea70f}
+  hash: 463862831, hierarchicalHash: 8c79bc0f}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallClassAccess,
-  hash: 3087925589, hierarchicalHash: 1b2b6ac35}
+  hash: 3087925589, hierarchicalHash: 128e1c135}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallClassPredicate,
-  hash: 3656339576, hierarchicalHash: 1d497fb58}
+  hash: 3656339576, hierarchicalHash: 14ac31058}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallContract,
-  hash: 2409416385, hierarchicalHash: 18a4571a1}
+  hash: 2409416385, hierarchicalHash: 1007086a1}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallHeadSource,
-  hash: 4160580884, hierarchicalHash: 1f2a617f4}
+  hash: 4160580884, hierarchicalHash: 168d12cf4}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallPredicate,
-  hash: 758860657, hierarchicalHash: 127e3f651}
+  hash: 758860657, hierarchicalHash: 9e0f0b51}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallReadSource,
-  hash: 3389484415, hierarchicalHash: 1c4b0185f}
+  hash: 3389484415, hierarchicalHash: 13adb2d5f}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$RefusedTool,
-  hash: 2874204628, hierarchicalHash: 1a5f98cb4}
+  hash: 2874204628, hierarchicalHash: 11c24a1b4}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$RefusingSource,
-  hash: 3385417957, hierarchicalHash: 1c4720bc5}
+  hash: 3385417957, hierarchicalHash: 13a9d20c5}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Reports, hash: 2039206187,
-  hierarchicalHash: 174347c0b}
+  hierarchicalHash: ea5f910b}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$TeamAccess,
-  hash: 296944706, hierarchicalHash: 10c5baf22}
+  hash: 296944706, hierarchicalHash: 8286c422}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Teams, hash: 1286361293,
-  hierarchicalHash: 14754fbad}
+  hierarchicalHash: bd8010ad}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Viewed, hash: 2238080591,
-  hierarchicalHash: 1800f112f}
+  hierarchicalHash: f63a262f}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$With_the_auto_configured_beans,
-  hash: 4256328671, hierarchicalHash: 1f85b16bf}
+  hash: 4256328671, hierarchicalHash: 16e862bbf}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$With_the_auto_configured_beans$1,
   hash: 367067908, hierarchicalHash: 113936ee3}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Withheld,
-  hash: 77419489, hierarchicalHash: ff45fec1}
+  hash: 77419489, hierarchicalHash: 757113c1}
 - {name: org.jwcarman.clew.autoconfigure.security.IdentityAuthentications, hash: 3806361758,
   hierarchicalHash: e2e0789e}
 - {name: org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthentications, hash: 402749678,
@@ -6273,13 +6275,13 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 132
+    - line: 133
       method: clewEventAppender
-      methodDesc: (Lorg/jwcarman/clew/engine/event/EventCatalog;Lorg/jwcarman/clew/engine/event/EventStore;Lorg/springframework/beans/factory/ObjectProvider;Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/engine/event/EventAppender;
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventCatalog;Lorg/jwcarman/clew/engine/event/EventStore;Lorg/springframework/beans/factory/ObjectProvider;Lorg/springframework/beans/factory/ObjectProvider;Lorg/jwcarman/clew/engine/observe/ClewObservations;)Lorg/jwcarman/clew/engine/event/EventAppender;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [12]
+      indexes: [17]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest]/[nested-class:Store]/[method:memory_can_be_named()]
+      killingTest: org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest]/[nested-class:On]/[method:enabled_with_no_events_adds_no_discover_entry()]
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewStartupBannerTest,
         org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
@@ -6289,14 +6291,14 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 142
+    - line: 144
       method: clewEventBridge
       methodDesc: (Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/autoconfigure/events/ClewEventBridge;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [8]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 149
+    - line: 151
       method: clewTransactionalEventBridge
       methodDesc: (Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/autoconfigure/events/ClewEventBridge;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -6312,11 +6314,11 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 158
+    - line: 161
       method: clewEventTrimmer
-      methodDesc: (Lorg/springframework/beans/factory/ObjectProvider;Lorg/jwcarman/clew/engine/event/EventStore;Lorg/jwcarman/clew/autoconfigure/ClewProperties;Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/autoconfigure/events/EventTrimmer;
+      methodDesc: (Lorg/springframework/beans/factory/ObjectProvider;Lorg/jwcarman/clew/engine/event/EventStore;Lorg/jwcarman/clew/autoconfigure/ClewProperties;Lorg/springframework/beans/factory/ObjectProvider;Lorg/jwcarman/clew/engine/observe/ClewObservations;)Lorg/jwcarman/clew/autoconfigure/events/EventTrimmer;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [17]
+      indexes: [18]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.events.EventTrimmerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.events.EventTrimmerTest]/[method:nothing_runs_without_a_hosted_event()]
       killingTestClass: org.jwcarman.clew.autoconfigure.events.EventTrimmerTest
@@ -6328,7 +6330,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 175
+    - line: 178
       method: clewEventHandlers
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventCatalog;Lorg/jwcarman/clew/engine/event/EventStore;Lorg/jwcarman/clew/engine/event/EventCursors;Lorg/jwcarman/clew/engine/encryption/EncryptionKeys;Lorg/jwcarman/clew/autoconfigure/ClewProperties;Lorg/jwcarman/clew/engine/handler/HandlerFailures;Lorg/jwcarman/clew/engine/observe/ClewObservations;Lorg/springframework/beans/factory/ObjectProvider;Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/engine/event/EventHandlers;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -6343,7 +6345,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 175
+    - line: 178
       method: clewEventHandlers
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventCatalog;Lorg/jwcarman/clew/engine/event/EventStore;Lorg/jwcarman/clew/engine/event/EventCursors;Lorg/jwcarman/clew/engine/encryption/EncryptionKeys;Lorg/jwcarman/clew/autoconfigure/ClewProperties;Lorg/jwcarman/clew/engine/handler/HandlerFailures;Lorg/jwcarman/clew/engine/observe/ClewObservations;Lorg/springframework/beans/factory/ObjectProvider;Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/engine/event/EventHandlers;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -6357,7 +6359,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 185
+    - line: 188
       method: clewEventHandlers
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventCatalog;Lorg/jwcarman/clew/engine/event/EventStore;Lorg/jwcarman/clew/engine/event/EventCursors;Lorg/jwcarman/clew/engine/encryption/EncryptionKeys;Lorg/jwcarman/clew/autoconfigure/ClewProperties;Lorg/jwcarman/clew/engine/handler/HandlerFailures;Lorg/jwcarman/clew/engine/observe/ClewObservations;Lorg/springframework/beans/factory/ObjectProvider;Lorg/springframework/beans/factory/ObjectProvider;)Lorg/jwcarman/clew/engine/event/EventHandlers;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -6372,7 +6374,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 197
+    - line: 200
       method: binding
       methodDesc: (Lorg/springframework/beans/factory/ObjectProvider;)Ltools/jackson/databind/json/JsonMapper;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -6388,7 +6390,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 197
+    - line: 200
       method: lambda$binding$0
       methodDesc: ()Ltools/jackson/databind/json/JsonMapper;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -6404,7 +6406,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 201
+    - line: 204
       method: clock
       methodDesc: (Lorg/springframework/beans/factory/ObjectProvider;)Ljava/time/Clock;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -10877,7 +10879,7 @@ files:
   classes:
   - name: org.jwcarman.clew.autoconfigure.observation.ClewMeterTags
     mutants:
-    - line: 45
+    - line: 46
       method: keysByMeter
       methodDesc: ()Ljava/util/Map;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -10891,7 +10893,7 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 49
+    - line: 50
       method: keysByMeter
       methodDesc: ()Ljava/util/Map;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -10905,7 +10907,7 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 53
+    - line: 54
       method: keysByMeter
       methodDesc: ()Ljava/util/Map;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -10919,11 +10921,11 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 57
+    - line: 58
       method: keysByMeter
       methodDesc: ()Ljava/util/Map;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [38]
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [45]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest]/[nested-class:Tag_keys]/[method:every_clew_meter_name_is_listed_with_its_active_twin()]
       killingTestClass: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest
@@ -10933,7 +10935,35 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 72
+    - line: 62
+      method: keysByMeter
+      methodDesc: ()Ljava/util/Map;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [56]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest]/[nested-class:Tag_keys]/[method:every_clew_meter_name_is_listed_with_its_active_twin()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
+        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
+        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT,
+        org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT,
+        org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 66
+      method: keysByMeter
+      methodDesc: ()Ljava/util/Map;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [60]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest]/[nested-class:Tag_keys]/[method:every_clew_meter_name_is_listed_with_its_active_twin()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
+        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
+        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT,
+        org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT,
+        org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 81
       method: dropMicrometerErrorTag
       methodDesc: ()Lio/micrometer/core/instrument/config/MeterFilter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -10949,7 +10979,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
   - name: org.jwcarman.clew.autoconfigure.observation.ClewMeterTags$1
     mutants:
-    - line: 75
+    - line: 84
       method: map
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;)Lio/micrometer/core/instrument/Meter$Id;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -10959,22 +10989,14 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
-        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.actuate.ClewActuatorAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest, org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest,
+        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest,
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreAutoConfigurationIT,
-        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillFrontmatterTest,
-        org.jwcarman.clew.autoconfigure.skills.SkillLoaderTest, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
-        org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest, org.jwcarman.clew.autoconfigure.stdio.StdioOutputGuardTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 75
+        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT,
+        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+    - line: 84
       method: map
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;)Lio/micrometer/core/instrument/Meter$Id;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -10984,22 +11006,14 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
-        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.actuate.ClewActuatorAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest, org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest,
+        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest,
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreAutoConfigurationIT,
-        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillFrontmatterTest,
-        org.jwcarman.clew.autoconfigure.skills.SkillLoaderTest, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
-        org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest, org.jwcarman.clew.autoconfigure.stdio.StdioOutputGuardTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 76
+        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT,
+        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+    - line: 85
       method: map
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;)Lio/micrometer/core/instrument/Meter$Id;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -11009,22 +11023,14 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
-        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.actuate.ClewActuatorAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest, org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest,
+        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest,
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreAutoConfigurationIT,
-        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillFrontmatterTest,
-        org.jwcarman.clew.autoconfigure.skills.SkillLoaderTest, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
-        org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest, org.jwcarman.clew.autoconfigure.stdio.StdioOutputGuardTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
-    - line: 78
+        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT,
+        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+    - line: 87
       method: lambda$map$0
       methodDesc: (Lio/micrometer/core/instrument/Tag;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -11037,7 +11043,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 78
+    - line: 87
       method: lambda$map$0
       methodDesc: (Lio/micrometer/core/instrument/Tag;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -11050,7 +11056,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 79
+    - line: 88
       method: map
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;)Lio/micrometer/core/instrument/Meter$Id;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -11063,7 +11069,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 79
+    - line: 88
       method: map
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;)Lio/micrometer/core/instrument/Meter$Id;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -11076,7 +11082,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 79
+    - line: 88
       method: map
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;)Lio/micrometer/core/instrument/Meter$Id;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -11295,6 +11301,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
+        org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillFrontmatterTest,
@@ -11318,6 +11325,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
+        org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillFrontmatterTest,
@@ -11353,6 +11361,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
+        org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillFrontmatterTest,
@@ -16925,7 +16934,7 @@ files:
   classes:
   - name: org.jwcarman.clew.autoconfigure.events.EventTrimmer
     mutants:
-    - line: 76
+    - line: 84
       method: start
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16941,7 +16950,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 76
+    - line: 84
       method: start
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -16957,7 +16966,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 78
+    - line: 86
       method: start
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -16972,7 +16981,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 79
+    - line: 87
       method: lambda$start$0
       methodDesc: (Ljava/util/List;Ljava/util/concurrent/CountDownLatch;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -16984,8 +16993,9 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
-    - line: 86
+        org.jwcarman.clew.autoconfigure.events.EventBeanResolverTest, org.jwcarman.clew.autoconfigure.events.EventTrimmerTest,
+        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT]
+    - line: 94
       method: stop
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16998,7 +17008,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT]
-    - line: 86
+    - line: 94
       method: stop
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17011,7 +17021,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT]
-    - line: 87
+    - line: 95
       method: stop
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -17024,7 +17034,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT]
-    - line: 93
+    - line: 101
       method: isRunning
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17041,7 +17051,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT]
-    - line: 93
+    - line: 101
       method: isRunning
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -17058,7 +17068,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT]
-    - line: 98
+    - line: 106
       method: getPhase
       methodDesc: ()I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -17073,7 +17083,7 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT,
         org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT]
-    - line: 103
+    - line: 111
       method: run
       methodDesc: (Ljava/util/List;Ljava/util/concurrent/CountDownLatch;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17085,8 +17095,9 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT]
-    - line: 103
+        org.jwcarman.clew.autoconfigure.events.EventBeanResolverTest, org.jwcarman.clew.autoconfigure.events.EventTrimmerTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT]
+    - line: 111
       method: run
       methodDesc: (Ljava/util/List;Ljava/util/concurrent/CountDownLatch;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17098,23 +17109,31 @@ files:
         org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.events.EventTrimmerTest, org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT]
-    - line: 104
+        org.jwcarman.clew.autoconfigure.events.EventBeanResolverTest, org.jwcarman.clew.autoconfigure.events.EventTrimmerTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewTracingTimeoutIT]
+    - line: 112
       method: run
       methodDesc: (Ljava/util/List;Ljava/util/concurrent/CountDownLatch;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [16]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.EventTrimmerTest]
-    - line: 107
+    - line: 115
       method: run
       methodDesc: (Ljava/util/List;Ljava/util/concurrent/CountDownLatch;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [29]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 113
+    - line: 121
       method: trim
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [14]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.EventTrimmerTest]
+    - line: 122
+      method: lambda$trim$0
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [13]
@@ -24023,7 +24042,9 @@ files:
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventAppender;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [5]
-      status: TIMED_OUT
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]/[nested-class:While_a_transaction_ends]/[method:from_a_later_before_commit_a_joining_store_writes_after_the_commit()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]
     - line: 84
       method: appendAfterwards
@@ -24034,44 +24055,44 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]/[nested-class:In_a_transaction]/[test-template:an_event_published_before_a_savepoint_rollback_is_still_stored(boolean)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]
-    - line: 85
+    - line: 87
       method: lambda$appendAfterwards$0
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventAppender;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [5]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]
-    - line: 87
+    - line: 89
       method: appendAfterwards
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventAppender;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [22]
+      indexes: [28]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]/[nested-class:While_a_transaction_ends]/[method:another_after_commit_that_fails_loses_no_event()]
+      killingTest: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]/[nested-class:In_a_transaction]/[test-template:a_new_transaction_inside_one_has_its_own_events(boolean)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]
-    - line: 92
+    - line: 94
       method: appendInTurn
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventAppender;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [4]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]
-    - line: 94
+    - line: 96
       method: appendInTurn
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventAppender;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [9]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]
-    - line: 96
+    - line: 98
       method: appendInTurn
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventAppender;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [22, 13]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]
-    - line: 102
+    - line: 104
       method: appendOrLog
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventAppender;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24080,7 +24101,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]/[nested-class:While_a_transaction_ends]/[method:another_after_commit_that_fails_loses_no_event()]
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]
-    - line: 104
+    - line: 106
       method: appendOrLog
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventAppender;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24091,7 +24112,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]
   - name: org.jwcarman.clew.autoconfigure.events.TransactionalEventWriter$TransactionEvents
     mutants:
-    - line: 134
+    - line: 136
       method: beforeCommit
       methodDesc: (Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24101,7 +24122,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest,
         org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfigurationTest]
-    - line: 134
+    - line: 136
       method: beforeCommit
       methodDesc: (Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24111,7 +24132,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest,
         org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfigurationTest]
-    - line: 136
+    - line: 138
       method: beforeCommit
       methodDesc: (Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24119,7 +24140,7 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest,
         org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfigurationTest]
-    - line: 137
+    - line: 139
       method: beforeCommit
       methodDesc: (Z)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24129,7 +24150,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest,
         org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfigurationTest]
-    - line: 144
+    - line: 146
       method: afterCompletion
       methodDesc: (I)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24137,7 +24158,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest,
         org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfigurationTest]
-    - line: 144
+    - line: 146
       method: afterCompletion
       methodDesc: (I)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24147,7 +24168,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest,
         org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfigurationTest]
-    - line: 147
+    - line: 149
       method: afterCompletion
       methodDesc: (I)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24157,7 +24178,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest,
         org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfigurationTest]
-    - line: 147
+    - line: 149
       method: afterCompletion
       methodDesc: (I)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24167,7 +24188,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest,
         org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfigurationTest]
-    - line: 148
+    - line: 150
       method: afterCompletion
       methodDesc: (I)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -24176,7 +24197,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]/[nested-class:While_a_transaction_ends]/[method:another_after_commit_that_fails_loses_no_event()]
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest]
-    - line: 149
+    - line: 151
       method: afterCompletion
       methodDesc: (I)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -24186,7 +24207,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest,
         org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfigurationTest]
-    - line: 149
+    - line: 151
       method: afterCompletion
       methodDesc: (I)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -24194,7 +24215,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventBridgeTest,
         org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreAutoConfigurationTest]
-    - line: 151
+    - line: 153
       method: afterCompletion
       methodDesc: (I)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
