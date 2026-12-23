@@ -10996,8 +10996,9 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
+        org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest, org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest]
     - line: 84
       method: map
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;)Lio/micrometer/core/instrument/Meter$Id;
@@ -11015,8 +11016,9 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
+        org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest, org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest]
     - line: 85
       method: map
       methodDesc: (Lio/micrometer/core/instrument/Meter$Id;)Lio/micrometer/core/instrument/Meter$Id;
@@ -11034,8 +11036,9 @@ files:
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
+        org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest, org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest]
     - line: 87
       method: lambda$map$0
       methodDesc: (Lio/micrometer/core/instrument/Tag;)Z
