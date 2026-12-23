@@ -21,6 +21,7 @@ import io.micrometer.core.instrument.config.MeterFilter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.jwcarman.clew.engine.observe.DefaultClewEventObservationConvention;
 import org.jwcarman.clew.engine.observe.DefaultClewRequestObservationConvention;
 import org.jwcarman.clew.engine.observe.DefaultClewTaskObservationConvention;
 
@@ -54,6 +55,14 @@ final class ClewMeterTags {
         keys,
         DefaultClewTaskObservationConvention.STEP.getName(),
         DefaultClewTaskObservationConvention.STEP_KEYS);
+    add(
+        keys,
+        DefaultClewEventObservationConvention.APPEND.getName(),
+        DefaultClewEventObservationConvention.LOW_CARDINALITY_KEYS);
+    add(
+        keys,
+        DefaultClewEventObservationConvention.TRIM.getName(),
+        DefaultClewEventObservationConvention.LOW_CARDINALITY_KEYS);
     return keys;
   }
 

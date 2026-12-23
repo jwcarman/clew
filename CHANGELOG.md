@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fails naming each that is missing or does not fit. `clew.events.store=nats` chooses it and
   `clew.events.nats.subject-prefix` names the subjects. See
   [Events](https://jwcarman.org/clew/guides/events/#nats).
+- What clew does with its event store is observed, whichever store it is:
+  `clew.event.append.duration` for each write, with a span under whatever published the event, and
+  `clew.event.trim.duration` for each removal of expired events. Both are tagged with
+  `clew.event.name` and, for a failure, `error.type`. See
+  [Observability](https://jwcarman.org/clew/guides/observability/#published-events).
 
 ## [0.4.0] - 2026-12-22
 

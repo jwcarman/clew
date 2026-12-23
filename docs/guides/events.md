@@ -144,8 +144,9 @@ store:
 - **The other stores** write it just after the commit. If that fails, the change is kept and **the
   event is lost**. `publishEvent` returned long ago, so clew can only log it, once per event:
   `Event 'incident_opened' (id ...) may not be stored: ...`, at ERROR. After a timeout the store may
-  have it all the same, so look before you publish it again. If the process ends between the commit
-  and the write, nothing is logged.
+  have it all the same, so look before you publish it again. The metric
+  [`clew.event.append.duration`](observability.md#published-events) counts these failures. If the
+  process ends between the commit and the write, nothing is logged or counted.
 
 Outside a transaction every store writes the event at once, and `publishEvent` throws what the
 store throws.

@@ -15,11 +15,14 @@
  */
 package org.jwcarman.clew.autoconfigure.events;
 
+import static io.micrometer.observation.tck.TestObservationRegistryAssert.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.micrometer.observation.ObservationRegistry;
+import io.micrometer.observation.tck.TestObservationRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -197,5 +200,25 @@ class EventTrimmerTest {
           assertThat(context).hasNotFailed();
           assertThat(trimmer(context).isRunning()).isFalse();
         });
+  }
+
+  @Test
+  void each_trim_is_observed_and_a_failed_one_says_so() {
+    store.failing = "added";
+    TestObservationRegistry registry = TestObservationRegistry.create();
+
+    serving("10ms")
+        .withBean(ObservationRegistry.class, () -> registry)
+        .run(context -> awaitRounds(2));
+
+    assertThat(registry)
+        .hasAnObservation(trim ->
+            trim.hasNameEqualTo("clew.event.trim.duration")
+                .hasContextualNameEqualTo("clew.event.trim added")
+                .hasLowCardinalityKeyValue("error.type", "java.lang.IllegalStateException"))
+        .hasAnObservation(trim ->
+            trim.hasNameEqualTo("clew.event.trim.duration")
+                .hasContextualNameEqualTo("clew.event.trim removed")
+                .doesNotHaveLowCardinalityKeyValueWithKey("error.type"));
   }
 }

@@ -305,7 +305,7 @@ class HostedPollTest {
             List.of(declarations), new ToolSchemaGenerator(binding), (handler, bean) -> gate);
     HandlerFailures failures =
         new HandlerFailures(new ExceptionTranslators(translators), wire, binding);
-    appender = new EventAppender(catalog, store, binding, clock);
+    appender = new EventAppender(catalog, store, binding, clock, observations);
     methods = new MethodRegistry();
     HostedPoll hosted =
         new HostedPoll(store, cursors, settings, binding, clock, failures, observations);

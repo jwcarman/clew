@@ -239,6 +239,17 @@ class ClewMeterTagsTest {
     }
 
     @Test
+    void event_meters_carry_the_event_and_no_count() {
+      observations.observeEventAppend(Map.of("shipped", 2), () -> {});
+      observations.observeEventTrim("shipped", () -> {});
+
+      assertThat(tagKeys(meters.find("clew.event.append.duration").timer()))
+          .containsExactly("clew.event.name");
+      assertThat(tagKeys(meters.find("clew.event.trim.duration").timer()))
+          .containsExactly("clew.event.name");
+    }
+
+    @Test
     void every_clew_meter_name_is_listed_with_its_active_twin() {
       assertThat(ClewMeterTags.keysByMeter())
           .containsOnlyKeys(
@@ -247,7 +258,11 @@ class ClewMeterTagsTest {
               "clew.task.round.duration",
               "clew.task.round.duration.active",
               "clew.step.duration",
-              "clew.step.duration.active");
+              "clew.step.duration.active",
+              "clew.event.append.duration",
+              "clew.event.append.duration.active",
+              "clew.event.trim.duration",
+              "clew.event.trim.duration.active");
     }
   }
 }
