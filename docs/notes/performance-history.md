@@ -1,8 +1,8 @@
 # Performance history
 
 Measurements that settled a design question, newest first. Each entry names the benchmark, the
-machine and what was decided. The per-commit history of the JMH suite on main lives on the
-`benchmarks` branch (see `.github/workflows/benchmarks.yml`).
+machine and what was decided. To compare two commits, run `benchmark.sh`. GitHub's runners are not
+used: on them the same code has differed by a factor of two.
 
 ## 2026-12-19: guarded `tools/list` (M9 Task 9, Decision 19)
 

@@ -123,6 +123,8 @@ The server answers `tools/list` with `get_weather` and runs it on `tools/call`. 
 `clew-benchmarks` holds JMH benchmarks of the request path, never published. Build the jar with
 `./mvnw -pl clew-benchmarks -am -DskipTests -DskipITs package`, then run
 `java -jar clew-benchmarks/target/clew-benchmarks.jar`; it reports the average time per call.
+`./benchmark.sh` compares the current commit with the latest release on one machine, or on another
+with `--host`.
 
 ## What's in a name?
 
