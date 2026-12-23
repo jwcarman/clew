@@ -25,6 +25,7 @@ docs_dir: docs
 exclude_docs: |
   superpowers/
   notes/
+  overrides/
   assets/logo/README.md
 
 validation:
@@ -34,6 +35,8 @@ validation:
 
 theme:
   name: material
+  # main.html adds the link-preview tags.
+  custom_dir: docs/overrides
   logo: assets/logo/maze-small-dark.svg
   favicon: assets/logo/favicon.svg
   palette:
