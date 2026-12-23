@@ -37,6 +37,10 @@ import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
  * the execution's fenced writes, so a write is never made under a lease a renewal is replacing. A
  * renewal does not wait for an execution whose write is in flight: it is owed instead, and the
  * write's thread makes it before it releases the lock.
+ *
+ * <p>An interrupt waits for a write in the same way. A stop interrupts the thread to end the work,
+ * but not a store call: an interrupt while a virtual thread waits on a socket closes the socket,
+ * which would cost the store its connection.
  */
 final class TaskExecution {
 
@@ -51,6 +55,11 @@ final class TaskExecution {
   // Replaced only holding the lock; read without it.
   private final AtomicReference<Lease> lease = new AtomicReference<>();
   private volatile boolean stopped;
+
+  private final ReentrantLock interruptLock = new ReentrantLock();
+  // Both are read and written only holding interruptLock.
+  private boolean writing;
+  private boolean interruptOwed;
 
   /**
    * Makes the execution's thread, which runs {@code body} once started.
@@ -109,12 +118,25 @@ final class TaskExecution {
 
   /**
    * Makes a write fenced by the lease, holding the lock, so no renewal replaces the lease while the
-   * write is made. A renewal owed while the lock was held is made before the lock is released.
+   * write is made. A renewal owed while the lock was held is made before the lock is released. On
+   * the execution's own thread, an interrupt is held back until all of that is done.
    *
    * @param write the store write, given the lease; whether it applied
    * @return whether the write applied
    */
   boolean fenced(Predicate<Lease> write) {
+    if (Thread.currentThread() != thread) {
+      return holdingLock(write);
+    }
+    holdInterrupts();
+    try {
+      return holdingLock(write);
+    } finally {
+      passInterruptOn();
+    }
+  }
+
+  private boolean holdingLock(Predicate<Lease> write) {
     lock.lock();
     try {
       return write.test(lease.get());
@@ -202,11 +224,47 @@ final class TaskExecution {
     stop(Outcome.LEASE_LOST);
   }
 
-  /** Tells the execution to stop for {@code reason} and interrupts its thread. */
+  /**
+   * Tells the execution to stop for {@code reason} and interrupts its thread, once a write the
+   * thread is making is done.
+   */
   void stop(Outcome reason) {
     stopReason.compareAndSet(null, reason);
     stopped = true;
-    thread.interrupt();
+    interruptLock.lock();
+    try {
+      if (writing) {
+        interruptOwed = true;
+      } else {
+        thread.interrupt();
+      }
+    } finally {
+      interruptLock.unlock();
+    }
+  }
+
+  /** Holds interrupts back from this thread, one it already has included. */
+  private void holdInterrupts() {
+    interruptLock.lock();
+    try {
+      writing = true;
+      interruptOwed = Thread.interrupted();
+    } finally {
+      interruptLock.unlock();
+    }
+  }
+
+  /** Lets interrupts through again, and gives this thread the one held back, if any. */
+  private void passInterruptOn() {
+    interruptLock.lock();
+    try {
+      writing = false;
+      if (interruptOwed) {
+        thread.interrupt();
+      }
+    } finally {
+      interruptLock.unlock();
+    }
   }
 
   /** Marks the execution stopped without interrupting it: it is on its own thread. */

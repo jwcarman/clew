@@ -25,14 +25,17 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.tool.TakeoverPolicy;
+import org.jwcarman.clew.engine.observe.ClewTaskObservationContext.Outcome;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class TaskExecutionTest {
@@ -235,6 +238,125 @@ class TaskExecutionTest {
 
       assertThat(execution.lease()).isEqualTo(OWN);
       assertThat(execution.fenced(held -> true)).isTrue();
+    }
+  }
+
+  @Nested
+  class Stopping {
+
+    private final CountDownLatch inside = new CountDownLatch(1);
+    private final CountDownLatch goOn = new CountDownLatch(1);
+    private final AtomicBoolean cutShort = new AtomicBoolean();
+    private final AtomicBoolean interruptedAfterwards = new AtomicBoolean();
+
+    private TaskExecution running(Consumer<TaskExecution> body) {
+      return new TaskExecution(
+          "task-1", DEADLINE, OWN, TakeoverPolicy.RESUME, threads, body, (thread, thrown) -> {});
+    }
+
+    /** Waits where a store would wait for its database; an interrupt cuts it short. */
+    private boolean waitInside() {
+      inside.countDown();
+      try {
+        goOn.await();
+      } catch (InterruptedException _) {
+        cutShort.set(true);
+      }
+      return true;
+    }
+
+    @Test
+    void a_stop_during_a_write_interrupts_the_thread_once_the_write_is_done()
+        throws InterruptedException {
+      TaskExecution execution =
+          running(self -> {
+            self.fenced(held -> waitInside());
+            interruptedAfterwards.set(Thread.interrupted());
+          });
+      execution.start();
+      inside.await();
+
+      execution.stop(Outcome.CANCELLED);
+      goOn.countDown();
+      threads.joinAll();
+
+      assertThat(cutShort).isFalse();
+      assertThat(interruptedAfterwards).isTrue();
+    }
+
+    @Test
+    void an_interrupt_from_before_a_write_waits_until_the_write_is_done()
+        throws InterruptedException {
+      goOn.countDown();
+      TaskExecution execution =
+          running(self -> {
+            Thread.currentThread().interrupt();
+            self.fenced(held -> waitInside());
+            interruptedAfterwards.set(Thread.interrupted());
+          });
+
+      execution.start();
+      threads.joinAll();
+
+      assertThat(cutShort).isFalse();
+      assertThat(interruptedAfterwards).isTrue();
+    }
+
+    @Test
+    void a_write_that_throws_still_passes_the_interrupt_on() throws InterruptedException {
+      TaskExecution execution =
+          running(self -> {
+            try {
+              self.fenced(held -> {
+                waitInside();
+                throw new IllegalStateException("the store is down");
+              });
+            } catch (IllegalStateException _) {
+              interruptedAfterwards.set(Thread.interrupted());
+            }
+          });
+      execution.start();
+      inside.await();
+
+      execution.stop(Outcome.CANCELLED);
+      goOn.countDown();
+      threads.joinAll();
+
+      assertThat(cutShort).isFalse();
+      assertThat(interruptedAfterwards).isTrue();
+    }
+
+    @Test
+    void a_stop_between_writes_interrupts_the_thread_at_once() throws InterruptedException {
+      TaskExecution execution =
+          running(self -> {
+            self.fenced(held -> true);
+            waitInside();
+          });
+      execution.start();
+      inside.await();
+
+      execution.stop(Outcome.CANCELLED);
+      threads.joinAll();
+
+      assertThat(cutShort).isTrue();
+    }
+
+    @Test
+    void a_stop_during_another_threads_write_interrupts_the_thread_at_once()
+        throws InterruptedException {
+      TaskExecution execution = running(self -> waitInside());
+      execution.start();
+      inside.await();
+
+      execution.fenced(held -> {
+        execution.stop(Outcome.HANDED_OFF);
+        return true;
+      });
+      threads.joinAll();
+
+      assertThat(cutShort).isTrue();
+      assertThat(Thread.currentThread().isInterrupted()).isFalse();
     }
   }
 

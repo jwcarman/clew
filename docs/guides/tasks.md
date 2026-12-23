@@ -73,7 +73,9 @@ task until its ttl.
   unchanged. The node running the task interrupts it at once; any other node running it sees the
   cancellation within one heartbeat. Either way `ctx.isCancelled()` turns true and anything the
   execution produces afterwards is discarded. **`tasks/cancel` is the only way to cancel:**
-  `notifications/cancelled` is ignored.
+  `notifications/cancelled` is ignored. The interrupt never cuts short a store write of clew's
+  own, but it does cut short yours: a JDBC call your task is waiting in can lose its connection,
+  which the pool then replaces.
 - All three require the extension on the request (else -32021). A task ID that is malformed,
   unknown, expired or owned by another caller gets the same -32602 "Task not found".
   `tasks/result` and `tasks/list` are not methods.

@@ -83,6 +83,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that loads classes by name there, such as the Kafka client, failed with "Class ... could not be
   found" or a `ClassNotFoundException`; with DevTools it got a second copy of the application's
   classes. A handler now has the loader of the thread that received the request.
+- Since 0.1.0: `tasks/cancel` could interrupt a task while clew was saving its progress. With
+  `clew-task-jdbc` that closed the database connection and logged an error with a stack trace; the
+  task was still cancelled. The interrupt now waits until the save is done.
 - Since 0.1.0: a request whose handler threw an `Error` got no response. Over HTTP the client waited
   for `clew.http.request-timeout`; over stdio, or with that timeout at `0`, without limit. It now
   gets an internal error (-32603) at once. The `Error`, which was printed on stderr as `Exception in
