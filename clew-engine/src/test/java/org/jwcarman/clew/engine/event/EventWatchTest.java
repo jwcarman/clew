@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -67,8 +68,14 @@ class EventWatchTest {
     private final List<Task> tasks = new ArrayList<>();
     private Duration now = Duration.ZERO;
 
+    /** Whether it cannot run a task at once, as when no thread can be made. */
+    private boolean exhausted;
+
     @Override
     public void after(Duration delay, Runnable task) {
+      if (exhausted && delay.isZero()) {
+        throw new IllegalStateException("no thread");
+      }
       tasks.add(new Task(now.plus(delay), task));
     }
 
@@ -77,7 +84,8 @@ class EventWatchTest {
       while (true) {
         Task next = tasks.stream().min(Comparator.comparing(Task::due)).orElse(null);
         if (next == null || next.due().compareTo(until) > 0) {
-          now = until;
+          // A task that takes time has moved it further.
+          now = now.compareTo(until) < 0 ? until : now;
           return;
         }
         tasks.remove(next);
@@ -96,6 +104,13 @@ class EventWatchTest {
     private final List<String> reads = new CopyOnWriteArrayList<>();
     private final Set<String> broken = ConcurrentHashMap.newKeySet();
     private volatile Consumer<String> beforeRead = _ -> {};
+    private volatile Runnable beforeCheck = () -> {};
+
+    /** The names that a check gets no head for, against the store's contract. */
+    private final Set<String> leftOut = ConcurrentHashMap.newKeySet();
+
+    /** Whether a check gets no map at all. */
+    private volatile boolean mute;
 
     /** What the next read returns in place of the log's own events. */
     private volatile EventRead instead;
@@ -115,8 +130,11 @@ class EventWatchTest {
     @Override
     public Map<String, String> heads(Collection<String> names) {
       checks.add(Set.copyOf(names));
+      beforeCheck.run();
       names.forEach(this::requireWhole);
-      return store.heads(names);
+      return mute
+          ? null
+          : store.heads(names.stream().filter(name -> !leftOut.contains(name)).toList());
     }
 
     @Override
@@ -283,7 +301,7 @@ class EventWatchTest {
 
       opened(A);
       assertThat(store.checks).isNotEmpty();
-      assertThat(timer.tasks).hasSize(1);
+      assertThat(timer.tasks).as("the next check and the next look").hasSize(2);
     }
 
     @Test
@@ -295,7 +313,7 @@ class EventWatchTest {
       timer.advance(Duration.ofSeconds(3));
 
       assertThat(store.checks).hasSize(3);
-      assertThat(timer.tasks).hasSize(1);
+      assertThat(timer.tasks).as("the next check and the next look").hasSize(2);
     }
   }
 
@@ -543,6 +561,89 @@ class EventWatchTest {
       check();
       assertThat(ids(healthy.latest())).containsExactly("2");
       assertThat(store.checks).containsExactly(Set.of(B));
+    }
+
+    /** Whichever comes first in the round. */
+    @Test
+    void a_type_without_a_head_is_read_by_itself_and_holds_up_no_other() {
+      Map<String, Listener> listeners = Map.of(A, opened(A), B, opened(B), C, opened(C));
+      store.leftOut.addAll(List.of(A, C));
+
+      for (String id : List.of("1", "2")) {
+        listeners.keySet().forEach(name -> publish(name, id));
+        check();
+        assertThat(listeners.values())
+            .allSatisfy(listener -> assertThat(ids(listener.latest())).containsExactly(id));
+      }
+    }
+
+    @Test
+    void a_type_without_a_head_from_the_start_begins_at_the_one_it_asks_for() {
+      store.leftOut.add(A);
+
+      Listener listener = opened(A);
+
+      assertThat(listener.latest().next()).isEqualTo(store.store.head(A));
+      assertThat(store.heads).containsExactly(A);
+    }
+
+    @Test
+    void a_read_that_cannot_be_started_is_started_by_the_next_check() {
+      Listener listener = opened(A);
+      publish(A, "1");
+      timer.exhausted = true;
+      assertThatThrownBy(EventWatchTest.this::check).hasMessage("no thread");
+      timer.exhausted = false;
+
+      check();
+
+      assertThat(ids(listener.latest())).containsExactly("1");
+    }
+
+    @Test
+    void a_check_without_an_answer_is_a_failed_one() {
+      Listener listener = opened(A);
+      store.mute = true;
+      publish(A, "1");
+
+      check();
+
+      assertThat(ids(listener.latest())).containsExactly("1");
+      assertThat(logged(Level.WARN)).hasSize(1);
+    }
+
+    @Test
+    void a_check_that_hangs_is_logged_once_and_so_is_its_end() {
+      opened(A);
+      List<String> meanwhile = new ArrayList<>();
+      store.beforeCheck =
+          () -> {
+            store.beforeCheck = () -> {};
+            timer.advance(Duration.ofMinutes(5));
+            meanwhile.addAll(logged(Level.WARN));
+            assertThat(logged(Level.INFO)).isEmpty();
+          };
+
+      check();
+      timer.advance(Duration.ofMinutes(5));
+
+      assertThat(meanwhile)
+          .containsExactly(
+              "The check for new events has taken more than 10 seconds; until the store answers, the"
+                  + " streams of this node get no new events");
+      assertThat(logged(Level.WARN)).isEqualTo(meanwhile);
+      assertThat(logged(Level.INFO))
+          .containsExactly("The check for new events that took so long is over");
+    }
+
+    @Test
+    void a_check_that_takes_a_few_intervals_is_not_logged() {
+      opened(A);
+      store.beforeCheck = () -> timer.advance(Duration.ofSeconds(5));
+
+      timer.advance(Duration.ofMinutes(5));
+
+      assertThat(logged(Level.WARN)).isEmpty();
     }
 
     @Test

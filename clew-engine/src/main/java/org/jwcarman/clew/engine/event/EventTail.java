@@ -100,27 +100,37 @@ final class EventTail {
     return busy.get();
   }
 
-  /** Takes the log's head, and reads the log if the head is news. */
+  /**
+   * Takes the log's head, and reads the log if the head is news.
+   *
+   * @param head null if it is not known, as when the check of all heads has failed: the tail then
+   *     asks the store by itself
+   */
   void check(String head) {
     if (busy.getAndSet(true)) {
       return;
     }
-    // The head may be past the last event, as when a Kafka topic ends with a record that is none.
-    if (position != null && !head.equals(position) && !head.equals(seen)) {
-      timer.after(Duration.ZERO, () -> read(head));
-      return;
+    boolean reading = false;
+    try {
+      if (head == null || isNews(head)) {
+        timer.after(Duration.ZERO, () -> read(head));
+        reading = true;
+      } else if (position == null) {
+        startAt(head);
+      }
+    } finally {
+      if (!reading) {
+        busy.set(false);
+      }
     }
-    if (position == null) {
-      startAt(head);
-    }
-    busy.set(false);
   }
 
-  /** Reads the log without knowing its head, as when the check of all heads has failed. */
-  void checkAlone() {
-    if (!busy.getAndSet(true)) {
-      timer.after(Duration.ZERO, () -> read(null));
-    }
+  /**
+   * Whether the log has gone on since it was last read. The head may be past the last event, as
+   * when a Kafka topic ends with a record that is none.
+   */
+  private boolean isNews(String head) {
+    return position != null && !head.equals(position) && !head.equals(seen);
   }
 
   private void read(String head) {
