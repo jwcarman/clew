@@ -91,6 +91,7 @@ plugins:
         Setup:
           - try-clew.md: "every feature in one server, as a container, with client setup"
           - guides/getting-started.md: "installation, a first tool, the two rules every handler follows, server identity and icons, the beans you may replace"
+          - clew-and-spring-ai.md: "which to choose, a side-by-side table with versions, the difference in code, calling a clew server from Spring AI's MCP client"
           - configuration.md: "every `clew.*` property with its type and default"
           - examples.md: "the runnable apps under `examples/`"
         Handlers:
@@ -116,6 +117,7 @@ extra_css:
 nav:
   - Home: index.md
   - Try clew in a minute: try-clew.md
+  - Clew and Spring AI: clew-and-spring-ai.md
   - Guides:
       - Getting Started: guides/getting-started.md
       - Tools: guides/tools.md
