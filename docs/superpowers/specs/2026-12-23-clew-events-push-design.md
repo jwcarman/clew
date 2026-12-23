@@ -126,7 +126,10 @@ nearly always.
 `heads` is one question, so it fails for all event types if it fails for one, such as one whose Kafka topic was deleted.
 Each tail then asks and reads for itself. One that succeeds is part of the next check again. One that fails logs it once,
 wakes its streams to tell their clients, and tries again after 1 s, doubling to 30 s; until it succeeds, the check leaves
-it out. So a type that fails does not hold up the others.
+it out. So a type that fails does not hold up the others. A type that the answer has no head for asks for itself too.
+
+Only one check runs at a time, so a store call that never returns stops push on the node. Clew logs a warning when a check
+has run for more than ten intervals, and at least 10 s, and a line when it is over.
 
 ### 5.3 The stream
 
@@ -177,12 +180,14 @@ it.
 | Limit | Default | Why |
 |---|---|---|
 | `clew.events.push.max-streams` | 4000 per node | Tomcat accepts 8192 connections by default, and a stream may hold one of its own: streams must not use up those that tool calls need |
-| `clew.events.push.max-streams-per-caller` | 100 per node | one account, or one client in a loop, must not take the node's share. Anonymous callers cannot be told apart, so only the node's limit applies to them |
+| `clew.events.push.max-streams-per-caller` | 100 per node | one account, or one client in a loop, must not take the node's share. Anonymous callers cannot be told apart, so only the node's limit applies to them. They are not counted by peer address: behind a proxy that is the proxy's |
 
 Past either, `events/stream` answers `ResourceExhausted` (-32025) with `data.limit` and `data.max`.
 
-A client that stops reading blocks only its own thread, inside its own write. Clew notices a client that has gone when the
-next write fails, so a dead stream lasts at most about one heartbeat.
+A client that stops reading blocks only its own thread, inside its own write. Clew notices a client that has gone when a
+write fails. If the client closed its connection, that is within about one heartbeat. A client that vanished without
+closing, as when its machine lost power, fails no write: small heartbeats fit in the send buffer until TCP gives up. The
+bound for such a stream is `max-duration`, and until then it keeps its place.
 
 ### 5.6 HTTP
 
@@ -216,7 +221,8 @@ values that are not positive, and times over 100,000 days, naming the property.
 
 A stream that lasts an hour must not count as a one-hour request, so the request's observation ends when the stream
 opens: `mcp.server.operation.duration` records how long the opening took, and a trace's span ends there. One refused
-before `active` counts as any other request.
+before `active` counts as any other request. From then on the stream's thread is in no observation, not in the web
+server's for the HTTP request either, or a trace would collect an hour of spans.
 
 | Metric | Type | Tags |
 |---|---|---|

@@ -631,7 +631,8 @@ gets:
 
 `active`, `event` and `heartbeat` carry a cursor. The client goes on from the last one with another
 stream or with a poll, on any node that shares the store and the
-[encryption key](#cursors-and-keys), and misses nothing that the store still has.
+[encryption key](#cursors-and-keys), and misses nothing that the store still has. An `active` with
+`truncated` true may carry the cursor from before the gap; the next event has a newer one.
 
 **An event arrives about a second after it is stored, or sooner.** While a node has a stream open, it
 looks for new events every `clew.events.push.interval`, one second by default. That is one small
@@ -648,6 +649,9 @@ query, or with Redis and NATS one for each event name, whatever the number of st
   the identity provider goes unseen until the stream ends. If an hour is too long for that, lower
   `max-duration`.
 - **When the server stops.**
+- **When the client has gone**, once a write to it fails. That takes at most about one heartbeat if
+  the client closed its connection. One that vanished without closing it, as when its machine lost
+  power, can keep its place until `max-duration`.
 
 clew knows when a token expires if it is a JWT and you use [`clew-oauth2`](security.md). For any
 other credential, only `max-duration` ends the stream, unless a `ClewIdentityResolver` bean of yours
@@ -709,8 +713,11 @@ at a limit says `hasMore`, and the next one goes on from there; one that reached
 have no events at all. So a narrow filter over a busy event costs many reads. If most clients want
 one team's events, split the event by its name rather than raise the limit.
 
-Anonymous callers cannot be told apart, so only the limit of the node applies to them. A stream over
-either limit is refused with -32025, and the client can poll instead.
+A stream over either limit is refused with -32025, and the client can poll instead.
+
+**Without authentication, one client can take every stream place on a node.** Anonymous callers
+cannot be told apart, so only `max-streams` applies to them. The node itself is protected, but the
+others have to poll until places are free.
 
 [Configuration](../configuration.md#events) lists every property. Which errors a client gets:
 
