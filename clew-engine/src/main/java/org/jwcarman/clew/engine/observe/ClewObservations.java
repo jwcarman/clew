@@ -166,7 +166,7 @@ public record ClewObservations(ObservationRegistry registry, boolean recordClien
             .map(Observation::start)
             .toList();
     String failure = OTHER;
-    try (Observation.Scope _ = observed.getFirst().openScope()) {
+    try (var _ = observed.getFirst().openScope()) {
       work.run();
       failure = null;
     } catch (RuntimeException e) {
@@ -196,7 +196,7 @@ public record ClewObservations(ObservationRegistry registry, boolean recordClien
       return work;
     }
     return () -> {
-      try (Observation.Scope _ = current.openScope()) {
+      try (var _ = current.openScope()) {
         work.run();
       }
     };

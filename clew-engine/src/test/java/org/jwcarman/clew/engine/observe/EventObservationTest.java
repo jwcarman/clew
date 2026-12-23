@@ -86,7 +86,7 @@ class EventObservationTest {
     @Test
     void of_two_events_is_one_observation_each_side_by_side() {
       Observation publisher = Observation.start("publisher", registry);
-      try (Observation.Scope _ = publisher.openScope()) {
+      try (var _ = publisher.openScope()) {
         observations.observeEventAppend(
             new TreeMap<>(Map.of("opened", 1, "shipped", 2)),
             () ->
@@ -192,7 +192,7 @@ class EventObservationTest {
       Runnable look = () -> seen.set(registry.getCurrentObservation());
       Observation publisher = Observation.start("publisher", registry);
       Runnable work;
-      try (Observation.Scope _ = publisher.openScope()) {
+      try (var _ = publisher.openScope()) {
         work = observations.underCurrent(look);
       }
 
