@@ -635,22 +635,24 @@ classPath:
 - {name: org.jwcarman.clew.autoconfigure.actuate.ClewAuditEvents, hash: 1338487383,
   hierarchicalHash: 4fc7b257}
 - {name: org.jwcarman.clew.autoconfigure.actuate.package-info, hash: 2870094019, hierarchicalHash: ab1228c3}
-- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessor, hash: 4016801125,
-  hierarchicalHash: ef6b8565}
-- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest, hash: 2598098901,
-  hierarchicalHash: 9adbd7d5}
-- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest$AnySource, hash: 499188763,
-  hierarchicalHash: b89cdbf0}
-- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest$Contract, hash: 2365736629,
-  hierarchicalHash: 127de1e8a}
-- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest$Declared, hash: 3854155721,
-  hierarchicalHash: 18095979e}
+- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessor, hash: 2862949085,
+  hierarchicalHash: aaa522dd}
+- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest, hash: 125400684,
+  hierarchicalHash: 779766c}
+- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest$AnyPredicate,
+  hash: 1946013012, hierarchicalHash: 7b7743c0}
+- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest$AnySource, hash: 608240672,
+  hierarchicalHash: 2bba7a8c}
+- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest$Contract, hash: 2370717366,
+  hierarchicalHash: 94c7bd22}
+- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest$Declared, hash: 3916545997,
+  hierarchicalHash: f0eb3639}
 - {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest$IncidentSource,
-  hash: 366781593, hierarchicalHash: b0b87c6e}
-- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest$Offset, hash: 651142459,
-  hierarchicalHash: c1ab7d10}
+  hash: 463053982, hierarchicalHash: 23131b0a}
+- {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest$Offset, hash: 729457984,
+  hierarchicalHash: 32f41bac}
 - {name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest$TeamAccess,
-  hash: 2657828601, hierarchicalHash: 1394716ce}
+  hash: 2689810172, hierarchicalHash: a7ccb568}
 - {name: org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHints, hash: 2053332649, hierarchicalHash: 7a635ea9}
 - {name: org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHints$1, hash: 2777108351, hierarchicalHash: 186a82e6a}
 - {name: org.jwcarman.clew.autoconfigure.aot.ClewRuntimeHintsTest, hash: 1285795745,
@@ -781,7 +783,7 @@ classPath:
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest$TeamAccess,
   hash: 73919903, hierarchicalHash: '58431049'}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest$With_method_security,
-  hash: 3014347539, hierarchicalHash: 107866dbd}
+  hash: 2198698442, hierarchicalHash: d6e89c74}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventsOffAutoConfiguration, hash: 3186642409,
   hierarchicalHash: bdf04de9}
 - {name: org.jwcarman.clew.autoconfigure.events.ClewEventsOffAutoConfiguration$OffListener,
@@ -1052,8 +1054,8 @@ classPath:
 - {name: org.jwcarman.clew.autoconfigure.observation.package-info, hash: 2738563724,
   hierarchicalHash: a33b2a8c}
 - {name: org.jwcarman.clew.autoconfigure.package-info, hash: 4204078501, hierarchicalHash: fa9525a5}
-- {name: org.jwcarman.clew.autoconfigure.security.AccessDeniedTranslator, hash: 1857951904,
-  hierarchicalHash: 6ebe18a0}
+- {name: org.jwcarman.clew.autoconfigure.security.AccessDeniedTranslator, hash: 2153126055,
+  hierarchicalHash: 805618a7}
 - {name: org.jwcarman.clew.autoconfigure.security.AdvisorCoverage, hash: 1086745413,
   hierarchicalHash: 40c66b45}
 - {name: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, hash: 833543006,
@@ -1318,68 +1320,80 @@ classPath:
   hash: 3924588287, hierarchicalHash: 10662cf77}
 - {name: org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties, hash: 1327063302,
   hierarchicalHash: 4f196106}
-- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, hash: 2931981349,
-  hierarchicalHash: aec27c25}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, hash: 4205357792,
+  hierarchicalHash: faa8aae0}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$A_denial_thrown_during_a_poll,
-  hash: 1566559110, hierarchicalHash: 10c2247ab}
+  hash: 1033099846, hierarchicalHash: 1383c8526}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$A_payload_accessor,
-  hash: 1426522700, hierarchicalHash: 103c97e71}
+  hash: 1033961908, hierarchicalHash: 13849ac94}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$An_access_bean_with_only_code,
-  hash: 3529817495, hierarchicalHash: 1812739bc}
+  hash: 2348663028, hierarchicalHash: 186a66bd4}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$An_annotated_access_bean,
-  hash: 1882028573, hierarchicalHash: 11eeff642}
+  hash: 174090104, hierarchicalHash: '105091258'}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$An_annotated_predicate_or_source,
+  hash: 3808346775, hierarchicalHash: 1dda76d77}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$AnyOnCallAccess,
-  hash: 2985198436, hierarchicalHash: 160b0ff89}
-- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$ByTeam, hash: 2452141209,
-  hierarchicalHash: 140eb30be}
+  hash: 3034219368, hierarchicalHash: 1af832e48}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$AnyOnCallPredicate,
+  hash: 626955535, hierarchicalHash: 120073fef}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$ByTeam, hash: 2608772259,
+  hierarchicalHash: 196275f83}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$CglibProxies,
-  hash: 938600242, hierarchicalHash: e6b46357}
-- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Code, hash: 2518322686,
-  hierarchicalHash: 144dd0a23}
+  hash: 948954932, hierarchicalHash: '133389214'}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Code, hash: 455184932,
+  hierarchicalHash: 115ca3d04}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$CodeAccess,
-  hash: 390590676, hierarchicalHash: c60a6cf9}
+  hash: 461893850, hierarchicalHash: 116309bba}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Code_with_no_annotation,
-  hash: 910772120, hierarchicalHash: e50bc3bd}
+  hash: 2294560563, hierarchicalHash: 1836ce213}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Code_with_no_annotation$RunningSource,
-  hash: 3526036102, hierarchicalHash: 10874521e}
+  hash: 3551857682, hierarchicalHash: 15c794345}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$ContractOnCallAccess,
-  hash: 2058973533, hierarchicalHash: 1297bed82}
+  hash: 2126082403, hierarchicalHash: 179621c43}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$IgnoringSink,
-  hash: 1525485420, hierarchicalHash: 109af8b91}
+  hash: 3150450711, hierarchicalHash: 1b670baf7}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$IncidentOpened,
-  hash: 2406209904, hierarchicalHash: 13e2e5595}
+  hash: 2623134076, hierarchicalHash: 19702845c}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$InheritedOnCallAccess,
-  hash: 2980865021, hierarchicalHash: 2125d6386}
+  hash: 2992006143, hierarchicalHash: 261d99247}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$JdkProxies,
-  hash: 2222185859, hierarchicalHash: 1333659a8}
+  hash: 2231885189, hierarchicalHash: 17fb08865}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$NamesakeAccess,
-  hash: 1753876917, hierarchicalHash: 1174c85da}
+  hash: 1835272635, hierarchicalHash: 1680cb49b}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$NoMethodSecurity,
-  hash: 1558233311, hierarchicalHash: 10ba33d04}
+  hash: 1567408353, hierarchicalHash: 158156bc1}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallAccess,
-  hash: 382467113, hierarchicalHash: c58e784e}
+  hash: 463862831, hierarchicalHash: 1164ea70f}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallClassAccess,
-  hash: 3010986319, hierarchicalHash: 1623a7d74}
+  hash: 3087925589, hierarchicalHash: 1b2b6ac35}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallClassPredicate,
+  hash: 3656339576, hierarchicalHash: 1d497fb58}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallContract,
-  hash: 2395129535, hierarchicalHash: 13d8542e4}
+  hash: 2409416385, hierarchicalHash: 18a4571a1}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallHeadSource,
+  hash: 4160580884, hierarchicalHash: 1f2a617f4}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallPredicate,
+  hash: 758860657, hierarchicalHash: 127e3f651}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$OnCallReadSource,
+  hash: 3389484415, hierarchicalHash: 1c4b0185f}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$RefusedTool,
-  hash: 1327554792, hierarchicalHash: fde35d0d}
+  hash: 2874204628, hierarchicalHash: 1a5f98cb4}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$RefusingSource,
-  hash: 2658885839, hierarchicalHash: 14d3ddcf4}
-- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Reports, hash: 543346822,
-  hierarchicalHash: cf254cab}
+  hash: 3385417957, hierarchicalHash: 1c4720bc5}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Reports, hash: 2039206187,
+  hierarchicalHash: 174347c0b}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$TeamAccess,
-  hash: 215548988, hierarchicalHash: bb9b8061}
-- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Teams, hash: 1249136841,
-  hierarchicalHash: f936ccee}
-- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Viewed, hash: 2022991427,
-  hierarchicalHash: '12756e268'}
+  hash: 296944706, hierarchicalHash: 10c5baf22}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Teams, hash: 1286361293,
+  hierarchicalHash: 14754fbad}
+- {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Viewed, hash: 2238080591,
+  hierarchicalHash: 1800f112f}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$With_the_auto_configured_beans,
-  hash: 3871236421, hierarchicalHash: 19580dd6a}
+  hash: 4256328671, hierarchicalHash: 1f85b16bf}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$With_the_auto_configured_beans$1,
-  hash: 3943891244, hierarchicalHash: 1d1d16271}
+  hash: 367067908, hierarchicalHash: 113936ee3}
 - {name: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest$Withheld,
-  hash: 4122104787, hierarchicalHash: 1a474cff8}
+  hash: 77419489, hierarchicalHash: ff45fec1}
 - {name: org.jwcarman.clew.autoconfigure.security.IdentityAuthentications, hash: 3806361758,
   hierarchicalHash: e2e0789e}
 - {name: org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthentications, hash: 402749678,
@@ -1421,10 +1435,10 @@ classPath:
   hierarchicalHash: 1944acd69}
 - {name: org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest$When_the_expression_throws,
   hash: 3982805155, hierarchicalHash: 1a082e3ac}
-- {name: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccess, hash: 408349941,
-  hierarchicalHash: 1856ecf5}
+- {name: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccess, hash: 1556097716,
+  hierarchicalHash: 5cc02ab4}
 - {name: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccess$RolePrefix,
-  hash: 3942809748, hierarchicalHash: 103596d89}
+  hash: 4284514496, hierarchicalHash: 15c20ab74}
 - {name: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest, hash: 412905021,
   hierarchicalHash: 189c6e3d}
 - {name: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest$Account,
@@ -2206,8 +2220,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 185
       method: names
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2216,8 +2231,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 185
       method: names
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2226,8 +2242,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[method:the_message_lists_every_uncovered_annotation_and_one_fix()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 186
       method: names
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2236,8 +2253,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 188
       method: names
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2264,8 +2282,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#5]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 194
       method: fix
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2274,8 +2293,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 197
       method: fix
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2284,8 +2304,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#7]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 197
       method: fix
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2294,8 +2315,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 201
       method: fix
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2304,8 +2326,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 201
       method: fix
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2314,8 +2337,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#7]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 204
       method: fix
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2324,8 +2348,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 204
       method: fix
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2334,8 +2359,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#7]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
     - line: 204
       method: fix
       methodDesc: (Ljava/util/List;)Ljava/lang/String;
@@ -2344,8 +2370,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest]/[nested-class:Without_method_security]/[test-template:each_annotation_fails_startup_naming_the_handler_the_annotation_and_the_fix(org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest$Guard)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]
 - name: ArgumentReferences.java
   classes:
   - name: org.jwcarman.clew.autoconfigure.security.ArgumentReferences
@@ -5796,7 +5823,7 @@ files:
   classes:
   - name: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessor
     mutants:
-    - line: 74
+    - line: 76
       method: processAheadOfTime
       methodDesc: (Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;)Lorg/springframework/beans/factory/aot/BeanFactoryInitializationAotContribution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -5806,7 +5833,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerAotProcessorTest,
         org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 74
+    - line: 76
       method: processAheadOfTime
       methodDesc: (Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;)Lorg/springframework/beans/factory/aot/BeanFactoryInitializationAotContribution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -5816,7 +5843,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerAotProcessorTest,
         org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 75
+    - line: 77
       method: processAheadOfTime
       methodDesc: (Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;)Lorg/springframework/beans/factory/aot/BeanFactoryInitializationAotContribution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -5826,7 +5853,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerAotProcessorTest,
         org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 75
+    - line: 77
       method: processAheadOfTime
       methodDesc: (Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;)Lorg/springframework/beans/factory/aot/BeanFactoryInitializationAotContribution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -5836,7 +5863,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ClewHandlerAotProcessorTest,
         org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 78
+    - line: 80
       method: processAheadOfTime
       methodDesc: (Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;)Lorg/springframework/beans/factory/aot/BeanFactoryInitializationAotContribution;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -5845,7 +5872,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:event_types_are_bound()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 80
+    - line: 82
       method: lambda$processAheadOfTime$0
       methodDesc: (Ljava/util/List;Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;Lorg/springframework/aot/generate/GenerationContext;Lorg/springframework/beans/factory/aot/BeanFactoryInitializationCode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -5854,7 +5881,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:aot_processor_records_event_types()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 81
+    - line: 83
       method: lambda$processAheadOfTime$0
       methodDesc: (Ljava/util/List;Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;Lorg/springframework/aot/generate/GenerationContext;Lorg/springframework/beans/factory/aot/BeanFactoryInitializationCode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -5863,7 +5890,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:event_types_are_bound()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 81
+    - line: 83
       method: lambda$processAheadOfTime$1
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -5872,7 +5899,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:event_types_are_bound()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 82
+    - line: 84
       method: lambda$processAheadOfTime$0
       methodDesc: (Ljava/util/List;Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;Lorg/springframework/aot/generate/GenerationContext;Lorg/springframework/beans/factory/aot/BeanFactoryInitializationCode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -5881,7 +5908,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:event_types_are_bound()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 82
+    - line: 84
       method: lambda$processAheadOfTime$2
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -5890,7 +5917,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:event_types_are_bound()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 90
+    - line: 92
       method: lambda$registerTypes$0
       methodDesc: (Ljava/lang/Class;)Lorg/springframework/javapoet/CodeBlock;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -5899,7 +5926,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:event_types_are_bound()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 110
+    - line: 112
       method: registerTypes
       methodDesc: (Ljava/util/List;Lorg/springframework/beans/factory/aot/BeanFactoryInitializationCode;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -5908,7 +5935,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:aot_processor_records_event_types()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 114
+    - line: 116
       method: registerEvent
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -5917,7 +5944,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:event_types_are_bound()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 116
+    - line: 118
       method: registerEvent
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -5926,14 +5953,14 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:event_types_are_bound()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 116
+    - line: 118
       method: registerEvent
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [25]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 117
+    - line: 119
       method: registerEvent
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -5942,7 +5969,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:event_types_are_bound()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 126
+    - line: 128
       method: lambda$registerBeans$0
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Ljava/lang/Class;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -5951,7 +5978,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:access_methods_are_found_as_handler_methods_are()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 126
+    - line: 128
       method: registerBeans
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -5960,7 +5987,7 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:access_methods_are_found_as_handler_methods_are()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 127
+    - line: 129
       method: registerBeans
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -5969,14 +5996,14 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:event_types_are_bound()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 127
+    - line: 129
       method: registerBeans
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [48]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 128
+    - line: 130
       method: registerBeans
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Lorg/springframework/beans/factory/config/ConfigurableListableBeanFactory;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -5985,39 +6012,55 @@ files:
       killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:event_types_are_bound()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 137
+    - line: 140
+      method: lambda$registerBeanType$0
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:predicate_and_source_methods_are_found_for_the_security_check()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
+    - line: 140
       method: registerBeanType
       methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Ljava/lang/Class;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [13]
+      indexes: [36]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:access_methods_are_found_as_handler_methods_are()]
+      killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:predicate_and_source_methods_are_found_for_the_security_check()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 137
-      method: registerBeanType
-      methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Ljava/lang/Class;Ljava/lang/Class;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [13]
+    - line: 147
+      method: implementsCall
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:predicate_and_source_methods_are_found_for_the_security_check()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
+    - line: 147
+      method: implementsCall
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [24]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 139
-      method: registerBeanType
-      methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Ljava/lang/Class;Ljava/lang/Class;)V
+    - line: 148
+      method: implementsCall
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [39]
+      indexes: [15]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:access_methods_are_found_as_handler_methods_are()]
+      killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:predicate_and_source_methods_are_found_for_the_security_check()]
       killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
-    - line: 139
-      method: registerBeanType
-      methodDesc: (Lorg/springframework/aot/hint/ReflectionHints;Ljava/lang/Class;Ljava/lang/Class;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [43]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]/[method:access_methods_are_found_as_handler_methods_are()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest
+    - line: 148
+      method: implementsCall
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [15]
+      status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest]
 - name: ClewEventsAutoConfiguration.java
   classes:
@@ -10728,7 +10771,7 @@ files:
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
@@ -10750,7 +10793,7 @@ files:
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
@@ -10772,7 +10815,7 @@ files:
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest, org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
@@ -11048,7 +11091,7 @@ files:
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
@@ -11068,7 +11111,7 @@ files:
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
@@ -11100,7 +11143,7 @@ files:
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.http.ClewHttpAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest,
+        org.jwcarman.clew.autoconfigure.observation.ClewTracingTest, org.jwcarman.clew.autoconfigure.security.AdvisorCoverageTest,
         org.jwcarman.clew.autoconfigure.security.JwtIdentityAuthenticationsTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest,
@@ -17786,9 +17829,10 @@ files:
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [16]
+      indexes: [17]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Authorize_return_object]/[test-template:on_the_method_or_as_a_meta_annotation_fails_startup(java.lang.String)]/[test-template-invocation:#2]
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Filters]/[test-template:a_filter_found_as_spring_finds_it_needs_a_proxy(java.lang.String,
+        java.lang.String)]/[test-template-invocation:#1]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
@@ -17797,41 +17841,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 275
+    - line: 273
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [66]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.TasksIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.TasksIT]/[nested-class:Composition]/[method:composition_round_one_input_required_round_two_create_task()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.TasksIT
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
-        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
-        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 275
-      method: gate
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [66]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:roles_allowed_alone_under_the_default_proxy_fails_startup()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
-        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
-        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 276
-      method: gate
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [81]
+      indexes: [52]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:jsr_250_with_handle_authorization_denied_stays_hidden()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -17842,11 +17856,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 276
+    - line: 273
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [81]
+      indexes: [52]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:an_unannotated_handler_needs_no_proxy()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -17857,56 +17871,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 280
+    - line: 275
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [113]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Filters]/[test-template:a_filter_found_as_spring_finds_it_needs_a_proxy(java.lang.String,
-        java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
-        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
-        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 280
-      method: gate
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [113]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.TasksIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.TasksIT]/[nested-class:Composition]/[method:composition_round_one_input_required_round_two_create_task()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.TasksIT
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
-        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
-        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 281
-      method: gate
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [123]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Filters]/[test-template:a_filter_found_as_spring_finds_it_needs_a_proxy(java.lang.String,
-        java.lang.String)]/[test-template-invocation:#1]
-      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
-        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 283
-      method: gate
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [128]
+      indexes: [71]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:an_unannotated_handler_needs_no_proxy()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -17917,11 +17886,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 283
+    - line: 275
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [128]
+      indexes: [71]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:without_it_the_same_check_hides_the_handler()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -17932,11 +17901,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 283
+    - line: 275
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [130]
+      indexes: [73]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:an_unannotated_handler_needs_no_proxy()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -17947,11 +17916,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 283
+    - line: 275
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [130]
+      indexes: [73]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.TasksIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.TasksIT]/[nested-class:Composition]/[method:composition_round_one_input_required_round_two_create_task()]
       killingTestClass: org.jwcarman.clew.autoconfigure.TasksIT
@@ -17962,11 +17931,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 283
+    - line: 275
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [132]
+      indexes: [75]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:an_unannotated_handler_needs_no_proxy()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -17977,11 +17946,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 283
+    - line: 275
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [132]
+      indexes: [75]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:secured_with_handle_authorization_denied_stays_hidden()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -17992,11 +17961,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 283
+    - line: 275
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [134]
+      indexes: [77]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:an_unannotated_handler_needs_no_proxy()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -18007,11 +17976,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 283
+    - line: 275
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [134]
+      indexes: [77]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:jsr_250_with_handle_authorization_denied_stays_hidden()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -18020,28 +17989,80 @@ files:
         org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT,
         org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 276
+      method: gate
+      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [82]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:an_unannotated_handler_needs_no_proxy()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
+        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
+        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT,
+        org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 280
+      method: gate
+      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [94]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:without_it_the_same_check_hides_the_handler()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
+        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 280
+      method: gate
+      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [98]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:without_it_the_same_check_hides_the_handler()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
+        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 281
+      method: gate
+      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [110]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:without_it_the_same_check_hides_the_handler()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
+        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 281
+      method: gate
+      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [110]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Evaluated_by_spring]/[method:jsr_250_annotations_are_evaluated_by_spring()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
+        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
     - line: 284
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [139]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:an_unannotated_handler_needs_no_proxy()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
-        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
-        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT,
-        org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 288
-      method: gate
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [151]
+      indexes: [122]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Both_annotations]/[method:both_annotations_must_grant()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -18050,37 +18071,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 288
-      method: gate
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [155]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:without_it_the_same_check_hides_the_handler()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
-        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 289
-      method: gate
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [167]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:without_it_the_same_check_hides_the_handler()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
-        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 289
+    - line: 284
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [167]
+      indexes: [122]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Evaluated_by_spring]/[method:jsr_250_annotations_are_evaluated_by_spring()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -18089,37 +18084,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 292
+    - line: 287
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [179]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Both_annotations]/[method:both_annotations_must_grant()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
-        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 292
-      method: gate
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [179]
-      status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Evaluated_by_spring]/[method:jsr_250_annotations_are_evaluated_by_spring()]
-      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
-      coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
-        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
-        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 295
-      method: gate
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [191]
+      indexes: [134]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:jsr_250_with_handle_authorization_denied_stays_hidden()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -18128,11 +18097,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 295
+    - line: 287
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [191]
+      indexes: [134]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Which_authentication]/[method:the_live_authentication_wins_over_the_caller()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -18141,37 +18110,37 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 299
+    - line: 291
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [210]
+      indexes: [153]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:a_handled_pre_authorize_with_secured_is_hidden_from_a_caller_secured_refuses()]
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:on_the_class_the_handler_is_visible_to_all()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
         org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 299
+    - line: 291
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [215]
+      indexes: [158]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:a_handled_pre_authorize_with_secured_is_hidden_from_a_caller_secured_refuses()]
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:on_the_class_the_handler_is_visible_to_all()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
         org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 304
+    - line: 296
       method: gate
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/Object;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [252]
+      indexes: [195]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Handle_authorization_denied]/[method:without_it_the_same_check_hides_the_handler()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -18180,7 +18149,67 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 311
+    - line: 307
+      method: requireEnforced
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [6]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Authorize_return_object]/[test-template:on_the_method_or_as_a_meta_annotation_fails_startup(java.lang.String)]/[test-template-invocation:#1]
+      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
+        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
+        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 309
+      method: requireEnforced
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [18]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Filters]/[test-template:a_filter_found_as_spring_finds_it_needs_a_proxy(java.lang.String,
+        java.lang.String)]/[test-template-invocation:#1]
+      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
+        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
+        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 309
+      method: requireEnforced
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [18]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.TasksIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.TasksIT]/[nested-class:Composition]/[method:composition_round_one_input_required_round_two_create_task()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.TasksIT
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
+        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
+        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 310
+      method: requireEnforced
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Object;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [35]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Filters]/[test-template:a_filter_found_as_spring_finds_it_needs_a_proxy(java.lang.String,
+        java.lang.String)]/[test-template-invocation:#1]
+      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest,
+        org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 322
       method: unannotatedGate
       methodDesc: ()Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -18190,7 +18219,7 @@ files:
       killingTestClass: org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest]
-    - line: 323
+    - line: 334
       method: handlesDenial
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -18203,7 +18232,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 323
+    - line: 334
       method: handlesDenial
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -18216,7 +18245,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 333
+    - line: 344
       method: requireNoReturnObjectAuthorization
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -18231,7 +18260,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 333
+    - line: 344
       method: requireNoReturnObjectAuthorization
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -18246,7 +18275,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 334
+    - line: 345
       method: requireNoReturnObjectAuthorization
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -18261,7 +18290,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 334
+    - line: 345
       method: requireNoReturnObjectAuthorization
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -18276,11 +18305,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 355
+    - line: 360
       method: annotationTypes
-      methodDesc: (Lorg/springframework/security/access/prepost/PreAuthorize;Lorg/springframework/security/access/prepost/PostAuthorize;Lorg/springframework/security/access/prepost/PreFilter;Lorg/springframework/security/access/prepost/PostFilter;Lorg/springframework/security/access/annotation/Secured;Ljava/util/List;)Ljava/util/Set;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Ljava/util/Set;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [13]
+      indexes: [20]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:pre_authorize_without_a_proxy_fails_startup()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -18291,11 +18320,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 356
+    - line: 361
       method: annotationTypes
-      methodDesc: (Lorg/springframework/security/access/prepost/PreAuthorize;Lorg/springframework/security/access/prepost/PostAuthorize;Lorg/springframework/security/access/prepost/PreFilter;Lorg/springframework/security/access/prepost/PostFilter;Lorg/springframework/security/access/annotation/Secured;Ljava/util/List;)Ljava/util/Set;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Ljava/util/Set;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [19]
+      indexes: [30]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.TasksIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.TasksIT]/[nested-class:Composition]/[method:composition_round_one_input_required_round_two_create_task()]
       killingTestClass: org.jwcarman.clew.autoconfigure.TasksIT
@@ -18306,13 +18335,13 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 357
+    - line: 362
       method: annotationTypes
-      methodDesc: (Lorg/springframework/security/access/prepost/PreAuthorize;Lorg/springframework/security/access/prepost/PostAuthorize;Lorg/springframework/security/access/prepost/PreFilter;Lorg/springframework/security/access/prepost/PostFilter;Lorg/springframework/security/access/annotation/Secured;Ljava/util/List;)Ljava/util/Set;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Ljava/util/Set;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [25]
+      indexes: [40]
       status: KILLED
-      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Filters]/[method:a_filter_only_handler_without_a_proxy_fails_startup()]
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Filters]/[method:a_class_or_interface_filter_needs_a_proxy()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
       coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
@@ -18321,11 +18350,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 358
+    - line: 363
       method: annotationTypes
-      methodDesc: (Lorg/springframework/security/access/prepost/PreAuthorize;Lorg/springframework/security/access/prepost/PostAuthorize;Lorg/springframework/security/access/prepost/PreFilter;Lorg/springframework/security/access/prepost/PostFilter;Lorg/springframework/security/access/annotation/Secured;Ljava/util/List;)Ljava/util/Set;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Ljava/util/Set;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [31]
+      indexes: [50]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Filters]/[test-template:a_filter_found_as_spring_finds_it_needs_a_proxy(java.lang.String,
         java.lang.String)]/[test-template-invocation:#1]
@@ -18337,11 +18366,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 359
+    - line: 364
       method: annotationTypes
-      methodDesc: (Lorg/springframework/security/access/prepost/PreAuthorize;Lorg/springframework/security/access/prepost/PostAuthorize;Lorg/springframework/security/access/prepost/PreFilter;Lorg/springframework/security/access/prepost/PostFilter;Lorg/springframework/security/access/annotation/Secured;Ljava/util/List;)Ljava/util/Set;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Ljava/util/Set;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [37]
+      indexes: [60]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:secured_alone_under_the_default_proxy_fails_startup()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -18352,11 +18381,11 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 360
+    - line: 365
       method: annotationTypes
-      methodDesc: (Lorg/springframework/security/access/prepost/PreAuthorize;Lorg/springframework/security/access/prepost/PostAuthorize;Lorg/springframework/security/access/prepost/PreFilter;Lorg/springframework/security/access/prepost/PostFilter;Lorg/springframework/security/access/annotation/Secured;Ljava/util/List;)Ljava/util/Set;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Ljava/util/Set;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [41]
+      indexes: [64]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Filters]/[test-template:a_filter_found_as_spring_finds_it_needs_a_proxy(java.lang.String,
         java.lang.String)]/[test-template-invocation:#1]
@@ -18368,7 +18397,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 365
+    - line: 370
       method: addIfPresent
       methodDesc: (Ljava/util/Set;Ljava/lang/annotation/Annotation;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -18384,7 +18413,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 365
+    - line: 370
       method: addIfPresent
       methodDesc: (Ljava/util/Set;Ljava/lang/annotation/Annotation;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -18399,11 +18428,41 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 374
+    - line: 380
+      method: jsr250Types
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.TasksIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.TasksIT]/[nested-class:Composition]/[method:composition_round_one_input_required_round_two_create_task()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.TasksIT
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
+        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
+        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 380
+      method: jsr250Types
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:roles_allowed_alone_under_the_default_proxy_fails_startup()]
+      killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
+      coveringTestClasses: [org.jwcarman.clew.autoconfigure.ReplayIT, org.jwcarman.clew.autoconfigure.StarterCustomPathIT,
+        org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
+        org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
+    - line: 385
       method: jsr250Types
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [28]
+      indexes: [38]
       status: KILLED
       killingTest: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest]/[nested-class:Proxy_coverage]/[method:roles_allowed_alone_under_the_default_proxy_fails_startup()]
       killingTestClass: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest
@@ -18414,7 +18473,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 375
+    - line: 386
       method: lambda$jsr250Types$0
       methodDesc: (Lorg/springframework/core/annotation/MergedAnnotations;Lorg/springframework/core/annotation/MergedAnnotations;Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -18429,7 +18488,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 375
+    - line: 386
       method: lambda$jsr250Types$0
       methodDesc: (Lorg/springframework/core/annotation/MergedAnnotations;Lorg/springframework/core/annotation/MergedAnnotations;Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -18444,7 +18503,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 375
+    - line: 386
       method: lambda$jsr250Types$0
       methodDesc: (Lorg/springframework/core/annotation/MergedAnnotations;Lorg/springframework/core/annotation/MergedAnnotations;Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -18459,7 +18518,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 375
+    - line: 386
       method: lambda$jsr250Types$0
       methodDesc: (Lorg/springframework/core/annotation/MergedAnnotations;Lorg/springframework/core/annotation/MergedAnnotations;Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -18474,7 +18533,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.EventAccessSecurityTest, org.jwcarman.clew.autoconfigure.security.KeycloakIT,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 375
+    - line: 386
       method: lambda$jsr250Types$0
       methodDesc: (Lorg/springframework/core/annotation/MergedAnnotations;Lorg/springframework/core/annotation/MergedAnnotations;Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -18491,7 +18550,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
   - name: org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccess$RolePrefix
     mutants:
-    - line: 387
+    - line: 398
       method: of
       methodDesc: (Lorg/springframework/context/ApplicationContext;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -18507,7 +18566,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 387
+    - line: 398
       method: of
       methodDesc: (Lorg/springframework/context/ApplicationContext;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -18523,7 +18582,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityGateTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT]
-    - line: 387
+    - line: 398
       method: of
       methodDesc: (Lorg/springframework/context/ApplicationContext;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator

@@ -58,12 +58,12 @@ classPath:
 - {name: org.jwcarman.clew.api.elicit.ElicitResultTest$The_accepted_value, hash: 978140963,
   hierarchicalHash: 7395ceed}
 - {name: org.jwcarman.clew.api.elicit.package-info, hash: 867902474, hierarchicalHash: 33bb240a}
-- {name: org.jwcarman.clew.api.error.ClewExceptionTranslator, hash: 439069548, hierarchicalHash: 1a2bab6c}
-- {name: org.jwcarman.clew.api.error.ClewExceptionTranslator$1, hash: 501057430, hierarchicalHash: '38093302'}
+- {name: org.jwcarman.clew.api.error.ClewExceptionTranslator, hash: 1368894346, hierarchicalHash: 5197ab8a}
+- {name: org.jwcarman.clew.api.error.ClewExceptionTranslator$1, hash: 1302038445, hierarchicalHash: 9f333337}
 - {name: org.jwcarman.clew.api.error.ClewExceptionTranslatorTest, hash: 2848318967,
   hierarchicalHash: a9c5e5f7}
-- {name: org.jwcarman.clew.api.error.ClewExceptionTranslatorTest$Of, hash: 344292200,
-  hierarchicalHash: be4b615f}
+- {name: org.jwcarman.clew.api.error.ClewExceptionTranslatorTest$Of, hash: 3240786806,
+  hierarchicalHash: 16af0616d}
 - {name: org.jwcarman.clew.api.error.ClewProtocolException, hash: 4168754203, hierarchicalHash: f87a241b}
 - {name: org.jwcarman.clew.api.error.ClewProtocolExceptionTest, hash: 633303730, hierarchicalHash: 25bf72b2}
 - {name: org.jwcarman.clew.api.error.ClewProtocolExceptionTest$Validation, hash: 1280816086,
@@ -610,7 +610,7 @@ files:
   classes:
   - name: org.jwcarman.clew.api.error.ClewExceptionTranslator
     mutants:
-    - line: 49
+    - line: 52
       method: of
       methodDesc: (Ljava/lang/Class;Ljava/util/function/Function;)Lorg/jwcarman/clew/api/error/ClewExceptionTranslator;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -621,7 +621,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.api.error.ClewExceptionTranslatorTest]
   - name: org.jwcarman.clew.api.error.ClewExceptionTranslator$1
     mutants:
-    - line: 52
+    - line: 55
       method: exceptionType
       methodDesc: ()Ljava/lang/Class;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -630,9 +630,9 @@ files:
       killingTest: org.jwcarman.clew.api.error.ClewExceptionTranslatorTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.api.error.ClewExceptionTranslatorTest]/[nested-class:Of]/[method:reports_the_declared_exception_type()]
       killingTestClass: org.jwcarman.clew.api.error.ClewExceptionTranslatorTest
       coveringTestClasses: [org.jwcarman.clew.api.error.ClewExceptionTranslatorTest]
-    - line: 57
+    - line: 60
       method: translate
-      methodDesc: (Ljava/lang/Throwable;)Lorg/jwcarman/clew/api/error/TranslatedError;
+      methodDesc: (Ljava/lang/Exception;)Lorg/jwcarman/clew/api/error/TranslatedError;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [8]
       status: KILLED

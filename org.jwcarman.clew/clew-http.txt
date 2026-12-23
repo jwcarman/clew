@@ -24,8 +24,8 @@ classPath:
 - {name: org.jwcarman.clew.api.elicit.ElicitResult$Cancelled, hash: 2919279235, hierarchicalHash: 16909f3c9}
 - {name: org.jwcarman.clew.api.elicit.ElicitResult$Declined, hash: 2247403435, hierarchicalHash: 140fdf0f1}
 - {name: org.jwcarman.clew.api.elicit.package-info, hash: 867902474, hierarchicalHash: 33bb240a}
-- {name: org.jwcarman.clew.api.error.ClewExceptionTranslator, hash: 439069548, hierarchicalHash: 1a2bab6c}
-- {name: org.jwcarman.clew.api.error.ClewExceptionTranslator$1, hash: 501057430, hierarchicalHash: '38093302'}
+- {name: org.jwcarman.clew.api.error.ClewExceptionTranslator, hash: 1368894346, hierarchicalHash: 5197ab8a}
+- {name: org.jwcarman.clew.api.error.ClewExceptionTranslator$1, hash: 1302038445, hierarchicalHash: 9f333337}
 - {name: org.jwcarman.clew.api.error.ClewProtocolException, hash: 4168754203, hierarchicalHash: f87a241b}
 - {name: org.jwcarman.clew.api.error.ClewToolException, hash: 2712749577, hierarchicalHash: a1b14609}
 - {name: org.jwcarman.clew.api.error.ProtocolError, hash: 1211069458, hierarchicalHash: 482f7412}

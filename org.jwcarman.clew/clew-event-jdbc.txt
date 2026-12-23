@@ -8,10 +8,10 @@ classPath:
 - {name: org.jwcarman.clew.event.jdbc.JdbcEventScriptRuntimeHintsTest, hash: 2919326590,
   hierarchicalHash: ae01637e}
 - {name: org.jwcarman.clew.event.jdbc.JdbcEventStatements, hash: 1613866257, hierarchicalHash: 6031a511}
-- {name: org.jwcarman.clew.event.jdbc.JdbcEventStore, hash: 2773950158, hierarchicalHash: a5571ece}
-- {name: org.jwcarman.clew.event.jdbc.JdbcEventStore$Counter, hash: 2198046967, hierarchicalHash: 1285aa7c5}
-- {name: org.jwcarman.clew.event.jdbc.JdbcEventStore$Page, hash: 3834306460, hierarchicalHash: 189e1fe6a}
-- {name: org.jwcarman.clew.event.jdbc.JdbcEventStoreContract, hash: 3424340242, hierarchicalHash: 193f0cb9c}
+- {name: org.jwcarman.clew.event.jdbc.JdbcEventStore, hash: 3621468212, hierarchicalHash: d7db3834}
+- {name: org.jwcarman.clew.event.jdbc.JdbcEventStore$Counter, hash: 2414971139, hierarchicalHash: 167ccc137}
+- {name: org.jwcarman.clew.event.jdbc.JdbcEventStore$Page, hash: 4067221416, hierarchicalHash: 1ca4817dc}
+- {name: org.jwcarman.clew.event.jdbc.JdbcEventStoreContract, hash: 3424340242, hierarchicalHash: 17bf4d7d4}
 - {name: org.jwcarman.clew.event.jdbc.JdbcEventStoreContract$Jpa, hash: 351410607, hierarchicalHash: e10d62c1}
 - {name: org.jwcarman.clew.event.jdbc.JdbcEventStoreContract$Rows, hash: 572597197,
   hierarchicalHash: ee3c6cdf}
@@ -61,7 +61,7 @@ files:
   classes:
   - name: org.jwcarman.clew.event.jdbc.JdbcEventStore
     mutants:
-    - line: 132
+    - line: 134
       method: <init>
       methodDesc: (Ljavax/sql/DataSource;Lorg/springframework/transaction/PlatformTransactionManager;Ljava/lang/String;Ljava/time/Clock;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -71,7 +71,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 138
+    - line: 140
       method: lambda$new$0
       methodDesc: (Lorg/springframework/jdbc/core/ConnectionCallback;Lorg/springframework/transaction/TransactionStatus;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -81,7 +81,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 143
+    - line: 145
       method: product
       methodDesc: (Ljava/sql/Connection;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -91,7 +91,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 143
+    - line: 145
       method: product
       methodDesc: (Ljava/sql/Connection;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -101,7 +101,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 152
+    - line: 154
       method: product
       methodDesc: (Ljava/sql/Connection;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -111,7 +111,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 152
+    - line: 154
       method: product
       methodDesc: (Ljava/sql/Connection;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -121,35 +121,35 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 153
+    - line: 155
       method: product
       methodDesc: (Ljava/sql/Connection;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [31]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 153
+    - line: 155
       method: product
       methodDesc: (Ljava/sql/Connection;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [31]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 154
+    - line: 156
       method: product
       methodDesc: (Ljava/sql/Connection;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [41]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 154
+    - line: 156
       method: product
       methodDesc: (Ljava/sql/Connection;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [41]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 160
+    - line: 162
       method: product
       methodDesc: (Ljava/sql/Connection;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -159,7 +159,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 166
+    - line: 168
       method: template
       methodDesc: (Lorg/springframework/transaction/PlatformTransactionManager;I)Lorg/springframework/transaction/support/TransactionTemplate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -169,7 +169,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 167
+    - line: 169
       method: template
       methodDesc: (Lorg/springframework/transaction/PlatformTransactionManager;I)Lorg/springframework/transaction/support/TransactionTemplate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -179,7 +179,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 176
+    - line: 178
       method: withoutValues
       methodDesc: ()Lorg/springframework/jdbc/support/SQLExceptionTranslator;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -189,14 +189,14 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 186
+    - line: 188
       method: lambda$withoutValues$0
       methodDesc: (Lorg/springframework/jdbc/support/SQLExceptionTranslator;Ljava/lang/String;Ljava/lang/String;Ljava/sql/SQLException;)Lorg/springframework/dao/DataAccessException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [50]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 186
+    - line: 188
       method: lambda$withoutValues$0
       methodDesc: (Lorg/springframework/jdbc/support/SQLExceptionTranslator;Ljava/lang/String;Ljava/lang/String;Ljava/sql/SQLException;)Lorg/springframework/dao/DataAccessException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -205,7 +205,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Rows]/[method:a_failed_insert_says_nothing_of_the_event()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 186
+    - line: 188
       method: lambda$withoutValues$0
       methodDesc: (Lorg/springframework/jdbc/support/SQLExceptionTranslator;Ljava/lang/String;Ljava/lang/String;Ljava/sql/SQLException;)Lorg/springframework/dao/DataAccessException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -214,7 +214,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Rows]/[method:a_failed_insert_says_nothing_of_the_event()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 192
+    - line: 194
       method: schemaScript
       methodDesc: ()Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -223,7 +223,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]/[method:the_store_names_the_script_of_its_database()]
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 216
+    - line: 218
       method: append
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -233,7 +233,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 216
+    - line: 218
       method: append
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -243,7 +243,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 217
+    - line: 219
       method: append
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -253,7 +253,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 218
+    - line: 220
       method: lambda$append$0
       methodDesc: (Ljava/util/LinkedHashMap;Lorg/springframework/transaction/TransactionStatus;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -263,7 +263,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 219
+    - line: 221
       method: lambda$append$0
       methodDesc: (Ljava/util/LinkedHashMap;Lorg/springframework/transaction/TransactionStatus;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -273,7 +273,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 230
+    - line: 232
       method: append
       methodDesc: (Ljava/lang/String;Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -283,7 +283,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 234
+    - line: 236
       method: lambda$append$1
       methodDesc: (Ljava/util/List;JLorg/jwcarman/clew/event/jdbc/JdbcEventStore$Counter;I)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -293,7 +293,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 234
+    - line: 236
       method: lambda$append$1
       methodDesc: (Ljava/util/List;JLorg/jwcarman/clew/event/jdbc/JdbcEventStore$Counter;I)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -303,7 +303,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 234
+    - line: 236
       method: lambda$append$1
       methodDesc: (Ljava/util/List;JLorg/jwcarman/clew/event/jdbc/JdbcEventStore$Counter;I)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -313,7 +313,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 239
+    - line: 241
       method: row
       methodDesc: (Lorg/jwcarman/clew/engine/event/NewEvent;JJ)[Ljava/lang/Object;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -323,7 +323,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 252
+    - line: 254
       method: head
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -333,7 +333,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 258
+    - line: 260
       method: lambda$counter$0
       methodDesc: (Ljava/sql/ResultSet;I)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Counter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -343,7 +343,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 259
+    - line: 261
       method: counter
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Counter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -353,7 +353,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 259
+    - line: 261
       method: counter
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Counter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -363,7 +363,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 259
+    - line: 261
       method: counter
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Counter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -373,7 +373,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 264
+    - line: 266
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -382,7 +382,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Reading]/[test-template:a_limit_below_one_is_refused(int)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 264
+    - line: 266
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -391,7 +391,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 268
+    - line: 270
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -400,7 +400,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 268
+    - line: 270
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -409,7 +409,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Not_before]/[method:limit_counts_from_the_first_event_not_skipped()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 273
+    - line: 275
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -418,7 +418,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 273
+    - line: 275
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -427,7 +427,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Not_before]/[method:not_before_older_than_the_position_changes_nothing()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 273
+    - line: 275
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -436,7 +436,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Not_before]/[method:not_before_older_than_the_position_changes_nothing()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 274
+    - line: 276
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -445,7 +445,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 274
+    - line: 276
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -454,7 +454,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Not_before]/[method:limit_counts_from_the_first_event_not_skipped()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 275
+    - line: 277
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -463,7 +463,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Lost_positions]/[method:a_position_with_something_added_continues_from_the_head()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 275
+    - line: 277
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -472,7 +472,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 275
+    - line: 277
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -481,7 +481,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 280
+    - line: 282
       method: page
       methodDesc: (Ljava/lang/String;JJI)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -490,7 +490,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 281
+    - line: 283
       method: lambda$page$0
       methodDesc: (Lorg/springframework/jdbc/core/ResultSetExtractor;Ljava/lang/String;JJILorg/springframework/transaction/TransactionStatus;)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -499,7 +499,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 287
+    - line: 289
       method: page
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -508,7 +508,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Reading]/[method:head_then_read_returns_nothing()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 287
+    - line: 289
       method: page
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -517,7 +517,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 289
+    - line: 291
       method: page
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -526,7 +526,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Reading]/[method:an_event_is_returned_as_it_was_appended()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 289
+    - line: 291
       method: page
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -535,14 +535,14 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Reading]/[method:head_then_read_returns_nothing()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 299
+    - line: 301
       method: page
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [74]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 300
+    - line: 302
       method: page
       methodDesc: (Ljava/sql/ResultSet;)Lorg/jwcarman/clew/event/jdbc/JdbcEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -551,7 +551,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 304
+    - line: 306
       method: format
       methodDesc: (J)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -561,7 +561,7 @@ files:
       killingTestClass: org.jwcarman.clew.event.jdbc.JdbcEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest,
         org.jwcarman.clew.event.jdbc.JdbcEventStoreTest]
-    - line: 309
+    - line: 311
       method: parse
       methodDesc: (Ljava/lang/String;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -570,7 +570,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Lost_positions]/[method:a_position_of_another_store_or_of_none_continues_from_the_head()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 309
+    - line: 311
       method: parse
       methodDesc: (Ljava/lang/String;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -579,7 +579,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 310
+    - line: 312
       method: parse
       methodDesc: (Ljava/lang/String;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -588,14 +588,14 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Lost_positions]/[method:a_position_of_another_store_or_of_none_continues_from_the_head()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 314
+    - line: 316
       method: parse
       methodDesc: (Ljava/lang/String;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
       indexes: [25]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 314
+    - line: 316
       method: parse
       methodDesc: (Ljava/lang/String;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -604,7 +604,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 314
+    - line: 316
       method: parse
       methodDesc: (Ljava/lang/String;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -613,7 +613,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Reading]/[method:head_then_read_returns_nothing()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 316
+    - line: 318
       method: parse
       methodDesc: (Ljava/lang/String;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -622,7 +622,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Lost_positions]/[method:a_position_with_something_added_continues_from_the_head()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 332
+    - line: 334
       method: trim
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -631,14 +631,14 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_twice_is_the_same_as_once()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 332
+    - line: 334
       method: trim
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
       indexes: [44]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 332
+    - line: 334
       method: trim
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -647,14 +647,14 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_twice_is_the_same_as_once()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 332
+    - line: 334
       method: trim
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
       indexes: [48]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 332
+    - line: 334
       method: trim
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -663,7 +663,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Rows]/[method:a_large_backlog_is_trimmed_to_the_last_event_before_the_time()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 333
+    - line: 335
       method: trim
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -672,14 +672,14 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_twice_is_the_same_as_once()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 333
+    - line: 335
       method: trim
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
       indexes: [68]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 334
+    - line: 336
       method: trim
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -688,7 +688,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_twice_is_the_same_as_once()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 341
+    - line: 343
       method: lambda$committed$0
       methodDesc: (Ljava/lang/String;[Ljava/lang/Object;Lorg/springframework/transaction/TransactionStatus;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -697,7 +697,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_twice_is_the_same_as_once()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 342
+    - line: 344
       method: committed
       methodDesc: (Ljava/lang/String;[Ljava/lang/Object;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -706,7 +706,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_an_empty_log_leaves_it_empty()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 342
+    - line: 344
       method: committed
       methodDesc: (Ljava/lang/String;[Ljava/lang/Object;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -715,7 +715,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_twice_is_the_same_as_once()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 342
+    - line: 344
       method: committed
       methodDesc: (Ljava/lang/String;[Ljava/lang/Object;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -724,7 +724,7 @@ files:
       killingTest: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]/[nested-class:Trimming]/[method:trimming_twice_is_the_same_as_once()]
       killingTestClass: org.jwcarman.clew.event.jdbc.H2EventStoreContractTest
       coveringTestClasses: [org.jwcarman.clew.event.jdbc.H2EventStoreContractTest]
-    - line: 347
+    - line: 349
       method: joinsTransactions
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
