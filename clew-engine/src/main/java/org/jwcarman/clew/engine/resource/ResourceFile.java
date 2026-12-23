@@ -49,7 +49,9 @@ public record ResourceFile(String name, byte[] content) {
   public ResourceContents contents(String uri, String mimeType) {
     String text = text();
     String type =
-        mimeType != null ? mimeType : FileMimeTypes.of(name == null ? "" : name, text != null);
+        mimeType != null
+            ? mimeType
+            : FileMimeTypes.of(Objects.requireNonNullElse(name, ""), text != null);
     return text != null
         ? new TextResourceContents(uri, type, text, null)
         : new BlobResourceContents(uri, type, Base64.getEncoder().encodeToString(content), null);
