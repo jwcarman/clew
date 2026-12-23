@@ -116,7 +116,7 @@ and again at once while the log has not ended. It publishes each batch as an imm
 truncated)`, keeps the newest ones (below), and wakes its streams. Heads are compared only for equality, since they are opaque.
 Tails read on virtual threads of their own, so that one slow log does not hold up the others.
 
-A read that found nothing is not published, unless it is truncated: a stream left at a position that the store has lost
+A read that found nothing is not published, unless it is truncated or moved the position: a stream left at the old one
 would miss what is published next too. A tail starts at the first head it learns, with an empty batch there. A stream that
 has read as far has nothing to do, and any other reads the store, so an event published between a stream's catch-up and
 the tail's first check is not late.
@@ -150,9 +150,12 @@ default EventSubscription subscribe(String name, Runnable onAppend) {
 ```
 
 A hint carries no event, and may come late, repeated or never. The checks go on beside it, for every store. A node has one
-subscription for each event type with a stream, made and closed on threads of its own. A hint makes the tail read at once;
-all hints that come during a read are answered by one more read, and one that comes while a tail waits after a failure does
-not shorten the wait. A subscription that cannot be made is tried again after 1 s, doubling to 5 minutes, with one warning,
+subscription for each event type with a stream, made and closed on threads of its own. A hint makes the tail read at once
+if its last read of the log began 50 ms ago or longer, whether a hint or a check had caused it. Otherwise the tail reads
+when the 50 ms are over, once for all hints that came meanwhile. So a lone event does not wait, and hints that never stop
+cost 20 reads a second and do not put a read off. The checks go on while a hint waits, and one that finds news reads at
+once, also for that hint. All hints that come during a read are answered by one more read, and one that comes while a tail
+waits after a failure does not shorten the wait. A subscription that cannot be made is tried again after 1 s, doubling to 5 minutes, with one warning,
 and one line when it works.
 
 | Store | Hint |
@@ -299,7 +302,8 @@ clew served about 8,470 empty polls a second from PostgreSQL and 23,600 from Red
 
 **Delay:** with Redis and NATS, that of a hint and a read. For the other stores the check does not make events arrive
 sooner, since the delay is the interval, half of it on average. But it is cheap enough that an application may set the
-interval to 250 ms. A burst costs one read at a time for each type and node, however many hints it brings.
+interval to 250 ms. Hints cost at most 20 reads a second for each type and node,
+however many they are; of steady events, each then arrives up to 50 ms later.
 
 **Idle streams:** a parked virtual thread, a connection, and a heartbeat every 30 s. 4,000 streams write about 133
 heartbeats a second.

@@ -649,8 +649,9 @@ stream or with a poll, on any node that shares the store and the
 `truncated` true may carry the cursor from before the gap; the next event has a newer one.
 
 **With Redis and NATS an event arrives at once**, on every node: the store tells the nodes that have a
-stream of it. It needs [a right on Redis](#redis) and [on NATS](#nats) that a restricted user may not
-have.
+stream of it. When many come one after the other, a node reads them together, every 50 milliseconds at
+most, so each may arrive that much later. It needs [a right on Redis](#redis) and [on NATS](#nats)
+that a restricted user may not have.
 
 **With every other store it arrives within a second.** While a node has a stream open, it looks for
 new events every `clew.events.push.interval`, one second by default. That is one small query, or

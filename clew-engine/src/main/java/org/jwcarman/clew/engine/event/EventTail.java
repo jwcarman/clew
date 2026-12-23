@@ -32,7 +32,8 @@ import org.slf4j.LoggerFactory;
  * The end of one event's log, read once for all the streams of this node that follow it. When the
  * {@link EventWatch} finds that the head has moved, or the store gives a hint, the tail reads what
  * is new on a thread of its own, keeps it in an {@link EventBuffer}, and wakes its listeners. It
- * makes one read at a time: all hints that come during one are answered by one more.
+ * makes one read at a time: all hints that come during one are answered by one more. Hints cause no
+ * more than one read every 50 ms: the first reads at once, and those that follow it wait together.
  *
  * <p>It starts at the first head it learns, with an empty batch there, so that a stream that has
  * read as far has nothing to do and any other reads the store.
@@ -44,6 +45,9 @@ final class EventTail {
 
   /** The most events of a batch. */
   private static final int BATCH = 500;
+
+  /** The least time from the beginning of a read to that of the next that only hints ask for. */
+  private static final Duration HINTS_APART = Duration.ofMillis(50);
 
   private static final Logger LOG = LoggerFactory.getLogger(EventTail.class);
 
@@ -63,6 +67,12 @@ final class EventTail {
 
   /** Set by a hint, and cleared when a read begins that will find what it is about. */
   private final AtomicBoolean hinted = new AtomicBoolean();
+
+  /** Set while hints wait for {@link #HINTS_APART} to be over. The tail is not busy meanwhile. */
+  private final AtomicBoolean waiting = new AtomicBoolean();
+
+  /** When the last read of the log began; null before the first. */
+  private volatile Long began;
 
   /** Set while a read runs or waits to be tried again. Only who has set it uses what follows. */
   private final AtomicBoolean busy = new AtomicBoolean();
@@ -170,10 +180,33 @@ final class EventTail {
     readIfHinted();
   }
 
+  /**
+   * Reads for the hints that no read has answered, now or when the last read is long enough ago. If
+   * the tail is busy, {@link #done} calls this again.
+   */
   private void readIfHinted() {
-    if (hinted.get() && !listeners.isEmpty() && !busy.getAndSet(true)) {
+    if (!hinted.get() || listeners.isEmpty() || busy.get()) {
+      return;
+    }
+    Duration left = untilHintsMayRead();
+    if (left.isPositive()) {
+      if (!waiting.getAndSet(true)) {
+        timer.after(left, this::waited);
+      }
+    } else if (!busy.getAndSet(true)) {
       timer.after(Duration.ZERO, () -> read(null));
     }
+  }
+
+  private void waited() {
+    // First, so that a hint that comes now either waits anew or is seen here.
+    waiting.set(false);
+    readIfHinted();
+  }
+
+  private Duration untilHintsMayRead() {
+    Long last = began;
+    return last == null ? Duration.ZERO : HINTS_APART.minusNanos(timer.nanos() - last);
   }
 
   /** Lets the next read begin, and begins it if a hint came too late for this one. */
@@ -202,6 +235,7 @@ final class EventTail {
         asked = timer.nanos();
         startAt(store.head(name));
       } else {
+        began = timer.nanos();
         end = readOn(head);
       }
       succeeded();

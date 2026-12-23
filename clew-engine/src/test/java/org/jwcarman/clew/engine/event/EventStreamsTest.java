@@ -477,10 +477,11 @@ class EventStreamsTest {
 
     private static final int STREAMS = 60;
 
-    /** Holds each read of a stream until it is let go, and counts them. */
+    /** Once it holds, keeps each read of a stream until it is let go, and counts them. */
     private final class SlowStore implements EventStore {
 
       private final Semaphore let = new Semaphore(0);
+      private volatile boolean holds;
       private final AtomicInteger reading = new AtomicInteger();
       private final AtomicInteger mostReading = new AtomicInteger();
       private final Semaphore begun = new Semaphore(0);
@@ -497,7 +498,7 @@ class EventStreamsTest {
 
       @Override
       public EventRead read(String name, String after, Instant notBefore, int limit) {
-        if (limit == 100) {
+        if (limit == 100 && holds) {
           mostReading.accumulateAndGet(reading.incrementAndGet(), Math::max);
           begun.release();
           let.acquireUninterruptibly();
@@ -546,10 +547,10 @@ class EventStreamsTest {
       Client caughtUp = new Client(_ -> toCaughtUp.release());
       try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
         List<Future<?>> open = new ArrayList<>();
-        slow.let.release();
         open.add(threads.submit(() -> stream(ALICE, caughtUp)));
         assertThat(toCaughtUp.tryAcquire(10, TimeUnit.SECONDS)).isTrue();
-        assertThat(slow.begun.tryAcquire(10, TimeUnit.SECONDS)).isTrue();
+        // It has read the store before that, or the tail was faster and it had no need to.
+        slow.holds = true;
         for (Client client : back) {
           open.add(threads.submit(() -> call("events/stream", ALICE, params(old, ""), client)));
         }

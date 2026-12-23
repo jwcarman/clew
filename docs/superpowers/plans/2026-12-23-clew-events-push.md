@@ -23,7 +23,7 @@
 
 ## Rulings
 
-Where the design is silent, or an exact reading of it would lose something. R1 to R6 are built in Tasks 1 to 3, R7, R8, R10, R11 and R13 to R18 in Tasks 4 to 7, R9, R12 and R19 to R23 in Tasks 8 to 10, R24 to R44 after them. The design's sections 5.2, 5.3, 5.4, 5.5, 5.6, 5.8 and 5.9 say what R1 to R3, R10, R12, R19, R20, R22, R24, R25, R27, R30 to R33, R35, R37 to R41, R43, R8 and R18 decided.
+Where the design is silent, or an exact reading of it would lose something. R1 to R6 are built in Tasks 1 to 3, R7, R8, R10, R11 and R13 to R18 in Tasks 4 to 7, R9, R12 and R19 to R23 in Tasks 8 to 10, R24 to R45 after them. The design's sections 5.2, 5.3, 5.4, 5.5, 5.6, 5.8 and 5.9 say what R1 to R3, R10, R12, R19, R20, R22, R24, R25, R27, R30 to R33, R35, R37 to R41, R43, R45, R8 and R18 decided.
 
 - **R1. A tail's first batch is empty.** The design does not say where a tail starts. A tail starts at the first head it learns, and publishes an empty batch there (`from` = `next` = that head). A stream that has caught up to the same place has nothing to do; one that is elsewhere reads the store, as for any batch that does not fit. Without it, an event published between a stream's catch-up and the tail's first check would reach the stream only with the next event.
 - **R2. A truncated read is published even when it is empty.** Section 5.2 says "each non-empty batch". But when a log was trimmed to its end, or lost and made again, the read has no events and is truncated. A stream not told then keeps a position that the store no longer knows, and its next read reports a gap *and skips the events published since*.
@@ -69,6 +69,7 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 - **R42. Stuck reads are noticed by the streams that wait**, at the latest at their next heartbeat. If nobody waits, a read that hangs holds up only its own stream, as before, and is not logged.
 - **R43. The size of the memory is a setting, for each event name and not for the node.** A limit for the node would need the tails to agree on who drops what. The guide states the worst case. A batch without events counts for 400 bytes, or a topic that only gets records that are none would fill the memory.
 - **R44. A read without events that moved the position is not followed by a wait.** The wait of a second is for a backend that timed out, and then the position is where it was.
+- **R45. Hinted reads of a tail begin at least 50 ms apart: a throttle, not a debounce.** At steady traffic each hint would bring the next read, back to back, on every node. The time counts from the start of the last read of the log, whoever caused it; neither a check that finds nothing nor the search for the first head is one, and going on within a read is not spaced out. The tail is not busy while a hint waits, so the checks go on. A wait that has begun is not cancelled when the last stream leaves: it ends within the 50 ms and does nothing. The 50 ms are a constant until someone needs another.
 
 ## File Structure
 

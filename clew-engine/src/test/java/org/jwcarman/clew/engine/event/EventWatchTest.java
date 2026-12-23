@@ -817,9 +817,218 @@ class EventWatchTest {
       store.instead = new EventRead(List.of(), listener.latest().next(), false, true);
 
       hinted(A, "1");
+      assertThat(store.reads).hasSize(1);
+      timer.advance(Duration.ofMillis(50));
 
       assertThat(store.reads).hasSize(2);
       assertThat(ids(listener.latest())).containsExactly("1");
+      timer.advance(Duration.ofMillis(200));
+      assertThat(store.reads).hasSize(2);
+    }
+
+    /** Notes when each read begins, in milliseconds from now on. */
+    private List<Long> readTimes() {
+      List<Long> times = new ArrayList<>();
+      Duration start = timer.now;
+      store.beforeRead = _ -> times.add(timer.now.minus(start).toMillis());
+      return times;
+    }
+
+    private void after(int millis, Runnable work) {
+      timer.after(Duration.ofMillis(millis), work);
+    }
+
+    @Test
+    void a_lone_one_reads_at_once_whenever_it_comes() {
+      opened(A);
+      List<Long> reads = readTimes();
+
+      after(10, () -> store.hint(A));
+      after(60, () -> store.hint(A));
+      after(400, () -> store.hint(A));
+      timer.advance(Duration.ofMillis(800));
+
+      assertThat(reads).containsExactly(10L, 60L, 400L);
+    }
+
+    @Test
+    void one_soon_after_a_read_waits_for_what_is_left_of_the_50_ms() {
+      Listener listener = opened(A);
+      List<Long> reads = readTimes();
+
+      store.hint(A);
+      after(
+          30,
+          () -> {
+            publish(A, "1");
+            store.hint(A);
+          });
+      timer.advance(Duration.ofMillis(49));
+      assertThat(reads).containsExactly(0L);
+      timer.advance(Duration.ofMillis(1));
+
+      assertThat(reads).containsExactly(0L, 50L);
+      assertThat(ids(listener.latest())).containsExactly("1");
+      assertThat(timer.tasks).as("the next check, and the look after the checks").hasSize(2);
+    }
+
+    @Test
+    void many_soon_after_a_read_make_one() {
+      opened(A);
+      List<Long> reads = readTimes();
+
+      store.hint(A);
+      for (int i = 1; i < 50; i++) {
+        after(i, () -> store.hint(A));
+      }
+      timer.advance(Duration.ofMillis(500));
+
+      assertThat(reads).containsExactly(0L, 50L);
+    }
+
+    /** A debounce would wait for the hints to stop. */
+    @Test
+    void those_that_never_stop_get_a_read_every_50_ms() {
+      opened(A);
+      List<Long> reads = readTimes();
+
+      for (int i = 0; i < 240; i++) {
+        after(i, () -> store.hint(A));
+      }
+      timer.advance(Duration.ofMillis(500));
+
+      assertThat(reads).containsExactly(0L, 50L, 100L, 150L, 200L, 250L);
+    }
+
+    /** The check comes a second after the last, 20 ms after the first hint's read. */
+    @Test
+    void a_check_that_finds_news_reads_for_one_that_waits() {
+      Listener listener = opened(A);
+      List<Long> reads = readTimes();
+
+      after(980, () -> store.hint(A));
+      after(
+          990,
+          () -> {
+            publish(A, "1");
+            store.hint(A);
+          });
+      timer.advance(Duration.ofMillis(1_500));
+
+      assertThat(reads).containsExactly(980L, 1_000L);
+      assertThat(ids(listener.latest())).containsExactly("1");
+    }
+
+    @Test
+    void one_soon_after_a_checks_read_waits_too() {
+      opened(A);
+      List<Long> reads = readTimes();
+
+      after(990, () -> publish(A, "1"));
+      after(1_010, () -> store.hint(A));
+      timer.advance(Duration.ofMillis(1_500));
+
+      assertThat(reads).containsExactly(1_000L, 1_050L);
+    }
+
+    @Test
+    void a_check_that_finds_nothing_delays_none() {
+      opened(A);
+      List<Long> reads = readTimes();
+
+      after(1_010, () -> store.hint(A));
+      timer.advance(Duration.ofMillis(1_500));
+
+      assertThat(reads).containsExactly(1_010L);
+    }
+
+    /** The tail is asked for its head all the same, and so knows that it is at the log's end. */
+    @Test
+    void one_that_waits_does_not_hide_the_tail_from_a_check() {
+      Listener listener = opened(A);
+      List<Long> reads = readTimes();
+      forgetCalls();
+
+      after(980, () -> store.hint(A));
+      after(990, () -> store.hint(A));
+      timer.advance(Duration.ofMillis(1_010));
+
+      assertThat(store.checks).containsExactly(Set.of(A));
+      assertThat(listener.end()).isPresent();
+      timer.advance(Duration.ofMillis(100));
+      assertThat(reads).containsExactly(980L, 1_030L);
+    }
+
+    /** The first read takes 70 ms, and the hint that comes during it is not kept waiting more. */
+    @Test
+    void one_that_comes_during_a_long_read_is_answered_when_that_ends() {
+      Listener listener = opened(A);
+      List<Long> reads = readTimes();
+      Consumer<String> note = store.beforeRead;
+      store.beforeRead =
+          name -> {
+            store.beforeRead = note;
+            note.accept(name);
+            store.hint(A);
+            timer.advance(Duration.ofMillis(70));
+          };
+
+      hinted(A, "1");
+      now();
+
+      assertThat(reads).containsExactly(0L, 70L);
+      assertThat(ids(listener.latest())).containsExactly("1");
+    }
+
+    @Test
+    void a_long_log_is_read_without_a_pause() {
+      Listener listener = opened(A);
+      List<Long> reads = readTimes();
+      publish(A, 0, 1_201);
+
+      store.hint(A);
+      now();
+
+      assertThat(reads).containsExactly(0L, 0L, 0L);
+      assertThat(ids(listener.latest())).endsWith("1200");
+    }
+
+    /** The tail tries again after a second, and that read is what the next hint waits for. */
+    @Test
+    void after_a_failure_its_own_delay_holds() {
+      Listener listener = opened(A);
+      List<Long> reads = readTimes();
+      store.broken.add(A);
+
+      store.hint(A);
+      after(10, () -> store.hint(A));
+      after(
+          900,
+          () -> {
+            store.broken.remove(A);
+            publish(A, "1");
+          });
+      after(1_020, () -> store.hint(A));
+      timer.advance(Duration.ofMillis(1_500));
+
+      assertThat(reads).containsExactly(0L, 1_000L, 1_050L);
+      assertThat(ids(listener.latest())).containsExactly("1");
+    }
+
+    @Test
+    void one_that_waits_reads_nothing_once_the_last_stream_has_closed() {
+      Listener listener = opened(A);
+      List<Long> reads = readTimes();
+
+      store.hint(A);
+      after(10, () -> store.hint(A));
+      after(20, listener::close);
+      timer.advance(Duration.ofMillis(50));
+      assertThat(reads).containsExactly(0L);
+
+      timer.advance(Duration.ofMinutes(5));
+      assertThat(reads).containsExactly(0L);
+      assertThat(timer.tasks).isEmpty();
     }
 
     @Test
