@@ -1,6 +1,6 @@
 # clew Events: push delivery design
 
-Status: draft for review · Date: 2026-12-23 · Author: James Carman · Target: 0.7.0 (beta, opt-in) ·
+Status: draft, its four decisions made 2026-12-23 · Date: 2026-12-23 · Author: James Carman · Target: 0.7.0 (beta, opt-in) ·
 Builds on: [the Events design](2026-12-22-clew-events-design.md), section 9.1 ·
 Spec: `modelcontextprotocol/ext-events@537c03d` (`specification/beta/events/events.mdx`)
 
@@ -29,7 +29,7 @@ more than one.
 **Non-goals**
 
 - Webhooks. They need stored subscriptions, retries and signing, and wait for the extension to be Stable.
-- Push for events served by a `ClewEventSource` (section 8, question 1).
+- Push for events served by a `ClewEventSource` (section 8, decision 1).
 - A native signal from a store, such as Redis `XREAD BLOCK` or PostgreSQL `LISTEN` (section 7).
 - `subscriptions/listen`, and pushing anything but events.
 
@@ -230,16 +230,18 @@ None of this is measured yet. The benchmark in section 9 decides whether the def
   earlier idea of one interface per delivery, but nothing needs it in the first version.
 - **Webhooks** can take their events from the same tails.
 
-## 8. Questions for James
+## 8. Decisions
 
-1. **Leave out source events?** A source reads the application's own data for one caller, so its reads cannot be shared:
-   every stream would call the application on a timer. At the default of 30 s the client gains nothing over polling.
-   *Recommended: leave them out until someone asks.*
-2. **End a stream after an hour?** It bounds how long an expired token keeps working, at the price of one reconnect an
-   hour. *Recommended: yes.*
-3. **Push on by default once events are on?** Events are already opt-in, and a client chooses its mode. *Recommended: yes.*
-4. **Obey `notifications/cancelled` for streams on stdio?** It is an exception to clew's rule that only `tasks/cancel`
-   cancels, and the spec requires it. *Recommended: yes, for streams only.*
+James, 2026-12-23:
+
+1. **Source events are left out** until someone asks. A source reads the application's own data for one caller, so its
+   reads cannot be shared: every stream would call the application on a timer, and at the default of 30 s the client would
+   gain nothing over polling.
+2. **A stream ends after an hour**, by default. That bounds how long an expired token keeps working, at the price of one
+   reconnect an hour.
+3. **Push is on by default once events are on.** Events are already opt-in, and a client chooses its mode.
+4. **`notifications/cancelled` cancels a stream on stdio.** It is an exception to clew's rule that only `tasks/cancel`
+   cancels, for streams only: the spec requires it.
 
 ## 9. How it is proven
 
