@@ -2,15 +2,15 @@ classPath:
 - {name: org.jwcarman.clew.event.nats.NatsEventStore, hash: 2933305034, hierarchicalHash: aed6aeca}
 - {name: org.jwcarman.clew.event.nats.NatsEventStore$Call, hash: 2212213101, hierarchicalHash: 132b26037}
 - {name: org.jwcarman.clew.event.nats.NatsEventStore$Stored, hash: 386314440, hierarchicalHash: c5dd5f92}
-- {name: org.jwcarman.clew.event.nats.NatsEventStoreIT$A_server_with_another_copy, hash: 3644782471,
-  hierarchicalHash: 1d56ab864}
-- {name: org.jwcarman.clew.event.nats.NatsEventStoreIT$Deleted_messages, hash: 3877024335,
-  hierarchicalHash: 1e342732c}
-- {name: org.jwcarman.clew.event.nats.NatsEventStoreIT$Failures, hash: 1581121482, hierarchicalHash: 15a69c0a7}
-- {name: org.jwcarman.clew.event.nats.NatsEventStoreIT$Messages, hash: 1861735523, hierarchicalHash: 16b239540}
+- {name: org.jwcarman.clew.event.nats.NatsEventStoreIT$A_server_with_another_copy, hash: 3750643757,
+  hierarchicalHash: 11f3a86e0}
+- {name: org.jwcarman.clew.event.nats.NatsEventStoreIT$Deleted_messages, hash: 2471404335,
+  hierarchicalHash: d2fae1e2}
+- {name: org.jwcarman.clew.event.nats.NatsEventStoreIT$Failures, hash: 1207239674, hierarchicalHash: 87a142ad}
+- {name: org.jwcarman.clew.event.nats.NatsEventStoreIT$Messages, hash: 3463699464, hierarchicalHash: 10e201abb}
 - {name: org.jwcarman.clew.event.nats.NatsFixture, hash: 4006273077, hierarchicalHash: eecae035}
 - {name: org.jwcarman.clew.event.nats.NatsStreamCheck, hash: 1289963929, hierarchicalHash: 4ce34999}
-- {name: org.jwcarman.clew.event.nats.NatsStreamCheckIT$Payload, hash: 2758116085, hierarchicalHash: 17ebae06a}
+- {name: org.jwcarman.clew.event.nats.NatsStreamCheckIT$Payload, hash: 2758116085, hierarchicalHash: 19d4a4115}
 - {name: org.jwcarman.clew.event.nats.NatsStreams, hash: 957971252, hierarchicalHash: 39197b34}
 - {name: org.jwcarman.clew.event.nats.package-info, hash: 1108485166, hierarchicalHash: 4212242e}
 files:
