@@ -22,6 +22,7 @@ import io.nats.client.JetStreamOptions;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.jwcarman.clew.engine.event.EventStore;
@@ -39,20 +40,34 @@ class NatsEventStoreContractIT extends EventStoreContract {
   private static Connection connection;
   private static NatsEventStore store;
 
+  /** On a connection of its own, as on another node. */
+  private static Connection otherConnection;
+
+  private static NatsEventStore otherNode;
+
   @BeforeAll
   static void connect() throws IOException, InterruptedException {
     connection = NatsFixture.connect(NATS);
     store = new NatsEventStore(connection, JetStreamOptions.defaultOptions(), NatsFixture.PREFIX);
+    otherConnection = NatsFixture.connect(NATS);
+    otherNode =
+        new NatsEventStore(otherConnection, JetStreamOptions.defaultOptions(), NatsFixture.PREFIX);
   }
 
   @AfterAll
   static void disconnect() throws InterruptedException {
     connection.close();
+    otherConnection.close();
   }
 
   @Override
   protected EventStore store() {
     return store;
+  }
+
+  @Override
+  protected Optional<EventStore> otherNode() {
+    return Optional.of(otherNode);
   }
 
   @Override
