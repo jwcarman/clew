@@ -18,6 +18,8 @@ package org.jwcarman.clew.engine.observe;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import io.micrometer.observation.ObservationView;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 import org.jwcarman.clew.engine.LogSafe;
@@ -32,8 +34,8 @@ import tools.jackson.databind.JsonNode;
  * once per round.
  *
  * <p>Each observation is named and keyed by a global convention registered on the registry for its
- * context, if there is one, else by {@link DefaultClewRequestObservationConvention} or {@link
- * DefaultClewTaskObservationConvention}.
+ * context, if there is one, else by {@link DefaultClewRequestObservationConvention}, {@link
+ * DefaultClewTaskObservationConvention} or {@link DefaultClewEventObservationConvention}.
  *
  * @param registry the registry the observations are made in
  * @param recordClientAddress whether a request's observation carries the client's address and port
@@ -46,6 +48,9 @@ public record ClewObservations(ObservationRegistry registry, boolean recordClien
 
   /** The most characters of a request ID that an observation or the MDC carries. */
   public static final int MAX_REQUEST_ID_LENGTH = 64;
+
+  /** The {@code error.type} of an {@link Error}, which is not caught to be named. */
+  private static final String OTHER = DefaultClewRequestObservationConvention.OTHER;
 
   private static final DefaultClewRequestObservationConvention DEFAULT_REQUEST =
       new DefaultClewRequestObservationConvention();
@@ -107,6 +112,94 @@ public record ClewObservations(ObservationRegistry registry, boolean recordClien
       return work.get();
     }
     return task(stepContext(stepName)).observe(work);
+  }
+
+  /**
+   * Writes events to the store, observed as {@code clew.event.append.duration} once for each event
+   * name in the write, when anything is observed. What the store does is under the first.
+   *
+   * @param counts how many occurrences of each event the write has
+   * @param write the write
+   */
+  public void observeEventAppend(Map<String, Integer> counts, Runnable write) {
+    observeEvents(
+        () ->
+            counts.entrySet().stream()
+                .map(event ->
+                    new ClewEventObservationContext(
+                        ClewEventObservationContext.Kind.APPEND, event.getKey(), event.getValue()))
+                .toList(),
+        DefaultClewEventObservationConvention.APPEND,
+        write);
+  }
+
+  /**
+   * Trims an event's old occurrences, observed as {@code clew.event.trim.duration}, when anything
+   * is observed.
+   *
+   * @param eventName the registered event
+   * @param trim the trim
+   */
+  public void observeEventTrim(String eventName, Runnable trim) {
+    observeEvents(
+        () ->
+            List.of(
+                new ClewEventObservationContext(
+                    ClewEventObservationContext.Kind.TRIM, eventName, 0)),
+        DefaultClewEventObservationConvention.TRIM,
+        trim);
+  }
+
+  private void observeEvents(
+      Supplier<List<ClewEventObservationContext>> contexts,
+      DefaultClewEventObservationConvention convention,
+      Runnable work) {
+    if (registry.isNoop()) {
+      work.run();
+      return;
+    }
+    List<ClewEventObservationContext> events = contexts.get();
+    // All start before a scope opens, so that none is the parent of another.
+    List<Observation> observed =
+        events.stream()
+            .map(event -> Observation.createNotStarted(null, convention, () -> event, registry))
+            .map(Observation::start)
+            .toList();
+    String failure = OTHER;
+    try (Observation.Scope _ = observed.getFirst().openScope()) {
+      work.run();
+      failure = null;
+    } catch (RuntimeException e) {
+      failure = DefaultClewRequestObservationConvention.errorTypeOf(e);
+      throw e;
+    } finally {
+      for (int i = 0; i < observed.size(); i++) {
+        if (failure != null) {
+          events.get(i).setErrorType(failure);
+          // Not what the store threw: its message may quote a payload.
+          observed.get(i).error(new OperationFailed(failure));
+        }
+        observed.get(i).stop();
+      }
+    }
+  }
+
+  /**
+   * Work for another thread, to be observed as part of what this thread is doing now.
+   *
+   * @param work the work
+   * @return the work, under this thread's current observation if it has one
+   */
+  public Runnable underCurrent(Runnable work) {
+    Observation current = registry.getCurrentObservation();
+    if (current == null) {
+      return work;
+    }
+    return () -> {
+      try (Observation.Scope _ = current.openScope()) {
+        work.run();
+      }
+    };
   }
 
   private ClewTaskObservationContext stepContext(String stepName) {

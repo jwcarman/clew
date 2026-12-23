@@ -82,7 +82,9 @@ final class TransactionalEventWriter implements EventWriter {
    */
   private static void appendAfterwards(EventAppender appender, List<NewEvent> events) {
     if (appender.joinsTransactions()) {
-      Thread.ofVirtual().name("clew-event-append").start(() -> appendInTurn(appender, events));
+      Thread.ofVirtual()
+          .name("clew-event-append")
+          .start(appender.underPublisher(() -> appendInTurn(appender, events)));
     } else {
       appendOrLog(appender, events);
     }

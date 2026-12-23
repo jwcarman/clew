@@ -24,10 +24,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.event.ClewEventOccurrence;
 import org.jwcarman.clew.engine.internal.NonFiniteNumber;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -45,6 +47,7 @@ public final class EventAppender {
   private final ObjectMapper binding;
   private final Clock clock;
   private final UuidV7 ids;
+  private final ClewObservations observations;
 
   /**
    * Creates an appender.
@@ -53,9 +56,15 @@ public final class EventAppender {
    * @param store where the hosted ones are kept
    * @param binding the application's mapper, which writes the payloads
    * @param clock gives the time of an event published without one, and of the ids clew assigns
+   * @param observations gets each write to the store
    * @throws IllegalStateException if two events have the same payload type
    */
-  public EventAppender(EventCatalog catalog, EventStore store, ObjectMapper binding, Clock clock) {
+  public EventAppender(
+      EventCatalog catalog,
+      EventStore store,
+      ObjectMapper binding,
+      Clock clock,
+      ClewObservations observations) {
     this.byPayload =
         catalog.all().stream()
             .collect(
@@ -67,6 +76,7 @@ public final class EventAppender {
     this.binding = Objects.requireNonNull(binding, "binding");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.ids = new UuidV7(clock, new SecureRandom());
+    this.observations = Objects.requireNonNull(observations, "observations");
   }
 
   /**
@@ -101,9 +111,23 @@ public final class EventAppender {
    * @param events the events, in the order they were published; if empty, the store is not called
    */
   public void append(List<NewEvent> events) {
-    if (!events.isEmpty()) {
-      store.append(events.stream().sorted(Comparator.comparing(NewEvent::name)).toList());
+    if (events.isEmpty()) {
+      return;
     }
+    List<NewEvent> sorted = events.stream().sorted(Comparator.comparing(NewEvent::name)).toList();
+    Map<String, Integer> counts = new TreeMap<>();
+    sorted.forEach(event -> counts.merge(event.name(), 1, Integer::sum));
+    observations.observeEventAppend(counts, () -> store.append(sorted));
+  }
+
+  /**
+   * An {@link #append} for another thread, observed as part of what this thread is doing now.
+   *
+   * @param append calls this appender
+   * @return what the other thread is to run
+   */
+  public Runnable underPublisher(Runnable append) {
+    return observations.underCurrent(append);
   }
 
   /**

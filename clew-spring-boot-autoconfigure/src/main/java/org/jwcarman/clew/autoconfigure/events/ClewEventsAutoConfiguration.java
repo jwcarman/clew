@@ -128,8 +128,10 @@ public class ClewEventsAutoConfiguration {
       EventCatalog catalog,
       EventStore store,
       ObjectProvider<JsonMapper> applicationMapper,
-      ObjectProvider<Clock> applicationClock) {
-    return new EventAppender(catalog, store, binding(applicationMapper), clock(applicationClock));
+      ObjectProvider<Clock> applicationClock,
+      ClewObservations observations) {
+    return new EventAppender(
+        catalog, store, binding(applicationMapper), clock(applicationClock), observations);
   }
 
   /**
@@ -154,9 +156,10 @@ public class ClewEventsAutoConfiguration {
       ObjectProvider<EventCatalog> catalog,
       EventStore store,
       ClewProperties properties,
-      ObjectProvider<Clock> applicationClock) {
+      ObjectProvider<Clock> applicationClock,
+      ClewObservations observations) {
     return new EventTrimmer(
-        catalog, store, clock(applicationClock), properties.events().trimInterval());
+        catalog, store, clock(applicationClock), properties.events().trimInterval(), observations);
   }
 
   /** The {@code events/list} and {@code events/poll} methods; asked for only with an event. */

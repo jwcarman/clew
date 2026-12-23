@@ -25,6 +25,7 @@ import org.jwcarman.clew.engine.event.EventCatalog;
 import org.jwcarman.clew.engine.event.EventDeclaration;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.EventType;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -46,6 +47,7 @@ final class EventTrimmer implements SmartLifecycle {
   private final EventStore store;
   private final Clock clock;
   private final Duration interval;
+  private final ClewObservations observations;
 
   /** Ends the running thread; holds null while none runs. */
   private final AtomicReference<CountDownLatch> stopped = new AtomicReference<>();
@@ -57,13 +59,19 @@ final class EventTrimmer implements SmartLifecycle {
    * @param store holds the events
    * @param clock gives the time a retention counts back from
    * @param interval the time between two rounds, and before the first
+   * @param observations gets each trim
    */
   EventTrimmer(
-      ObjectProvider<EventCatalog> catalog, EventStore store, Clock clock, Duration interval) {
+      ObjectProvider<EventCatalog> catalog,
+      EventStore store,
+      Clock clock,
+      Duration interval,
+      ClewObservations observations) {
     this.catalog = catalog;
     this.store = store;
     this.clock = clock;
     this.interval = interval;
+    this.observations = observations;
   }
 
   @Override
@@ -110,7 +118,8 @@ final class EventTrimmer implements SmartLifecycle {
 
   private void trim(EventDeclaration event) {
     try {
-      store.trim(event.name(), clock.instant().minus(event.retention()));
+      observations.observeEventTrim(
+          event.name(), () -> store.trim(event.name(), clock.instant().minus(event.retention())));
     } catch (RuntimeException e) {
       LOG.warn(
           "Event '{}': trimming its old events failed ({}); clew tries again in {}",

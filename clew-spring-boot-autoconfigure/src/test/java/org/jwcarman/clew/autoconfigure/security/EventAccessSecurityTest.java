@@ -392,7 +392,7 @@ class EventAccessSecurityTest {
             wire);
     EventSettings settings = new EventSettings(100, 1000, 10_000);
     InMemoryEventStore store = new InMemoryEventStore(clock, 100);
-    appender = new EventAppender(catalog, store, binding, clock);
+    appender = new EventAppender(catalog, store, binding, clock, ClewObservations.NOOP);
     methods = new MethodRegistry();
     new EventHandlers(
             catalog,

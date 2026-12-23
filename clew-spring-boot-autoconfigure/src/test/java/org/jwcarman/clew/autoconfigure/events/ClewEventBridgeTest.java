@@ -15,12 +15,16 @@
  */
 package org.jwcarman.clew.autoconfigure.events;
 
+import static io.micrometer.observation.tck.TestObservationRegistryAssert.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
+import io.micrometer.observation.tck.TestObservationRegistry;
 import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
@@ -840,6 +844,80 @@ class ClewEventBridgeTest {
                           })))
           .containsExactly(
               "ERROR Event 'removed' (id r-1) may not be stored: java.lang.IllegalStateException");
+    }
+  }
+
+  @Nested
+  class Observed {
+
+    private static final String APPEND = "clew.event.append.duration";
+
+    private final TestObservationRegistry registry = TestObservationRegistry.create();
+    private final Observation checkout = Observation.createNotStarted("checkout", registry);
+
+    /** Publishes as part of something the application observes. */
+    private void publish(TestStore store, Consumer<ApplicationEventPublisher> work) {
+      serving(store)
+          .withBean(ObservationRegistry.class, () -> registry)
+          .run(context ->
+              checkout.observe(() -> work.accept(context)));
+    }
+
+    @Test
+    void a_transactions_events_are_one_write_for_each_name_under_the_publisher() {
+      publish(
+          new TestStore(false),
+          publisher ->
+              inTransaction(() -> {
+                publisher.publishEvent(removed("r-1"));
+                publisher.publishEvent(added("a-1"));
+                publisher.publishEvent(removed("r-2"));
+              }));
+
+      assertThat(registry)
+          .hasNumberOfObservationsWithNameEqualTo(APPEND, 2)
+          .hasAnObservation(write ->
+              write
+                  .hasContextualNameEqualTo("clew.event.append added")
+                  .hasHighCardinalityKeyValue("clew.event.count", "1")
+                  .hasParentObservationEqualTo(checkout))
+          .hasAnObservation(write ->
+              write
+                  .hasContextualNameEqualTo("clew.event.append removed")
+                  .hasHighCardinalityKeyValue("clew.event.count", "2"));
+    }
+
+    @Test
+    void an_event_lost_after_the_commit_is_a_failed_write() {
+      TestStore store = new TestStore(false);
+      store.failure = new IllegalStateException("secret");
+
+      publish(store, publisher -> inTransaction(() -> publisher.publishEvent(removed("lost"))));
+
+      assertThat(registry)
+          .hasObservationWithNameEqualTo(APPEND)
+          .that()
+          .hasLowCardinalityKeyValue("clew.event.name", "removed")
+          .hasLowCardinalityKeyValue("error.type", "java.lang.IllegalStateException");
+    }
+
+    @Test
+    void a_late_write_on_a_thread_of_its_own_is_still_under_the_publisher() {
+      TestStore store = new TestStore(true);
+
+      publish(
+          store,
+          publisher ->
+              inTransaction(() -> afterCommit(() -> publisher.publishEvent(removed("late")))));
+
+      awaitStored(store, "late");
+      await()
+          .untilAsserted(() ->
+              assertThat(registry)
+                  .hasObservationWithNameEqualTo(APPEND)
+                  .that()
+                  .hasBeenStopped()
+                  .hasParentObservationEqualTo(checkout));
     }
   }
 

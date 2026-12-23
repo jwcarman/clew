@@ -46,6 +46,7 @@ import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
 import org.jwcarman.clew.engine.event.StoredEvent;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.event.tck.EventStoreContract;
 import org.springframework.dao.DataAccessException;
@@ -351,7 +352,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
       JsonMapper mapper = JsonMapper.builder().build();
       EventCatalog none =
           EventCatalog.of(List.of(), new ToolSchemaGenerator(mapper), HandlerAccess.OPEN);
-      return new EventAppender(none, store, mapper, clock);
+      return new EventAppender(none, store, mapper, clock, ClewObservations.NOOP);
     }
   }
 

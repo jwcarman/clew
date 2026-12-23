@@ -47,6 +47,7 @@ import org.jwcarman.clew.api.event.ClewEventPage;
 import org.jwcarman.clew.api.event.ClewEventReadContext;
 import org.jwcarman.clew.api.event.ClewEventSource;
 import org.jwcarman.clew.engine.access.HandlerAccess;
+import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.DeserializationFeature;
@@ -144,7 +145,8 @@ class EventAppenderTest {
               HandlerAccess.OPEN),
           store,
           binding,
-          Clock.fixed(T0, ZoneOffset.UTC));
+          Clock.fixed(T0, ZoneOffset.UTC),
+          ClewObservations.NOOP);
 
   private static EventDeclaration event(
       Class<?> payload, String name, ClewEventSource<?, ?, ?> source) {
@@ -370,7 +372,8 @@ class EventAppenderTest {
                   HandlerAccess.OPEN),
               store,
               mapper,
-              Clock.systemUTC());
+              Clock.systemUTC(),
+              ClewObservations.NOOP);
 
       assertThatThrownBy(() -> strict.toNewEvent(payload))
           .isExactlyInstanceOf(IllegalArgumentException.class)
@@ -422,7 +425,8 @@ class EventAppenderTest {
                   HandlerAccess.OPEN),
               store,
               binding,
-              Clock.systemUTC());
+              Clock.systemUTC(),
+              ClewObservations.NOOP);
 
       assertThatThrownBy(() -> scalarAppender.toNewEvent(payload))
           .isExactlyInstanceOf(IllegalArgumentException.class)
@@ -448,7 +452,8 @@ class EventAppenderTest {
               HandlerAccess.OPEN);
       Clock clock = Clock.systemUTC();
 
-      assertThatThrownBy(() -> new EventAppender(catalog, store, binding, clock))
+      assertThatThrownBy(
+              () -> new EventAppender(catalog, store, binding, clock, ClewObservations.NOOP))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage(
               "Payload type %s is declared for both event 'incident_opened' and event"
