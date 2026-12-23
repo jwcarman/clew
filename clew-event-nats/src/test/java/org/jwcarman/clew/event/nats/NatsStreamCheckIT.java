@@ -139,6 +139,11 @@ class NatsStreamCheckIT {
   }
 
   @Test
+  void the_check_comes_before_anything_that_may_use_the_events() {
+    assertThat(check(connection, name).getPhase()).isEqualTo(Integer.MIN_VALUE);
+  }
+
+  @Test
   void a_missing_stream_is_refused_and_not_created() throws Exception {
     NatsStreamCheck check = check(connection, name);
 
