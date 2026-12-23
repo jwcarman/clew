@@ -10776,7 +10776,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLoaderTest,
         org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.stdio.StdioOutputGuardTest, org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
     - line: 75
@@ -10799,7 +10799,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLoaderTest,
         org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.stdio.StdioOutputGuardTest, org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
     - line: 76
@@ -10822,7 +10822,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLoaderTest,
         org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.stdio.StdioOutputGuardTest, org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
     - line: 78
@@ -11099,7 +11099,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLoaderTest,
         org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.stdio.StdioOutputGuardTest, org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
     - line: 75
@@ -11120,7 +11120,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLoaderTest,
         org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.stdio.StdioOutputGuardTest, org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
     - line: 77
@@ -11153,7 +11153,7 @@ files:
         org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
         org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.skills.SkillLoaderTest,
         org.jwcarman.clew.autoconfigure.skills.SkillLocationsTest, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.stdio.StdioOutputGuardTest, org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewRedisTaskStoreAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.TaskConfigurationTest, org.jwcarman.clew.autoconfigure.task.TaskStoreSelectionTest]
 - name: ClewOAuth2AutoConfiguration.java

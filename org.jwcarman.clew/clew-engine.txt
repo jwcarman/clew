@@ -377,7 +377,7 @@ classPath:
   hierarchicalHash: 1b1e380b7}
 - {name: org.jwcarman.clew.engine.event.AutoFilterTest$Startup_failures$Priced, hash: 453012356,
   hierarchicalHash: 107b3162a}
-- {name: org.jwcarman.clew.engine.event.BeanCalls, hash: 1273274783, hierarchicalHash: 4be4a19f}
+- {name: org.jwcarman.clew.engine.event.BeanCalls, hash: 3616057915, hierarchicalHash: d788aa3b}
 - {name: org.jwcarman.clew.engine.event.CursorBinding, hash: 2768634327, hierarchicalHash: a50601d7}
 - {name: org.jwcarman.clew.engine.event.EventAppender, hash: 713860079, hierarchicalHash: 2a8ca3ef}
 - {name: org.jwcarman.clew.engine.event.EventAppenderTest, hash: 3578492221, hierarchicalHash: d54b753d}
@@ -433,7 +433,7 @@ classPath:
   hierarchicalHash: 13aae27e6}
 - {name: org.jwcarman.clew.engine.event.EventBean, hash: 2117340784, hierarchicalHash: 7e340e70}
 - {name: org.jwcarman.clew.engine.event.EventBeans, hash: 1801843442, hierarchicalHash: 6b65f2f2}
-- {name: org.jwcarman.clew.engine.event.EventCatalog, hash: 3517786757, hierarchicalHash: d1ad2a85}
+- {name: org.jwcarman.clew.engine.event.EventCatalog, hash: 111161679, hierarchicalHash: 6a0314f}
 - {name: org.jwcarman.clew.engine.event.EventCatalogTest, hash: 2746847012, hierarchicalHash: a3b98f24}
 - {name: org.jwcarman.clew.engine.event.EventCatalogTest$Access, hash: 4008189237, hierarchicalHash: 192a1ac59}
 - {name: org.jwcarman.clew.engine.event.EventCatalogTest$AnyAccess, hash: 2456366998,
@@ -16750,63 +16750,20 @@ files:
       method: eventType
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/event/EventType;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [49]
+      indexes: [53]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Security_annotations_on_a_predicate_or_source]/[method:a_lambda_of_another_interface_is_refused()]
+      killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Security_annotations_on_a_predicate_or_source]/[test-template:a_class_whose_method_cannot_be_found_is_refused(java.lang.Class)]/[test-template-invocation:#1]
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 125
+    - line: 126
       method: eventType
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/event/EventType;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [71]
+      indexes: [75]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Security_annotations_on_a_predicate_or_source]/[method:both_methods_of_a_source_are_checked()]
-      killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
-      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
-        org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
-        org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 127
-      method: eventType
-      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/event/EventType;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [77]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Input_records]/[method:a_creator_that_leaves_a_component_out_is_refused()]
-      killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
-      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
-        org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
-        org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 127
-      method: eventType
-      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/event/EventType;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [77]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Startup_checks]/[method:a_payload_written_as_an_array_is_refused()]
-      killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
-      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
-        org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
-        org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 128
-      method: eventType
-      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/event/EventType;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [96]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Input_records]/[method:a_creator_that_leaves_a_component_out_is_refused()]
-      killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
-      coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
-        org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 131
-      method: eventType
-      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/event/EventType;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [104]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Startup_checks]/[method:a_payload_written_as_an_array_is_refused()]
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
@@ -16814,15 +16771,58 @@ files:
     - line: 133
       method: eventType
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/event/EventType;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [81]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Input_records]/[method:a_creator_that_leaves_a_component_out_is_refused()]
+      killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
+      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
+        org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
+        org.jwcarman.clew.engine.event.SourcedPollTest]
+    - line: 133
+      method: eventType
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/event/EventType;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [81]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Startup_checks]/[method:a_payload_written_as_an_array_is_refused()]
+      killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
+      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
+        org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
+        org.jwcarman.clew.engine.event.SourcedPollTest]
+    - line: 134
+      method: eventType
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/event/EventType;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [100]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Input_records]/[method:a_creator_that_leaves_a_component_out_is_refused()]
+      killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
+      coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
+        org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
+    - line: 137
+      method: eventType
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/event/EventType;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [108]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Startup_checks]/[method:a_payload_written_as_an_array_is_refused()]
+      killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
+      coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
+        org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
+        org.jwcarman.clew.engine.event.SourcedPollTest]
+    - line: 139
+      method: eventType
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/event/EventType;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [145]
+      indexes: [149]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Automatic_filter]/[method:an_event_without_input_has_no_filter()]
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 142
+    - line: 148
       method: requireRecord
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16833,7 +16833,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 142
+    - line: 148
       method: requireRecord
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -16844,7 +16844,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 151
+    - line: 157
       method: requireObject
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16855,7 +16855,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 151
+    - line: 157
       method: requireObject
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -16866,7 +16866,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 160
+    - line: 166
       method: requireInput
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16877,7 +16877,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 160
+    - line: 166
       method: requireInput
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16887,7 +16887,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 170
+    - line: 176
       method: requireRetention
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16898,7 +16898,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 170
+    - line: 176
       method: requireRetention
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -16909,7 +16909,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 171
+    - line: 177
       method: requireRetention
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16919,7 +16919,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 171
+    - line: 177
       method: requireRetention
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -16929,7 +16929,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 180
+    - line: 186
       method: requireRetention
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -16940,7 +16940,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 180
+    - line: 186
       method: requireRetention
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -16951,7 +16951,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 195
+    - line: 201
       method: requireBeans
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16962,7 +16962,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 195
+    - line: 201
       method: requireBeans
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -16972,7 +16972,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 204
+    - line: 210
       method: requireBeans
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -16983,7 +16983,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 205
+    - line: 211
       method: requireBeans
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -16994,7 +16994,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 206
+    - line: 212
       method: requireBeans
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -17005,7 +17005,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 211
+    - line: 217
       method: requireSubscription
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/Class;Lorg/jwcarman/clew/engine/event/EventBean;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17016,7 +17016,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 211
+    - line: 217
       method: requireSubscription
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/Class;Lorg/jwcarman/clew/engine/event/EventBean;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17027,7 +17027,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 226
+    - line: 232
       method: autoFilter
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ltools/jackson/databind/node/ObjectNode;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)Lorg/jwcarman/clew/engine/event/AutoFilter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17038,7 +17038,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 226
+    - line: 232
       method: autoFilter
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ltools/jackson/databind/node/ObjectNode;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)Lorg/jwcarman/clew/engine/event/AutoFilter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17049,7 +17049,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 229
+    - line: 235
       method: autoFilter
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ltools/jackson/databind/node/ObjectNode;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)Lorg/jwcarman/clew/engine/event/AutoFilter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -17059,7 +17059,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 247
+    - line: 253
       method: inputSchema
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17070,7 +17070,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 247
+    - line: 253
       method: inputSchema
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17081,7 +17081,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 250
+    - line: 256
       method: inputSchema
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -17091,7 +17091,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 255
+    - line: 261
       method: inputSchema
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -17101,7 +17101,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 256
+    - line: 262
       method: inputSchema
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -17111,7 +17111,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 257
+    - line: 263
       method: inputSchema
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17121,7 +17121,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 257
+    - line: 263
       method: inputSchema
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17131,7 +17131,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 257
+    - line: 263
       method: inputSchema
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/tool/ToolSchemaGenerator;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -17141,7 +17141,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 266
+    - line: 272
       method: requireProperties
       methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ltools/jackson/databind/node/ObjectNode;Ljava/util/Map;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -17151,7 +17151,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 267
+    - line: 273
       method: lambda$requireProperties$0
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17161,7 +17161,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 267
+    - line: 273
       method: lambda$requireProperties$0
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17171,7 +17171,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 292
+    - line: 298
       method: objectSchema
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Class;Ljava/util/function/Function;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17182,7 +17182,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 292
+    - line: 298
       method: objectSchema
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Class;Ljava/util/function/Function;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17193,7 +17193,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 300
+    - line: 306
       method: objectSchema
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Class;Ljava/util/function/Function;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -17204,7 +17204,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 314
+    - line: 320
       method: withoutRootReference
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17215,7 +17215,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 314
+    - line: 320
       method: withoutRootReference
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17224,7 +17224,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Input_components_missing_from_the_schema]/[method:include_those_of_a_polymorphic_record_that_contains_itself()]
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest]
-    - line: 315
+    - line: 321
       method: withoutRootReference
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17233,7 +17233,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Input_components_missing_from_the_schema]/[method:include_those_of_a_polymorphic_record_that_contains_itself()]
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest]
-    - line: 315
+    - line: 321
       method: withoutRootReference
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17242,7 +17242,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Input_components_missing_from_the_schema]/[method:include_those_of_a_polymorphic_record_that_contains_itself()]
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest]
-    - line: 317
+    - line: 323
       method: withoutRootReference
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -17251,7 +17251,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Input_components_missing_from_the_schema]/[method:include_those_of_a_polymorphic_record_that_contains_itself()]
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest]
-    - line: 319
+    - line: 325
       method: withoutRootReference
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17260,14 +17260,14 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Input_components_missing_from_the_schema]/[method:include_those_of_a_polymorphic_record_that_contains_itself()]
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest]
-    - line: 319
+    - line: 325
       method: withoutRootReference
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [54]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest]
-    - line: 324
+    - line: 330
       method: withoutRootReference
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17278,7 +17278,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 324
+    - line: 330
       method: withoutRootReference
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17287,7 +17287,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 324
+    - line: 330
       method: withoutRootReference
       methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Ltools/jackson/databind/node/ObjectNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -17298,7 +17298,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 335
+    - line: 341
       method: gate
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17309,7 +17309,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 335
+    - line: 341
       method: gate
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17320,7 +17320,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 336
+    - line: 342
       method: gate
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -17331,7 +17331,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 339
+    - line: 345
       method: gate
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17341,7 +17341,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 339
+    - line: 345
       method: gate
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17351,7 +17351,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 340
+    - line: 346
       method: gate
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -17361,7 +17361,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 341
+    - line: 347
       method: gate
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -17371,7 +17371,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 346
+    - line: 352
       method: lambda$gate$0
       methodDesc: (Ljava/lang/String;Ljava/lang/Class;Lorg/jwcarman/clew/engine/event/EventDeclaration;)Ljava/lang/IllegalStateException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -17380,7 +17380,7 @@ files:
       killingTest: org.jwcarman.clew.engine.event.EventCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.event.EventCatalogTest]/[nested-class:Access]/[method:an_access_class_without_the_events_allows_is_refused()]
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest]
-    - line: 351
+    - line: 357
       method: gate
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventDeclaration;Lorg/jwcarman/clew/engine/access/HandlerAccess;)Lorg/jwcarman/clew/engine/access/HandlerGate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -17390,7 +17390,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 366
+    - line: 372
       method: requireEnforced
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventBean;Lorg/jwcarman/clew/engine/access/HandlerAccess;[Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17401,7 +17401,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 366
+    - line: 372
       method: requireEnforced
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventBean;Lorg/jwcarman/clew/engine/access/HandlerAccess;[Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17412,7 +17412,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 370
+    - line: 376
       method: requireEnforced
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventBean;Lorg/jwcarman/clew/engine/access/HandlerAccess;[Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17422,7 +17422,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 370
+    - line: 376
       method: requireEnforced
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventBean;Lorg/jwcarman/clew/engine/access/HandlerAccess;[Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17432,7 +17432,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 371
+    - line: 377
       method: requireEnforced
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventBean;Lorg/jwcarman/clew/engine/access/HandlerAccess;[Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -17442,7 +17442,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 376
+    - line: 382
       method: lambda$requireEnforced$0
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -17452,7 +17452,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 377
+    - line: 383
       method: requireEnforced
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventBean;Lorg/jwcarman/clew/engine/access/HandlerAccess;[Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17462,7 +17462,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 377
+    - line: 383
       method: requireEnforced
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventBean;Lorg/jwcarman/clew/engine/access/HandlerAccess;[Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17472,7 +17472,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 384
+    - line: 390
       method: lambda$requireEnforced$1
       methodDesc: (Lorg/jwcarman/clew/engine/access/HandlerAccess;Ljava/lang/Class;Lorg/jwcarman/clew/engine/event/EventBean;Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -17482,7 +17482,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 384
+    - line: 390
       method: requireEnforced
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Lorg/jwcarman/clew/engine/event/EventBean;Lorg/jwcarman/clew/engine/access/HandlerAccess;[Ljava/lang/reflect/Method;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -17492,7 +17492,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 395
+    - line: 401
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17502,7 +17502,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 395
+    - line: 401
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -17512,7 +17512,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 396
+    - line: 402
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17522,7 +17522,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 396
+    - line: 402
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17532,7 +17532,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 397
+    - line: 403
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17542,7 +17542,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 397
+    - line: 403
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17552,7 +17552,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 398
+    - line: 404
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17562,7 +17562,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 398
+    - line: 404
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17570,7 +17570,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 398
+    - line: 404
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -17580,7 +17580,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 399
+    - line: 405
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -17590,7 +17590,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 399
+    - line: 405
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17600,7 +17600,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 399
+    - line: 405
       method: implementsCall
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17608,7 +17608,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 411
+    - line: 417
       method: requirePlainLambda
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17618,7 +17618,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 411
+    - line: 417
       method: requirePlainLambda
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Class;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17628,7 +17628,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 430
+    - line: 436
       method: allows
       methodDesc: (Ljava/lang/Class;Ljava/lang/Class;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -17638,7 +17638,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 431
+    - line: 437
       method: lambda$allows$0
       methodDesc: (Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/reflect/Method;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -17648,7 +17648,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 439
+    - line: 445
       method: lambda$methods$0
       methodDesc: (Ljava/lang/Class;)Ljava/util/stream/Stream;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -17659,7 +17659,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 440
+    - line: 446
       method: methods
       methodDesc: (Ljava/lang/Class;)Ljava/util/stream/Stream;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -17670,7 +17670,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventAppenderTest, org.jwcarman.clew.engine.event.EventCatalogTest,
         org.jwcarman.clew.engine.event.EventsListTest, org.jwcarman.clew.engine.event.HostedPollTest,
         org.jwcarman.clew.engine.event.SourcedPollTest]
-    - line: 444
+    - line: 450
       method: implementsAllows
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17680,7 +17680,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 444
+    - line: 450
       method: implementsAllows
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -17690,7 +17690,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 445
+    - line: 451
       method: implementsAllows
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17700,7 +17700,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 445
+    - line: 451
       method: implementsAllows
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17710,7 +17710,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 446
+    - line: 452
       method: implementsAllows
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17720,7 +17720,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 446
+    - line: 452
       method: implementsAllows
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17728,7 +17728,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 447
+    - line: 453
       method: implementsAllows
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17738,7 +17738,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 447
+    - line: 453
       method: implementsAllows
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -17746,7 +17746,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 448
+    - line: 454
       method: implementsAllows
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -17756,7 +17756,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.event.EventCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.event.EventCatalogTest, org.jwcarman.clew.engine.event.EventsListTest,
         org.jwcarman.clew.engine.event.HostedPollTest]
-    - line: 448
+    - line: 454
       method: implementsAllows
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Ljava/lang/Class;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
