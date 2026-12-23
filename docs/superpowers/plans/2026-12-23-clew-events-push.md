@@ -23,7 +23,7 @@
 
 ## Rulings
 
-Where the design is silent, or an exact reading of it would lose something. R1 to R6 are built in Tasks 1 to 3, R7, R8, R10, R11 and R13 to R18 in Tasks 4 to 7. R9 and R12 are for the later tasks. The design's sections 5.2, 5.4 and 5.9 say what R1 to R3, R10 and R8 decided.
+Where the design is silent, or an exact reading of it would lose something. R1 to R6 are built in Tasks 1 to 3, R7, R8, R10, R11 and R13 to R18 in Tasks 4 to 7, R9, R12 and R19 to R23 in Tasks 8 to 10. The design's sections 5.2, 5.4, 5.6, 5.8 and 5.9 say what R1 to R3, R10, R12, R19, R20, R22 and R8 decided.
 
 - **R1. A tail's first batch is empty.** The design does not say where a tail starts. A tail starts at the first head it learns, and publishes an empty batch there (`from` = `next` = that head). A stream that has caught up to the same place has nothing to do; one that is elsewhere reads the store, as for any batch that does not fit. Without it, an event published between a stream's catch-up and the tail's first check would reach the stream only with the next event.
 - **R2. A truncated read is published even when it is empty.** Section 5.2 says "each non-empty batch". But when a log was trimmed to its end, or lost and made again, the read has no events and is truncated. A stream not told then keeps a position that the store no longer knows, and its next read reports a gap *and skips the events published since*.
@@ -43,6 +43,11 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 - **R16. An outage is one run of failures**, whether the stream's own read or the tail notices it first, so the client gets one `error` for it. Failures of a predicate and of the access check are runs of their own.
 - **R17. An interrupt that is not the client's** ends the stream with an internal error, which is what the engine does with a stray interrupt for every request. The listener hears `ERROR`. A client that has gone is `CLIENT`, also when the application's code throws because of the transport's interrupt.
 - **R18. Once a stream is open, its thread is in no observation**, since the scope closes with the observation (R8). What an access bean or a store observes later starts a trace of its own, and log lines have the request's MDC keys but no trace id. The other way, a trace would collect an hour of spans.
+- **R19. A client that does not read can still hold up a graceful stop.** Its stream is blocked in a write that Tomcat does not let go of: it ignores an interrupt, and Spring's emitter cannot be completed while a write runs. The other streams end at once with their results. But the stop then waits 5 s (R12) and after that Spring's own limit for the web server's phase, `spring.lifecycle.timeout-per-shutdown-phase`, 30 s by default. Any response to a client that does not read does the same today. While the server runs, Tomcat's connection timeout, 60 s by default, ends the write and frees the stream's place.
+- **R20. With `server.shutdown=immediate`** the streams are ended first too, and their results are on their way when the web server stops, which does not wait for them. In two runs with 1000 streams each, every client got its result; it is not promised.
+- **R21. A context that starts again keeps streams open again.** Spring can stop and restart a context, so `EventStreams` has a `start()`.
+- **R22. A time may be at most 100,000 days**, as a longer one no longer fits in a count of nanoseconds and would fail every stream.
+- **R23. The check's timer waits on its own virtual thread.** The JVM's shared timer thread kept the class loader of the request that started it, and Tomcat warned of that at every stop.
 
 ## File Structure
 
@@ -189,9 +194,9 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 
 **Interfaces:** `HttpResponseSink.keepOpen()`: the emitter it then creates has no timeout. `ErrorStatus` stays: `-32025` is 200 with the error in the body, as every other event error.
 
-- [ ] **Step 1: Failing tests:** `an_emitter_made_after_keep_open_has_no_timeout`; `the_limit_applies_until_the_first_notification`. IT with real Tomcat and a short request timeout: `a_stream_outlives_the_request_timeout`; `a_client_that_vanishes_is_released_at_the_next_write`; `a_client_that_stops_reading_does_not_delay_another`.
-- [ ] **Step 2: Implement**; `MVN -pl clew-http -am -Pci verify`.
-- [ ] **Step 3: Commit** `feat(http): a kept-open request has no time limit`.
+- [x] **Step 1: Failing tests:** `an_emitter_made_after_keep_open_has_no_timeout`; `the_limit_applies_until_the_first_notification`. IT with real Tomcat and a short request timeout: `a_stream_outlives_the_request_timeout`; `a_client_that_vanishes_is_released_at_the_next_write`; `a_client_that_stops_reading_does_not_delay_another`.
+- [x] **Step 2: Implement**; `MVN -pl clew-http -am -Pci verify`.
+- [x] **Step 3: Commit** `feat(http): a kept-open request has no time limit`.
 
 ---
 
@@ -199,17 +204,17 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 
 **Files:** Modify `StdioTransport.java`, `StdioResponseSink.java`. Tests `StdioTransportTest`, `StdioProcessIT`.
 
-**Interfaces:** `inFlight` maps each thread to a private `Running` (request id, cancelled, cancel asked, kept open) instead of the bare flag. `notifications/cancelled` finds its request by `params.requestId`, compared as JSON (R9). At the end of input, kept-open requests are cancelled before the grace starts.
+**Interfaces:** `inFlight` maps each thread to a `RunningRequest` (request id, thread, cancelled, end asked, kept open) instead of the bare flag. `notifications/cancelled` finds its request by `params.requestId`, compared as JSON (R9). At the end of input, kept-open requests are cancelled before the grace starts.
 
-- [ ] **Step 1: Failing tests:** `a_cancel_ends_only_the_stream_it_names`; `a_cancel_that_comes_before_the_stream_is_open_ends_it`; `a_cancel_of_any_other_request_is_ignored`; `the_id_1_is_not_the_id_"1"`; `the_end_of_input_does_not_wait_for_streams`; `…still_waits_for_other_requests`. Process IT: end of input ends the process well inside the grace.
-- [ ] **Step 2: Implement**; `-Pci verify` on `clew-stdio` and `clew-stdio-it`.
-- [ ] **Step 3: Commit** `feat(stdio): notifications/cancelled ends a stream`.
+- [x] **Step 1: Failing tests:** `a_cancel_ends_only_the_stream_it_names`; `a_cancel_that_comes_before_the_stream_is_open_ends_it`; `a_cancel_of_any_other_request_is_ignored`; `the_number_1_is_not_the_text_1`; `the_end_of_input_does_not_wait_for_streams`; `…still_waits_for_other_requests`. Process IT: end of input ends the process well inside the grace.
+- [x] **Step 2: Implement**; `-Pci verify` on `clew-stdio` and `clew-stdio-it`.
+- [x] **Step 3: Commit** `feat(stdio): notifications/cancelled ends a stream`.
 
 ---
 
 ### Task 10: Settings, beans, shutdown and metrics
 
-**Files:** Modify `ClewProperties.java` (`Events.Push`), `ClewEventsAutoConfiguration.java`, `ClewStartupBanner.java`, the configuration metadata, `ClewMetricsAutoConfiguration.java`. Create `events/EventStreamsLifecycle.java`, `observation/EventStreamMeters.java`. Tests beside each; `ClewRuntimeHints` finds the new model types by itself.
+**Files:** Modify `ClewProperties.java` (`Events.Push`), `ClewEventsAutoConfiguration.java`, `ClewStartupBanner.java`, the configuration metadata, `ClewMetricsAutoConfiguration.java`. Create `events/EventStreamsLifecycle.java`, `observation/EventStreamMeters.java`. Tests beside each, and `EventStreamHttpIT`, a whole application over real sockets; `ClewRuntimeHints` finds the new model types by itself.
 
 **Interfaces:**
 - `record Push(@DefaultValue("true") boolean enabled, @DefaultValue("1s") Duration interval, @DefaultValue("1h") Duration maxDuration, @DefaultValue("4000") int maxStreams, @DefaultValue("100") int maxStreamsPerCaller)`; each must be positive, and the message names `clew.events.push.<property>`.
@@ -218,9 +223,9 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 - `EventStreamsLifecycle implements SmartLifecycle`, phase `DEFAULT_PHASE - 512`, `stop` with 5 s (R12).
 - `EventStreamMeters implements StreamListener`: `clew.event.streams`, `clew.event.pushed`, `clew.event.stream.duration`, tagged as in 5.9; only with a `MeterRegistry`.
 
-- [ ] **Step 1: Failing tests:** defaults; each refusal; push off leaves `events/stream` unsupported and makes no watch; the bean graph has one `EventWatch`; `a_graceful_stop_with_open_streams_takes_seconds`; each meter and tag, and `an_open_stream_is_no_long_request`.
-- [ ] **Step 2: Implement**; `MVN -pl clew-spring-boot-autoconfigure -am -Pci verify`.
-- [ ] **Step 3: Commit** `feat(events): push delivery is on with events`.
+- [x] **Step 1: Failing tests:** defaults; each refusal; push off leaves `events/stream` unsupported and makes no watch; the bean graph has one `EventWatch`; `a_graceful_stop_with_open_streams_takes_seconds`; each meter and tag, and `an_open_stream_is_no_long_request`.
+- [x] **Step 2: Implement**; `MVN -pl clew-spring-boot-autoconfigure -am -Pci verify`.
+- [x] **Step 3: Commit** `feat(events): push delivery is on with events`.
 
 ---
 

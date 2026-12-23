@@ -180,8 +180,14 @@ next write fails, so a dead stream lasts at most about one heartbeat.
 - **Timeout.** `clew.http.request-timeout` (5 min) would end every stream. `HttpResponseSink` creates its emitter without a
   limit once the handler has called `keepOpen()`. The limit still applies until `active` is sent.
 - **Shutdown.** Spring Boot shuts down gracefully by default, so open streams would hold it up for the whole 30 s phase
-  timeout. A `SmartLifecycle` that stops before the web server's graceful phase (`DEFAULT_PHASE - 1024`) ends every stream
-  with its result, and any that arrives after that at once.
+  timeout. A `SmartLifecycle` in phase `DEFAULT_PHASE - 512` stops before the web server's graceful phase
+  (`DEFAULT_PHASE - 1024`). It ends every stream with its result, and any that arrives after that at once, and waits at
+  most 5 s for them.
+- **A client that does not read** when the server stops holds only the end of the stop: nothing can take back a write that
+  Tomcat waits in, so after the 5 s the web server waits for that request until Spring's phase timeout, as for any other
+  response that is not read. While the server runs, Tomcat's connection timeout (60 s by default) frees the stream.
+- **`server.shutdown=immediate`** ends the streams first too, but the web server does not wait until their results are
+  written.
 - **Proxies.** `X-Accel-Buffering: no` is already sent. The guide says to keep a proxy's idle timeout above the heartbeat,
   and why HTTP/2 matters to a client with many subscriptions.
 
@@ -195,7 +201,7 @@ next write fails, so a dead stream lasts at most about one heartbeat.
 
 All under `clew.events.push`: `enabled` (true when events are on), `interval` (1s), `max-duration` (1h), `max-streams`
 (4000), `max-streams-per-caller` (100). The heartbeat's bounds are constants until someone needs them. Startup refuses
-values that are not positive, naming the property.
+values that are not positive, and times over 100,000 days, naming the property.
 
 ### 5.9 Metrics
 
@@ -260,7 +266,7 @@ James, 2026-12-23:
   no event lost or repeated while publishing races with opening a stream; a filtered-out event moves the heartbeat's
   cursor; revoked access on a busy stream; each limit; each reason to end.
 - **Each store, in containers:** `heads` agrees with `head` for every name, one never published included; publish on one node, receive on another; resume on the other node.
-- **HTTP:** a stream outlives `request-timeout`; a graceful stop with open streams takes seconds, not 30; a client that
+- **HTTP:** a stream outlives `request-timeout`; a graceful stop with open streams whose clients read takes seconds, not 30; a client that
   vanishes is released; a client that stops reading does not delay another.
 - **stdio:** cancel by id stops only that stream; end of input ends the process at once.
 - **Native image:** a stream over HTTP and one over stdio, on hodor.
