@@ -550,7 +550,7 @@ class ClewEventsAutoConfigurationTest {
           .run(context ->
               assertRefused(
                   context,
-                  "clew.events.store is blank; set it to memory, redis, jdbc or kafka, or remove"
+                  "clew.events.store is blank; set it to memory, redis, jdbc, kafka or nats, or remove"
                       + " it"));
     }
 

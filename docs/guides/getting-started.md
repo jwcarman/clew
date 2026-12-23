@@ -34,7 +34,8 @@ Import the BOM, then add the starter for the transport you serve:
 
 `clew-api` and `clew-model` are the contract you write against, and follow semver. Elsewhere, only
 the types these guides name as public are stable: the store classes (`RedisTaskStore`,
-`JdbcTaskStore`, `JdbcEventStore`, `RedisEventStore`, `KafkaEventStore`), `ClewOAuth2Configurer`
+`JdbcTaskStore`, `JdbcEventStore`, `RedisEventStore`, `KafkaEventStore`,
+`NatsEventStore`), `ClewOAuth2Configurer`
 and `JwtIdentityResolver`, `TaskStore` and `TaskStoreContract`, `EventStore` and
 `EventStoreContract` (beta), the override beans listed under [Configuring clew](#configuring-clew),
 and `ClewAuditEvents`. Everything else is internal.

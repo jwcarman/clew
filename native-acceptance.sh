@@ -26,9 +26,10 @@
 #   everything   clew everything over HTTP (EverythingHttpRemoteIT against the binary on port
 #                8098) and over stdio (EverythingStdioIT); then each app's startup and peak RSS,
 #                on the JVM and native, median of three runs
-#   events       examples/events, one image per event store (memory, jdbc, redis, kafka), each
+#   events       examples/events, one image per event store (memory, jdbc, redis, kafka,
+#                nats), each
 #                running EventsRemoteIT on port 8101; the script starts PostgreSQL (port 5443),
-#                Redis (6391) and Kafka (29092) in clew-acceptance-events-* containers, one at a
+#                Redis (6391), Kafka (29092) and NATS (14222) in clew-acceptance-events-* containers, one at a
 #                time, and stops each
 #
 # Usage: ./native-acceptance.sh [--leg conformance|jdbc|redis|stdio|everything|events]... [--host <ssh-host>]
@@ -655,12 +656,14 @@ leg_everything() {
 EVENTS_MODULE="examples/events"
 EVENTS_PORT="${CLEW_EVENTS_PORT:-8101}"
 EVENTS_URL="http://127.0.0.1:${EVENTS_PORT}/mcp"
-EVENTS_STORES=(memory jdbc redis kafka)
+EVENTS_STORES=(memory jdbc redis kafka nats)
 POSTGRES_IMAGE="postgres:17-alpine"
 KAFKA_IMAGE="apache/kafka:4.4.0"
+NATS_IMAGE="nats:2.15.4"
 EVENTS_POSTGRES_PORT=5443
 EVENTS_REDIS_PORT=6391
 EVENTS_KAFKA_PORT=29092
+EVENTS_NATS_PORT=14222
 # Set by start_events_store: the arguments that point the app at its container.
 EVENTS_STORE_ARGS=()
 
@@ -717,6 +720,14 @@ start_events_store() {
       "${topics[@]}" --create --topic clew.events.incident_opened --partitions 1 \
         --config message.timestamp.type=LogAppendTime || return 1
       EVENTS_STORE_ARGS=("--spring.kafka.bootstrap-servers=localhost:${EVENTS_KAFKA_PORT}")
+      ;;
+    nats)
+      docker run -d --rm --name "${name}" -p "127.0.0.1:${EVENTS_NATS_PORT}:4222" "${NATS_IMAGE}" \
+        -js >/dev/null || return 1
+      EVENTS_CONTAINER="${name}"
+      # The server greets whoever connects; Docker's own proxy would only accept.
+      await_command bash -c "exec 3<>/dev/tcp/127.0.0.1/${EVENTS_NATS_PORT} && head -c 4 <&3 | grep -q INFO" || return 1
+      EVENTS_STORE_ARGS=("--demo.nats.url=nats://127.0.0.1:${EVENTS_NATS_PORT}")
       ;;
   esac
 }

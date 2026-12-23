@@ -87,6 +87,11 @@
             </dependency>
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-event-nats</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-http</artifactId>
                 <version>${project.version}</version>
             </dependency>

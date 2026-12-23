@@ -612,7 +612,7 @@ public abstract class EventStoreContract {
       String own = store().head(name).split(":")[0] + ":";
 
       assertThat(
-              Stream.of("0", "0-0", "memory:00000000-0", "jdbc:0", "kafka:0", "redis:0-0")
+              Stream.of("0", "0-0", "memory:00000000-0", "jdbc:0", "kafka:0", "nats:0", "redis:0-0")
                   .filter(position -> !position.startsWith(own)))
           .allSatisfy(position -> assertGapToHead(name, readAll(name, position)));
     }

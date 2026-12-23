@@ -15,7 +15,7 @@ published. Build the clew modules an example needs once with
 | [observability](https://github.com/jwcarman/clew/tree/main/examples/observability) | Spans, metrics and logs in Grafana (OTel semconv) | 8097 | Docker |
 | [apps](https://github.com/jwcarman/clew/tree/main/examples/apps) | An MCP Apps view: a trail card with an app-only tool | 8099 | nothing (Node.js to rebuild the view) |
 | [skills](https://github.com/jwcarman/clew/tree/main/examples/skills) | A skill from `skills/`, pointed at by the server's instructions | 8100 | nothing |
-| [events](https://github.com/jwcarman/clew/tree/main/examples/events) | Events: one published, one read from an outbox, on a memory, PostgreSQL, Redis or Kafka store | 8101 | nothing; Docker for PostgreSQL, Redis and Kafka |
+| [events](https://github.com/jwcarman/clew/tree/main/examples/events) | Events: one published, one read from an outbox, on a memory, PostgreSQL, Redis, Kafka or NATS store | 8101 | nothing; Docker for PostgreSQL, Redis, Kafka and NATS |
 | [everything](https://github.com/jwcarman/clew/tree/main/examples/everything) | Every feature, as a container | 8080 in the container | Docker |
 
 ## http
@@ -114,14 +114,14 @@ Requests: `requests.http`.
 
 Trailhead operations: two [events](guides/events.md) a client polls. `incident_opened` is published
 by the app and kept by clew; `order_shipped` is read from the app's own outbox table. HTTP Basic
-users show who may subscribe to what. The same code runs on all four stores:
+users show who may subscribe to what. The same code runs on all five stores:
 
 ```shell
 cd examples/events
 ../../mvnw spring-boot:run
 ```
 
-That keeps events in memory. The profiles `jdbc`, `redis` and `kafka` keep them in a container; the
+That keeps events in memory. The profiles `jdbc`, `redis`, `kafka` and `nats` keep them in a container; the
 README has the commands to start each, and `curl` requests to try.
 
 ## everything
@@ -156,10 +156,10 @@ in practice.
 | 3000 | Grafana (observability) |
 | 6390 | Redis (tasks, `redis` profile) |
 | 5442 | PostgreSQL (tasks, `jdbc` profile) |
-| 5432, 6379, 9092 | PostgreSQL, Redis, Kafka (events, `jdbc`, `redis` and `kafka` profiles) |
+| 5432, 6379, 9092, 4222 | PostgreSQL, Redis, Kafka, NATS (events, `jdbc`, `redis`, `kafka` and `nats` profiles) |
 
 ## Tests
 
 `./mvnw -Pci verify` runs every example's fast tests. The Docker-backed integration tests (Redis,
-PostgreSQL, Kafka, Keycloak) are skipped there; run them with `-Dexamples.skipITs=false`, as the
+PostgreSQL, Kafka, NATS, Keycloak) are skipped there; run them with `-Dexamples.skipITs=false`, as the
 Examples workflow does.

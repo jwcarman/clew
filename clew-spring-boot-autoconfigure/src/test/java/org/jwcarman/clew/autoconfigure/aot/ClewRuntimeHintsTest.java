@@ -158,7 +158,8 @@ class ClewRuntimeHintsTest {
           "org.jwcarman.clew.task.jdbc.JdbcTaskStore",
           "org.jwcarman.clew.event.redis.RedisEventStore",
           "org.jwcarman.clew.event.jdbc.JdbcEventStore",
-          "org.jwcarman.clew.event.kafka.KafkaEventStore"
+          "org.jwcarman.clew.event.kafka.KafkaEventStore",
+          "org.jwcarman.clew.event.nats.NatsEventStore"
         })
     void each_probe_is_listed_and_registered_when_present(String name) {
       assertThat(ClewRuntimeHints.probedNames()).contains(name);
@@ -188,7 +189,8 @@ class ClewRuntimeHintsTest {
               "org.jwcarman.clew.task.jdbc.JdbcTaskStore",
               "org.jwcarman.clew.event.redis.RedisEventStore",
               "org.jwcarman.clew.event.jdbc.JdbcEventStore",
-              "org.jwcarman.clew.event.kafka.KafkaEventStore");
+              "org.jwcarman.clew.event.kafka.KafkaEventStore",
+              "org.jwcarman.clew.event.nats.NatsEventStore");
     }
 
     @Test

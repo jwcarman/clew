@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties;
 import org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreProperties;
+import org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreProperties;
 import org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreProperties;
 import org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties;
 import org.jwcarman.clew.autoconfigure.stdio.ClewStdioProperties;
@@ -254,7 +255,8 @@ class ClewConfigurationMetadataTest {
                   entry("memory.capacity", "10000"),
                   entry("redis.key-prefix", "clew:events:"),
                   entry("jdbc.table-prefix", "clew_"),
-                  entry("kafka.topic-prefix", "clew.events.")));
+                  entry("kafka.topic-prefix", "clew.events."),
+                  entry("nats.subject-prefix", "clew.events.")));
     }
 
     @Test
@@ -324,6 +326,7 @@ class ClewConfigurationMetadataTest {
       addComponents(expected, "clew.events.redis.", ClewRedisEventStoreProperties.class);
       addComponents(expected, "clew.events.jdbc.", ClewJdbcEventStoreProperties.class);
       addComponents(expected, "clew.events.kafka.", ClewKafkaEventStoreProperties.class);
+      addComponents(expected, "clew.events.nats.", ClewNatsEventStoreProperties.class);
       // Nested records are groups, not properties.
       expected.remove("clew.events.memory");
       expected.remove("clew.apps.defaults");
@@ -446,6 +449,7 @@ class ClewConfigurationMetadataTest {
       addTypes(expected, "clew.events.redis.", ClewRedisEventStoreProperties.class);
       addTypes(expected, "clew.events.jdbc.", ClewJdbcEventStoreProperties.class);
       addTypes(expected, "clew.events.kafka.", ClewKafkaEventStoreProperties.class);
+      addTypes(expected, "clew.events.nats.", ClewNatsEventStoreProperties.class);
       // Nested records are groups, not properties.
       expected.remove("clew.events.memory");
       expected.remove("clew.apps.defaults");

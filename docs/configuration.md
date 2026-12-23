@@ -142,13 +142,13 @@ Agent Skills served from folders. See [Skills](guides/skills.md).
 
 ## Events
 
-MCP events, a beta feature. See [Events](guides/events.md). The properties of the Redis, JDBC and
-Kafka stores are in the next three sections.
+MCP events, a beta feature. See [Events](guides/events.md). The properties of the Redis, JDBC,
+Kafka and NATS stores are in the next four sections.
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
 | `clew.events.enabled` | `boolean` | `false` | Beta: whether clew serves the application's @ClewEvent records to clients that poll. Off by default, because the extension it implements is itself a beta. |
-| `clew.events.store` | `memory, redis, jdbc or kafka` | none | Which store keeps the published events: memory, which is per node and lost on restart, redis, jdbc or kafka. When unset, Redis if clew-event-redis is on the classpath, else JDBC if clew-event-jdbc is, else Kafka if clew-event-kafka is, else memory. A blank value fails startup. Redis needs a Redis connection factory; JDBC needs a DataSource and its transaction manager; Kafka needs spring.kafka.* and a topic for each event. The application's own EventStore bean replaces it. |
+| `clew.events.store` | `memory, redis, jdbc, kafka or nats` | none | Which store keeps the published events: memory, which is per node and lost on restart, redis, jdbc, kafka or nats. When unset, Redis if clew-event-redis is on the classpath, else JDBC if clew-event-jdbc is, else Kafka if clew-event-kafka is, else NATS if clew-event-nats is, else memory. A blank value fails startup. Redis needs a Redis connection factory; JDBC needs a DataSource and its transaction manager; Kafka needs spring.kafka.* and a topic for each event; NATS needs a Connection bean and a stream for each event. The application's own EventStore bean replaces it. |
 | `clew.events.retention` | `Duration` | `1h` | How long a published event is kept, unless its annotation says; must be positive and at least twice the event's poll interval. |
 | `clew.events.poll-interval` | `Duration` | `30s` | How long a client is asked to wait between polls, unless the event's annotation says; must be positive. |
 | `clew.events.default-max-events` | `int` | `100` | The most events one poll returns to a client that does not say; at least 1 and at most clew.events.max-events. |
@@ -174,6 +174,12 @@ Kafka stores are in the next three sections.
 | Property | Type | Default | Meaning |
 |---|---|---|---|
 | `clew.events.kafka.topic-prefix` | `String` | `clew.events.` | What the name of every Kafka topic of the event store starts with, when clew-event-kafka keeps the events: each event name has one topic, &lt;prefix&gt;&lt;name&gt;. Create the topics with one partition and message.timestamp.type=LogAppendTime; clew never creates one. |
+
+### NATS event store
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `clew.events.nats.subject-prefix` | `String` | `clew.events.` | What the subject of every NATS stream of the event store starts with, when clew-event-nats keeps the events: each event name has one stream, whose only subject is &lt;prefix&gt;&lt;name&gt;. Create the streams with allow_direct; clew never creates one. NATS must be 2.11 or later. |
 
 ## Observability
 
