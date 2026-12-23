@@ -307,6 +307,19 @@ class NatsEventStoreIT {
   }
 
   @Test
+  void an_empty_message_after_a_deleted_one_is_skipped() throws Exception {
+    append("a", "b");
+    connection.jetStream().publish(NatsFixture.PREFIX + name, new byte[0]);
+    append("c");
+    connection.jetStreamManagement().deleteMessage(stream, 2);
+
+    EventRead read = store.read(name, "nats:0", null, 10);
+
+    assertThat(ids(read)).containsExactly("a", "c");
+    assertThat(read.truncated()).isTrue();
+  }
+
+  @Test
   void more_than_one_batch_can_hold_is_read_whole() {
     String large = "{\"x\":\"" + "x".repeat(900_000) + "\"}";
     store.append(

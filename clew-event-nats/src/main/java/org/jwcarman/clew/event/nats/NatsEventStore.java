@@ -31,6 +31,7 @@ import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -368,7 +369,8 @@ public final class NatsEventStore implements EventStore {
         new Stored(
             message.path("seq").asLong(),
             Instant.parse(message.path("time").asString()),
-            message.path("data").binaryValue()));
+            // NATS leaves this out of a message that is empty.
+            Base64.getDecoder().decode(message.path("data").asString(""))));
   }
 
   /** {@inheritDoc} It purges the stream up to the first message that may stay. */
