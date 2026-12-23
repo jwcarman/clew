@@ -16,15 +16,33 @@
 
 name: Mutation testing
 
+# Not for a change to nothing but docs. The last pattern takes Markdown under src back in: it is
+# served or tested. maven.yml skips the same files, as jwcarman/.github's maven-ci.yml lists them.
 on:
   # mutates only the lines the pull request changed, and reports surviving mutants on it
   pull_request:
     branches:
       - "main"
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**/*.md"
+      - "!mkdocs.yml"
+      - "!llms.txt"
+      - "!context7.json"
+      - "**/src/**"
   # a full, incremental run: history is kept on the pitest-history branch
   push:
     branches:
       - "main"
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**/*.md"
+      - "!mkdocs.yml"
+      - "!llms.txt"
+      - "!context7.json"
+      - "**/src/**"
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
@@ -34,7 +52,7 @@ permissions:
 
 jobs:
   mutation:
-    uses: jwcarman/.github/.github/workflows/mutation.yml@f5d0c4bb946c7459007c936c686c596d39a995cb # 1.3.0
+    uses: jwcarman/.github/.github/workflows/mutation.yml@951fc683634dbf10dd0317ae2c338589b0e627dc # 1.4.0
     # a called workflow gets no more than its caller grants, for every job in it
     permissions:
       # pushes the pitest-history branch
