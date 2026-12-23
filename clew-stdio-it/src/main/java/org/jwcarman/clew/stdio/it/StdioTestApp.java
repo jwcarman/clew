@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import org.jwcarman.clew.api.Progress;
+import org.jwcarman.clew.api.event.ClewEvent;
 import org.jwcarman.clew.api.resource.ClewResource;
 import org.jwcarman.clew.api.resource.ClewResourceTemplate;
 import org.jwcarman.clew.api.tool.ClewTask;
@@ -31,6 +32,7 @@ import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.core.io.ByteArrayResource;
@@ -39,8 +41,8 @@ import org.springframework.core.io.Resource;
 
 /**
  * The server {@code StdioProcessIT} launches as a subprocess, on the JVM or as a native image: the
- * stdio starter, a few tools, one of which logs to the console on purpose, and a few resources. It
- * is a main class so Spring AOT can process it; the module is not published.
+ * stdio starter, a few tools, one of which logs to the console on purpose, a few resources, and an
+ * event. It is a main class so Spring AOT can process it; the module is not published.
  */
 @SpringBootApplication
 @RegisterReflectionForBinding(StdioTestApp.Name.class) // elicited only in a handler body
@@ -56,8 +58,8 @@ public class StdioTestApp {
   }
 
   @Bean
-  Tools tools() {
-    return new Tools();
+  Tools tools(ApplicationEventPublisher publisher) {
+    return new Tools(publisher);
   }
 
   @Bean
@@ -98,10 +100,34 @@ public class StdioTestApp {
     }
   }
 
+  /** The event that {@code ring} publishes. */
+  @ClewEvent(name = "bell_rang", description = "Somebody rang the bell")
+  public record BellRang(String by) {}
+
   /** The tools the tests call. */
   public static class Tools {
 
     private static final Logger LOG = LoggerFactory.getLogger(Tools.class);
+
+    private final ApplicationEventPublisher publisher;
+    private final CountDownLatch rung = new CountDownLatch(1);
+
+    Tools(ApplicationEventPublisher publisher) {
+      this.publisher = publisher;
+    }
+
+    @ClewTool(description = "Rings the bell")
+    public String ring() {
+      publisher.publishEvent(new BellRang("a client"));
+      rung.countDown();
+      return "ding";
+    }
+
+    @ClewTool(description = "Waits until the bell has rung")
+    public String listen() throws InterruptedException {
+      rung.await();
+      return "heard";
+    }
 
     @ClewTool(description = "Reports three steps of progress")
     public String countdown(ClewToolContext ctx) {

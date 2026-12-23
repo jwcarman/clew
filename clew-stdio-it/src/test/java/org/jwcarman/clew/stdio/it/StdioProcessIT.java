@@ -282,6 +282,121 @@ class StdioProcessIT {
     }
   }
 
+  /** Event streams, which share standard output with everything else. */
+  @Nested
+  class Events {
+
+    private static final String SUBSCRIPTION =
+        "/params/_meta/io.modelcontextprotocol~1subscriptionId";
+
+    private final List<JsonNode> notifications = new ArrayList<>();
+
+    private static String subscribe(int id, String method, String cursor) {
+      return request(
+          id, method, JSON.createObjectNode().put("name", "bell_rang").put("cursor", cursor));
+    }
+
+    private static String cancel(int id) {
+      ObjectNode message = JSON.createObjectNode().put("jsonrpc", "2.0");
+      message.put("method", "notifications/cancelled").putObject("params").put("requestId", id);
+      return message.toString();
+    }
+
+    private void open(Server server, int id) {
+      server.send(subscribe(id, "events/stream", null));
+      JsonNode active = server.next();
+      assertThat(active.path("method").asString()).isEqualTo("notifications/events/active");
+      assertThat(active.at(SUBSCRIPTION).asInt()).isEqualTo(id);
+    }
+
+    /** Rings the bell, and waits until its answer and this many events have come. */
+    private void ring(Server server, int id, int events) {
+      int expected = notifications.size() + events;
+      server.send(call(id, "ring"));
+      assertThat(text(server.response(id, notifications::add).path("result"))).isEqualTo("ding");
+      while (notifications.size() < expected) {
+        notifications.add(server.next());
+      }
+    }
+
+    private List<Integer> subscriptions() {
+      return notifications.stream().map(message -> message.at(SUBSCRIPTION).asInt()).toList();
+    }
+
+    @Test
+    void a_cancel_ends_only_the_stream_it_names() {
+      Server server = start("--clew.events.push.interval=20ms");
+      open(server, 1);
+      open(server, 2);
+
+      ring(server, 3, 2);
+      server.send(cancel(1));
+      ring(server, 4, 1);
+      ring(server, 5, 1);
+
+      assertThat(subscriptions()).hasSize(4).containsOnlyOnce(1).endsWith(2, 2);
+    }
+
+    @Test
+    void a_cancel_right_behind_its_stream_ends_it() {
+      Server server = start("--clew.events.push.interval=20ms");
+      open(server, 1);
+
+      server.send(subscribe(2, "events/stream", null));
+      server.send(cancel(2));
+      ring(server, 3, 1);
+      ring(server, 4, 1);
+
+      assertThat(notifications)
+          .filteredOn(message -> message.path("method").asString().endsWith("/event"))
+          .noneMatch(message -> message.at(SUBSCRIPTION).asInt() == 2);
+    }
+
+    @Test
+    void a_cancel_of_a_tool_call_is_ignored() {
+      Server server = start();
+
+      server.send(call(1, "listen"));
+      server.send(cancel(1));
+      server.send(call(2, "ring"));
+
+      List<JsonNode> answers = List.of(server.next(), server.next());
+      assertThat(answers)
+          .extracting(answer -> answer.at("/result/content/0/text").asString())
+          .containsExactlyInAnyOrder("heard", "ding");
+    }
+
+    @Test
+    void a_client_goes_from_poll_to_stream_and_back() {
+      Server server = start("--clew.events.push.interval=20ms");
+      server.send(subscribe(1, "events/poll", null));
+      String start = server.result(1).path("cursor").asString();
+      ring(server, 2, 0);
+
+      server.send(subscribe(3, "events/stream", start));
+      assertThat(server.next().path("method").asString()).isEqualTo("notifications/events/active");
+      JsonNode pushed = server.next();
+      assertThat(pushed.path("method").asString()).isEqualTo("notifications/events/event");
+      server.send(cancel(3));
+      ring(server, 4, 0);
+
+      server.send(subscribe(5, "events/poll", pushed.at("/params/cursor").asString()));
+      assertThat(server.result(5).path("events")).hasSize(1);
+    }
+
+    @Test
+    void the_end_of_input_does_not_wait_for_streams() {
+      Server server = start("--clew.stdio.shutdown-grace=50s");
+      open(server, 1);
+      Instant ended = Instant.now();
+
+      server.closeInput();
+
+      assertThat(server.awaitExit()).isZero();
+      assertThat(Duration.between(ended, Instant.now())).isLessThan(Duration.ofSeconds(20));
+    }
+  }
+
   @Nested
   class Shutdown {
 
