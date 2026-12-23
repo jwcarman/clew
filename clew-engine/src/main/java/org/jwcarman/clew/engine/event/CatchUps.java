@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.event;
 
 import java.time.Duration;
 import java.util.LinkedHashSet;
+import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,10 +25,12 @@ import org.slf4j.LoggerFactory;
 /**
  * Bounds how many streams of this node read the store at the same time. After a restart thousands
  * of clients come back at once, and each may have to read; the store's connections are also the
- * application's. Streams wait their turn in the order in which they asked.
+ * application's.
  *
- * <p>A stream asks for each read and does not block meanwhile: it goes on with its heartbeats, and
- * is woken when its turn has come.
+ * <p>A stream asks for each read. If it may not read yet it is in a queue, and goes on with its
+ * other work. It is given a turn only in its sleep: a stream that writes to a client that does not
+ * read, or waits for the application's code, would keep the turn from the others. So the queue may
+ * have streams although reads are free; they keep their places.
  */
 final class CatchUps {
 
@@ -76,20 +79,23 @@ final class CatchUps {
   final class Turn implements AutoCloseable {
 
     private final Runnable wake;
+    private boolean asleep;
     private boolean allowed;
 
     private Turn(Runnable wake) {
       this.wake = wake;
     }
 
-    /** Returns whether the stream may read now; if not, it is in the queue and will be woken. */
+    /**
+     * Returns whether the stream may read, which it then does before anything else. If not, it is
+     * in the queue.
+     */
     boolean request() {
       lock.lock();
       try {
         if (!allowed) {
-          // Someone in the queue means that none is free.
+          // If one is free, nobody in the queue sleeps: a sleeper would have been given it.
           if (free > 0) {
-            free--;
             allow(this);
           } else {
             waiting.add(this);
@@ -102,20 +108,27 @@ final class CatchUps {
       }
     }
 
-    /**
-     * Lets the next one read first if this stream was allowed to, and keeps the first place in the
-     * queue: for when the stream has something to do that may take long.
-     */
-    void putOff() {
+    /** From now on the stream, if it is in the queue, may be given a turn, and is woken by it. */
+    void fallAsleep() {
       lock.lock();
       try {
-        if (allowed) {
-          boolean othersWait = !waiting.isEmpty();
-          passOn();
-          if (othersWait) {
-            waiting.addFirst(this);
-          }
-        }
+        asleep = true;
+        giveOut();
+      } finally {
+        lock.unlock();
+      }
+    }
+
+    /**
+     * From now on the stream is not given a turn.
+     *
+     * @return whether it has been given one: then it reads, or closes this, before anything else
+     */
+    boolean wakeUp() {
+      lock.lock();
+      try {
+        asleep = false;
+        return allowed;
       } finally {
         lock.unlock();
       }
@@ -128,30 +141,35 @@ final class CatchUps {
       try {
         waiting.remove(this);
         if (allowed) {
-          passOn();
+          allowed = false;
+          free++;
+          if (stuck) {
+            stuck = false;
+            LOG.info("Streams can read the store again");
+          }
+          giveOut();
         }
       } finally {
         lock.unlock();
       }
     }
+  }
 
-    private void passOn() {
-      allowed = false;
-      if (stuck) {
-        stuck = false;
-        LOG.info("Streams can read the store again");
+  /** Gives what is free to the first in the queue that sleep. */
+  private void giveOut() {
+    while (free > 0) {
+      Optional<Turn> next = waiting.stream().filter(turn -> turn.asleep).findFirst();
+      if (next.isEmpty()) {
+        return;
       }
-      if (waiting.isEmpty()) {
-        free++;
-      } else {
-        Turn next = waiting.removeFirst();
-        allow(next);
-        next.wake.run();
-      }
+      allow(next.get());
+      next.get().wake.run();
     }
   }
 
   private void allow(Turn turn) {
+    waiting.remove(turn);
+    free--;
     turn.allowed = true;
     lastAllowed = time.nanos();
   }

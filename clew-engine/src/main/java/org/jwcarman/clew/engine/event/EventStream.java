@@ -198,7 +198,7 @@ final class EventStream implements AutoCloseable {
         throw internalError();
       }
       try {
-        timing.time().await(listener, timing.heartbeat());
+        await(timing.heartbeat());
       } catch (InterruptedException _) {
         Thread.currentThread().interrupt();
         throw internalError();
@@ -276,6 +276,21 @@ final class EventStream implements AutoCloseable {
 
   /** Does what is due by the clock, and returns why the stream has to end, if it has to. */
   private Optional<StreamEnd> keepUp() {
+    Optional<StreamEnd> over = over();
+    if (over.isPresent()) {
+      return over;
+    }
+    if (accessCheck.isDue() && isRevoked()) {
+      return Optional.of(StreamEnd.REVOKED);
+    }
+    if (silence.isDue()) {
+      channel.heartbeat(cursor());
+      silence.in(timing.heartbeat());
+    }
+    return Optional.empty();
+  }
+
+  private Optional<StreamEnd> over() {
     if (channel.closed()) {
       return Optional.of(StreamEnd.CLIENT);
     }
@@ -287,17 +302,6 @@ final class EventStream implements AutoCloseable {
     }
     if (timing.isExpired()) {
       return Optional.of(StreamEnd.EXPIRED);
-    }
-    if (accessCheck.isDue() || silence.isDue()) {
-      // Either may take long: the bean may be slow, and the client may not read.
-      turn.putOff();
-    }
-    if (accessCheck.isDue() && isRevoked()) {
-      return Optional.of(StreamEnd.REVOKED);
-    }
-    if (silence.isDue()) {
-      channel.heartbeat(cursor());
-      silence.in(timing.heartbeat());
     }
     return Optional.empty();
   }
@@ -472,7 +476,27 @@ final class EventStream implements AutoCloseable {
     if (untilExpiry != null && untilExpiry.compareTo(wait) < 0) {
       wait = untilExpiry;
     }
-    timing.time().await(listener, wait.isNegative() ? Duration.ZERO : wait);
+    if (!await(wait.isNegative() ? Duration.ZERO : wait)) {
+      return;
+    }
+    if (over().isPresent()) {
+      turn.close();
+    } else {
+      // Before all else that is due: writing and checking access may take long.
+      readOn();
+    }
+  }
+
+  /** Waits for news, and returns whether the stream has been given its turn to read meanwhile. */
+  private boolean await(Duration atMost) throws InterruptedException {
+    turn.fallAsleep();
+    try {
+      timing.time().await(listener, atMost);
+    } catch (InterruptedException e) {
+      turn.close();
+      throw e;
+    }
+    return turn.wakeUp();
   }
 
   private static JsonRpcException internalError() {

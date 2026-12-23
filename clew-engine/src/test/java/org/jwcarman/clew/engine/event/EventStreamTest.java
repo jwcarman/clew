@@ -772,6 +772,7 @@ class EventStreamTest {
   @Nested
   class Waiting_for_a_turn {
 
+    private final List<Boolean> anotherMayRead = new ArrayList<>();
     private Turn others;
     private String start;
 
@@ -939,30 +940,128 @@ class EventStreamTest {
       assertThatThrownBy(() -> run(start)).hasMessage("SECRET");
     }
 
-    /** The client reads its heartbeat slowly, just when the stream's turn has come. */
-    @Test
-    void its_turn_does_not_wait_for_a_slow_client() {
-      Turn next = catchUps.turn(() -> {});
-      List<Boolean> nextMayRead = new ArrayList<>();
-      time.at(
-          30,
-          () -> {
-            others.close();
-            assertThat(next.request()).isFalse();
-          });
+    /**
+     * The other read ends, and a third stream asks, while this one does something that may block.
+     */
+    private boolean anotherMayRead() {
+      others.close();
+      Turn third = catchUps.turn(() -> {});
+      boolean may = third.request();
+      third.close();
+      return may;
+    }
+
+    private void anotherMayReadDuring(String message) {
       sink.onMessage =
-          message -> {
-            if (message.equals("heartbeat")) {
-              nextMayRead.add(next.request());
-              next.close();
+          sent -> {
+            if (sent.equals(message)) {
+              anotherMayRead.add(anotherMayRead());
             }
           };
+    }
+
+    @Test
+    void it_is_given_none_while_the_client_does_not_read_its_active() {
+      anotherMayReadDuring("active");
+      endAt(1);
+
+      run(start);
+
+      assertThat(anotherMayRead).containsExactly(true);
+      assertThat(sink.sent).containsExactly("0 active", "0 event 1", "0 event 2", "0 event 3");
+    }
+
+    @Test
+    void nor_while_the_client_does_not_read_a_heartbeat() {
+      anotherMayReadDuring("heartbeat");
       endAt(31);
 
       run(start);
 
-      assertThat(nextMayRead).containsExactly(true);
+      assertThat(anotherMayRead).containsExactly(true);
       assertThat(sink.events()).isEqualTo(ids(1, 3));
+    }
+
+    @Test
+    void nor_while_its_access_is_checked() {
+      access = () -> anotherMayRead.add(anotherMayRead());
+      endAt(31);
+
+      run(start);
+
+      assertThat(anotherMayRead).containsExactly(true);
+      assertThat(sink.events()).isEqualTo(ids(1, 3));
+    }
+
+    /** Its turn comes just when a heartbeat and an access check are due. */
+    @Test
+    void with_a_turn_it_reads_before_it_does_anything_else() {
+      List<Long> readsBefore = new ArrayList<>();
+      access = () -> readsBefore.add(store.readsByStreams());
+      sink.onMessage =
+          message -> {
+            if (message.equals("heartbeat")) {
+              readsBefore.add(store.readsByStreams());
+              anotherMayRead.add(anotherMayRead());
+            }
+          };
+      time.at(30, () -> others.close());
+      endAt(31);
+
+      run(start);
+
+      assertThat(readsBefore).containsExactly(1L, 1L);
+      assertThat(anotherMayRead).containsExactly(true);
+    }
+
+    @Test
+    void one_whose_access_cannot_be_checked_is_given_none() {
+      access =
+          () -> {
+            throw new JsonRpcException.InternalError("SECRET");
+          };
+      time.at(30.5, () -> anotherMayRead.add(anotherMayRead()));
+      endAt(30.8);
+
+      run(start);
+
+      assertThat(anotherMayRead).containsExactly(true);
+      assertThat(store.readsByStreams()).isZero();
+    }
+
+    @Test
+    void one_that_waits_after_a_failure_is_given_none() {
+      List<Read> failed = new ArrayList<>();
+      store.beforeRead =
+          read -> {
+            if (read.limit() == 100 && failed.isEmpty()) {
+              failed.add(read);
+              throw new IllegalStateException("SECRET");
+            }
+          };
+      time.at(1, () -> others.close());
+      time.at(1.1, () -> anotherMayRead.add(anotherMayRead()));
+      endAt(5);
+
+      run(start);
+
+      assertThat(failed).hasSize(1);
+      assertThat(anotherMayRead).containsExactly(true);
+      assertThat(sink.events()).isEqualTo(ids(1, 3));
+    }
+
+    @Test
+    void one_that_ends_when_its_turn_comes_does_not_read() {
+      time.at(
+          3,
+          () -> {
+            others.close();
+            stream.end();
+          });
+
+      assertThat(run(start)).isEqualTo(StreamEnd.SHUTDOWN);
+
+      assertThat(store.readsByStreams()).isZero();
     }
   }
 
@@ -1385,15 +1484,70 @@ class EventStreamTest {
     }
   }
 
+  /** Blocks its first message until it may go on. */
+  private record BlockedSink(CountingSink to, CountDownLatch blocked, CountDownLatch readAgain)
+      implements ResponseSink {
+
+    @Override
+    public void notify(JsonRpcNotification n) {
+      blocked.countDown();
+      awaitUninterruptibly(readAgain);
+      to.notify(n);
+    }
+
+    @Override
+    public void respond(JsonRpcResponse r) {
+      to.respond(r);
+    }
+
+    @Override
+    public boolean cancelRequested() {
+      return to.cancelRequested();
+    }
+  }
+
+  private static void awaitUninterruptibly(CountDownLatch latch) {
+    try {
+      latch.await();
+    } catch (InterruptedException _) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
+  /** Lets all clients read, or none. */
+  private static final class Readers {
+
+    private final Semaphore stopped = new Semaphore(0);
+    private volatile CountDownLatch goOn = new CountDownLatch(0);
+
+    void stop() {
+      goOn = new CountDownLatch(1);
+    }
+
+    void goOn() {
+      goOn.countDown();
+    }
+
+    void read() {
+      CountDownLatch until = goOn;
+      if (until.getCount() > 0) {
+        stopped.release();
+        awaitUninterruptibly(until);
+      }
+    }
+  }
+
   /** A client that goes after a number of events that is random, and takes some of them slowly. */
   private static final class Returning implements ResponseSink {
 
     private final List<String> noted = new ArrayList<>();
     private final Random random;
+    private final Readers readers;
     private String cursor;
     private int left;
 
-    Returning(int seed, String cursor) {
+    Returning(int seed, String cursor, Readers readers) {
+      this.readers = readers;
       this.random = new Random(seed);
       this.cursor = cursor;
     }
@@ -1408,6 +1562,7 @@ class EventStreamTest {
 
     @Override
     public void notify(JsonRpcNotification n) {
+      readers.read();
       if (n.params().path("truncated").booleanValue(false)) {
         noted.add(SlowSink.GAP);
       }
@@ -1488,6 +1643,7 @@ class EventStreamTest {
   }
 
   @Nested
+  @Timeout(30)
   class On_real_threads {
 
     private static final int STREAMS = 10;
@@ -1535,9 +1691,52 @@ class EventStreamTest {
       assertThat(shared.readsByStreams()).isLessThan(STREAMS * EVENTS / 10 / 2);
     }
 
+    /** Two streams may read at the same time, and two clients do not read what they are sent. */
+    @Test
+    void clients_that_stop_reading_do_not_keep_others_from_catching_up() throws Exception {
+      Clock clock = Clock.systemUTC();
+      StreamTime realTime = StreamTime.of(clock);
+      EventWatch realWatch = new EventWatch(store, Duration.ofMillis(1));
+      catchUps = new CatchUps(2, realTime);
+      lifetime = Duration.ofMinutes(5);
+      String start = cursorNow();
+      publish(1, 3);
+      List<Turn> reading = List.of(catchUps.turn(() -> {}), catchUps.turn(() -> {}));
+      assertThat(reading).allMatch(Turn::request);
+      CountDownLatch blocked = new CountDownLatch(2);
+      CountDownLatch readAgain = new CountDownLatch(1);
+      List<CountingSink> sinks =
+          List.of(new CountingSink(), new CountingSink(), new CountingSink());
+      List<EventStream> streams = new ArrayList<>();
+      List<Future<StreamEnd>> ends = new ArrayList<>();
+      try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+        for (CountingSink each : sinks) {
+          ResponseSink to = streams.size() < 2 ? new BlockedSink(each, blocked, readAgain) : each;
+          EventStream opened = stream(store, to, start, null, realTime);
+          streams.add(opened);
+          ends.add(threads.submit(() -> follow(realWatch, opened)));
+        }
+        try {
+          assertThat(blocked.await(10, TimeUnit.SECONDS)).isTrue();
+          reading.forEach(Turn::close);
+
+          await(sinks.getLast(), 3);
+        } finally {
+          readAgain.countDown();
+        }
+        for (CountingSink each : sinks) {
+          await(each, 3);
+        }
+        endAll(streams, ends);
+      }
+
+      assertThat(sinks).allSatisfy(each -> assertThat(each.events).isEqualTo(ids(1, 3)));
+    }
+
     /**
      * Clients that come, take a few events and go, and later go on from their last cursor, while
-     * events are published and trimmed at random. Two may read the store at the same time.
+     * events are published and trimmed at random. Two may read the store at the same time. Now and
+     * then all clients stop reading: then nobody may have a turn to read the store.
      */
     @RepeatedTest(10)
     void clients_that_come_and_go_get_every_event_once_or_are_told() throws Exception {
@@ -1548,8 +1747,9 @@ class EventStreamTest {
       catchUps = new CatchUps(2, realTime);
       lifetime = Duration.ofMinutes(5);
       String start = cursorAt(shared.head(ORDER));
+      Readers readers = new Readers();
       List<Returning> clients =
-          IntStream.range(0, 12).mapToObj(seed -> new Returning(seed, start)).toList();
+          IntStream.range(0, 12).mapToObj(seed -> new Returning(seed, start, readers)).toList();
       try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
         List<Future<?>> done = new ArrayList<>();
         for (Returning client : clients) {
@@ -1567,7 +1767,21 @@ class EventStreamTest {
         }
         Random random = new Random(42);
         int published = 0;
+        int stops = 0;
         while (published < EVENTS) {
+          if (published > (stops + 1) * EVENTS / 6) {
+            stops++;
+            readers.stop();
+            // One more event, so that every client is sent something.
+            published++;
+            shared.append(List.of(order(published)));
+            try {
+              assertThat(readers.stopped.tryAcquire(clients.size(), 10, TimeUnit.SECONDS)).isTrue();
+              assertAllTurnsAreFree(2);
+            } finally {
+              readers.goOn();
+            }
+          }
           int more = Math.min(EVENTS, published + 1 + random.nextInt(8));
           shared.append(
               IntStream.rangeClosed(published + 1, more).mapToObj(EventStreamTest::order).toList());
@@ -1584,6 +1798,13 @@ class EventStreamTest {
       }
 
       assertThat(clients).allSatisfy(client -> SlowSink.assertGapsTold(client.noted));
+      assertAllTurnsAreFree(2);
+    }
+
+    private void assertAllTurnsAreFree(int most) {
+      List<Turn> turns = Stream.generate(() -> catchUps.turn(() -> {})).limit(most).toList();
+      assertThat(turns).allMatch(Turn::request);
+      turns.forEach(Turn::close);
     }
 
     /** Five streams that take one event of ten, of a log that keeps the last fifty. */

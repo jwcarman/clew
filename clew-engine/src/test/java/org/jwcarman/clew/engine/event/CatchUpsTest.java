@@ -67,10 +67,17 @@ class CatchUpsTest {
     return turn;
   }
 
-  /** Returns a turn that is in the queue. */
-  private Turn waiting(String name) {
+  /** Returns a turn that is in the queue, of a stream that does something else. */
+  private Turn busy(String name) {
     Turn turn = turn(name);
     assertThat(turn.request()).isFalse();
+    return turn;
+  }
+
+  /** Returns a turn that is in the queue, of a stream that sleeps. */
+  private Turn waiting(String name) {
+    Turn turn = busy(name);
+    turn.fallAsleep();
     return turn;
   }
 
@@ -84,15 +91,16 @@ class CatchUpsTest {
     Turn b = reading("b");
     Turn c = waiting("c");
     Turn d = waiting("d");
-    assertThat(c.request()).as("asked again").isFalse();
 
     a.close();
     assertThat(woken).containsExactly("c");
-    assertThat(d.request()).isFalse();
+    assertThat(d.wakeUp()).isFalse();
+    d.fallAsleep();
+    assertThat(c.wakeUp()).isTrue();
     assertThat(c.request()).isTrue();
     b.close();
     assertThat(woken).containsExactly("c", "d");
-    assertThat(d.request()).isTrue();
+    assertThat(d.wakeUp()).isTrue();
   }
 
   @Test
@@ -144,46 +152,63 @@ class CatchUpsTest {
   }
 
   @Test
-  void a_turn_that_is_put_off_comes_right_after_the_next() {
+  void a_stream_that_does_something_else_is_passed_over_and_keeps_its_place() {
     Turn a = reading("a");
-    reading("b");
-    Turn c = waiting("c");
-    Turn d = waiting("d");
+    Turn b = reading("b");
+    Turn c = busy("c");
+    waiting("d");
     waiting("e");
+
     a.close();
+    assertThat(woken).containsExactly("d");
 
-    c.putOff();
-
-    assertThat(woken).containsExactly("c", "d");
-    assertThat(c.request()).isFalse();
-    d.close();
-    assertThat(woken).containsExactly("c", "d", "c");
-    assertThat(c.request()).isTrue();
+    c.fallAsleep();
+    b.close();
+    assertThat(woken).containsExactly("d", "c");
+    assertThat(c.wakeUp()).isTrue();
   }
 
   @Test
-  void a_turn_that_is_put_off_when_nobody_waits_is_free() {
+  void a_stream_that_has_woken_up_is_passed_over_too() {
     Turn a = reading("a");
     reading("b");
     Turn c = waiting("c");
+    assertThat(c.wakeUp()).isFalse();
+
     a.close();
 
-    c.putOff();
-
+    assertThat(woken).isEmpty();
     reading("d");
   }
 
   @Test
-  void one_in_the_queue_that_is_put_off_keeps_its_place() {
+  void what_nobody_could_take_is_found_by_whoever_asks_or_falls_asleep_first() {
     Turn a = reading("a");
-    reading("b");
-    Turn c = waiting("c");
-    waiting("d");
+    Turn b = reading("b");
+    Turn c = busy("c");
+    Turn d = busy("d");
+    a.close();
+    b.close();
+    assertThat(woken).isEmpty();
 
-    c.putOff();
+    c.fallAsleep();
+    assertThat(woken).containsExactly("c");
+    assertThat(c.wakeUp()).isTrue();
+    assertThat(d.request()).isTrue();
+    waiting("e");
+  }
+
+  @Test
+  void a_stream_that_wants_no_turn_is_not_given_one_in_its_sleep() {
+    Turn a = reading("a");
+    Turn idle = turn("idle");
+    idle.fallAsleep();
     a.close();
 
-    assertThat(woken).containsExactly("c");
+    assertThat(woken).isEmpty();
+    assertThat(idle.wakeUp()).isFalse();
+    reading("b");
+    reading("c");
   }
 
   @Test
@@ -192,6 +217,7 @@ class CatchUpsTest {
     reading("b");
     Turn c = waiting("c");
     time.advance(Duration.ofSeconds(10));
+    c.wakeUp();
     c.request();
     assertThat(logged()).isEmpty();
 
@@ -217,6 +243,7 @@ class CatchUpsTest {
     time.advance(Duration.ofSeconds(8));
     a.close();
     time.advance(Duration.ofSeconds(8));
+    d.wakeUp();
     d.request();
     b.close();
     c.close();

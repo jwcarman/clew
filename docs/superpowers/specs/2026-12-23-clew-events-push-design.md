@@ -221,9 +221,13 @@ it.
 Past one of the first two, `events/stream` answers `ResourceExhausted` (-32025) with `data.limit` and `data.max`.
 
 **Turns to read.** A stream past the third limit waits in a queue, in order, for each single read. It does not block: it
-sends its heartbeats, checks access and ends like any other, and is woken when its turn comes. Then it looks in memory
-first. When a heartbeat or an access check is due just then, it lets the next one read first, since either may take long.
-The check, the tails and polls do not wait for a turn.
+sends its heartbeats, checks access and ends like any other. The check, the tails and polls do not wait for a turn.
+
+A stream is given a turn only while it sleeps, and one that wakes with a turn reads before it does anything else, or gives
+the turn back if memory has the events by now or the stream is over. So no turn is held by a stream that writes to a client
+that does not read, or that waits for the application's code. Such a stream keeps its place in the queue and is passed over.
+If nobody in the queue sleeps, the turn is free, and goes to the first stream that asks for one or falls asleep in the
+queue.
 
 A stream that must wait while it opens sends its `active` at once, from the client's own cursor and with `truncated`
 false. So the wait does not count against the request's time limit. If the first read finds a gap, a second `active` says
