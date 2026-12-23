@@ -20,14 +20,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Constraint;
+import jakarta.validation.Payload;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -68,6 +75,7 @@ class TypeArgumentConstraintsTest {
       @Schema(description = "d") Map<String, List<@Size(max = 4) String>> lists,
       @Schema(description = "d") List<@Size(max = 4) String>[] array,
       @Schema(description = "d") List<@Size(max = 4) String[]> arrays,
+      @Schema(description = "d") Optional<@Size(max = 4) String[]> optionalArray,
       @Schema(description = "d") @Size(max = 4) String[] strings,
       @Schema(description = "d") @Size(max = 4) String[][] grid,
       @Schema(description = "d") @NotEmpty Map<String, Integer> notEmpty,
@@ -76,6 +84,41 @@ class TypeArgumentConstraintsTest {
       @Schema(description = "d") Map<String, Integer> plainMap) {}
 
   record Box<T>(@Schema(description = "d") T content) {}
+
+  record Pair<A, B>(@Schema(description = "d") A first, @Schema(description = "d") B second) {}
+
+  /** A map whose one type argument is its value. */
+  static class ByName<V> extends HashMap<String, V> {
+    private static final long serialVersionUID = 1L;
+  }
+
+  static class BoxedBean {
+    @Schema(description = "d")
+    private Box<@Size(max = 4) String> box;
+
+    public Box<@Size(max = 4) String> getBox() {
+      return box;
+    }
+
+    public void setBox(Box<@Size(max = 4) String> box) {
+      this.box = box;
+    }
+  }
+
+  /** A constraint made of another. */
+  @Size(max = 4)
+  @Constraint(validatedBy = {})
+  @Target(ElementType.TYPE_USE)
+  @Retention(RetentionPolicy.RUNTIME)
+  @interface ShortCode {
+    String message() default "";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
+  }
+
+  record Composed(@Schema(description = "d") List<@ShortCode String> codes) {}
 
   record Boxed(@Schema(description = "d") Box<@Size(max = 4) String> box) {}
 
@@ -126,6 +169,7 @@ class TypeArgumentConstraintsTest {
         @Schema(description = "d") Map<String, List<@Size(max = 4) String>> lists,
         @Schema(description = "d") List<@Size(max = 4) String>[] array,
         @Schema(description = "d") List<@Size(max = 4) String[]> arrays,
+        @Schema(description = "d") Optional<@Size(max = 4) String[]> optionalArray,
         @Schema(description = "d") @Size(max = 4) String[] strings,
         @Schema(description = "d") @Size(max = 4) String[][] grid,
         @Schema(description = "d") @NotEmpty Map<String, Integer> notEmpty,
@@ -167,6 +211,57 @@ class TypeArgumentConstraintsTest {
 
     @ClewTool(description = "Bytes")
     public String bytes(@Schema(description = "d") List<@Size(max = 4) byte[]> list) {
+      return "";
+    }
+
+    @ClewTool(description = "Box in a map")
+    public String boxInMap(@Schema(description = "d") Map<String, Box<@Size(max = 4) String>> map) {
+      return "";
+    }
+
+    @ClewTool(description = "Box in an array")
+    public String boxInArray(@Schema(description = "d") Box<@Size(max = 4) String>[] array) {
+      return "";
+    }
+
+    @ClewTool(description = "Box in an optional")
+    public String boxInOptional(
+        @Schema(description = "d") Optional<Box<@Size(max = 4) String>> optional) {
+      return "";
+    }
+
+    @ClewTool(description = "Pair")
+    public String pair(@Schema(description = "d") Pair<String, @Size(max = 4) String> pair) {
+      return "";
+    }
+
+    @ClewTool(description = "By name")
+    public String byName(@Schema(description = "d") ByName<@Size(max = 4) String> map) {
+      return "";
+    }
+
+    @ClewTool(description = "Boxed bean")
+    public String boxedBean(@Schema(description = "d") BoxedBean value) {
+      return "";
+    }
+
+    @ClewTool(description = "Not null in a box")
+    public String notNullBox(@Schema(description = "d") Box<@NotNull String> box) {
+      return "";
+    }
+
+    @ClewTool(description = "Sized bytes")
+    public String sizedBytes(@Schema(description = "d") @Size(max = 4) byte[] data) {
+      return "";
+    }
+
+    @ClewTool(description = "Any values")
+    public String anyValues(@Schema(description = "d") Map<@Size(max = 4) String, Object> map) {
+      return "";
+    }
+
+    @ClewTool(description = "Composed")
+    public String composed(@Schema(description = "d") Composed value) {
       return "";
     }
 
@@ -222,6 +317,7 @@ class TypeArgumentConstraintsTest {
           "lists | /additionalProperties/items/maxLength | 4",
           "array | /items/items/maxLength | 4",
           "arrays | /items/items/maxLength | 4",
+          "optionalArray | /items/maxLength | 4",
           "strings | /maxItems | 4",
           "grid | /maxItems | 4",
           "notEmpty | /minProperties | 1",
@@ -252,6 +348,7 @@ class TypeArgumentConstraintsTest {
           "lists",
           "array",
           "arrays",
+          "optionalArray",
           "strings",
           "grid",
           "notNull",
@@ -297,6 +394,29 @@ class TypeArgumentConstraintsTest {
     }
 
     @Test
+    void may_be_composed_of_others_on_a_component() {
+      assertThat(components("composed").at("/codes/items/maxLength").asInt()).isEqualTo(4);
+    }
+
+    @Test
+    void on_a_map_adds_only_what_it_says() {
+      JsonNode parameters = generator.inputSchema(signature("parameters")).get("properties");
+      JsonNode anyValues = generator.inputSchema(signature("anyValues")).at("/properties/map");
+
+      assertThat(parameters.get("values").has("propertyNames")).isFalse();
+      assertThat(anyValues.at("/propertyNames/maxLength").asInt()).isEqualTo(4);
+      assertThat(anyValues.has("additionalProperties")).isFalse();
+    }
+
+    @Test
+    void on_an_array_written_as_one_string_limits_the_string() {
+      JsonNode data = generator.inputSchema(signature("sizedBytes")).at("/properties/data");
+
+      assertThat(data.get("type").asString()).isEqualTo("string");
+      assertThat(data.get("maxLength").asInt()).isEqualTo(4);
+    }
+
+    @Test
     void counts_on_the_getter_of_a_bean() {
       assertThat(components("bean").at("/tags/items/maxLength").asInt()).isEqualTo(4);
     }
@@ -316,6 +436,12 @@ class TypeArgumentConstraintsTest {
           "numberKeysComponent | component map of record NumberKeys | @Positive | Map",
           "wildcard | parameter 'list' | @Size | List",
           "bytes | parameter 'list' | @Size | byte[]",
+          "boxInMap | parameter 'map' | @Size | Box",
+          "boxInArray | parameter 'array' | @Size | Box",
+          "boxInOptional | parameter 'optional' | @Size | Box",
+          "pair | parameter 'pair' | @Size | Pair",
+          "byName | parameter 'map' | @Size | ByName",
+          "boxedBean | field box of class BoxedBean | @Size | Box",
         })
     void fails_startup_naming_the_value_and_the_constraint(
         String tool, String where, String constraint, String type) {
@@ -328,6 +454,14 @@ class TypeArgumentConstraintsTest {
           .hasMessageContaining(constraint)
           .hasMessageContaining(type)
           .hasMessageContaining("remove it");
+    }
+
+    @Test
+    void is_not_one_that_never_has_a_keyword() {
+      JsonNode content =
+          generator.inputSchema(signature("notNullBox")).at("/properties/box/properties/content");
+
+      assertThat(content.get("type").asString()).isEqualTo("string");
     }
   }
 }

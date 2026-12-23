@@ -99,12 +99,9 @@ final class AnchoredJakartaModule extends JakartaValidationModule {
     return null;
   }
 
-  /** Writes the constraints on a map field's keys; those of a map inside another are nested. */
+  /** Writes the constraints on the keys of a map field, or of an item that is a map. */
   private static void constrainKeys(
       ObjectNode attributes, FieldScope field, SchemaGenerationContext context) {
-    if (field.isFakeContainerItemScope()) {
-      return;
-    }
     for (Place place : TypeArgumentConstraints.places(field)) {
       if (place.resolved().isInstanceOf(Map.class)) {
         TypeArgumentConstraints.propertyNames(place.type(), where(field))
