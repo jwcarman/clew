@@ -263,8 +263,15 @@ manages its version) if you use its annotations.
   `List<@Size(max = 4) String>` limits each element (under `items`), and
   `Map<@Size(max = 4) String, @Positive Integer>` limits each key (`propertyNames`) and each value
   (`additionalProperties`). A constraint no keyword can carry, such as one on the type argument of
-  your own generic type or on a map key that is not a `String`, fails startup naming the parameter
-  or component.
+  your own generic type, on a wildcard (`List<? extends @Size(max = 4) String>`) or on a map key
+  that is not a `String`, fails startup naming the parameter or component.
+- `@Size` and `@NotEmpty` on a `byte[]` count bytes, but the schema limits its base64 string, whose
+  characters come in fours: `@Size(max = 5) byte[]` is `"maxLength": 8`, which also admits 6 bytes.
+  Use a maximum that is a multiple of three for an exact limit. On a `char[]` they count characters.
+- Some constraints are still not read: one annotation repeated on the same value; `@Size` on a value
+  whose type the schema does not state, such as `Object`; any constraint on the `Object` values of a
+  map; and a constraint composed of others (your own `@Sku` that carries `@Pattern`), except on a
+  component or directly on its elements.
 - `@Pattern` keeps its Jakarta meaning, a match of the whole value: `@Pattern(regexp = "[A-Z]{3}")`
   is written `"pattern": "^(?:[A-Z]{3})$(?![\\s\\S])"`, so `"xxABCxx"` and `"ABC\n"` are rejected.
   `@Email(regexp)` is anchored the same way. The flags `CASE_INSENSITIVE`, `MULTILINE` and

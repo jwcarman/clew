@@ -33,6 +33,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -91,6 +92,38 @@ class TypeArgumentConstraintsTest {
   static class ByName<V> extends HashMap<String, V> {
     private static final long serialVersionUID = 1L;
   }
+
+  /** A map whose second type argument is not its value but the elements of its value. */
+  static class Multi<K, V> extends HashMap<K, List<V>> {
+    private static final long serialVersionUID = 1L;
+  }
+
+  /** A list whose type argument is not its element but the elements of its element. */
+  static class Grid<T> extends ArrayList<List<T>> {
+    private static final long serialVersionUID = 1L;
+  }
+
+  /** A map whose type arguments are its value, then its key. */
+  static class Swapped<V, K> extends HashMap<K, V> {
+    private static final long serialVersionUID = 1L;
+  }
+
+  record Subclasses(
+      @Schema(description = "d") ByName<@Size(max = 4) String> byName,
+      @Schema(description = "d") Swapped<@Size(max = 4) String, @Size(max = 3) String> swapped,
+      @Schema(description = "d") Multi<@Size(max = 3) String, String> multi) {}
+
+  record Multis(@Schema(description = "d") Multi<String, @Size(max = 4) String> multi) {}
+
+  record Grids(@Schema(description = "d") Grid<@Size(max = 4) String> grid) {}
+
+  record Wild(@Schema(description = "d") List<? extends @Size(max = 4) String> list) {}
+
+  record Dimensions(
+      @Schema(description = "d") String @Size(max = 2) [] outer,
+      @Schema(description = "d") String[] @Size(max = 3) [] inner,
+      @Schema(description = "d") byte @Size(max = 5) [] bytes,
+      @Schema(description = "d") @Size(max = 5) byte[] declared) {}
 
   static class BoxedBean {
     @Schema(description = "d")
@@ -235,9 +268,56 @@ class TypeArgumentConstraintsTest {
       return "";
     }
 
-    @ClewTool(description = "By name")
-    public String byName(@Schema(description = "d") ByName<@Size(max = 4) String> map) {
+    @ClewTool(description = "Subclasses")
+    public String subclasses(
+        @Schema(description = "d") ByName<@Size(max = 4) String> byName,
+        @Schema(description = "d") Swapped<@Size(max = 4) String, @Size(max = 3) String> swapped,
+        @Schema(description = "d") Multi<@Size(max = 3) String, String> multi) {
       return "";
+    }
+
+    @ClewTool(description = "Subclass components")
+    public String subclassComponents(@Schema(description = "d") Subclasses value) {
+      return "";
+    }
+
+    @ClewTool(description = "Multi")
+    public String multi(@Schema(description = "d") Multi<String, @Size(max = 4) String> map) {
+      return "";
+    }
+
+    @ClewTool(description = "Multi component")
+    public String multiComponent(@Schema(description = "d") Multis value) {
+      return "";
+    }
+
+    @ClewTool(description = "Grid")
+    public String gridList(@Schema(description = "d") Grid<@Size(max = 4) String> grid) {
+      return "";
+    }
+
+    @ClewTool(description = "Grid component")
+    public String gridComponent(@Schema(description = "d") Grids value) {
+      return "";
+    }
+
+    @ClewTool(description = "Dimensions")
+    public String dimensions(
+        @Schema(description = "d") String @Size(max = 2) [] outer,
+        @Schema(description = "d") String[] @Size(max = 3) [] inner,
+        @Schema(description = "d") byte @Size(max = 5) [] bytes,
+        @Schema(description = "d") @Size(max = 5) byte[] declared) {
+      return "";
+    }
+
+    @ClewTool(description = "Dimension components")
+    public String dimensionComponents(@Schema(description = "d") Dimensions value) {
+      return "";
+    }
+
+    @ClewTool(description = "Wildcard in a result")
+    public Wild wildResult() {
+      return new Wild(List.of());
     }
 
     @ClewTool(description = "Boxed bean")
@@ -247,11 +327,6 @@ class TypeArgumentConstraintsTest {
 
     @ClewTool(description = "Not null in a box")
     public String notNullBox(@Schema(description = "d") Box<@NotNull String> box) {
-      return "";
-    }
-
-    @ClewTool(description = "Sized bytes")
-    public String sizedBytes(@Schema(description = "d") @Size(max = 4) byte[] data) {
       return "";
     }
 
@@ -393,6 +468,41 @@ class TypeArgumentConstraintsTest {
       assertThat(items.get("description").asString()).isEqualTo("One tag");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+      "byName, /additionalProperties/maxLength, 4",
+      "swapped, /additionalProperties/maxLength, 4",
+      "swapped, /propertyNames/maxLength, 3",
+      "multi, /propertyNames/maxLength, 3",
+    })
+    void of_a_map_subclass_is_written_where_the_map_uses_it(
+        String name, String pointer, int expected) {
+      JsonNode parameter = generator.inputSchema(signature("subclasses")).at("/properties/" + name);
+      JsonNode component = components("subclassComponents").get(name);
+
+      assertThat(parameter.at(pointer).asInt()).as("parameter " + parameter).isEqualTo(expected);
+      assertThat(component.at(pointer).asInt()).as("component " + component).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"outer, /maxItems, 2", "inner, /items/maxItems, 3"})
+    void may_sit_on_an_array_dimension(String name, String pointer, int expected) {
+      JsonNode parameter = generator.inputSchema(signature("dimensions")).at("/properties/" + name);
+      JsonNode component = components("dimensionComponents").get(name);
+
+      assertThat(parameter.at(pointer).asInt()).as("parameter " + parameter).isEqualTo(expected);
+      assertThat(component.at(pointer).asInt()).as("component " + component).isEqualTo(expected);
+    }
+
+    @Test
+    void on_the_brackets_of_a_byte_array_means_what_it_does_on_the_declaration() {
+      JsonNode parameters = generator.inputSchema(signature("dimensions")).get("properties");
+      JsonNode components = components("dimensionComponents");
+
+      assertThat(parameters.get("bytes")).isEqualTo(parameters.get("declared"));
+      assertThat(components.get("bytes")).isEqualTo(components.get("declared"));
+    }
+
     @Test
     void may_be_composed_of_others_on_a_component() {
       assertThat(components("composed").at("/codes/items/maxLength").asInt()).isEqualTo(4);
@@ -406,14 +516,6 @@ class TypeArgumentConstraintsTest {
       assertThat(parameters.get("values").has("propertyNames")).isFalse();
       assertThat(anyValues.at("/propertyNames/maxLength").asInt()).isEqualTo(4);
       assertThat(anyValues.has("additionalProperties")).isFalse();
-    }
-
-    @Test
-    void on_an_array_written_as_one_string_limits_the_string() {
-      JsonNode data = generator.inputSchema(signature("sizedBytes")).at("/properties/data");
-
-      assertThat(data.get("type").asString()).isEqualTo("string");
-      assertThat(data.get("maxLength").asInt()).isEqualTo(4);
     }
 
     @Test
@@ -434,13 +536,16 @@ class TypeArgumentConstraintsTest {
           "boxes | component boxes of record Boxes | @Size | Box",
           "numberKeys | parameter 'map' | @Positive | Map",
           "numberKeysComponent | component map of record NumberKeys | @Positive | Map",
-          "wildcard | parameter 'list' | @Size | List",
+          "wildcard | parameter 'list' | @Size | a wildcard of the type List",
           "bytes | parameter 'list' | @Size | byte[]",
           "boxInMap | parameter 'map' | @Size | Box",
           "boxInArray | parameter 'array' | @Size | Box",
           "boxInOptional | parameter 'optional' | @Size | Box",
           "pair | parameter 'pair' | @Size | Pair",
-          "byName | parameter 'map' | @Size | ByName",
+          "multi | parameter 'map' | @Size | Multi",
+          "multiComponent | component multi of record Multis | @Size | Multi",
+          "gridList | parameter 'grid' | @Size | Grid",
+          "gridComponent | component grid of record Grids | @Size | Grid",
           "boxedBean | field box of class BoxedBean | @Size | Box",
         })
     void fails_startup_naming_the_value_and_the_constraint(
@@ -454,6 +559,16 @@ class TypeArgumentConstraintsTest {
           .hasMessageContaining(constraint)
           .hasMessageContaining(type)
           .hasMessageContaining("remove it");
+    }
+
+    @Test
+    void fails_startup_when_only_the_result_has_it() {
+      ToolSignature signature = signature("wildResult");
+
+      assertThatThrownBy(() -> generator.outputSchema(signature))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Tools.wildResult")
+          .hasMessageContaining("component list of record Wild");
     }
 
     @Test

@@ -25,7 +25,9 @@ import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidatio
 import com.github.victools.jsonschema.module.jakarta.validation.JakartaValidationOption;
 import jakarta.validation.Constraint;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.lang.annotation.Annotation;
 import java.util.Map;
 import java.util.function.Function;
@@ -118,6 +120,53 @@ final class AnchoredJakartaModule extends JakartaValidationModule {
             field.getDeclaredName(),
             owner.isRecord() ? "record" : "class",
             owner.getSimpleName());
+  }
+
+  /** None for an array written as one string, whose limits are on its length. */
+  @Override
+  protected Integer resolveArrayMinItems(MemberScope<?, ?> member) {
+    return isText(member) ? null : super.resolveArrayMinItems(member);
+  }
+
+  @Override
+  protected Integer resolveArrayMaxItems(MemberScope<?, ?> member) {
+    return isText(member) ? null : super.resolveArrayMaxItems(member);
+  }
+
+  /** As {@link JakartaParameterKeywords} has it for an array written as one string. */
+  @Override
+  protected Integer resolveStringMinLength(MemberScope<?, ?> member) {
+    if (!isText(member)) {
+      return super.resolveStringMinLength(member);
+    }
+    Size size = getAnnotationFromFieldOrGetter(member, Size.class, Size::groups);
+    NotEmpty notEmpty = getAnnotationFromFieldOrGetter(member, NotEmpty.class, NotEmpty::groups);
+    int minimum =
+        JakartaParameterKeywords.minimumLength(size == null ? 0 : size.min(), notEmpty != null);
+    int length = isBytes(member) ? Base64Length.atLeast(minimum) : minimum;
+    return length == 0 ? null : length;
+  }
+
+  @Override
+  protected Integer resolveStringMaxLength(MemberScope<?, ?> member) {
+    if (!isText(member)) {
+      return super.resolveStringMaxLength(member);
+    }
+    Size size = getAnnotationFromFieldOrGetter(member, Size.class, Size::groups);
+    if (size == null) {
+      return null;
+    }
+    int length = isBytes(member) ? Base64Length.atMost(size.max()) : size.max();
+    return length == Integer.MAX_VALUE ? null : length;
+  }
+
+  /** Whether the member is an array the mapper writes as one string. */
+  private static boolean isText(MemberScope<?, ?> member) {
+    return isBytes(member) || member.getType().getErasedType() == char[].class;
+  }
+
+  private static boolean isBytes(MemberScope<?, ?> member) {
+    return member.getType().getErasedType() == byte[].class;
   }
 
   @Override

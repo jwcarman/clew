@@ -121,6 +121,10 @@ final class JakartaParameterKeywords {
     }
     if (type != null) {
       int minimum = minimumLength(minimumSize, notEmpty);
+      if (schema.path("contentEncoding").asString("").equals("base64")) {
+        minimum = Base64Length.atLeast(minimum);
+        maximumSize = Base64Length.atMost(maximumSize);
+      }
       if (minimum > 0) {
         schema.put(lengthKeyword(type, "min"), minimum);
       }
@@ -133,7 +137,7 @@ final class JakartaParameterKeywords {
   /**
    * As the victools module: a positive {@code @Size} minimum, else the one non-emptiness implies.
    */
-  private static int minimumLength(int minimumSize, boolean notEmpty) {
+  static int minimumLength(int minimumSize, boolean notEmpty) {
     if (minimumSize > 0) {
       return minimumSize;
     }

@@ -572,7 +572,7 @@ public final class ToolSchemaGenerator {
           AnnotationModules.parameterSchema(
               declared[i],
               parameter.type().type(),
-              type -> builder.createSchemaReference(type),
+              builder::createSchemaReference,
               "parameter '%s'".formatted(parameter.name()));
       AnnotationModules.applyTo(declared[i], reference, mapper);
       resolveTitle(reference, sig, parameter);

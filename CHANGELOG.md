@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- An application that starts today may fail at startup if a Jakarta Validation constraint sits on a
+  type argument where no schema keyword can carry it, in a tool's arguments or only in its result:
+  the type argument of your own generic type, a wildcard, or a map key that is not a `String`. The
+  error names the parameter or component; move the constraint or remove it. Before, it was ignored.
+- Constraints on type arguments that were ignored are now enforced, so a call that breaks one is
+  refused. See Fixed.
+
 ### Added
 
 - A `@ClewResource` or `@ClewResourceTemplate` method may return a Spring
@@ -17,13 +26,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A Jakarta Validation constraint on a type argument is no longer ignored. On a tool parameter,
+- A Jakarta Validation constraint on a type argument is now honoured. On a tool parameter,
   `Optional<@Positive BigDecimal>`, `List<@Size(max = 4) String>` and
   `Map<@Size(max = 4) String, @Positive Integer>` now add their keywords to the input schema, and a
-  call that breaks one is refused; so do constraints deeper inside a record component's type. One
-  that no schema keyword can carry, such as on the type argument of your own generic type, now
-  fails startup naming the parameter or component. See
-  [Tools](https://jwcarman.org/clew/guides/tools/#schemas).
+  call that breaks one is refused; so do constraints deeper inside a record component's type, and
+  one on an array's brackets, `String @Size(max = 4) []`. The guide lists the few that are still
+  not read. See [Tools](https://jwcarman.org/clew/guides/tools/#schemas).
+- `@Size` and `@NotEmpty` on a `byte[]` now allow for its base64 form. On a tool parameter,
+  `@Size(max = 5) byte[]` refused more than 5 characters, so 5 bytes; it is now `"maxLength": 8`. On
+  a record component, for a `byte[]` or a `char[]`, they wrote `minItems` and `maxItems`, which mean
+  nothing to a string.
 - A constraint on a `Map` tool parameter itself, such as `@NotEmpty Map<String, Integer>`, now adds
   `minProperties` or `maxProperties`.
 - `Optional<@Size(max = 4) List<String>>` on a record component limits only the list, not the

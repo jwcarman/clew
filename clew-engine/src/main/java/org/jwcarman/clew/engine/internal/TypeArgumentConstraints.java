@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
@@ -45,7 +46,8 @@ import tools.jackson.databind.node.ObjectNode;
  * Optional<@Positive BigDecimal>} or {@code Map<String, List<@Size(max = 4) String>>}: each keyword
  * is written where the value it constrains is described ({@code items}, {@code
  * additionalProperties}, {@code propertyNames}, or the value itself for an {@code Optional}). A
- * constraint with no such place is refused rather than dropped.
+ * constraint with no such place is refused rather than dropped. A subclass of a collection or map
+ * counts by what its type parameters mean to the collection or map, not by their order.
  *
  * <p>An annotation on a declaration of array type, as in {@code @Size(max = 4) String[] names}, is
  * recorded by the compiler on the element type as well; it is read as the declaration's alone.
@@ -86,7 +88,7 @@ final class TypeArgumentConstraints {
       if (value == null) {
         return this;
       }
-      AnnotatedType inner = argument(type, 0, 1);
+      AnnotatedType inner = argument(type, Optional.class, 0);
       List<Annotation> all = new ArrayList<>(annotations);
       all.addAll(annotationsOf(inner));
       return new Place(inner, value, all, false).unwrapped();
@@ -106,7 +108,7 @@ final class TypeArgumentConstraints {
       types.add(getter.getRawMember().getAnnotatedReturnType());
     }
     return types.stream()
-        .map(type -> new Place(type, field.getDeclaredType(), List.of(), true).unwrapped())
+        .map(type -> new Place(type, field.getDeclaredType(), onArray(type), true).unwrapped())
         .map(place -> field.isFakeContainerItemScope() ? item(place) : place)
         .toList();
   }
@@ -116,20 +118,37 @@ final class TypeArgumentConstraints {
     AnnotatedType type = container.type();
     ResolvedType resolved = container.resolved();
     if (type instanceof AnnotatedArrayType array) {
-      AnnotatedType component = array.getAnnotatedGenericComponentType();
-      List<Annotation> annotations = container.declared() ? List.of() : annotationsOf(component);
-      return new Place(component, resolved.getArrayElementType(), annotations, container.declared())
-          .unwrapped();
+      return component(array, resolved, container.declared()).unwrapped();
     }
-    boolean map = resolved.isInstanceOf(Map.class);
-    AnnotatedType item = map ? argument(type, 1, 2) : argument(type, 0, 1);
-    ResolvedType itemType =
-        map ? parameter(resolved, Map.class, 1) : parameter(resolved, Collection.class, 0);
+    Class<?> as = resolved.isInstanceOf(Map.class) ? Map.class : Collection.class;
+    int index = as == Map.class ? 1 : 0;
+    AnnotatedType item = argument(type, as, index);
+    ResolvedType itemType = parameter(resolved, as, index);
     return new Place(item, itemType, annotationsOf(item), false).unwrapped();
   }
 
+  /** The element of an array: annotated as the declaration when {@code declared}, or by itself. */
+  private static Place component(
+      AnnotatedArrayType array, ResolvedType resolved, boolean declared) {
+    AnnotatedType component = array.getAnnotatedGenericComponentType();
+    return new Place(
+        component,
+        resolved.getArrayElementType(),
+        declared ? onArray(component) : annotationsOf(component),
+        declared);
+  }
+
   /**
-   * The annotations on the element, then those of the value inside when it is an {@code Optional}.
+   * The annotations on an array's own brackets, as in {@code String @Size(max = 2) []}, which are
+   * never the declaration's; none for any other type.
+   */
+  private static List<Annotation> onArray(AnnotatedType type) {
+    return type instanceof AnnotatedArrayType ? annotationsOf(type) : List.of();
+  }
+
+  /**
+   * The annotations on the element, those on its brackets when it is an array, and then those of
+   * the value inside when it is an {@code Optional}.
    */
   static List<Annotation> annotationsOf(AnnotatedElement element) {
     List<Annotation> all = new ArrayList<>(List.of(element.getAnnotations()));
@@ -140,6 +159,7 @@ final class TypeArgumentConstraints {
           case Method method -> method.getAnnotatedReturnType();
           default -> null;
         };
+    all.addAll(onArray(type));
     while (type instanceof AnnotatedParameterizedType generic
         && generic.getType() instanceof ParameterizedType raw
         && raw.getRawType() == Optional.class) {
@@ -179,15 +199,10 @@ final class TypeArgumentConstraints {
       return standard.apply(resolved);
     }
     if (type instanceof AnnotatedArrayType array && !resolved.getArrayElementType().isPrimitive()) {
-      AnnotatedType component = array.getAnnotatedGenericComponentType();
-      ResolvedType componentType = resolved.getArrayElementType();
-      return arrayOf(
-          place.declared()
-              ? element(new Place(component, componentType, List.of(), true))
-              : element(component, componentType));
+      return arrayOf(element(component(array, resolved, place.declared())));
     }
     if (resolved.isInstanceOf(Collection.class)) {
-      return arrayOf(element(argument(type, 0, 1), parameter(resolved, Collection.class, 0)));
+      return arrayOf(element(type, resolved, Collection.class, 0));
     }
     if (resolved.isInstanceOf(Map.class)) {
       return mapOf(type, resolved);
@@ -195,12 +210,17 @@ final class TypeArgumentConstraints {
     return standard.apply(resolved);
   }
 
-  /** The schema of a value in a type argument or array element, with its own keywords. */
-  private ObjectNode element(AnnotatedType type, ResolvedType resolved) {
-    return element(new Place(type, resolved, annotationsOf(type), false));
+  /** The schema of what {@code type} gives for the type parameter of {@code as}. */
+  private ObjectNode element(AnnotatedType type, ResolvedType resolved, Class<?> as, int index) {
+    AnnotatedType argument = argument(type, as, index);
+    return element(
+        new Place(argument, parameter(resolved, as, index), annotationsOf(argument), false));
   }
 
-  /** As the element's own, with {@code null} admitted when it is an {@code Optional}. */
+  /**
+   * The schema of a value in a type argument or array element, with its own keywords, admitting
+   * {@code null} when it is an {@code Optional}.
+   */
   private ObjectNode element(Place element) {
     Place place = element.unwrapped();
     ObjectNode schema = value(place);
@@ -221,7 +241,7 @@ final class TypeArgumentConstraints {
     propertyNames(type, where).ifPresent(names -> schema.set(PROPERTY_NAMES, names));
     ResolvedType valueType = parameter(resolved, Map.class, 1);
     if (valueType.getErasedType() != Object.class) {
-      schema.set("additionalProperties", element(argument(type, 1, 2), valueType));
+      schema.set("additionalProperties", element(type, resolved, Map.class, 1));
     }
     return schema;
   }
@@ -230,74 +250,82 @@ final class TypeArgumentConstraints {
   static Optional<ObjectNode> propertyNames(AnnotatedType map, String where) {
     ObjectNode names = JsonNodeFactory.instance.objectNode();
     names.put(SchemaKeywords.TYPE, SchemaKeywords.STRING);
-    JakartaParameterKeywords.apply(annotationsOf(argument(map, 0, 2)), where, names);
+    JakartaParameterKeywords.apply(annotationsOf(argument(map, Map.class, 0)), where, names);
     names.remove(SchemaKeywords.TYPE);
     return names.isEmpty() ? Optional.empty() : Optional.of(names);
   }
 
   /**
-   * Refuses a constraint inside {@code type} that {@link #describe} would have to drop: one on the
-   * type argument of any other generic type, on a wildcard, on a key that is not a string, or on
-   * the elements of a primitive array, which may be described as one string.
+   * Refuses a constraint inside {@code type} that {@link #describe} would have to drop: one on a
+   * type argument that is not the value of an {@code Optional}, the element of a collection, or the
+   * key or value of a map; on a wildcard; on a key that is not a string; or on the elements of a
+   * primitive array, which may be described as one string.
    */
   void requirePlaces(AnnotatedType type, ResolvedType resolved, boolean declared) {
-    if (!inside(type)) {
-      return;
-    }
     if (type instanceof AnnotatedArrayType array) {
       AnnotatedType component = array.getAnnotatedGenericComponentType();
-      ResolvedType componentType = resolved.getArrayElementType();
-      if (componentType.isPrimitive()) {
-        if (!declared) {
-          refuse(component, resolved);
-        }
-        return;
+      if (!resolved.getArrayElementType().isPrimitive()) {
+        requirePlaces(component, resolved.getArrayElementType(), declared);
+      } else if (!declared) {
+        refuse(component, "the type " + name(resolved));
       }
-      requirePlaces(component, componentType, declared);
-    } else if (resolved.getErasedType() == Optional.class) {
-      requireArgument(type, 0, 1, resolved, Optional.class);
-    } else if (resolved.isInstanceOf(Collection.class)) {
-      requireArgument(type, 0, 1, resolved, Collection.class);
-    } else if (resolved.isInstanceOf(Map.class)) {
-      AnnotatedType key = argument(type, 0, 2);
-      if (key != null && parameter(resolved, Map.class, 0).getErasedType() != String.class) {
-        refuse(key, resolved);
+    } else if (type instanceof AnnotatedParameterizedType generic) {
+      Class<?> as = container(resolved);
+      int count = as == Map.class ? 2 : 1;
+      AnnotatedType[] arguments = generic.getAnnotatedActualTypeArguments();
+      for (int i = 0; i < arguments.length; i++) {
+        int argument = i;
+        int role =
+            as == null
+                ? -1
+                : IntStream.range(0, count)
+                    .filter(index -> position(resolved.getErasedType(), as, index) == argument)
+                    .findFirst()
+                    .orElse(-1);
+        requirePlace(arguments[i], resolved, as, role);
       }
-      requireArgument(type, 1, 2, resolved, Map.class);
-    } else {
-      refuseInside(type, resolved);
     }
   }
 
-  private void requireArgument(
-      AnnotatedType type, int index, int count, ResolvedType resolved, Class<?> as) {
-    AnnotatedType argument = argument(type, index, count);
-    if (argument == null) {
-      refuseInside(type, resolved);
+  /**
+   * Checks a type argument that is what {@code holder} gives for a type parameter of {@code as}.
+   */
+  private void requirePlace(AnnotatedType argument, ResolvedType holder, Class<?> as, int role) {
+    if (role < 0) {
+      refuse(argument, "the type " + name(holder));
     } else if (argument instanceof AnnotatedWildcardType) {
-      refuse(argument, resolved);
+      refuse(argument, "a wildcard of the type " + name(holder));
     } else {
-      requirePlaces(argument, parameter(resolved, as, index), false);
+      ResolvedType resolved = parameter(holder, as, role);
+      if (as == Map.class && role == 0 && resolved.getErasedType() != String.class) {
+        refuse(argument, "the type " + name(holder));
+      }
+      requirePlaces(argument, resolved, false);
     }
   }
 
-  private void refuseInside(AnnotatedType type, ResolvedType holder) {
-    children(type).forEach(child -> refuse(child, holder));
+  /** The type whose parameters clew describes: the one {@code type} is, or null for any other. */
+  private static Class<?> container(ResolvedType type) {
+    return Stream.<Class<?>>of(Optional.class, Collection.class, Map.class)
+        .filter(type::isInstanceOf)
+        .findFirst()
+        .orElse(null);
   }
 
-  /** Refuses the first constraint in {@code type}, if there is one, naming {@code holder}. */
-  private void refuse(AnnotatedType type, ResolvedType holder) {
+  private static String name(ResolvedType type) {
+    return type.getErasedType().getSimpleName();
+  }
+
+  /** Refuses the first constraint in {@code type}, if there is one, naming what holds it. */
+  private void refuse(AnnotatedType type, String holder) {
     first(type)
         .ifPresent(constraint -> {
           throw new UnsupportedAnnotationException(
-              ("%s has @%s inside the type %s, where no schema keyword can carry it; clew reads"
-                      + " a constraint on the value of an Optional, an element of a Collection"
-                      + " or array, and a value or String key of a Map; remove it, or put it on"
-                      + " a record component")
-                  .formatted(
-                      where,
-                      constraint.annotationType().getSimpleName(),
-                      holder.getErasedType().getSimpleName()));
+              ("%s has @%s inside %s, where no schema keyword can carry it; clew reads a constraint"
+                      + " on the value of an Optional, an element of a Collection or array, and a"
+                      + " value or String key of a Map, but not on a wildcard; remove it, or put it"
+                      + " on a record component")
+                  .formatted(where, constraint.annotationType().getSimpleName(), holder));
         });
   }
 
@@ -324,14 +352,43 @@ final class TypeArgumentConstraints {
   }
 
   /**
-   * The type argument at {@code index}, or null when the type is not written with {@code count}.
+   * The type argument written in {@code type} that is what it gives for the type parameter of
+   * {@code as}, or null when none is, as in a raw type or a subclass that fixes that parameter.
    */
-  private static AnnotatedType argument(AnnotatedType type, int index, int count) {
-    if (type instanceof AnnotatedParameterizedType generic) {
-      AnnotatedType[] arguments = generic.getAnnotatedActualTypeArguments();
-      return arguments.length == count ? arguments[index] : null;
+  private static AnnotatedType argument(AnnotatedType type, Class<?> as, int index) {
+    if (type instanceof AnnotatedParameterizedType generic
+        && generic.getType() instanceof ParameterizedType written
+        && written.getRawType() instanceof Class<?> raw) {
+      int position = position(raw, as, index);
+      return position < 0 ? null : generic.getAnnotatedActualTypeArguments()[position];
     }
     return null;
+  }
+
+  /**
+   * Which type parameter of {@code raw} is, unchanged, the one {@code as} has at {@code index}, or
+   * -1 when none is: for {@code Multi<K, V> extends HashMap<K, List<V>>} as a {@code Map}, 0 is the
+   * key, and no parameter is the value.
+   */
+  private static int position(Class<?> raw, Class<?> as, int index) {
+    if (raw == as) {
+      return index;
+    }
+    return Stream.concat(
+            Stream.ofNullable(raw.getGenericSuperclass()),
+            Arrays.stream(raw.getGenericInterfaces()))
+        .filter(ParameterizedType.class::isInstance)
+        .map(ParameterizedType.class::cast)
+        .filter(parent -> as.isAssignableFrom((Class<?>) parent.getRawType()))
+        .mapToInt(parent -> {
+          int above = position((Class<?>) parent.getRawType(), as, index);
+          return above < 0
+              ? -1
+              : Arrays.asList(raw.getTypeParameters())
+                  .indexOf(parent.getActualTypeArguments()[above]);
+        })
+        .findFirst()
+        .orElse(-1);
   }
 
   /** What {@code type} gives for the type parameter of {@code as}; {@code Object} when raw. */
