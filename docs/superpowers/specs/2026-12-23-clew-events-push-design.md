@@ -111,15 +111,22 @@ default Map<String, String> heads(Collection<String> names) {
 | Redis, NATS | the default at first, one cheap call per type. In a Redis cluster the types' keys live on different nodes, and NATS lists streams in pages, so gather them only if the benchmark says so |
 
 For each type whose head differs from the one seen last time, its `EventTail` reads up to 500 events after its position,
-and again at once while the log has not ended. It publishes each non-empty batch as an immutable value `(from, events,
-next, truncated)`, keeps only the latest, and wakes its streams. Heads are compared only for equality, since they are opaque. Tails
-read on virtual threads of their own, so that one slow log does not hold up the others.
+and again at once while the log has not ended. It publishes each batch as an immutable value `(from, events, next,
+truncated)`, keeps only the latest, and wakes its streams. Heads are compared only for equality, since they are opaque.
+Tails read on virtual threads of their own, so that one slow log does not hold up the others.
+
+A read that found nothing is not published, unless it is truncated: a stream left at a position that the store has lost
+would miss what is published next too. A tail starts at the first head it learns, with an empty batch there. A stream that
+has read as far has nothing to do, and any other reads the store, so an event published between a stream's catch-up and
+the tail's first check is not late.
 
 This costs one more round trip when there is something new, and saves one for every type when there is not, which is
 nearly always.
 
-If the check or a read fails, clew logs it once, wakes the streams it concerns to tell their clients, and tries again
-after 1 s, doubling to 30 s.
+`heads` is one question, so it fails for all event types if it fails for one, such as one whose Kafka topic was deleted.
+Each tail then asks and reads for itself. One that succeeds is part of the next check again. One that fails logs it once,
+wakes its streams to tell their clients, and tries again after 1 s, doubling to 30 s; until it succeeds, the check leaves
+it out. So a type that fails does not hold up the others.
 
 ### 5.3 The stream
 
@@ -146,6 +153,9 @@ is what a poll does: the client is told, and the event is not skipped. Exception
 The spec says a server should check again periodically. Clew does so every granted heartbeat interval **by the clock**, not
 with each heartbeat, because a busy stream sends none. The check runs the event's gate and access bean. If either refuses,
 the client gets `terminated` with `Forbidden` (-32024), then the result.
+
+An access bean that fails has not refused. The client gets `error`, and clew asks again after the delays of 5.2. No event
+goes out until the check passes; heartbeats still do.
 
 That check cannot see everything: the caller is the one authenticated when the stream opened, so an expired token or a
 role removed at the identity provider stays unseen. So a stream also has a **longest lifetime**,
@@ -189,8 +199,9 @@ values that are not positive, naming the property.
 
 ### 5.9 Metrics
 
-A stream that lasts an hour must not count as a one-hour request, so `events/stream` is left out of
-`mcp.server.operation.duration` once it is open; one refused before `active` still counts as a request.
+A stream that lasts an hour must not count as a one-hour request, so the request's observation ends when the stream
+opens: `mcp.server.operation.duration` records how long the opening took, and a trace's span ends there. One refused
+before `active` counts as any other request.
 
 | Metric | Type | Tags |
 |---|---|---|
