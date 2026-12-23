@@ -53,7 +53,12 @@ final class KafkaFixture {
 
   /** Returns how to connect to the container's broker. */
   static Map<String, Object> settings(KafkaContainer kafka) {
-    return Map.of(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers());
+    return settings(kafka.getBootstrapServers());
+  }
+
+  /** Returns how to connect to a broker. */
+  static Map<String, Object> settings(String bootstrapServers) {
+    return Map.of(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
   }
 
   /** Returns {@code settings} with one more. */

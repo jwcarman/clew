@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Kafka event store is now tested on Redpanda too, with the same contract as on Kafka.
 - `clew-event-nats` (beta): keeps published events in NATS JetStream, one stream for each event. It
   needs NATS 2.11 or later, a `Connection` bean and streams that the application creates; startup
   fails naming each that is missing or does not fit. `clew.events.store=nats` chooses it and
