@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.event;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -116,6 +117,8 @@ public final class EventStreams {
    * @param input the arguments as the event's input record; null if it takes none
    * @param context the request, as a predicate sees it
    * @param access asks again whether the caller may subscribe, as {@link Subscription#access} says
+   * @param credentialExpiry when the caller's credential expires, which ends the stream; null for
+   *     never, or not known
    * @param channel takes the messages
    * @return the result that ends the stream
    * @throws JsonRpcException if there are too many streams
@@ -126,6 +129,7 @@ public final class EventStreams {
       Object input,
       ClewEventContext context,
       Runnable access,
+      Instant credentialExpiry,
       StreamChannel channel) {
     String name = event.declaration().name();
     Subscription subscription =
@@ -141,7 +145,7 @@ public final class EventStreams {
             cursors,
             subscription,
             channel,
-            new Timing(heartbeat(params.heartbeatMs()), lifetime(), time),
+            new Timing(heartbeat(params.heartbeatMs()), lifetime(), credentialExpiry, time),
             () -> listener.pushed(name));
     String caller = context.identity().key();
     admit(stream, caller);

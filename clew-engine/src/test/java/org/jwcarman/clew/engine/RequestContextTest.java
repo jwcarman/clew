@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -212,6 +213,30 @@ class RequestContextTest {
       assertThat(ctx.withIdentity(ADA).peer()).isSameAs(peer);
       assertThat(ctx.withParamHeaders(Map.of("r", "us")).peer()).isSameAs(peer);
       assertThat(ctx.withoutHeaders().peer()).isSameAs(peer);
+    }
+  }
+
+  @Nested
+  class Credential_expiry {
+
+    private final Instant expiry = Instant.parse("2026-01-01T00:00:00Z");
+
+    @Test
+    void a_context_has_none_unless_given_one() {
+      assertThat(RequestContext.of(META).credentialExpiry()).isNull();
+      assertThat(new RequestContext(META, null, null, null, true).credentialExpiry()).isNull();
+    }
+
+    @Test
+    void with_credential_expiry_sets_it_and_the_other_withers_keep_it() {
+      RequestContext ctx = RequestContext.of(META).withCredentialExpiry(expiry);
+
+      assertThat(ctx.credentialExpiry()).isEqualTo(expiry);
+      assertThat(ctx.withIdentity(ADA).credentialExpiry()).isEqualTo(expiry);
+      assertThat(ctx.withParamHeaders(Map.of("r", "us")).credentialExpiry()).isEqualTo(expiry);
+      assertThat(ctx.withoutHeaders().credentialExpiry()).isEqualTo(expiry);
+      assertThat(ctx.withPeer(null).credentialExpiry()).isEqualTo(expiry);
+      assertThat(ctx.withRequestId(null).credentialExpiry()).isEqualTo(expiry);
     }
   }
 }

@@ -30,6 +30,9 @@ public enum StreamEnd {
   /** The stream was open as long as one may be; the client opens the next one. */
   LIFETIME,
 
+  /** The caller's credential expired; the client opens the next one with a new credential. */
+  EXPIRED,
+
   /** Clew or the application's code failed in a way the stream could not go on from. */
   ERROR
 }

@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.http.ClewIdentityResolver;
@@ -90,6 +91,14 @@ public final class JwtIdentityResolver implements ClewIdentityResolver {
         jwt.getClaimAsString(JwtClaimNames.ISS),
         jwt.getClaimAsString(JwtClaimNames.SUB),
         ClewClaims.of(claims));
+  }
+
+  /** Returns the token's {@code exp}; empty if it has none, or the caller has no JWT. */
+  @Override
+  public Optional<Instant> credentialExpiry(HttpServletRequest request) {
+    return principal(request) instanceof JwtAuthenticationToken authentication
+        ? Optional.ofNullable(authentication.getToken().getExpiresAt())
+        : Optional.empty();
   }
 
   /**

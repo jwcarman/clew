@@ -71,9 +71,20 @@ final class EventStream {
    *
    * @param heartbeat the longest silence, and the time from one access check to the next
    * @param lifetime how long the stream may be open
+   * @param expiry the time of day by which it ends in any case; null for none
    * @param time the time to go by
    */
-  record Timing(Duration heartbeat, Duration lifetime, StreamTime time) {}
+  record Timing(Duration heartbeat, Duration lifetime, Instant expiry, StreamTime time) {
+
+    /** The time to the expiry, by the clock as it is now; null without one. */
+    private Duration untilExpiry() {
+      return expiry == null ? null : Duration.between(time.now(), expiry);
+    }
+
+    private boolean isExpired() {
+      return expiry != null && !time.now().isBefore(expiry);
+    }
+  }
 
   private final EventStore store;
   private final EventCursors cursors;
@@ -223,6 +234,9 @@ final class EventStream {
     }
     if (lifetime.isDue()) {
       return Optional.of(StreamEnd.LIFETIME);
+    }
+    if (timing.isExpired()) {
+      return Optional.of(StreamEnd.EXPIRED);
     }
     if (accessCheck.isDue() && isRevoked()) {
       return Optional.of(StreamEnd.REVOKED);
@@ -387,7 +401,13 @@ final class EventStream {
     if (!retry.isDue()) {
       nanos = Math.min(nanos, retry.nanosLeft());
     }
-    timing.time().await(listener, Duration.ofNanos(Math.max(0, nanos)));
+    Duration wait = Duration.ofNanos(nanos);
+    // Compared as durations: an expiry may be too far for a count of nanoseconds.
+    Duration untilExpiry = timing.untilExpiry();
+    if (untilExpiry != null && untilExpiry.compareTo(wait) < 0) {
+      wait = untilExpiry;
+    }
+    timing.time().await(listener, wait.isNegative() ? Duration.ZERO : wait);
   }
 
   private static JsonRpcException internalError() {

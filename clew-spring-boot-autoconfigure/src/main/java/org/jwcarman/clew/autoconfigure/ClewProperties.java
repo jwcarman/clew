@@ -175,7 +175,9 @@ public record ClewProperties(
      * @param interval how often each node looks for new events while it has a stream open, one
      *     second by default; one small query, however many streams there are
      * @param maxDuration the longest a stream stays open, one hour by default, after which its
-     *     client opens the next one; each ends up to a tenth earlier, at random
+     *     client opens the next one; each ends up to a tenth earlier, at random. A stream ends
+     *     before that when the caller's access token expires. If that time is not known, as for an
+     *     opaque token, this is what bounds how long an expired one keeps working
      * @param maxStreams the most streams each node keeps open, 4000 by default; keep it below what
      *     the web server allows in connections
      * @param maxStreamsPerCaller the most streams one caller has open on each node, 100 by default;

@@ -243,6 +243,7 @@ public final class EventHandlers {
                 applicant.input(),
                 applicant.context(),
                 () -> requireAccessStill(applicant),
+                ctx.credentialExpiry(),
                 channel));
   }
 

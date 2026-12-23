@@ -300,7 +300,7 @@ class EventStreamTest {
         cursors,
         new Subscription(BINDING, subscriber(), () -> access.run(), cursor, notBefore),
         new StreamChannel(to, wire, ID),
-        new Timing(HEARTBEAT, lifetime, clock),
+        new Timing(HEARTBEAT, lifetime, null, clock),
         () -> pushed.add("event"));
   }
 

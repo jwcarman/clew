@@ -37,6 +37,7 @@ final class Simulation extends Clock implements EventTimer, StreamTime {
 
   private final List<Task> tasks = new ArrayList<>();
   private Duration elapsed = Duration.ZERO;
+  private Duration clockAhead = Duration.ZERO;
 
   /** Runs {@code work} once this many seconds have passed since the start. */
   void at(double seconds, Runnable work) {
@@ -58,6 +59,11 @@ final class Simulation extends Clock implements EventTimer, StreamTime {
   /** Lets time pass with nothing else happening. */
   void block(Duration by) {
     elapsed = elapsed.plus(by);
+  }
+
+  /** Sets the time of day forward, as a clock that is corrected does; no time passes. */
+  void setClockForward(Duration by) {
+    clockAhead = clockAhead.plus(by);
   }
 
   /** Runs the next task, or moves the time to {@code until} if none is due by then. */
@@ -99,7 +105,7 @@ final class Simulation extends Clock implements EventTimer, StreamTime {
 
   @Override
   public Instant instant() {
-    return START.plus(elapsed);
+    return START.plus(elapsed).plus(clockAhead);
   }
 
   @Override

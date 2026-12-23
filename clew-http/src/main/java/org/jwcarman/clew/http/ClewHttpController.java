@@ -231,6 +231,7 @@ public class ClewHttpController {
       context =
           RequestContext.of(RequestMeta.parse(request.params()))
               .withIdentity(identityOf(servletRequest))
+              .withCredentialExpiry(identities.credentialExpiry(servletRequest).orElse(null))
               .withParamHeaders(headerValidator.paramHeaders(headers))
               .withPeer(
                   NetworkPeer.http(

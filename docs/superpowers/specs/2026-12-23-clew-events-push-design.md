@@ -24,7 +24,7 @@ more than one.
 - `events/stream` over Streamable HTTP and stdio, for the events clew stores, on all five stores.
 - Resume by cursor, with the cursors `events/poll` already issues: a client may switch between the modes.
 - Store load that depends on the number of event types and nodes, not on the number of streams.
-- Clean ends: client gone, access revoked, server stopping, lifetime reached.
+- Clean ends: client gone, access revoked, server stopping, lifetime reached, token expired.
 
 **Non-goals**
 
@@ -157,11 +157,20 @@ the client gets `terminated` with `Forbidden` (-32024), then the result.
 An access bean that fails has not refused. The client gets `error`, and clew asks again after the delays of 5.2. No event
 goes out until the check passes; heartbeats still do.
 
-That check cannot see everything: the caller is the one authenticated when the stream opened, so an expired token or a
-role removed at the identity provider stays unseen. So a stream also has a **longest lifetime**,
-`clew.events.push.max-duration`, 1 h by default. Clew then ends it with the plain result, and the client opens a new one
-with its cursor and a fresh token. Each stream gets up to 10% less at random, so that streams opened together do not all
-return together. This also spreads streams over new nodes.
+That check cannot see everything: the caller is the one authenticated when the stream opened. Two times bound it, and at
+the earlier of them clew ends the stream with the plain result. The client then opens a new one with its cursor and a
+fresh token.
+
+- **The token's expiry.** `ClewIdentityResolver.credentialExpiry(request)` gives it, and with clew-oauth2 it is the JWT's
+  `exp`. It is held against the time of day, with no jitter. Spring accepts a token for a minute after it expired, as
+  clocks differ; such a stream opens, says `active` and ends at once. An opaque token, or any other authentication, has no
+  known expiry unless the application's resolver gives one.
+- **A longest lifetime**, `clew.events.push.max-duration`, 1 h by default. Each stream gets up to 10% less at random, so
+  that streams opened together do not all return together. This also spreads streams over new nodes. Where the expiry is
+  not known, this is the only bound on an expired token.
+
+A role removed at the identity provider stays unseen until then, as it does for any request with a token that still holds
+it.
 
 ### 5.5 Limits
 
@@ -213,7 +222,7 @@ before `active` counts as any other request.
 |---|---|---|
 | `clew.event.streams` | gauge: open streams | `clew.event.name` |
 | `clew.event.pushed` | counter: events sent | `clew.event.name` |
-| `clew.event.stream.duration` | timer: how long a stream lasted | `clew.event.name`, `clew.event.stream.end` (`client`, `revoked`, `shutdown`, `lifetime`, `error`) |
+| `clew.event.stream.duration` | timer: how long a stream lasted | `clew.event.name`, `clew.event.stream.end` (`client`, `revoked`, `shutdown`, `lifetime`, `expired`, `error`) |
 
 ## 6. Is it efficient?
 
@@ -254,8 +263,9 @@ James, 2026-12-23:
 1. **Source events are left out** until someone asks. A source reads the application's own data for one caller, so its
    reads cannot be shared: every stream would call the application on a timer, and at the default of 30 s the client would
    gain nothing over polling.
-2. **A stream ends after an hour**, by default. That bounds how long an expired token keeps working, at the price of one
-   reconnect an hour.
+2. **A stream ends after an hour**, by default, or when the caller's token expires if that is sooner. The hour bounds
+   how long a role removed at the identity provider, or an expired token whose expiry clew cannot know, keeps working, at
+   the price of one reconnect an hour.
 3. **Push is on by default once events are on.** Events are already opt-in, and a client chooses its mode.
 4. **`notifications/cancelled` cancels a stream on stdio.** It is an exception to clew's rule that only `tasks/cancel`
    cancels, for streams only: the spec requires it.

@@ -244,6 +244,10 @@ final class TestEngines {
           return JSON.readTree("{\"done\":true}");
         });
     methods.register(
+        "test/credential-expiry",
+        (params, ctx, sink) ->
+            JSON.createObjectNode().put("expiry", String.valueOf(ctx.credentialExpiry())));
+    methods.register(
         "test/principal",
         (params, ctx, sink) -> JSON.createObjectNode().put("principal", ctx.principal()));
     methods.register(

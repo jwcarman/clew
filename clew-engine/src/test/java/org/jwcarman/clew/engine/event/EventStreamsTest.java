@@ -236,6 +236,7 @@ class EventStreamsTest {
 
   private Supplier<Boolean> access = () -> true;
   private ClewObservations observations = ClewObservations.NOOP;
+  private Instant credentialExpiry;
   private EventStreams streams;
 
   private void serve(StreamLimits limits) {
@@ -296,7 +297,9 @@ class EventStreamsTest {
         .orElseThrow()
         .handle(
             wire.readTree(params),
-            new RequestContext(null, caller, null, null).withRequestId(ID),
+            new RequestContext(null, caller, null, null)
+                .withRequestId(ID)
+                .withCredentialExpiry(credentialExpiry),
             sink);
   }
 
@@ -714,6 +717,74 @@ class EventStreamsTest {
       lasting();
 
       assertThat(gate.ran).containsExactly(ALICE);
+    }
+  }
+
+  /** A stream must not outlive the credential its caller was authenticated with. */
+  @Nested
+  class An_expiring_credential {
+
+    private Client expiring(Duration afterStart) {
+      serve(LIMITS);
+      credentialExpiry = Simulation.START.plus(afterStart);
+      Client client = new Client();
+      assertThat(stream(ALICE, client).required("resultType").stringValue()).isEqualTo("complete");
+      return client;
+    }
+
+    private void assertEndedAsExpiredAfter(Duration elapsed) {
+      assertThat(counting.heard).last().isEqualTo("ended order_shipped EXPIRED");
+      assertThat(time.elapsed()).isEqualTo(elapsed);
+    }
+
+    @Test
+    void ends_the_stream_with_its_result_at_that_moment() {
+      Client client = expiring(Duration.ofSeconds(40));
+
+      assertThat(client.kinds()).containsExactly("active", "heartbeat");
+      assertEndedAsExpiredAfter(Duration.ofSeconds(40));
+    }
+
+    @Test
+    void does_not_let_a_stream_outlast_its_lifetime() {
+      expiring(Duration.ofSeconds(200));
+
+      assertThat(counting.heard).last().isEqualTo("ended order_shipped LIFETIME");
+      assertThat(time.elapsed()).isBetween(Duration.ofSeconds(90), Duration.ofSeconds(100));
+    }
+
+    /** Too far for a count of nanoseconds. */
+    @Test
+    void may_be_ages_away() {
+      expiring(Duration.ofDays(1_000_000));
+
+      assertThat(counting.heard).last().isEqualTo("ended order_shipped LIFETIME");
+    }
+
+    /** A token is accepted for a little while after it expired, as clocks differ. */
+    @Test
+    void that_has_passed_opens_the_stream_and_ends_it_at_once() {
+      serve(LIMITS);
+      String start = pollCursor();
+      publish(1, 2);
+      credentialExpiry = Simulation.START.minusSeconds(30);
+
+      Client client = stream(start, "");
+
+      assertThat(client.kinds()).containsExactly("active");
+      assertEndedAsExpiredAfter(Duration.ZERO);
+      credentialExpiry = null;
+      assertThat(stream(client.last().required("cursor").stringValue(), "").events())
+          .containsExactly("1", "2");
+    }
+
+    @Test
+    void ends_the_stream_by_the_time_of_day_when_the_clock_is_set_forward() {
+      time.at(10, () -> time.setClockForward(Duration.ofMinutes(1)));
+
+      expiring(Duration.ofSeconds(80));
+
+      assertEndedAsExpiredAfter(Duration.ofSeconds(30));
     }
   }
 

@@ -23,7 +23,7 @@
 
 ## Rulings
 
-Where the design is silent, or an exact reading of it would lose something. R1 to R6 are built in Tasks 1 to 3, R7, R8, R10, R11 and R13 to R18 in Tasks 4 to 7, R9, R12 and R19 to R23 in Tasks 8 to 10. The design's sections 5.2, 5.4, 5.6, 5.8 and 5.9 say what R1 to R3, R10, R12, R19, R20, R22 and R8 decided.
+Where the design is silent, or an exact reading of it would lose something. R1 to R6 are built in Tasks 1 to 3, R7, R8, R10, R11 and R13 to R18 in Tasks 4 to 7, R9, R12 and R19 to R23 in Tasks 8 to 10, R24 to R26 after them. The design's sections 5.2, 5.4, 5.6, 5.8 and 5.9 say what R1 to R3, R10, R12, R19, R20, R22, R24, R25 and R8 decided.
 
 - **R1. A tail's first batch is empty.** The design does not say where a tail starts. A tail starts at the first head it learns, and publishes an empty batch there (`from` = `next` = that head). A stream that has caught up to the same place has nothing to do; one that is elsewhere reads the store, as for any batch that does not fit. Without it, an event published between a stream's catch-up and the tail's first check would reach the stream only with the next event.
 - **R2. A truncated read is published even when it is empty.** Section 5.2 says "each non-empty batch". But when a log was trimmed to its end, or lost and made again, the read has no events and is truncated. A stream not told then keeps a position that the store no longer knows, and its next read reports a gap *and skips the events published since*.
@@ -48,6 +48,9 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 - **R21. A context that starts again keeps streams open again.** Spring can stop and restart a context, so `EventStreams` has a `start()`.
 - **R22. A time may be at most 100,000 days**, as a longer one no longer fits in a count of nanoseconds and would fail every stream.
 - **R23. The check's timer waits on its own virtual thread.** The JVM's shared timer thread kept the class loader of the request that started it, and Tomcat warned of that at every stop.
+- **R24. A stream does not outlive the caller's token**, as a security review asked. `ClewIdentityResolver` has a default method `credentialExpiry(request)`, empty unless a resolver overrides it, and `RequestContext` carries the time to the stream. It is not in `ClewIdentity`, which tasks store. A resolver written as a lambda, also one that reads a JWT, gives no expiry, and `max-duration` is then the bound.
+- **R25. An expiry is an end of its own, `EXPIRED`** (tag `expired`), though the client sees the same result as for `LIFETIME`. With tokens of five minutes nearly every stream ends that way, and under `lifetime` an operator would look for the cause in `max-duration`, where it is not.
+- **R26. The expiry is held against the clock each time the stream wakes**, not turned into a delay once. So a clock that is set forward, or a machine that slept, ends the stream at its next heartbeat at the latest. A client that keeps reopening with a token inside Spring's minute of tolerance gets `active` and the result each time, and no events; its cursor does not move, so nothing is lost.
 
 ## File Structure
 
@@ -158,7 +161,7 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 **Files:** Create `clew-engine/.../event/EventStream.java`, `StreamEnd.java`; test `EventStreamTest`.
 
 **Interfaces:**
-- `enum StreamEnd { CLIENT, REVOKED, SHUTDOWN, LIFETIME, ERROR }`.
+- `enum StreamEnd { CLIENT, REVOKED, SHUTDOWN, LIFETIME, EXPIRED, ERROR }`.
 - `final class EventStream`: made for one request with the store, `EventCursors`, `Subscriber`, `CursorBinding`, the access check (`Runnable` that throws the refusal), a `StreamChannel` (writes the messages, each with the request id), the granted heartbeat, the lifetime and a `StreamTime` (the time and the wait, for controllable time); `void open(EventTail.Listener listener)`, which sends `active`, then `StreamEnd follow()`; `void end()`, callable from any thread: sets a flag and wakes the listener.
 - Opening order: listener, then start position (cursor or `head`), then the first read, then `keepOpen()`, then `active` with that read's `truncated` (design 4). A store that fails before `active` is a plain error.
 - `RetryDelay`: the delays of 5.2, for the tail and the stream.
@@ -240,7 +243,7 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 
 ### Task 12: Docs and example
 
-**Files:** `docs/guides/events.md` (a "Push" section: what a client sees, delay, limits, the proxy's idle timeout, HTTP/2, a rejected stream; and the lines that say clew only polls), `docs/configuration.md`, `docs/guides/observability.md`, `docs/guides/transports.md` (stdio cancel), `README.md`, `llms.txt`, `CHANGELOG.md` (`EventStore.heads` too), `examples/events` (a stream by hand with `curl -N`, and one scenario for every store).
+**Files:** `docs/guides/events.md` (a "Push" section: what a client sees, delay, limits, the proxy's idle timeout, HTTP/2, a rejected stream, the end at the token's expiry and `ClewIdentityResolver.credentialExpiry` for other credentials; and the lines that say clew only polls), `docs/configuration.md`, `docs/guides/observability.md`, `docs/guides/transports.md` (stdio cancel), `README.md`, `llms.txt`, `CHANGELOG.md` (`EventStore.heads` too), `examples/events` (a stream by hand with `curl -N`, and one scenario for every store).
 
 - [ ] Write; `mkdocs build --strict`; the example's ITs. **Commit** `docs: push delivery of events`.
 

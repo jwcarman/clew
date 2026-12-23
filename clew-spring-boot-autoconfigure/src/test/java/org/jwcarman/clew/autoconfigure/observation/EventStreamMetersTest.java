@@ -75,6 +75,7 @@ class EventStreamMetersTest {
     "REVOKED, revoked",
     "SHUTDOWN, shutdown",
     "LIFETIME, lifetime",
+    "EXPIRED, expired",
     "ERROR, error"
   })
   void a_streams_time_is_tagged_with_why_it_ended(StreamEnd end, String tag) {

@@ -37,11 +37,14 @@ import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
+import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -1062,6 +1065,35 @@ class ClewHttpControllerTest {
 
       assertThat(body(response).path("result").path("principal").asString())
           .isEqualTo("[\"https://kc/realms/a\",\"u1\"]");
+    }
+
+    private String expirySeenBy(ClewIdentityResolver identities) throws Exception {
+      MockMvc mvc =
+          MockMvcBuilders.standaloneSetup(
+                  new ClewHttpController(engine, codec, DEFAULTS, identities))
+              .build();
+      MockHttpServletResponse response = exchange(mvc, call("test/credential-expiry"));
+      return body(response).path("result").path("expiry").asString();
+    }
+
+    @Test
+    void the_engine_learns_when_the_credential_expires() throws Exception {
+      Instant expiry = Instant.parse("2026-01-01T00:05:00Z");
+      ClewIdentityResolver expiring =
+          new ClewIdentityResolver() {
+            @Override
+            public ClewIdentity resolve(HttpServletRequest request) {
+              return resolved;
+            }
+
+            @Override
+            public Optional<Instant> credentialExpiry(HttpServletRequest request) {
+              return Optional.of(expiry);
+            }
+          };
+
+      assertThat(expirySeenBy(expiring)).isEqualTo(expiry.toString());
+      assertThat(expirySeenBy(request -> resolved)).isEqualTo("null");
     }
 
     @Test
