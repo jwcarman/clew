@@ -20,13 +20,31 @@
 
 name: Conformance
 
+# Not for a change to nothing but docs. The last pattern takes Markdown under src back in: it is
+# served or tested. maven.yml skips the same files, as jwcarman/.github's maven-ci.yml lists them.
 on:
   push:
     branches:
       - "main"
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**/*.md"
+      - "!mkdocs.yml"
+      - "!llms.txt"
+      - "!context7.json"
+      - "**/src/**"
   pull_request:
     branches:
       - "main"
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**/*.md"
+      - "!mkdocs.yml"
+      - "!llms.txt"
+      - "!context7.json"
+      - "**/src/**"
 
 permissions:
   contents: read

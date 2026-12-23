@@ -33,7 +33,7 @@ permissions:
 
 jobs:
   docs:
-    uses: jwcarman/.github/.github/workflows/docs.yml@f5d0c4bb946c7459007c936c686c596d39a995cb # 1.3.0
+    uses: jwcarman/.github/.github/workflows/docs.yml@951fc683634dbf10dd0317ae2c338589b0e627dc # 1.4.0
     permissions:
       contents: read
       pages: write
