@@ -10991,10 +10991,12 @@ files:
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
         org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest,
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT,
+        org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
     - line: 84
       method: map
@@ -11008,10 +11010,12 @@ files:
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
         org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest,
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT,
+        org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
     - line: 85
       method: map
@@ -11025,10 +11029,12 @@ files:
         org.jwcarman.clew.autoconfigure.StarterSmokeIT, org.jwcarman.clew.autoconfigure.TasksIT,
         org.jwcarman.clew.autoconfigure.actuate.AuditingObservationHandlerTest, org.jwcarman.clew.autoconfigure.aot.ClewEventsAotProcessorTest,
         org.jwcarman.clew.autoconfigure.apps.ConventionViewsTest, org.jwcarman.clew.autoconfigure.events.ClewEventsAutoConfigurationTest,
+        org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreAutoConfigurationIT,
         org.jwcarman.clew.autoconfigure.events.EventsSpecSchemaIT, org.jwcarman.clew.autoconfigure.observation.ClewMeterTagsTest,
         org.jwcarman.clew.autoconfigure.observation.ClewObservationAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfigurationTest,
-        org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityIT,
+        org.jwcarman.clew.autoconfigure.security.KeycloakIT, org.jwcarman.clew.autoconfigure.security.MethodSecurityHandlerAccessTest,
+        org.jwcarman.clew.autoconfigure.security.MethodSecurityIT, org.jwcarman.clew.autoconfigure.stdio.ClewStdioAutoConfigurationTest,
         org.jwcarman.clew.autoconfigure.task.ClewJdbcTaskStoreAutoConfigurationTest]
     - line: 87
       method: lambda$map$0
