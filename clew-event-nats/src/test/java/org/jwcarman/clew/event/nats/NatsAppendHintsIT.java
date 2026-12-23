@@ -37,11 +37,14 @@ import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.engine.event.EventStore.EventSubscription;
 import org.jwcarman.clew.engine.event.NewEvent;
 import org.jwcarman.clew.engine.event.StoredEvent;
@@ -203,9 +206,16 @@ class NatsAppendHintsIT {
     }
   }
 
+  private static Stream<RuntimeException> refusals() {
+    return Stream.of(
+        new IllegalStateException("Connection is Closed"),
+        new IllegalArgumentException("Bad subject"));
+  }
+
   /** As when the connection closes, or its buffer is full, just after the events were stored. */
-  @Test
-  void a_hint_that_cannot_be_sent_does_not_fail_the_append() {
+  @ParameterizedTest
+  @MethodSource("refusals")
+  void a_hint_that_cannot_be_sent_does_not_fail_the_append(RuntimeException refusal) {
     AtomicInteger refused = new AtomicInteger();
     Connection refusing =
         (Connection)
@@ -217,7 +227,7 @@ class NatsAppendHintsIT {
                       && arguments[0] instanceof String subject
                       && subject.startsWith(HINTS)) {
                     refused.incrementAndGet();
-                    throw new IllegalStateException("Connection is Closed");
+                    throw refusal;
                   }
                   try {
                     return method.invoke(connection, arguments);

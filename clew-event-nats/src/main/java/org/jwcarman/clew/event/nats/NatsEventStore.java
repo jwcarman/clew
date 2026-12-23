@@ -198,8 +198,9 @@ public final class NatsEventStore implements EventStore {
   private void tellOfAppend(String name) {
     try {
       connection.publish(APPENDED + streams.subject(name), new byte[0]);
-    } catch (IllegalStateException e) {
-      // The connection is closed, or reconnecting with a full buffer; the events are stored.
+    } catch (RuntimeException e) {
+      // As when the connection is closed, or reconnecting with a full buffer. The events are stored,
+      // and whoever published them must not be told otherwise.
       LOG.debug("Event '{}': the append could not be told to other nodes", name, e);
     }
   }
