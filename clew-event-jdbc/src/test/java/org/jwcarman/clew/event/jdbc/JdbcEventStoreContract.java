@@ -17,6 +17,7 @@ package org.jwcarman.clew.event.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.assertj.core.api.Assertions.entry;
 import static org.awaitility.Awaitility.await;
 
 import jakarta.persistence.EntityManager;
@@ -316,6 +317,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
             store.append(List.of(event(name, "uncommitted")));
             assertThat(stored(name)).containsExactly("a", "b");
             assertThat(store.head(name)).isEqualTo("jdbc:2");
+            assertThat(store.heads(List.of(name))).containsExactly(entry(name, "jdbc:2"));
           });
     }
 
@@ -507,6 +509,9 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
 
       assertThat(names)
           .allSatisfy(each -> assertThat(stored(each)).containsExactly("<" + each + ">"));
+      assertThat(store.heads(names))
+          .containsOnlyKeys(names)
+          .allSatisfy((_, head) -> assertThat(head).isEqualTo("jdbc:1"));
     }
 
     /**

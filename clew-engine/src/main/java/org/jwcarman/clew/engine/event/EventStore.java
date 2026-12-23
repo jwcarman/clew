@@ -16,7 +16,11 @@
 package org.jwcarman.clew.engine.event;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewBeta;
 
 /**
@@ -71,6 +75,17 @@ public interface EventStore {
    * @return the position to start from now
    */
   String head(String name);
+
+  /**
+   * Returns the {@link #head} of each of these logs. The default asks for one after the other; a
+   * store that can ask its backend once for all of them should. If one of them fails, this throws.
+   *
+   * @param names the event names, each once
+   * @return the heads by name, with an entry for every name
+   */
+  default Map<String, String> heads(Collection<String> names) {
+    return names.stream().collect(Collectors.toMap(Function.identity(), this::head));
+  }
 
   /**
    * Reads the events after a position, starting at the later of that position and the first event

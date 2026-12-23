@@ -34,10 +34,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.ForwardingAdmin;
+import org.apache.kafka.clients.admin.ListOffsetsOptions;
+import org.apache.kafka.clients.admin.ListOffsetsResult;
+import org.apache.kafka.clients.admin.OffsetSpec;
 import org.apache.kafka.clients.admin.RecordsToDelete;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -119,6 +124,23 @@ class KafkaEventStoreIT {
       Consumer<String, String> consumer = super.createConsumer();
       made.add(consumer);
       return consumer;
+    }
+  }
+
+  /** Counts how often offsets are asked for. */
+  private static final class CountingAdmin extends ForwardingAdmin {
+
+    private final AtomicInteger asked = new AtomicInteger();
+
+    CountingAdmin(Map<String, Object> settings) {
+      super(settings);
+    }
+
+    @Override
+    public ListOffsetsResult listOffsets(
+        Map<TopicPartition, OffsetSpec> offsets, ListOffsetsOptions options) {
+      asked.incrementAndGet();
+      return super.listOffsets(offsets, options);
     }
   }
 
@@ -486,6 +508,33 @@ class KafkaEventStoreIT {
       assertThatThrownBy(consumers.made.getFirst()::assignment)
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("closed");
+    }
+  }
+
+  @Nested
+  class Heads {
+
+    @Test
+    void are_asked_for_at_once() {
+      createTopic();
+      String other = "event-" + UUID.randomUUID();
+      KafkaFixture.createTopic(admin, KafkaFixture.PREFIX + other);
+      append("a", "b");
+      try (CountingAdmin counting = new CountingAdmin(settings);
+          KafkaEventStore counted = store(settings, counting, Duration.ofSeconds(30))) {
+        assertThat(counted.heads(List.of(name, other)))
+            .isEqualTo(Map.of(name, "kafka:2", other, "kafka:0"));
+        assertThat(counting.asked).hasValue(1);
+      }
+    }
+
+    @Test
+    void of_a_missing_topic_fail_in_time() {
+      createTopic();
+      List<String> names = List.of(name, "missing-" + UUID.randomUUID());
+      try (KafkaEventStore impatient = store(settings, admin, Duration.ofSeconds(1))) {
+        assertThatThrownBy(() -> impatient.heads(names)).isInstanceOf(RuntimeException.class);
+      }
     }
   }
 

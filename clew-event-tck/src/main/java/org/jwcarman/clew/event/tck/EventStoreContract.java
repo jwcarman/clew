@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -328,6 +329,32 @@ public abstract class EventStoreContract {
           .containsExactly(now, dayOld, Instant.EPOCH);
       assertThat(events.get(1).appendedAt()).isAfterOrEqualTo(events.get(0).appendedAt());
       assertThat(events.get(2).appendedAt()).isAfter(events.get(1).appendedAt());
+    }
+  }
+
+  /** Asking for the heads of many logs at once. */
+  @Nested
+  class Heads {
+
+    @Test
+    void heads_agrees_with_head_for_every_name() {
+      String filled = eventLog();
+      String unused = eventLog();
+      String emptied = eventLog();
+      append(filled, "a", "b");
+      trim(emptied, appendApart(emptied, "c").getLast().appendedAt().plus(STEP));
+
+      assertThat(store().heads(List.of(filled, unused, emptied)))
+          .isEqualTo(
+              Map.of(
+                  filled, store().head(filled),
+                  unused, store().head(unused),
+                  emptied, store().head(emptied)));
+    }
+
+    @Test
+    void heads_of_no_names_is_empty() {
+      assertThat(store().heads(List.of())).isEmpty();
     }
   }
 

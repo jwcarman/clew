@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.event.jdbc;
 
+import java.util.Collections;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -22,7 +23,7 @@ import java.util.regex.Pattern;
 /**
  * The store's SQL for one database and one pair of tables. Every statement is a fixed text with the
  * table names put in, whose prefix must be a plain or schema-qualified identifier; every value is a
- * bind parameter.
+ * bind parameter. Only {@link #heads} varies, in how many parameters it has.
  */
 final class JdbcEventStatements {
 
@@ -52,6 +53,8 @@ final class JdbcEventStatements {
   final String oldest;
   final String delete;
 
+  private final String counters;
+
   /**
    * Builds the statements.
    *
@@ -69,7 +72,7 @@ final class JdbcEventStatements {
               + "'");
     }
     String event = tablePrefix + "event";
-    String counters = tablePrefix + "event_counter";
+    counters = tablePrefix + "event_counter";
     create =
         switch (product) {
           case "PostgreSQL" ->
@@ -135,5 +138,11 @@ final class JdbcEventStatements {
             .formatted(event);
     oldest = "SELECT position FROM %s WHERE name = ? ORDER BY position LIMIT 1".formatted(event);
     delete = "DELETE FROM %s WHERE name = ? AND position >= ? AND position <= ?".formatted(event);
+  }
+
+  /** Finds the positions of the counters of this many names, at least one, that have a row. */
+  String heads(int names) {
+    return "SELECT name, position FROM %s WHERE name IN (%s)"
+        .formatted(counters, String.join(", ", Collections.nCopies(names, "?")));
   }
 }
