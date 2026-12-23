@@ -61,11 +61,11 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 - JDBC: one `SELECT name, position … WHERE name IN (…)`, outside the caller's transaction like `head`; a name with no row is `jdbc:0`; no query for no names.
 - Kafka: one `Admin.listOffsets` with every topic, within the read limit. Redis, NATS and memory keep the default.
 
-- [ ] **Step 1: Write the failing tests.** Contract, on every store: `heads_agrees_with_head_for_every_name` (one with events, one never published, one trimmed to its end; exactly those keys); `heads_of_no_names_is_empty`. JDBC: `heads_inside_a_transaction_sees_exactly_what_is_committed`. Kafka: `heads_asks_for_every_topic_at_once` (a counting `Admin` proxy or its metrics: one `listOffsets` call).
-- [ ] **Step 2: Run** `MVN -pl clew-event-tck,clew-event-jdbc -am test -Dtest='InMemoryEventStoreContractTest,H2EventStoreContractTest' -Dsurefire.failIfNoSpecifiedTests=false`; expect compilation failure.
-- [ ] **Step 3: Implement**; run again (PASS).
-- [ ] **Step 4:** `MVN -Pci verify` on `clew-engine`, `clew-event-tck` and all four store modules (containers).
-- [ ] **Step 5: Commit** `feat(events): a store gives the heads of many logs at once`.
+- [x] **Step 1: Write the failing tests.** Contract, on every store: `heads_agrees_with_head_for_every_name` (one with events, one never published, one trimmed to its end; exactly those keys); `heads_of_no_names_is_empty`. JDBC: `heads` joins the assertions of `a_read_inside_a_transaction_sees_exactly_what_is_committed` and `names_that_differ_in_case_accents_or_trailing_spaces_are_separate_logs`. Kafka: `Heads.are_asked_for_at_once` (a `ForwardingAdmin` that counts: one `listOffsets` call), `Heads.of_a_missing_topic_fail_in_time`.
+- [x] **Step 2: Run** `MVN -pl clew-event-tck,clew-event-jdbc -am test -Dtest='InMemoryEventStoreContractTest,H2EventStoreContractTest' -Dsurefire.failIfNoSpecifiedTests=false`; expect compilation failure.
+- [x] **Step 3: Implement**; run again (PASS).
+- [x] **Step 4:** `MVN -Pci verify` on `clew-engine`, `clew-event-tck` and all four store modules (containers).
+- [x] **Step 5: Commit** `feat(events): a store gives the heads of many logs at once`.
 
 ---
 
@@ -80,9 +80,9 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 - Produces: package-private `final class EventSubscribers`: `EventSubscribers(ObjectMapper binding, HandlerFailures failures)`; `Subscriber subscriber(EventType event, Object input, ClewEventContext context)`; nested `final class Subscriber`: `Optional<EventOccurrence> occurrence(StoredEvent stored)` (throws `JsonRpcException` when a predicate or payload throws), `int skipped()`.
 - Moves with it: the first skipped event at WARN and each at DEBUG. The "skipped N in one poll" summary stays in `HostedPoll`.
 
-- [ ] **Step 1: Run** `MVN -pl clew-engine -am test -Dtest=HostedPollTest -Dsurefire.failIfNoSpecifiedTests=false` (PASS, the baseline).
-- [ ] **Step 2: Move** the code; run again (PASS, with the test file untouched).
-- [ ] **Step 3: Commit** `refactor(events): the filter of a poll, for streams to share`.
+- [x] **Step 1: Run** `MVN -pl clew-engine -am test -Dtest=HostedPollTest -Dsurefire.failIfNoSpecifiedTests=false` (PASS, the baseline).
+- [x] **Step 2: Move** the code; run again (PASS, with the test file untouched).
+- [x] **Step 3: Commit** `refactor(events): the filter of a poll, for streams to share`.
 
 ---
 
@@ -99,16 +99,16 @@ Where the design is silent, or an exact reading of it would lose something. R1 t
 - `@FunctionalInterface interface EventTimer { void after(Duration delay, Runnable task); }`: the seam for controllable time. The real one starts a virtual thread that has the creator's context class loader, since a Kafka consumer made on it loads classes by name.
 - A head is news when it equals neither the head last read for nor the tail's own position. Retries: 1 s, doubled to 30 s, back to 1 s after a success. WARN once per run of failures, with the exception's class; each failure at DEBUG with its stack; INFO when it is over.
 
-- [ ] **Step 1: Write the failing tests**, over an `InMemoryEventStore` in a wrapper that records its calls, and a hand-driven timer:
-  - `Checking`: `one_check_an_interval_asks_for_every_watched_type` (3 types, 5 listeners: one `heads` call with 3 names per interval, no `head`); `a_quiet_check_reads_nothing`; `only_a_type_whose_head_changed_is_read`; `the_checks_stop_when_the_last_listener_closes` and `…start_again_with_the_next`; `a_closed_type_is_not_asked_for`.
-  - `Reading`: `the_first_batch_is_empty_and_at_the_head`; `new_events_come_as_a_batch_from_the_last_position`; `a_long_backlog_is_read_until_the_log_ends` (1,201 events: 3 reads, `latest` holds the last 201 only); `an_empty_truncated_read_is_published`; `a_read_that_finds_nothing_before_the_end_is_tried_at_the_next_check`; `a_log_read_past_its_head_is_not_read_again`.
-  - `Listening`: `a_batch_wakes_every_listener_of_its_type_and_no_other`; `wakes_missed_while_busy_count_as_one`; `an_unwoken_listener_waits_its_time_out`; `an_event_published_while_a_stream_catches_up_is_not_lost`.
-  - `Failing`: `a_failing_type_backs_off_from_1_to_30_seconds_and_logs_once` (retries at +1, 2, 4, 8, 16, 30, 30 s; one WARN; woken once); `a_success_starts_the_delays_again`; `a_failing_type_does_not_hold_up_the_others`; `a_failed_check_lets_each_type_read_for_itself`; `a_retry_ends_with_its_last_listener`.
-  - `On_real_threads`: `a_slow_type_does_not_hold_up_the_others` (its read blocks on a latch); `tasks_run_with_the_creators_class_loader`; `every_event_reaches_a_listener_that_joins_while_publishing` (a stream's loop written in the test: no event lost or repeated).
-- [ ] **Step 2: Run** `MVN -pl clew-engine -am test -Dtest=EventWatchTest -Dsurefire.failIfNoSpecifiedTests=false`; expect compilation failure.
-- [ ] **Step 3: Implement**; run again (PASS), 20 times for the threaded ones.
-- [ ] **Step 4:** `MVN -pl clew-engine -am -Pci verify`.
-- [ ] **Step 5: Commit** `feat(events): one check a node for new events, and shared reads`.
+- [x] **Step 1: Write the failing tests**, over an `InMemoryEventStore` in a wrapper that records its calls, and a hand-driven timer:
+  - `Checking`: `one_check_an_interval_asks_for_every_watched_type` (3 types, 5 listeners: one `heads` call with 3 names per interval, no `head`); `a_quiet_check_reads_nothing_and_wakes_nobody`; `only_a_type_whose_head_changed_is_read`; `a_closed_type_is_not_asked_for`; `the_checks_stop_with_the_last_listener_and_start_again_with_the_next`; `a_type_opened_again_within_the_interval_goes_on_with_the_same_checks`.
+  - `Reading`: `the_first_batch_is_empty_and_at_the_head`; `new_events_come_as_a_batch_from_the_last_position`; `a_long_backlog_is_read_until_the_log_ends_and_only_the_latest_batch_is_kept` (1,201 events: 3 reads, `latest` holds the last 201 only); `a_long_backlog_is_left_when_the_last_listener_closes`; `a_read_that_missed_events_and_found_none_is_a_batch_too`; `a_read_that_finds_nothing_before_the_end_is_tried_at_the_next_check`; `a_log_read_past_the_head_that_was_seen_is_not_read_again`; `a_log_whose_last_event_is_not_at_its_head_is_not_read_again`.
+  - `Listening`: `a_batch_wakes_every_listener_of_its_type_and_no_other`; `wakes_missed_while_busy_count_as_one`; `a_listener_can_be_woken_with_nothing_new`; `a_closed_listener_is_not_woken`.
+  - `Failing`: `a_failing_type_backs_off_from_1_to_30_seconds_and_logs_and_wakes_once` (tries 1, 2, 4, 8, 16, 30, 30 s apart; one WARN for the type); `a_success_is_logged_and_starts_the_delays_again`; `a_failing_type_does_not_hold_up_the_others`; `a_type_that_fails_from_the_start_begins_at_its_head_once_it_can`; `the_tries_end_with_the_last_listener`; `the_failures_message_is_logged_only_at_debug`.
+  - `On_real_threads`: `a_slow_type_does_not_hold_up_the_others` (its read blocks on a latch); `a_store_is_read_with_the_class_loader_of_the_watchs_creator`; `no_event_is_lost_or_repeated` (10 followers that join while 3,000 events are published, each with the loop of 5.3 written in the test).
+- [x] **Step 2: Run** `MVN -pl clew-engine -am test -Dtest=EventWatchTest -Dsurefire.failIfNoSpecifiedTests=false`; expect compilation failure.
+- [x] **Step 3: Implement**; run again (PASS), 20 times for the threaded ones.
+- [x] **Step 4:** `MVN -pl clew-engine -am -Pci verify`.
+- [x] **Step 5: Commit** `feat(events): one check a node for new events, and shared reads`.
 
 ---
 
