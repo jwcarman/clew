@@ -16,16 +16,10 @@
 
 package org.jwcarman.clew.engine.skill;
 
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CharsetDecoder;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HexFormat;
@@ -35,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
+import org.jwcarman.clew.engine.resource.ResourceFile;
 import org.jwcarman.clew.engine.resource.ResourceRegistry;
 import org.jwcarman.clew.engine.resource.StaticResource;
 import org.jwcarman.clew.model.CacheScope;
@@ -242,13 +237,7 @@ public final class SkillCatalog {
 
     static FileEntry of(String uri, SkillFile file, Map<String, SkillSource> byPath) {
       byte[] content = file.content();
-      String text = decode(content);
-      String mimeType = SkillMimeTypes.of(file.path(), text != null);
-      ResourceContents contents =
-          text != null
-              ? new TextResourceContents(uri, mimeType, text, null)
-              : new BlobResourceContents(
-                  uri, mimeType, Base64.getEncoder().encodeToString(content), null);
+      ResourceContents contents = new ResourceFile(file.path(), content).contents(uri, null);
       String name = lastSegment(uri);
       String description = null;
       SkillSource owner = owner(uri, byPath);
@@ -260,7 +249,7 @@ public final class SkillCatalog {
       return new FileEntry(
           uri,
           new SkillResource(uri, digest(content), size),
-          new Resource(uri, name, null, description, mimeType, null, size, null, null),
+          new Resource(uri, name, null, description, mimeType(contents), null, size, null, null),
           contents);
     }
 
@@ -273,18 +262,11 @@ public final class SkillCatalog {
       return byPath.get(uri.substring(SCHEME.length(), uri.length() - suffix.length()));
     }
 
-    /** Decodes {@code content} as strict UTF-8, or returns null if it is not valid UTF-8. */
-    private static String decode(byte[] content) {
-      CharsetDecoder decoder =
-          StandardCharsets.UTF_8
-              .newDecoder()
-              .onMalformedInput(CodingErrorAction.REPORT)
-              .onUnmappableCharacter(CodingErrorAction.REPORT);
-      try {
-        return decoder.decode(ByteBuffer.wrap(content)).toString();
-      } catch (CharacterCodingException _) {
-        return null;
-      }
+    private static String mimeType(ResourceContents contents) {
+      return switch (contents) {
+        case TextResourceContents text -> text.mimeType();
+        case BlobResourceContents blob -> blob.mimeType();
+      };
     }
   }
 }

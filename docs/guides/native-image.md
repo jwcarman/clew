@@ -83,8 +83,9 @@ the JVM (on its class and as a meta-annotation, it needs nothing). What remains 
   catch: it ends the request's thread, the client gets an internal error (-32603), and the log
   names the class. A plain class (not a record) used as error data fails silently instead: it is
   written as `{}`.
-- **Templates outside `prompts/**`.** A native image holds only the resources registered at build
-  time. Register other paths yourself (`load` says so when a template is missing in an image):
+- **Templates outside `prompts/**`, and classpath files that a resource returns.** A native image
+  holds only the resources registered at build time. Register other paths yourself (`load` says so
+  when a template is missing in an image; a missing file is "Resource not found"):
 
   ```java
   @Configuration(proxyBeanMethods = false)

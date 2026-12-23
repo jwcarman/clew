@@ -150,6 +150,19 @@ public final class ResourceTemplateSignature {
    */
   public static ResourceTemplateSignature of(
       Method method, Class<?> beanClass, StringConverter converter, AnnotationText text) {
+    return of(method, beanClass, converter, text, FileReturnType.NONE);
+  }
+
+  /**
+   * As {@link #of(Method, Class, StringConverter, AnnotationText)}, for a method that may also
+   * return a file.
+   */
+  public static ResourceTemplateSignature of(
+      Method method,
+      Class<?> beanClass,
+      StringConverter converter,
+      AnnotationText text,
+      FileReturnType<?> files) {
     ClewResourceTemplate annotation = method.getAnnotation(ClewResourceTemplate.class);
     if (annotation == null) {
       throw new IllegalArgumentException(
@@ -168,7 +181,7 @@ public final class ResourceTemplateSignature {
     UriTemplate template = parse(subject, uriTemplate);
     requireVariablesAsParameters(subject, template, handler);
     StringSourced.requireConvertible(handler, LABEL, converter);
-    ResourceSignature.requireResourceResult(handler, subject);
+    ResourceSignature.requireResourceResult(handler, subject, files);
     String description =
         Descriptions.requireHandler(
             "ClewResourceTemplate",

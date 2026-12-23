@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.resource;
 
 import java.util.Base64;
 import java.util.List;
+import java.util.Objects;
 import org.jwcarman.clew.engine.handler.internal.UserValues;
 import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.resource.BlobResourceContents;
@@ -35,15 +36,34 @@ import tools.jackson.databind.ObjectMapper;
 public final class ResourceResultMapper {
 
   private final UserValues values;
+  private final FileReturnType<?> files;
 
-  /** Creates a mapper whose user values inside the result are written by {@code binding}. */
+  /** As {@link #ResourceResultMapper(ObjectMapper, FileReturnType)}, with no framework's files. */
   public ResourceResultMapper(ObjectMapper binding) {
+    this(binding, FileReturnType.NONE);
+  }
+
+  /**
+   * Creates a mapper whose user values inside the result are written by {@code binding}, and that
+   * reads files of the type {@code files}.
+   */
+  public ResourceResultMapper(ObjectMapper binding, FileReturnType<?> files) {
     this.values = new UserValues(binding);
+    this.files = Objects.requireNonNull(files, "files");
+  }
+
+  /**
+   * Reads the file a resource method returned into a {@link ResourceFile}, or null if it does not
+   * exist. Any other value is returned as it is. A file that cannot be read throws.
+   */
+  Object read(Object value) {
+    return files.read(value);
   }
 
   /**
    * Maps a resource's non-null return value. A {@code String} becomes text contents and a {@code
-   * byte[]} base64 blob contents, both at {@code uri} with {@code mimeType}.
+   * byte[]} base64 blob contents, both at {@code uri} with {@code mimeType}. A {@link ResourceFile}
+   * becomes its {@linkplain ResourceFile#contents contents}.
    *
    * @param uri the URI of the resource that was read
    * @param mimeType the resource's MIME type, or null for none
@@ -77,6 +97,7 @@ public final class ResourceResultMapper {
       case ResourceContents contents -> ReadResourceResult.of(contents);
       case List<?> contents ->
           ReadResourceResult.of(contents.stream().map(ResourceContents.class::cast).toList());
+      case ResourceFile file -> ReadResourceResult.of(file.contents(uri, mimeType));
       case String text ->
           ReadResourceResult.of(TextResourceContents.of(uri, text).withMimeType(mimeType));
       case byte[] bytes ->

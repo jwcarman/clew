@@ -306,7 +306,13 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     }
     new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
-    new ResourceHandlers(resources, new ResourceResultMapper(binding), failures, wire, replay, apps)
+    new ResourceHandlers(
+            resources,
+            new ResourceResultMapper(binding, SpringResources.RETURN_TYPE),
+            failures,
+            wire,
+            replay,
+            apps)
         .registerWith(methods);
     new SkillHandlers(skills, wire).registerWith(methods);
     new CompletionHandlers(completions, new CompletionResultMapper(binding), failures, wire, replay)
@@ -475,7 +481,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private void registerResources(List<Found> found) {
     for (Found handler : annotated(found, ClewResource.class)) {
       ResourceSignature signature =
-          ResourceSignature.of(handler.method(), handler.userClass(), annotationText);
+          ResourceSignature.of(
+              handler.method(), handler.userClass(), annotationText, SpringResources.RETURN_TYPE);
       resources.register(
           RegisteredResource.of(signature, handler.bean())
               .withGate(access.gate(signature.handler(), handler.bean())));
@@ -491,7 +498,11 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
     for (Found handler : annotated(found, ClewResourceTemplate.class)) {
       ResourceTemplateSignature signature =
           ResourceTemplateSignature.of(
-              handler.method(), handler.userClass(), strings, annotationText);
+              handler.method(),
+              handler.userClass(),
+              strings,
+              annotationText,
+              SpringResources.RETURN_TYPE);
       resources.register(
           RegisteredResourceTemplate.of(signature, handler.bean(), strings)
               .withGate(access.gate(signature.handler(), handler.bean())));

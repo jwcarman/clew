@@ -75,10 +75,11 @@ import org.jwcarman.clew.api.error.ProtocolError;
  * variable.
  *
  * <p><strong>Results.</strong> As for {@link ClewResource}: a {@code String}, a {@code byte[]}, any
- * {@code ResourceContents}, a {@code List} of them, or a whole {@code ReadResourceResult}. Contents
- * built from a {@code String} or {@code byte[]} carry the requested URI and {@link #mimeType()}.
- * Returning {@code null} means that resource does not exist: the client gets "Resource not found"
- * with the URI as data.
+ * {@code ResourceContents}, a {@code List} of them, a whole {@code ReadResourceResult}, or a Spring
+ * {@code org.springframework.core.io.Resource}. Check a variable before building a file path from
+ * it: the client chooses its value, which may hold {@code ../}. Contents built from a {@code
+ * String} or {@code byte[]} carry the requested URI and {@link #mimeType()}. Returning {@code null}
+ * means that resource does not exist: the client gets "Resource not found" with the URI as data.
  *
  * <p><strong>Errors.</strong> To fail the request with a JSON-RPC error the client sees, throw
  * {@link ClewProtocolException}, or register a {@link ClewExceptionTranslator} that returns a

@@ -90,6 +90,12 @@ public record ResourceSignature(
    * @throws IllegalStateException also if one of them has a placeholder {@code text} cannot resolve
    */
   public static ResourceSignature of(Method method, Class<?> beanClass, AnnotationText text) {
+    return of(method, beanClass, text, FileReturnType.NONE);
+  }
+
+  /** As {@link #of(Method, Class, AnnotationText)}, for a method that may also return a file. */
+  public static ResourceSignature of(
+      Method method, Class<?> beanClass, AnnotationText text, FileReturnType<?> files) {
     ClewResource resource = method.getAnnotation(ClewResource.class);
     if (resource == null) {
       throw new IllegalArgumentException(
@@ -98,7 +104,7 @@ public record ResourceSignature(
     HandlerMethod handler = HandlerMethod.of(method, beanClass, LABEL, HandlerKind.RESOURCE, text);
     String subject = HandlerMethod.describe(LABEL, method, beanClass);
     requireNoArguments(handler, subject);
-    requireResourceResult(handler, subject);
+    requireResourceResult(handler, subject, files);
     String uri = resource.uri();
     HeaderSafe.requireUri(subject, uri);
     requireAbsolute(subject, uri);
@@ -163,12 +169,14 @@ public record ResourceSignature(
   /**
    * Requires that the handler returns a type a resource may return; shared with resource templates.
    */
-  static void requireResourceResult(HandlerMethod handler, String subject) {
-    if (!isResourceResult(handler.resultType())) {
+  static void requireResourceResult(
+      HandlerMethod handler, String subject, FileReturnType<?> files) {
+    TypeRef<?> type = handler.resultType();
+    if (!isResourceResult(type) && !files.type().isAssignableFrom(type.erasure())) {
       throw new IllegalStateException(
-          ("%s returns %s, which a resource cannot return; return String, byte[], a"
+          ("%s returns %s, which a resource cannot return; return String, byte[], a %s, a"
                   + " ResourceContents, a List of ResourceContents or ReadResourceResult")
-              .formatted(subject, handler.resultType().type().getTypeName()));
+              .formatted(subject, type.type().getTypeName(), files.type().getName()));
     }
   }
 

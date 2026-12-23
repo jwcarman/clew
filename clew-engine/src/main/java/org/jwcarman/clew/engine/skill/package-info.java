@@ -16,8 +16,8 @@
 
 /**
  * MCP Skills: the {@code io.modelcontextprotocol/skills} extension. {@link SkillSource} is a skill
- * as autoconfigure hands it over, {@link SkillFile} one of its files, {@link SkillMimeTypes} labels
- * each file, and {@link SkillCatalog} holds what the server serves: manifests, files and folders.
+ * as autoconfigure hands it over, {@link SkillFile} one of its files, and {@link SkillCatalog}
+ * holds what the server serves: manifests, files and folders.
  *
  * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
  * version, without notice. Write against {@code clew-api} and {@code clew-model} instead.
