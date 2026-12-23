@@ -1178,18 +1178,22 @@ class EventWatchTest {
         awaitLatch(reading);
 
         publish(B, "1");
-        assertThat(await(quick, LONG)).isTrue();
-        assertThat(ids(quick.latest())).containsExactly("1");
+        awaitBatch(quick, "1");
         publish(B, "2");
-        assertThat(await(quick, LONG)).isTrue();
-        assertThat(ids(quick.latest())).containsExactly("2");
+        awaitBatch(quick, "2");
         assertThat(stuck.latest().events()).isEmpty();
 
         slow.countDown();
-        assertThat(await(stuck, LONG)).isTrue();
-        assertThat(ids(stuck.latest())).containsExactly("1");
+        awaitBatch(stuck, "1");
       } finally {
         slow.countDown();
+      }
+    }
+
+    /** Waits for a batch with one event; not every wake-up brings a batch. */
+    private static void awaitBatch(Listener listener, String id) {
+      while (!ids(listener.latest()).equals(List.of(id))) {
+        assertThat(await(listener, LONG)).isTrue();
       }
     }
 
@@ -1220,7 +1224,7 @@ class EventWatchTest {
       try (Listener listener = created.open(A)) {
         assertThat(await(listener, LONG)).isTrue();
         publish(A, "1");
-        assertThat(await(listener, LONG)).isTrue();
+        awaitBatch(listener, "1");
       }
 
       assertThat(seen).containsExactly(application);
