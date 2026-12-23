@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -36,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -1019,9 +1021,11 @@ class EventStreamTest {
 
     private final List<String> events = new CopyOnWriteArrayList<>();
     private final Semaphore arrived = new Semaphore(0);
+    private final CountDownLatch active = new CountDownLatch(1);
 
     @Override
     public void notify(JsonRpcNotification n) {
+      active.countDown();
       if (n.params().has("eventId")) {
         events.add(n.params().required("eventId").stringValue());
         arrived.release();
@@ -1031,6 +1035,61 @@ class EventStreamTest {
     @Override
     public void respond(JsonRpcResponse r) {
       throw new UnsupportedOperationException("the engine sends the result");
+    }
+  }
+
+  /** Takes an event only when it may, and notes the events and the gaps. */
+  private static final class SlowSink implements ResponseSink {
+
+    private static final String GAP = "gap";
+
+    private final List<String> noted = new CopyOnWriteArrayList<>();
+    private final Semaphore allowed = new Semaphore(0);
+    private final CountDownLatch done = new CountDownLatch(1);
+    private final String last;
+
+    SlowSink(int last) {
+      this.last = "" + last;
+    }
+
+    @Override
+    public void notify(JsonRpcNotification n) {
+      if (n.params().path("truncated").booleanValue(false)) {
+        noted.add(GAP);
+      }
+      if (n.params().has("eventId")) {
+        allowed.acquireUninterruptibly();
+        String id = n.params().required("eventId").stringValue();
+        noted.add(id);
+        if (id.equals(last)) {
+          done.countDown();
+        }
+      }
+    }
+
+    @Override
+    public void respond(JsonRpcResponse r) {
+      throw new UnsupportedOperationException("the engine sends the result");
+    }
+
+    /** Requires that each event is the next one, or a later one right after a gap was told. */
+    private void assertGapsTold() {
+      int before = 0;
+      boolean gap = false;
+      for (String next : noted) {
+        if (next.equals(GAP)) {
+          gap = true;
+        } else {
+          int id = Integer.parseInt(next);
+          if (gap) {
+            assertThat(id).isGreaterThan(before);
+          } else {
+            assertThat(id).isEqualTo(before + 1);
+          }
+          before = id;
+          gap = false;
+        }
+      }
     }
   }
 
@@ -1057,13 +1116,7 @@ class EventStreamTest {
             EventStream opened = stream(shared, counting, start, null, StreamTime.of(clock));
             sinks.add(counting);
             streams.add(opened);
-            ends.add(
-                threads.submit(() -> {
-                  try (Listener listener = realWatch.open(ORDER)) {
-                    opened.open(listener);
-                    return opened.follow();
-                  }
-                }));
+            ends.add(threads.submit(() -> follow(realWatch, opened)));
           }
           shared.append(
               IntStream.rangeClosed(published + 1, published + 10)
@@ -1079,16 +1132,101 @@ class EventStreamTest {
         for (CountingSink counting : sinks) {
           await(counting, EVENTS);
         }
-        streams.forEach(EventStream::end);
-        for (Future<StreamEnd> end : ends) {
-          assertThat(end.get(10, TimeUnit.SECONDS)).isEqualTo(StreamEnd.SHUTDOWN);
-        }
+        endAll(streams, ends);
       }
 
       assertThat(sinks).hasSize(STREAMS);
       assertThat(sinks).allSatisfy(each -> assertThat(each.events).isEqualTo(ids(1, EVENTS)));
       // Reading alone, ten streams would need a read each for nearly every publication.
       assertThat(shared.readsByStreams()).isLessThan(STREAMS * EVENTS / 10 / 2);
+    }
+
+    /** Five streams that take one event of ten, of a log that keeps the last fifty. */
+    @RepeatedTest(5)
+    void a_stream_that_the_log_outruns_is_told_of_every_gap_and_reaches_the_end() throws Exception {
+      Clock clock = Clock.systemUTC();
+      EventStore small = new InMemoryEventStore(clock, 50);
+      EventWatch realWatch = new EventWatch(small, Duration.ofMillis(1));
+      String start = cursorAt(small.head(ORDER));
+      lifetime = Duration.ofMinutes(5);
+      List<SlowSink> slow = Stream.generate(() -> new SlowSink(EVENTS)).limit(5).toList();
+      List<EventStream> streams =
+          slow.stream()
+              .map(each -> stream(small, each, start, null, StreamTime.of(clock)))
+              .toList();
+      try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+        List<Future<StreamEnd>> ends =
+            streams.stream().map(each -> threads.submit(() -> follow(realWatch, each))).toList();
+        for (int id = 1; id <= EVENTS; id++) {
+          small.append(List.of(order(id)));
+          if (id % 10 == 0) {
+            slow.forEach(each -> each.allowed.release());
+          }
+        }
+        slow.forEach(each -> each.allowed.release(EVENTS));
+        for (SlowSink each : slow) {
+          assertThat(each.done.await(10, TimeUnit.SECONDS)).isTrue();
+        }
+        endAll(streams, ends);
+      }
+
+      assertThat(slow)
+          .allSatisfy(each -> {
+            assertThat(each.noted).contains(SlowSink.GAP);
+            each.assertGapsTold();
+            assertThat(each.noted.getLast()).isEqualTo("" + EVENTS);
+          });
+    }
+
+    @Test
+    void one_read_serves_an_event_to_all_streams_that_have_caught_up() throws Exception {
+      int streamCount = 200;
+      int events = 50;
+      Clock clock = Clock.systemUTC();
+      WatchedStore shared = new WatchedStore(new InMemoryEventStore(clock, 100_000));
+      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1));
+      lifetime = Duration.ofMinutes(5);
+      List<CountingSink> sinks = Stream.generate(CountingSink::new).limit(streamCount).toList();
+      List<EventStream> streams =
+          sinks.stream()
+              .map(each -> stream(shared, each, null, null, StreamTime.of(clock)))
+              .toList();
+      try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
+          Listener tail = realWatch.open(ORDER)) {
+        List<Future<StreamEnd>> ends =
+            streams.stream().map(each -> threads.submit(() -> follow(realWatch, each))).toList();
+        for (CountingSink each : sinks) {
+          assertThat(each.active.await(10, TimeUnit.SECONDS)).isTrue();
+        }
+        assertThat(tail.await(Duration.ofSeconds(10))).as("the tail knows the head").isTrue();
+        shared.reads.clear();
+
+        for (int id = 1; id <= events; id++) {
+          shared.append(List.of(order(id)));
+          for (CountingSink each : sinks) {
+            await(each, id);
+          }
+        }
+
+        endAll(streams, ends);
+      }
+
+      assertThat(shared.reads).hasSize(events).allMatch(read -> read.limit() == 500);
+    }
+
+    private static StreamEnd follow(EventWatch watch, EventStream stream) {
+      try (Listener listener = watch.open(ORDER)) {
+        stream.open(listener);
+        return stream.follow();
+      }
+    }
+
+    private static void endAll(List<EventStream> streams, List<Future<StreamEnd>> ends)
+        throws Exception {
+      streams.forEach(EventStream::end);
+      for (Future<StreamEnd> end : ends) {
+        assertThat(end.get(10, TimeUnit.SECONDS)).isEqualTo(StreamEnd.SHUTDOWN);
+      }
     }
 
     /** Waits until this many events have arrived. */
