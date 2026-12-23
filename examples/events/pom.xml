@@ -30,11 +30,11 @@
     <artifactId>example-events</artifactId>
 
     <name>Clew Example: events</name>
-    <description>Trailhead operations: MCP events published by the app and read from an outbox, over the four event stores (not published)</description>
+    <description>Trailhead operations: MCP events published by the app and read from an outbox, over the five event stores (not published)</description>
 
     <properties>
         <!-- The store the native image is built for: AOT freezes the store's conditions, so each
-             store is its own image (-Dnative.store=jdbc, redis or kafka for the others). -->
+             store is its own image (-Dnative.store=jdbc, redis, kafka or nats for the others). -->
         <native.store>memory</native.store>
     </properties>
 
@@ -43,8 +43,8 @@
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-streamable-http-spring-boot-starter</artifactId>
         </dependency>
-        <!-- One store module and what it connects with is all an app needs; this one has all
-             three, so that a profile can choose. With none, events are kept in memory. -->
+        <!-- One store module and what it connects with is all an app needs; this one has them
+             all, so that a profile can choose. With none, events are kept in memory. -->
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-event-jdbc</artifactId>
@@ -56,6 +56,15 @@
         <dependency>
             <groupId>org.jwcarman.clew</groupId>
             <artifactId>clew-event-kafka</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jwcarman.clew</groupId>
+            <artifactId>clew-event-nats</artifactId>
+        </dependency>
+        <dependency>
+            <!-- clew-event-nats brings it along; this app uses it itself, to connect. -->
+            <groupId>io.nats</groupId>
+            <artifactId>jnats</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -163,6 +172,7 @@
                                 <ignoredUnusedDeclaredDependency>org.jwcarman.clew:clew-event-jdbc</ignoredUnusedDeclaredDependency>
                                 <ignoredUnusedDeclaredDependency>org.jwcarman.clew:clew-event-redis</ignoredUnusedDeclaredDependency>
                                 <ignoredUnusedDeclaredDependency>org.jwcarman.clew:clew-event-kafka</ignoredUnusedDeclaredDependency>
+                                <ignoredUnusedDeclaredDependency>org.jwcarman.clew:clew-event-nats</ignoredUnusedDeclaredDependency>
                                 <ignoredUnusedDeclaredDependency>com.h2database:h2</ignoredUnusedDeclaredDependency>
                                 <ignoredUnusedDeclaredDependency>org.postgresql:postgresql</ignoredUnusedDeclaredDependency>
                                 <ignoredUnusedDeclaredDependency>org.springframework.boot:spring-boot-testcontainers</ignoredUnusedDeclaredDependency>

@@ -51,6 +51,11 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreProperties"
     },
     {
+      "name": "clew.events.nats",
+      "type": "org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreProperties",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreProperties"
+    },
+    {
       "name": "clew.tools",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Tools",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties"
@@ -475,7 +480,7 @@
     {
       "name": "clew.events.store",
       "type": "org.jwcarman.clew.autoconfigure.ClewProperties$EventStoreType",
-      "description": "Which store keeps the published events: memory, which is per node and lost on restart, redis, jdbc or kafka. When unset, Redis if clew-event-redis is on the classpath, else JDBC if clew-event-jdbc is, else Kafka if clew-event-kafka is, else memory. A blank value fails startup. Redis needs a Redis connection factory; JDBC needs a DataSource and its transaction manager; Kafka needs spring.kafka.* and a topic for each event. The application's own EventStore bean replaces it.",
+      "description": "Which store keeps the published events: memory, which is per node and lost on restart, redis, jdbc, kafka or nats. When unset, Redis if clew-event-redis is on the classpath, else JDBC if clew-event-jdbc is, else Kafka if clew-event-kafka is, else NATS if clew-event-nats is, else memory. A blank value fails startup. Redis needs a Redis connection factory; JDBC needs a DataSource and its transaction manager; Kafka needs spring.kafka.* and a topic for each event; NATS needs a Connection bean and a stream for each event. The application's own EventStore bean replaces it.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events"
     },
     {
@@ -546,6 +551,13 @@
       "type": "java.lang.String",
       "description": "What the name of every Kafka topic of the event store starts with, when clew-event-kafka keeps the events: each event name has one topic, <prefix><name>. Create the topics with one partition and message.timestamp.type=LogAppendTime; clew never creates one.",
       "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewKafkaEventStoreProperties",
+      "defaultValue": "clew.events."
+    },
+    {
+      "name": "clew.events.nats.subject-prefix",
+      "type": "java.lang.String",
+      "description": "What the subject of every NATS stream of the event store starts with, when clew-event-nats keeps the events: each event name has one stream, whose only subject is <prefix><name>. Create the streams with allow_direct; clew never creates one. NATS must be 2.11 or later.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewNatsEventStoreProperties",
       "defaultValue": "clew.events."
     },
     {

@@ -101,7 +101,7 @@ plugins:
           - guides/skills.md: "MCP Skills: `skills/` folders, nested skills, frontmatter rules and quoting, limits, `clew.skills.*` locations and the jar rule, caching, the dev loop, instructions, hosts, native"
           - guides/completion.md: "`@ClewCompletion` targets, parameters, results"
           - guides/elicitation.md: "`ctx.elicit`, `ElicitResult`, journaled steps and replay rules, `ElicitForm` choices and defaults"
-          - guides/events.md: "MCP Events (beta): `@ClewEvent` records, `publishEvent` and transactions, filtering, access, sources, the memory, JDBC, Redis and Kafka stores, cursors, retention, limits, changing a record"
+          - guides/events.md: "MCP Events (beta): `@ClewEvent` records, `publishEvent` and transactions, filtering, access, sources, the memory, JDBC, Redis, Kafka and NATS stores, cursors, retention, limits, changing a record"
         Tasks and operations:
           - guides/tasks.md: "`@ClewTask`, the task protocol, store selection, Redis, JDBC, limits, identity, several nodes, writing a `TaskStore`"
           - guides/security.md: "OAuth2 resource server, own filter chain, the caller, Keycloak, method security and what startup refuses"

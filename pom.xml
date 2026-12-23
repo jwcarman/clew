@@ -55,6 +55,7 @@
         <module>clew-event-jdbc</module>
         <module>clew-event-redis</module>
         <module>clew-event-kafka</module>
+        <module>clew-event-nats</module>
         <module>clew-http</module>
         <module>clew-stdio</module>
         <module>clew-oauth2</module>
@@ -85,6 +86,7 @@
         <jsonschema-generator.version>5.0.0</jsonschema-generator.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <swagger-annotations.version>3.0.0</swagger-annotations.version>
+        <jnats.version>2.27.0</jnats.version>
         <!-- The version Jackson 3.1.9's YAML module uses; clew reads SKILL.md frontmatter with it. -->
         <snakeyaml-engine.version>3.0.1</snakeyaml-engine.version>
 
@@ -171,6 +173,11 @@
                 <version>${json-schema-validator.version}</version>
             </dependency>
             <dependency>
+                <groupId>io.nats</groupId>
+                <artifactId>jnats</artifactId>
+                <version>${jnats.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-model</artifactId>
                 <version>${project.version}</version>
@@ -224,6 +231,11 @@
             <dependency>
                 <groupId>org.jwcarman.clew</groupId>
                 <artifactId>clew-event-kafka</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.clew</groupId>
+                <artifactId>clew-event-nats</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

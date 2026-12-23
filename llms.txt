@@ -132,14 +132,16 @@ not assume a type or annotation exists until the docs describe it. The rules an 
     `afterGap(List.of(), head)`. The source filters by the arguments itself; the event cannot have a
     predicate, and still needs an access bean. Positions must follow commit order, so never use an
     identity column or `updated_at`.
-  - `clew.events.store` is `memory`, `jdbc`, `redis` or `kafka`. Unset: Redis, JDBC, Kafka, memory, by
+  - `clew.events.store` is `memory`, `jdbc`, `redis`, `kafka` or `nats`. Unset: Redis, JDBC, Kafka, NATS, memory, by
     which `clew-event-*` module is present. Only `clew-event-jdbc` commits the event with the
     application's transaction: use it when an event must not be lost. Create its tables from the
     shipped `org/jwcarman/clew/event/jdbc/schema-<database>.sql`. Kafka needs a topic
     `clew.events.<name>` for each event, with one partition and
-    `message.timestamp.type=LogAppendTime`. Redis must be 7.0 or later.
+    `message.timestamp.type=LogAppendTime`. NATS (2.11 or later) needs a
+    `Connection` bean, and for each event a JetStream stream with `allow_direct` whose only subject is
+    `clew.events.<name>`. Redis must be 7.0 or later.
     Applications that share a backend each need their own `clew.events.jdbc.table-prefix`,
-    `.redis.key-prefix` or `.kafka.topic-prefix`, or they serve each other's events. On PostgreSQL set
+    `.redis.key-prefix`, `.kafka.topic-prefix` or `.nats.subject-prefix`, or they serve each other's events. On PostgreSQL set
     a `lock_timeout`.
   - Set `clew.encryption.active-key` with any store but memory, or each restart is a gap for every
     client.
@@ -223,7 +225,7 @@ not assume a type or annotation exists until the docs describe it. The rules an 
 - [Skills](https://jwcarman.org/clew/guides/skills/index.md): MCP Skills: `skills/` folders, nested skills, frontmatter rules and quoting, limits, `clew.skills.*` locations and the jar rule, caching, the dev loop, instructions, hosts, native
 - [Completion](https://jwcarman.org/clew/guides/completion/index.md): `@ClewCompletion` targets, parameters, results
 - [Elicitation](https://jwcarman.org/clew/guides/elicitation/index.md): `ctx.elicit`, `ElicitResult`, journaled steps and replay rules, `ElicitForm` choices and defaults
-- [Events (beta)](https://jwcarman.org/clew/guides/events/index.md): MCP Events: `@ClewEvent` records, `publishEvent` and transactions, filtering, access, sources, the memory, JDBC, Redis and Kafka stores, cursors, retention, limits, changing a record
+- [Events (beta)](https://jwcarman.org/clew/guides/events/index.md): MCP Events: `@ClewEvent` records, `publishEvent` and transactions, filtering, access, sources, the memory, JDBC, Redis, Kafka and NATS stores, cursors, retention, limits, changing a record
 
 ## Tasks and operations
 

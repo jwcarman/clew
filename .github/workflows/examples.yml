@@ -15,7 +15,7 @@
 #
 
 # The examples' fast tests already run in maven.yml. This workflow adds their Docker-backed
-# integration tests (Redis, PostgreSQL, Kafka, Keycloak), which the main build skips, and the map
+# integration tests (Redis, PostgreSQL, Kafka, NATS, Keycloak), which the main build skips, and the map
 # view of clew everything tested in a real MCP Apps host (the map-view job).
 # Branch protection can require the check named by the job, "examples".
 
