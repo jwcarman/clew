@@ -34,7 +34,7 @@
     <packaging>pom</packaging>
 
     <name>Clew Parent</name>
-    <description>Durable MCP servers for Spring Boot: tools, prompts, resources, and long-running tasks over Streamable HTTP, on one node or many with a Redis or JDBC task store.</description>
+    <description>Durable MCP servers for Spring Boot: tools, prompts, resources, apps, skills, long-running tasks and events (beta), over Streamable HTTP or stdio, on one node or many.</description>
     <url>https://github.com/jwcarman/clew</url>
 
     <scm>
