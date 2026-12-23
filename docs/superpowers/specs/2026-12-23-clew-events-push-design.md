@@ -1,0 +1,258 @@
+# clew Events: push delivery design
+
+Status: draft for review · Date: 2026-12-23 · Author: James Carman · Target: 0.7.0 (beta, opt-in) ·
+Builds on: [the Events design](2026-12-22-clew-events-design.md), section 9.1 ·
+Spec: `modelcontextprotocol/ext-events@537c03d` (`specification/beta/events/events.mdx`)
+
+## 1. Intent and why
+
+Since 0.4.0 a client polls for events, by default every 30 seconds. With push, a client opens one long request per
+subscription (`events/stream`) and gets each event about a second after it is published, or sooner.
+
+Clew does the polling for the client: it reads the store, keeps the stream's position, filters, and writes to the open
+response. The spec calls this "poll-driven push". Every store works as it is, and an application changes nothing: the
+same `@ClewEvent` records, access beans and predicates serve both modes.
+
+**Success:** with events on, a client opens a stream, sees an event within about a second, loses its connection, opens
+a new stream on another node with its last cursor, and has missed nothing. A thousand quiet streams cost the store no
+more than one.
+
+## 2. Goals, non-goals, anti-goals
+
+**Goals**
+
+- `events/stream` over Streamable HTTP and stdio, for the events clew stores, on all five stores.
+- Resume by cursor, with the cursors `events/poll` already issues: a client may switch between the modes.
+- Store load that depends on the number of event types and nodes, not on the number of streams.
+- Clean ends: client gone, access revoked, server stopping, lifetime reached.
+
+**Non-goals**
+
+- Webhooks. They need stored subscriptions, retries and signing, and wait for the extension to be Stable.
+- Push for events served by a `ClewEventSource` (section 8, question 1).
+- A native signal from a store, such as Redis `XREAD BLOCK` or PostgreSQL `LISTEN` (section 7).
+- `subscriptions/listen`, and pushing anything but events.
+
+**Anti-goals**
+
+- A change to any type an application writes against, or a new method that an `EventStore` must implement. One optional
+  method, with a default, is fine (5.2).
+- State shared between nodes. A stream lives and dies with its request.
+- An in-memory queue per client. A slow client reads from the store at its own speed.
+
+## 3. Approaches considered
+
+| Approach | For | Against |
+|---|---|---|
+| **A. Every stream reads the store on a timer** | Simplest | Store reads grow with streams: 5,000 streams are 5,000 reads a second |
+| **B. A timer per node asks for the head and wakes the streams, which read for themselves** | Idle streams cost nothing | One event still makes every stream read the store at once |
+| **C. One check per node for all event types, then one shared read of each type that changed** (recommended) | Store load does not depend on streams, busy or idle, and hardly on event types | A stream has to join the shared batches at the right place (5.3) |
+| **D. Native signals from each store** | Lowest delay | Five implementations and an SPI change before anyone has asked for less than a second |
+
+C is B plus sharing, and D can be added to C later without redesign: a signal only makes the check come sooner.
+
+## 4. What the client sees
+
+```
+→ events/stream {name, arguments, cursor, maxAgeMs, heartbeatMs}
+← notifications/events/active     {cursor, truncated, heartbeatMs}
+← notifications/events/event      {eventId, name, timestamp, data, cursor}   one per match
+← notifications/events/heartbeat  {cursor}                                   after heartbeatMs of silence
+← notifications/events/error      {error}                                    a failure clew will retry
+← notifications/events/terminated {error}                                    access revoked
+← result {resultType: "complete"}                                            when clew ends the stream
+```
+
+- Every notification and the result carry the request's id in `_meta["io.modelcontextprotocol/subscriptionId"]`.
+- Everything `events/poll` checks is checked the same way before `active`: a hidden or unknown event, the arguments, the
+  access bean. A failure is a plain JSON-RPC error and no stream opens.
+- `cursor: null` starts from now. A cursor that does not open starts from now with `truncated: true`, as for a poll.
+- `active` carries the position the stream starts from. If the first read finds that events were lost, `active` says
+  `truncated: true`; if that happens later, a second `active` says so on the same stream.
+  - A store does not report the position just before the first event it still has. So a truncated `active` that is
+    followed by events carries the old position, sealed again. A client that reconnects with it before the first event is
+    told of the gap again, and still misses nothing.
+- A heartbeat's cursor is the last position **read**, so it moves past events that did not match.
+- `events/list` says `"delivery": ["poll", "push"]` for events clew stores, and `["poll"]` for a source's.
+
+## 5. Design
+
+### 5.1 Parts
+
+| Part | Module | Does |
+|---|---|---|
+| `EventWatch` | engine | one per node: asks the store for all heads and finds the event types that changed |
+| `EventTail` | engine | one per event type with an open stream: reads what is new and shares it as a batch |
+| `EventStream` | engine | one per request: position, filter, heartbeat, access, writing |
+| `EventStreams` | engine | opens and counts streams, applies the limits, ends them all at shutdown |
+| `ResponseSink.keepOpen()` | engine | tells the transport that this request has no time limit |
+
+The filter and the conversion to an occurrence come out of `HostedPoll` into a class both use, so a poll and a stream
+cannot disagree about who gets what.
+
+### 5.2 The check and the reader
+
+Every `clew.events.push.interval` (1 s), while the node has an open stream, `EventWatch` asks the store one question: what
+is the newest position of each event type that has a stream here? This is a new method of `EventStore`, with a default, so
+that a store written against 0.6.0 still works:
+
+```java
+/** The {@link #head} of each of these logs, by name. */
+default Map<String, String> heads(Collection<String> names) {
+  return names.stream().collect(Collectors.toMap(Function.identity(), this::head));
+}
+```
+
+| Store | One round trip for all types? |
+|---|---|
+| JDBC | yes: one query of `clew_event_counter`, a table with one row per event type |
+| Kafka | yes: `listOffsets` takes many topics at once (one request per broker) |
+| memory | nothing to save |
+| Redis, NATS | the default at first, one cheap call per type. In a Redis cluster the types' keys live on different nodes, and NATS lists streams in pages, so gather them only if the benchmark says so |
+
+For each type whose head differs from the one seen last time, its `EventTail` reads up to 500 events after its position,
+and again at once while the log has not ended. It publishes each non-empty batch as an immutable value `(from, events,
+next, truncated)`, keeps only the latest, and wakes its streams. Heads are compared only for equality, since they are opaque. Tails
+read on virtual threads of their own, so that one slow log does not hold up the others.
+
+This costs one more round trip when there is something new, and saves one for every type when there is not, which is
+nearly always.
+
+If the check or a read fails, clew logs it once, wakes the streams it concerns to tell their clients, and tries again
+after 1 s, doubling to 30 s.
+
+### 5.3 The stream
+
+A stream runs on its request's own virtual thread, as the caller. It is a loop with one deadline, so no separate
+heartbeat thread is needed:
+
+1. **Catch up.** Read the store from its own position, 100 events at a time, until the log ends.
+2. **Wait** on a semaphore that the tail releases, until the next heartbeat or access check is due.
+3. **Take the latest batch**, if the stream's position is the batch's `from` or the position of one of its events: send
+   what comes after it. A stream at the `from` of a truncated batch sends a second `active` first. If the position is the batch's `next`, there is nothing to do. In every other case, go to 1.
+
+Step 3 needs no order between positions, which are opaque strings, only equality. A stream that was too slow and missed a
+batch does not match and reads the store, so falling behind costs that stream a read and nobody else anything. The worst
+a mismatch can do is an extra read, never a lost or repeated event.
+
+A heartbeat goes out whenever `heartbeatMs` passes with nothing sent, also in the middle of a long catch-up. The client
+may suggest `heartbeatMs`; clew grants it within 5 s to 60 s, and 30 s if it says nothing.
+
+A predicate or payload that throws sends `error` and the stream tries the same event again after the delays of 5.2. This
+is what a poll does: the client is told, and the event is not skipped. Exception messages stay in the log.
+
+### 5.4 Access while a stream is open
+
+The spec says a server should check again periodically. Clew does so every granted heartbeat interval **by the clock**, not
+with each heartbeat, because a busy stream sends none. The check runs the event's gate and access bean. If either refuses,
+the client gets `terminated` with `Forbidden` (-32024), then the result.
+
+That check cannot see everything: the caller is the one authenticated when the stream opened, so an expired token or a
+role removed at the identity provider stays unseen. So a stream also has a **longest lifetime**,
+`clew.events.push.max-duration`, 1 h by default. Clew then ends it with the plain result, and the client opens a new one
+with its cursor and a fresh token. Each stream gets up to 10% less at random, so that streams opened together do not all
+return together. This also spreads streams over new nodes.
+
+### 5.5 Limits
+
+| Limit | Default | Why |
+|---|---|---|
+| `clew.events.push.max-streams` | 4000 per node | Tomcat accepts 8192 connections by default, and a stream may hold one of its own: streams must not use up those that tool calls need |
+| `clew.events.push.max-streams-per-caller` | 100 per node | one account, or one client in a loop, must not take the node's share. Anonymous callers cannot be told apart, so only the node's limit applies to them |
+
+Past either, `events/stream` answers `ResourceExhausted` (-32025) with `data.limit` and `data.max`.
+
+A client that stops reading blocks only its own thread, inside its own write. Clew notices a client that has gone when the
+next write fails, so a dead stream lasts at most about one heartbeat.
+
+### 5.6 HTTP
+
+- **Timeout.** `clew.http.request-timeout` (5 min) would end every stream. `HttpResponseSink` creates its emitter without a
+  limit once the handler has called `keepOpen()`. The limit still applies until `active` is sent.
+- **Shutdown.** Spring Boot shuts down gracefully by default, so open streams would hold it up for the whole 30 s phase
+  timeout. A `SmartLifecycle` that stops before the web server's graceful phase (`DEFAULT_PHASE - 1024`) ends every stream
+  with its result, and any that arrives after that at once.
+- **Proxies.** `X-Accel-Buffering: no` is already sent. The guide says to keep a proxy's idle timeout above the heartbeat,
+  and why HTTP/2 matters to a client with many subscriptions.
+
+### 5.7 stdio
+
+- The spec cancels a stream with `notifications/cancelled`, which clew ignores today. The transport will act on it for a
+  request that called `keepOpen()`, matched by id, and still ignore it for every other request.
+- When the input ends, open streams are cancelled at once. Today's shutdown grace would wait for them in vain.
+
+### 5.8 Settings
+
+All under `clew.events.push`: `enabled` (true when events are on), `interval` (1s), `max-duration` (1h), `max-streams`
+(4000), `max-streams-per-caller` (100). The heartbeat's bounds are constants until someone needs them. Startup refuses
+values that are not positive, naming the property.
+
+### 5.9 Metrics
+
+A stream that lasts an hour must not count as a one-hour request, so `events/stream` is left out of
+`mcp.server.operation.duration` once it is open; one refused before `active` still counts as a request.
+
+| Metric | Type | Tags |
+|---|---|---|
+| `clew.event.streams` | gauge: open streams | `clew.event.name` |
+| `clew.event.pushed` | counter: events sent | `clew.event.name` |
+| `clew.event.stream.duration` | timer: how long a stream lasted | `clew.event.name`, `clew.event.stream.end` (`client`, `revoked`, `shutdown`, `lifetime`, `error`) |
+
+## 6. Is it efficient?
+
+**The store, when quiet:** one check a second per node. Ten event types on four nodes are 4 small queries a second on
+PostgreSQL, for ten streams or ten thousand, or 40 calls a second on Redis, which has the default. For comparison, on hodor
+clew served about 8,470 empty polls a second from PostgreSQL and 23,600 from Redis, each with at least one read.
+
+**The store, when busy:** one read more per node for each type that changed, whatever the number of its streams.
+
+**Delay:** the check does not make events arrive sooner, since the delay is the interval, half of it on average. But it is
+cheap enough that an application may set the interval to 250 ms.
+
+**Idle streams:** a parked virtual thread, a connection, and a heartbeat every 30 s. 4,000 streams write about 133
+heartbeats a second.
+
+**Events:** this is where the work is. Each event is decoded, filtered, sealed into a cursor and written once per stream of
+its type: 50 events a second to 1,000 streams are 50,000 filter runs a second. The first version decodes the payload again
+for each stream, for simplicity. If the benchmark shows that to matter, decode once per batch.
+
+**Compared with polling:** 1,000 clients that poll every 30 s make 33 requests a second and learn of an event 15 s late on
+average. As streams they make as many heartbeats, one store check a second, and learn of it after about half a second.
+
+None of this is measured yet. The benchmark in section 9 decides whether the defaults stand.
+
+## 7. Later
+
+- **A nudge from this node.** After an append, the node can run its own check at once, which removes the delay on a
+  single node.
+- **Native signals.** An optional small interface that a store module of ours implements (never an application), whose only
+  job is to make the check come early: Redis, NATS and Kafka could do so, and JDBC would keep the timer. This keeps the
+  earlier idea of one interface per delivery, but nothing needs it in the first version.
+- **Webhooks** can take their events from the same tails.
+
+## 8. Questions for James
+
+1. **Leave out source events?** A source reads the application's own data for one caller, so its reads cannot be shared:
+   every stream would call the application on a timer. At the default of 30 s the client gains nothing over polling.
+   *Recommended: leave them out until someone asks.*
+2. **End a stream after an hour?** It bounds how long an expired token keeps working, at the price of one reconnect an
+   hour. *Recommended: yes.*
+3. **Push on by default once events are on?** Events are already opt-in, and a client chooses its mode. *Recommended: yes.*
+4. **Obey `notifications/cancelled` for streams on stdio?** It is an exception to clew's rule that only `tasks/cancel`
+   cancels, and the spec requires it. *Recommended: yes, for streams only.*
+
+## 9. How it is proven
+
+- **Unit, on the in-memory store:** the join in 5.3 for every case (batch start, middle, end, missed batch, trimmed log);
+  no event lost or repeated while publishing races with opening a stream; a filtered-out event moves the heartbeat's
+  cursor; revoked access on a busy stream; each limit; each reason to end.
+- **Each store, in containers:** `heads` agrees with `head` for every name, one never published included; publish on one node, receive on another; resume on the other node.
+- **HTTP:** a stream outlives `request-timeout`; a graceful stop with open streams takes seconds, not 30; a client that
+  vanishes is released; a client that stops reading does not delay another.
+- **stdio:** cancel by id stops only that stream; end of input ends the process at once.
+- **Native image:** a stream over HTTP and one over stdio, on hodor.
+- **Load, on hodor:** 1,000 and 4,000 idle streams (memory, processor, store reads); 50 events a second to 1,000 streams
+  (delay at the 99th percentile). Then an overnight soak with clients that connect, vanish and resume, watching threads,
+  connections and memory, and comparing every event received with every event published.
+
+Conformance has no Events scenarios yet, so these tests are the only check against the spec.
