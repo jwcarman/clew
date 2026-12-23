@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797985410446,
+  "lastUpdate": 1797986706022,
   "repoUrl": "https://github.com/jwcarman/clew",
   "entries": {
     "Clew request path": [
@@ -2290,6 +2290,90 @@ window.BENCHMARK_DATA = {
           {
             "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListTwoHundredGuardedTools",
             "value": 269.3702027008105,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jwcarman@gmail.com",
+            "name": "James Carman",
+            "username": "jwcarman"
+          },
+          "committer": {
+            "email": "jwcarman@gmail.com",
+            "name": "James Carman",
+            "username": "jwcarman"
+          },
+          "distinct": true,
+          "id": "2a2cbb63838a120d9d49ff794b5e1eba6dc06d72",
+          "message": "fix: a cancelled task is not interrupted during a store write\n\nAn interrupt while a virtual thread waits on a socket closes the socket, so\ntasks/cancel could cost clew-task-jdbc its connection.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-22T19:26:21-05:00",
+          "tree_id": "8edecd194e9ed9661cda494397d449fe897c65ff",
+          "url": "https://github.com/jwcarman/clew/commit/2a2cbb63838a120d9d49ff794b5e1eba6dc06d72"
+        },
+        "date": 1797986705008,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallNoArguments",
+            "value": 2.9328463822411743,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallNoArgumentsWithSpringSecurity",
+            "value": 3.002236318851322,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallNoArgumentsWithSpringSecurityLiveCaller",
+            "value": 3.0069018206931863,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallRecordArgument",
+            "value": 7.802003444897099,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftyGuardedTools",
+            "value": 39.42198674738294,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftyGuardedToolsLiveCaller",
+            "value": 36.61320187503215,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftySimpleOpenTools",
+            "value": 15.754440096572438,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftyTools",
+            "value": 136.71412021155854,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListTwentyFiveSimpleOpenTools",
+            "value": 8.79611879930851,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListTwoHundredGuardedTools",
+            "value": 283.0145051027113,
             "unit": "us/op",
             "extra": "iterations: 5\nforks: 3\nthreads: 1"
           }
