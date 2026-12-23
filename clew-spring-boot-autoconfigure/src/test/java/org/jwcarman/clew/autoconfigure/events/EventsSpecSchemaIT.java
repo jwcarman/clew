@@ -16,6 +16,7 @@
 package org.jwcarman.clew.autoconfigure.events;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.networknt.schema.InputFormat;
 import com.networknt.schema.Schema;
@@ -30,18 +31,30 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.event.ClewEventOccurrence;
 import org.jwcarman.clew.autoconfigure.events.wire.WireApp;
 import org.jwcarman.clew.autoconfigure.events.wire.WireApp.Heartbeat;
 import org.jwcarman.clew.autoconfigure.events.wire.WireApp.ParcelDelayed;
+import org.jwcarman.clew.model.ResultType;
+import org.jwcarman.clew.model.event.EventOccurrence;
+import org.jwcarman.clew.model.event.EventStreamActive;
+import org.jwcarman.clew.model.event.EventStreamError;
+import org.jwcarman.clew.model.event.EventStreamError.ErrorObject;
+import org.jwcarman.clew.model.event.EventStreamHeartbeat;
+import org.jwcarman.clew.model.event.StreamEventsResult;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -308,6 +321,35 @@ class EventsSpecSchemaIT {
         error("events/poll", "{\"name\":\"parcel_delayed\",\"arguments\":{\"carrier\":5}}");
     assertMatches("Error", invalid);
     assertThat(invalid.required("code").intValue()).isEqualTo(-32602);
+  }
+
+  /** The messages of a stream, as clew's wire types write them. */
+  @ParameterizedTest
+  @MethodSource
+  void each_message_of_a_stream_matches_its_type(String type, Record message) {
+    assertMatches(type, JSON.valueToTree(message));
+  }
+
+  static Stream<Arguments> each_message_of_a_stream_matches_its_type() {
+    Map<String, Object> number = streamMeta(JSON.getNodeFactory().numberNode(7));
+    Map<String, Object> string = streamMeta(JSON.getNodeFactory().stringNode("sub-7"));
+    ObjectNode data = JSON.createObjectNode().put("parcel", "p-1");
+    ErrorObject internal = new ErrorObject(-32603, "Internal error", null);
+    ErrorObject withData = new ErrorObject(-32024, "Forbidden", data);
+    return Stream.of(
+        arguments("EventsActiveNotificationParams", new EventStreamActive("c", true, 5000, number)),
+        arguments("EventsActiveNotificationParams", new EventStreamActive("c", false, 1, string)),
+        arguments(
+            "EventNotificationParams",
+            new EventOccurrence("e", "parcel_delayed", "2026-12-22T10:15:30Z", data, "c", number)),
+        arguments("EventsHeartbeatNotificationParams", new EventStreamHeartbeat("c", number)),
+        arguments("EventsErrorNotificationParams", new EventStreamError(internal, number)),
+        arguments("EventsErrorNotificationParams", new EventStreamError(withData, string)),
+        arguments("StreamEventsResult", new StreamEventsResult(number, ResultType.COMPLETE)));
+  }
+
+  private static Map<String, Object> streamMeta(JsonNode requestId) {
+    return Map.of("io.modelcontextprotocol/subscriptionId", requestId);
   }
 
   @Test

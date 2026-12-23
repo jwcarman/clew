@@ -108,6 +108,7 @@ final class EventSubscribers {
                       name,
                       payload,
                       () -> "stored event '" + LogSafe.clientString(stored.eventId()) + "'"),
+                  null,
                   null));
     }
 

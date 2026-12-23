@@ -192,6 +192,7 @@ public final class SourcedPoll {
           event.name(),
           found.timestamp().toString(),
           data.write(event.name(), found.data(), () -> "an occurrence from source " + source),
+          null,
           null);
     }
 

@@ -22,8 +22,8 @@ import java.util.Map;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Extension type {@code EventOccurrence}: one occurrence of an event, as a poll returns it. The
- * schema's {@code cursor} member is for push and webhook delivery only, so it is left out here.
+ * Extension type {@code EventOccurrence}: one occurrence of an event, in a poll's result or as the
+ * params of {@code notifications/events/event}.
  *
  * <p>Mirrors {@code modelcontextprotocol/ext-events@537c03d0815f422ce2b347651185164d53abbd32}.
  *
@@ -32,6 +32,8 @@ import tools.jackson.databind.node.ObjectNode;
  * @param timestamp when the event occurred, as an ISO-8601 UTC string
  * @param data the payload, which conforms to the event type's {@code payloadSchema}. The tree is
  *     held as given, not copied, so it must not be changed afterwards
+ * @param cursor the subscription's position after this event; null, and so left out, in a poll's
+ *     result, which has one cursor for all its events
  * @param meta the {@code _meta} member
  */
 @JsonInclude(Include.NON_NULL)
@@ -40,4 +42,5 @@ public record EventOccurrence(
     String name,
     String timestamp,
     ObjectNode data,
+    String cursor,
     @JsonProperty("_meta") Map<String, Object> meta) {}

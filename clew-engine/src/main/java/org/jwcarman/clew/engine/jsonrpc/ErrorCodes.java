@@ -91,6 +91,12 @@ public final class ErrorCodes {
   /** The only message that goes with {@link #EVENT_FORBIDDEN}; it carries no data. */
   public static final String EVENT_FORBIDDEN_MESSAGE = "Forbidden";
 
+  /** MCP Events {@code ResourceExhausted}: the server, or the caller, has too much open. */
+  public static final int EVENT_RESOURCE_EXHAUSTED = -32025;
+
+  /** The message that goes with {@link #EVENT_RESOURCE_EXHAUSTED}; the data says which limit. */
+  public static final String EVENT_RESOURCE_EXHAUSTED_MESSAGE = "Resource exhausted";
+
   /** MCP Events {@code Unsupported}: the server does not offer what the request asks for. */
   public static final int EVENT_UNSUPPORTED = -32026;
 
