@@ -371,7 +371,7 @@ leg_smoke() {
 leg_stdio() {
   LEG_BINARY="${ROOT}/clew-stdio-it/target/clew-stdio-it"
   # The image is built in package, so failsafe's StdioProcessIT runs against it in the same
-  # command: the build time here includes the seven subprocess tests.
+  # command: the build time here includes the eleven subprocess tests.
   local start=${SECONDS} status=0
   logged ./mvnw -B -Pnative -pl clew-stdio-it clean verify -Dit.test=StdioProcessIT -Dtest=none \
     -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false \
