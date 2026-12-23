@@ -1,3 +1,7 @@
+---
+description: Two ways to build an MCP server with Spring. Which to choose, how they compare side by side, and how to use both.
+---
+
 # Clew and Spring AI
 
 [Spring AI](https://docs.spring.io/spring-ai/reference/) is a framework for building AI
