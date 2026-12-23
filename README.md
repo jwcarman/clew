@@ -84,6 +84,14 @@ The server answers `tools/list` with `get_weather` and runs it on `tools/call`. 
 [Getting Started guide](https://jwcarman.org/clew/guides/getting-started/) goes on from here, and
 `examples/` holds nine runnable apps.
 
+## Clew or Spring AI?
+
+Spring AI is a framework for AI applications, with MCP clients and servers among its features. Clew
+builds only MCP servers, and adds durable tasks, steps that replay, MCP Apps and Skills. Choose
+Spring AI if you need a client, support for older MCP clients, or WebFlux.
+[Clew and Spring AI](https://jwcarman.org/clew/clew-and-spring-ai/) compares them, and shows how to
+use both.
+
 ## Modules
 
 | Module | Purpose |

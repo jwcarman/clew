@@ -216,6 +216,7 @@ not assume a type or annotation exists until the docs describe it. The rules an 
 
 - [Try clew in a minute](https://jwcarman.org/clew/try-clew/index.md): every feature in one server, as a container, with client setup
 - [Getting Started](https://jwcarman.org/clew/guides/getting-started/index.md): installation, a first tool, the two rules every handler follows, server identity and icons, the beans you may replace
+- [Clew and Spring AI](https://jwcarman.org/clew/clew-and-spring-ai/index.md): which to choose, a side-by-side table with versions, the difference in code, calling a clew server from Spring AI's MCP client
 - [Configuration](https://jwcarman.org/clew/configuration/index.md): every `clew.*` property with its type and default
 - [Examples](https://jwcarman.org/clew/examples/index.md): nine runnable apps under `examples/` (http, tasks, secured, stdio, observability, apps, skills, events, everything)
 
