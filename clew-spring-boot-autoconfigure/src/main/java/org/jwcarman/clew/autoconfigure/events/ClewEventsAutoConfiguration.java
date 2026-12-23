@@ -19,6 +19,7 @@ import java.time.Clock;
 import java.util.Locale;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
+import org.jwcarman.clew.autoconfigure.observation.ClewMetricsAutoConfiguration;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.encryption.Sealer;
@@ -42,6 +43,7 @@ import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
@@ -218,6 +220,7 @@ public class ClewEventsAutoConfiguration {
       return new EventWatch(store, properties.events().push().interval());
     }
 
+    /** The streams tell clew's own meters, by name: the listener's type is not for applications. */
     @Bean
     @Lazy
     EventStreams clewEventStreams(
@@ -227,7 +230,8 @@ public class ClewEventsAutoConfiguration {
         HandlerFailures failures,
         ObjectProvider<JsonMapper> applicationMapper,
         ObjectProvider<Clock> applicationClock,
-        ObjectProvider<StreamListener> listener) {
+        @Qualifier(ClewMetricsAutoConfiguration.STREAM_METERS)
+            ObjectProvider<StreamListener> meters) {
       ClewProperties.Events.Push push = properties.events().push();
       return new EventStreams(
           watch,
@@ -236,7 +240,7 @@ public class ClewEventsAutoConfiguration {
           binding(applicationMapper),
           clock(applicationClock),
           failures,
-          listener.getIfAvailable(() -> StreamListener.NONE));
+          meters.getIfAvailable(() -> StreamListener.NONE));
     }
 
     @Bean

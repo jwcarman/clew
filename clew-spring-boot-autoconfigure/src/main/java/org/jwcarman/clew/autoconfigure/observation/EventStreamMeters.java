@@ -48,6 +48,9 @@ final class EventStreamMeters implements StreamListener {
   /** The open streams of each event that has had one; the gauges read it. */
   private final Map<String, AtomicInteger> open = new ConcurrentHashMap<>();
 
+  /** The counter of each event that has been sent, so that it is looked up only once. */
+  private final Map<String, Counter> pushed = new ConcurrentHashMap<>();
+
   EventStreamMeters(MeterRegistry meters) {
     this.meters = meters;
   }
@@ -68,11 +71,14 @@ final class EventStreamMeters implements StreamListener {
 
   @Override
   public void pushed(String event) {
-    Counter.builder(PUSHED)
+    pushed.computeIfAbsent(event, this::counted).increment();
+  }
+
+  private Counter counted(String event) {
+    return Counter.builder(PUSHED)
         .description("The events sent on streams")
         .tag(EVENT, event)
-        .register(meters)
-        .increment();
+        .register(meters);
   }
 
   @Override

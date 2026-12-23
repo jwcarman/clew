@@ -69,6 +69,16 @@ class EventStreamMetersTest {
         .isEqualTo(1);
   }
 
+  /** It is counted for each event on each stream, and a look in the registry builds an ID. */
+  @Test
+  void an_events_counter_is_looked_up_once() {
+    listener.pushed("shipped");
+    meters.clear();
+    listener.pushed("shipped");
+
+    assertThat(meters.getMeters()).isEmpty();
+  }
+
   @ParameterizedTest
   @CsvSource({
     "CLIENT, client",

@@ -47,6 +47,9 @@ public class ClewMetricsAutoConfiguration {
   /** The bean's name, which an application's own bucket filter takes to replace this one. */
   static final String BEAN_NAME = "clewOperationDurationBuckets";
 
+  /** The name of the bean that hears of the event streams, by which they ask for it. */
+  public static final String STREAM_METERS = "clewEventStreamMeters";
+
   /** The advisory bucket boundaries of the semantic conventions, in seconds. */
   static final double[] BOUNDARIES_SECONDS = {
     0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300
@@ -64,7 +67,7 @@ public class ClewMetricsAutoConfiguration {
   }
 
   /** Counts the event streams, in the application's registry if it has one. */
-  @Bean
+  @Bean(STREAM_METERS)
   @ConditionalOnSingleCandidate(MeterRegistry.class)
   EventStreamMeters clewEventStreamMeters(MeterRegistry meters) {
     return new EventStreamMeters(meters);

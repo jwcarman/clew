@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.net.URL;
 import java.time.Clock;
@@ -31,6 +33,7 @@ import java.util.Base64;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -63,6 +66,7 @@ import org.jwcarman.clew.autoconfigure.events.configured.Configured;
 import org.jwcarman.clew.autoconfigure.events.nameless.Nameless;
 import org.jwcarman.clew.autoconfigure.events.secured.Guarded;
 import org.jwcarman.clew.autoconfigure.events.undescribed.Undescribed;
+import org.jwcarman.clew.autoconfigure.observation.ClewMetricsAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfiguration;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -81,6 +85,8 @@ import org.jwcarman.clew.engine.event.EventWatch;
 import org.jwcarman.clew.engine.event.EventsExtension;
 import org.jwcarman.clew.engine.event.InMemoryEventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
+import org.jwcarman.clew.engine.event.StreamEnd;
+import org.jwcarman.clew.engine.event.StreamListener;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
@@ -531,6 +537,46 @@ class ClewEventsAutoConfigurationTest {
                 catchThrowableOfType(JsonRpcException.class, () -> stream(context, client));
             assertThat(refusal.code()).isEqualTo(-32026);
           });
+    }
+
+    /** The type is internal, and clew's own bean of it is the only one that is asked for. */
+    @Test
+    void an_applications_stream_listener_is_left_alone() {
+      SimpleMeterRegistry meters = new SimpleMeterRegistry();
+      List<String> heard = new CopyOnWriteArrayList<>();
+      pushing()
+          .withConfiguration(AutoConfigurations.of(ClewMetricsAutoConfiguration.class))
+          .withBean(MeterRegistry.class, () -> meters)
+          .withBean("applications", StreamListener.class, () -> new Hearing(heard))
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+              Client client = new Client();
+              Future<JsonNode> open = threads.submit(() -> stream(context, client));
+              awaitOpen(client.active);
+              context.getSourceApplicationContext().stop();
+              assertThat(open.get(10, TimeUnit.SECONDS).isObject()).isTrue();
+            }
+            assertThat(meters.get("clew.event.stream.duration").timer().count()).isEqualTo(1);
+            assertThat(heard).isEmpty();
+          });
+    }
+
+    private record Hearing(List<String> heard) implements StreamListener {
+      @Override
+      public void opened(String event) {
+        heard.add(event);
+      }
+
+      @Override
+      public void pushed(String event) {
+        heard.add(event);
+      }
+
+      @Override
+      public void ended(String event, StreamEnd end, Duration lasted) {
+        heard.add(event);
+      }
     }
 
     @Test
