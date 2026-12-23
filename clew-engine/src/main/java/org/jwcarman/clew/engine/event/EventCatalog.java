@@ -121,9 +121,15 @@ public final class EventCatalog {
     requireInput(subject, declaration.inputType());
     requireRetention(subject, declaration);
     requireBeans(declaration);
-    requireEnforced(subject, "predicate", declaration.predicate(), access, BeanCalls.ACCEPTS);
     requireEnforced(
-        subject, "source", declaration.source(), access, BeanCalls.HEAD, BeanCalls.READ);
+        subject, "predicate", declaration.predicate(), access, BeanCalls.ACCEPTS_METHOD);
+    requireEnforced(
+        subject,
+        "source",
+        declaration.source(),
+        access,
+        BeanCalls.HEAD_METHOD,
+        BeanCalls.READ_METHOD);
     if (declaration.inputType() != Void.class) {
       schemas.requireEveryComponent(
           declaration.inputType(), "Event '%s': input".formatted(declaration.name()));
