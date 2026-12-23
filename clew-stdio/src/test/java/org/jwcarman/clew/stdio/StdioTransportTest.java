@@ -38,10 +38,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 import org.awaitility.core.ConditionFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,6 +78,9 @@ class StdioTransportTest {
       new StdioSettings(MAX_BYTES, Duration.ofSeconds(10));
   private static final StdioSettings SHORT_GRACE =
       new StdioSettings(MAX_BYTES, Duration.ofMillis(100));
+
+  /** Longer than a test waits for a transport to end. */
+  private static final Duration LONG_GRACE = Duration.ofMinutes(5);
 
   /** A result value that cannot be written: its one property fails to read. */
   public static class Unserializable {
@@ -850,6 +855,199 @@ class StdioTransportTest {
       awaitEnd(reader);
       awaitQuietly(cancelled);
       assertThat(out.lines()).isEmpty();
+    }
+  }
+
+  /** Requests that their handlers keep open, which a client may cancel. */
+  @Nested
+  class Kept_open_requests {
+
+    /** Lets a {@code test/late} handler ask to be kept open. */
+    private final CountDownLatch open = new CountDownLatch(1);
+
+    /** The probe names of the handlers that saw their cancel. */
+    private final Set<String> cancelledProbes = ConcurrentHashMap.newKeySet();
+
+    @BeforeEach
+    void register_streams() {
+      registry
+          .register("test/stream", (params, ctx, sink) -> stream(params, sink))
+          .register(
+              "test/late",
+              (params, ctx, sink) -> {
+                entered.countDown();
+                awaitQuietly(open);
+                return stream(params, sink);
+              });
+    }
+
+    /** Is kept open, says so, and waits for its cancel or {@code release}. */
+    private JsonNode stream(JsonNode params, ResponseSink sink) {
+      sink.keepOpen();
+      sink.notify(new JsonRpcNotification("test/active", params));
+      try {
+        release.await();
+      } catch (InterruptedException _) {
+        if (sink.cancelRequested()) {
+          cancelledProbes.add(params.path("probe").asString());
+        }
+        Thread.currentThread().interrupt();
+      }
+      return WIRE.createObjectNode().put("released", true);
+    }
+
+    private static String probe(Object id, String method, String name) {
+      return request(id, method, WIRE.createObjectNode().put("probe", name));
+    }
+
+    private static String cancel(Object requestId) {
+      ObjectNode message = WIRE.createObjectNode().put("jsonrpc", "2.0");
+      message.put("method", "notifications/cancelled");
+      message.putObject("params").set("requestId", WIRE.valueToTree(requestId));
+      return message.toString();
+    }
+
+    private void awaitActive(int count) {
+      await()
+          .until(() ->
+              outputLines().stream()
+                      .filter(line -> line.path("method").asString("").equals("test/active"))
+                      .count()
+                  == count);
+    }
+
+    private Set<String> answeredIds() {
+      return outputLines().stream()
+          .filter(line -> line.has("result") || line.has("error"))
+          .map(line -> line.path("id").toString())
+          .collect(Collectors.toSet());
+    }
+
+    @Test
+    void a_cancel_ends_only_the_stream_it_names() throws InterruptedException {
+      Thread reader = runInBackground(transport());
+      in.line(probe(1, "test/stream", "a")).line(probe(2, "test/stream", "b"));
+      awaitActive(2);
+
+      in.line(cancel(1));
+
+      await().until(() -> cancelledProbes.equals(Set.of("a")));
+      in.line(request(3, "test/echo"));
+      await().until(() -> answeredIds().contains("3"));
+      release.countDown();
+      await().until(() -> answeredIds().contains("2"));
+      in.end();
+      awaitEnd(reader);
+      assertThat(cancelledProbes).containsExactly("a");
+      assertThat(answeredIds()).containsExactlyInAnyOrder("2", "3");
+    }
+
+    @Test
+    void a_cancel_that_comes_before_the_stream_is_open_ends_it() throws InterruptedException {
+      Thread reader = runInBackground(transport());
+      in.line(probe(1, "test/late", "a")).line(cancel(1)).line(request(2, "test/echo"));
+      awaitQuietly(entered);
+      await().until(() -> answeredIds().contains("2"));
+
+      open.countDown();
+
+      await().until(() -> cancelledProbes.contains("a"));
+      in.end();
+      awaitEnd(reader);
+      assertThat(answeredIds()).containsExactly("2");
+    }
+
+    @Test
+    void a_cancel_of_any_other_request_is_ignored() throws InterruptedException {
+      Thread reader = runInBackground(transport());
+      in.line(request(1, "test/block")).line(cancel(1)).line(request(2, "test/echo"));
+      await().until(() -> answeredIds().contains("2"));
+
+      release.countDown();
+      await().until(() -> answeredIds().contains("1"));
+      in.end();
+      awaitEnd(reader);
+
+      assertThat(cancelled.getCount()).isEqualTo(1);
+    }
+
+    @Test
+    void the_number_1_is_not_the_text_1() throws InterruptedException {
+      Thread reader = runInBackground(transport());
+      in.line(probe(1, "test/stream", "number")).line(probe("1", "test/stream", "text"));
+      awaitActive(2);
+
+      in.line(cancel("1"));
+
+      await().until(() -> cancelledProbes.contains("text"));
+      in.line(request(3, "test/echo"));
+      await().until(() -> answeredIds().contains("3"));
+      release.countDown();
+      await().until(() -> answeredIds().contains("1"));
+      in.end();
+      awaitEnd(reader);
+      assertThat(cancelledProbes).containsExactly("text");
+    }
+
+    @Test
+    void a_cancel_that_names_no_running_request_is_ignored() throws InterruptedException {
+      Thread reader = runInBackground(transport());
+      in.line(probe(1, "test/stream", "a"));
+      awaitActive(1);
+
+      in.line(cancel(9))
+          .line("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\"}")
+          .line(request(2, "test/echo"));
+
+      await().until(() -> answeredIds().contains("2"));
+      release.countDown();
+      await().until(() -> answeredIds().contains("1"));
+      in.end();
+      awaitEnd(reader);
+      assertThat(cancelledProbes).isEmpty();
+      assertThat(answeredIds()).containsExactlyInAnyOrder("1", "2");
+    }
+
+    @Test
+    void the_end_of_input_does_not_wait_for_streams() throws InterruptedException {
+      Thread reader = runInBackground(transport(new StdioSettings(MAX_BYTES, LONG_GRACE)));
+      in.line(probe(1, "test/stream", "a"));
+      awaitActive(1);
+
+      in.end();
+
+      awaitEnd(reader);
+      assertThat(cancelledProbes).containsExactly("a");
+      assertThat(answeredIds()).isEmpty();
+    }
+
+    @Test
+    void a_stream_that_opens_after_the_end_of_input_ends_at_once() throws InterruptedException {
+      Thread reader = runInBackground(transport(new StdioSettings(MAX_BYTES, LONG_GRACE)));
+      in.line(probe(1, "test/late", "a")).end();
+      awaitQuietly(entered);
+      awaitQuietly(in.ended);
+
+      open.countDown();
+
+      awaitEnd(reader);
+      assertThat(cancelledProbes).containsExactly("a");
+    }
+
+    @Test
+    void the_end_of_input_still_waits_for_other_requests() throws InterruptedException {
+      Thread reader = runInBackground(transport(new StdioSettings(MAX_BYTES, LONG_GRACE)));
+      in.line(probe(1, "test/stream", "a")).line(request(2, "test/block"));
+      awaitActive(1);
+      awaitQuietly(entered);
+
+      in.end();
+      await().until(() -> cancelledProbes.contains("a"));
+      release.countDown();
+
+      awaitEnd(reader);
+      assertThat(cancelled.getCount()).isEqualTo(1);
+      assertThat(answeredIds()).containsExactly("2");
     }
   }
 

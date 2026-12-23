@@ -17,7 +17,6 @@ package org.jwcarman.clew.stdio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
@@ -37,9 +36,10 @@ class StdioResponseSinkTest {
       new JsonRpcNotification("notifications/progress", null);
 
   private final CollectedOutput out = new CollectedOutput();
-  private final AtomicBoolean cancelled = new AtomicBoolean();
+  private final RunningRequest request =
+      new RunningRequest(IntNode.valueOf(1), Thread.ofVirtual().unstarted(() -> {}));
   private final StdioResponseSink sink =
-      new StdioResponseSink(new LineWriter(out, WIRE), new JsonRpcCodec(WIRE), cancelled);
+      new StdioResponseSink(new LineWriter(out, WIRE), new JsonRpcCodec(WIRE), request);
 
   @Test
   void each_notification_and_the_response_is_a_line() {
@@ -51,7 +51,7 @@ class StdioResponseSinkTest {
 
   @Test
   void a_cancelled_request_writes_nothing() {
-    cancelled.set(true);
+    request.cancel();
 
     sink.notify(NOTIFICATION);
     sink.respond(RESULT);

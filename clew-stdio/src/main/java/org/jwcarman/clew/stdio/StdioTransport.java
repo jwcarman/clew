@@ -64,17 +64,22 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Every request is anonymous: one process serves the one client that launched it, and there is
  * no credential to resolve. stdio carries no headers, so a tool's {@code Mcp-Param-*} header
- * requirements are not enforced ({@link RequestContext#withoutHeaders()}). A notification, {@code
- * notifications/cancelled} included, is dropped on the reader thread and logged at DEBUG.
+ * requirements are not enforced ({@link RequestContext#withoutHeaders()}). A notification is
+ * dropped on the reader thread and logged at DEBUG, with one exception: {@code
+ * notifications/cancelled} cancels the request it names if its handler keeps it open, as {@code
+ * events/stream} does. Of any other request it is dropped too.
  *
- * <p>When the input ends, reading stops and the requests still running may finish and answer for up
- * to {@link StdioSettings#shutdownGrace()}; then each one left is cancelled: its sink reports
- * {@code cancelRequested()}, its thread is interrupted, and it writes nothing more. The set of
- * running requests is the transport's only state, and it holds only their threads.
+ * <p>When the input ends, reading stops and the requests that are kept open are cancelled. The
+ * others may finish and answer for up to {@link StdioSettings#shutdownGrace()}; then each one left
+ * is cancelled. A cancelled request's sink reports {@code cancelRequested()}, its thread is
+ * interrupted, and it writes nothing more. The set of running requests is the transport's only
+ * state.
  */
 public final class StdioTransport {
 
   private static final Logger LOG = LoggerFactory.getLogger(StdioTransport.class);
+
+  private static final String CANCELLED = "notifications/cancelled";
 
   private final ClewEngine engine;
   private final JsonRpcCodec codec;
@@ -83,7 +88,7 @@ public final class StdioTransport {
   private final StdioSettings settings;
   private final ThreadFactory threads =
       Thread.ofVirtual().name("clew-request-", 0).inheritInheritableThreadLocals(false).factory();
-  private final Map<Thread, AtomicBoolean> inFlight = new ConcurrentHashMap<>();
+  private final Map<Thread, RunningRequest> inFlight = new ConcurrentHashMap<>();
   private final AtomicBoolean closed = new AtomicBoolean();
 
   /**
@@ -109,14 +114,15 @@ public final class StdioTransport {
   }
 
   /**
-   * Serves messages until the input ends or {@link #close()} is called, then lets the requests
-   * still running answer for up to the shutdown grace and cancels the rest. Blocks the calling
-   * thread throughout; if that thread is interrupted while waiting, every request is cancelled at
-   * once.
+   * Serves messages until the input ends or {@link #close()} is called, then cancels the requests
+   * that are kept open, lets the others answer for up to the shutdown grace and cancels the rest.
+   * Blocks the calling thread throughout; if that thread is interrupted while waiting, every
+   * request is cancelled at once.
    */
   public void run() {
     read();
     if (!closed.get()) {
+      inFlight.values().forEach(RunningRequest::endIfKeptOpen);
       awaitInFlight();
     }
     cancelInFlight();
@@ -191,22 +197,37 @@ public final class StdioTransport {
     }
     switch (message) {
       case JsonRpcRequest request -> start(request);
-      // Nothing in a notification needs the server, notifications/cancelled included.
-      case JsonRpcNotification notification -> ignore(notification);
+      case JsonRpcNotification notification -> accept(notification);
       case JsonRpcResponse _ ->
           throw new IllegalStateException("The codec never parses a response");
     }
   }
 
-  private static void ignore(JsonRpcNotification notification) {
-    if (LOG.isDebugEnabled()) {
+  /**
+   * Passes a cancel on to the request it names, which ends if it is kept open. Nothing else in a
+   * notification needs the server.
+   */
+  private void accept(JsonRpcNotification notification) {
+    List<RunningRequest> named = cancelledBy(notification);
+    if (named.isEmpty() && LOG.isDebugEnabled()) {
       LOG.debug("Ignoring notification {}", LogSafe.clientString(notification.method()));
     }
+    named.forEach(RunningRequest::endIfKeptOpen);
+  }
+
+  /**
+   * Returns the running requests with the id that a cancel names; none for another notification.
+   */
+  private List<RunningRequest> cancelledBy(JsonRpcNotification notification) {
+    if (!CANCELLED.equals(notification.method()) || notification.params() == null) {
+      return List.of();
+    }
+    JsonNode id = notification.params().path("requestId");
+    return inFlight.values().stream().filter(request -> request.hasId(id)).toList();
   }
 
   /** Runs a request on a new virtual thread, tracked as in flight until it ends. */
   private void start(JsonRpcRequest request) {
-    AtomicBoolean cancelled = new AtomicBoolean();
     Thread thread =
         threads.newThread(() -> {
           try {
@@ -219,7 +240,7 @@ public final class StdioTransport {
     // application's classes in an executable jar.
     thread.setContextClassLoader(Thread.currentThread().getContextClassLoader());
     thread.setUncaughtExceptionHandler((ended, thrown) -> uncaught(request, ended, thrown));
-    inFlight.put(thread, cancelled);
+    inFlight.put(thread, new RunningRequest(request.id(), thread));
     thread.start();
   }
 
@@ -231,7 +252,8 @@ public final class StdioTransport {
    * #uncaught}.
    */
   private void serve(JsonRpcRequest request) {
-    StdioResponseSink sink = new StdioResponseSink(writer, codec, cancelledFlag());
+    StdioResponseSink sink =
+        new StdioResponseSink(writer, codec, inFlight.get(Thread.currentThread()));
     try {
       handle(request, sink);
     } catch (RuntimeException e) {
@@ -283,11 +305,6 @@ public final class StdioTransport {
     engine.handle(request, context, sink);
   }
 
-  /** Returns the cancel flag of the request running on the calling thread. */
-  private AtomicBoolean cancelledFlag() {
-    return inFlight.get(Thread.currentThread());
-  }
-
   /** Waits up to the shutdown grace for every request still running to end. */
   private void awaitInFlight() {
     long deadline = System.nanoTime() + settings.shutdownGrace().toNanos();
@@ -306,9 +323,8 @@ public final class StdioTransport {
 
   /** Cancels every request still running; it writes nothing more. */
   private void cancelInFlight() {
-    inFlight.forEach((thread, cancelled) -> {
-      cancelled.set(true);
-      thread.interrupt();
+    inFlight.forEach((thread, request) -> {
+      request.cancel();
       LOG.info("Cancelled request on {} at shutdown", thread.getName());
     });
   }
