@@ -43,6 +43,7 @@ org.jwcarman.clew.engine.task.wire
 org.jwcarman.clew.engine.tool
 org.jwcarman.clew.event.jdbc
 org.jwcarman.clew.event.kafka
+org.jwcarman.clew.event.nats
 org.jwcarman.clew.event.redis
 org.jwcarman.clew.event.tck
 org.jwcarman.clew.http
