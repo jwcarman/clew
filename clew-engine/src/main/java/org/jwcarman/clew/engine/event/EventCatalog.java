@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.event;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -384,19 +385,25 @@ public final class EventCatalog {
     }
   }
 
+  /**
+   * Whether {@code method} could be the one a call of {@code call} runs. An abstract one never is.
+   * It is all that a native image shows of a class it has no hints for, and it does not carry the
+   * annotations of the method that does run.
+   */
   private static boolean implementsCall(Method method, Method call) {
     Class<?>[] parameters = method.getParameterTypes();
     return method.getName().equals(call.getName())
         && !method.isBridge()
+        && !Modifier.isAbstract(method.getModifiers())
         && parameters.length == call.getParameterCount()
         && parameters[parameters.length - 1] == call.getParameterTypes()[parameters.length - 1];
   }
 
   /**
    * Refuses a lambda of any interface but clew's own, {@code expected}. Its interface may carry a
-   * security annotation, on the type or on {@code allows}, that unannotated code's gate would
-   * ignore: the event would be listed to callers it should be hidden from, and with no
-   * method-security proxy nothing would enforce the annotation.
+   * security annotation, on the type or on its method, that clew does not read. An access bean's
+   * event would then be listed to callers it should be hidden from; and with no method-security
+   * proxy nothing would enforce the annotation on any kind of bean.
    */
   private static void requirePlainLambda(
       String subject, String kind, Class<?> beanClass, Class<?> expected) {

@@ -662,6 +662,23 @@ class ClewEventsAutoConfigurationTest {
     }
 
     @Test
+    void an_annotated_predicate_fails_startup_without_enable_method_security() {
+      serving(Guarded.class)
+          .withPropertyValues(ENABLED)
+          .withConfiguration(AutoConfigurations.of(ClewMethodSecurityAutoConfiguration.class))
+          .withBean(OnCallPredicate.class)
+          .run(context ->
+              assertRefused(
+                  context,
+                  ("Handler %s.accepts carries @PreAuthorize, which no Spring Security"
+                          + " method-security proxy applies to it, so the check would be skipped."
+                          + " Annotate a @Configuration class with @EnableMethodSecurity"
+                          + " (prePostEnabled must stay true), in its default proxy mode (not"
+                          + " AdviceMode.ASPECTJ).")
+                      .formatted(OnCallPredicate.class.getName())));
+    }
+
+    @Test
     void a_denial_by_each_kind_of_bean_is_forbidden() {
       secured.run(context -> {
         signIn("ROLE_USER");

@@ -125,7 +125,8 @@ mounts work with no rebuild. See [Skills](skills.md#native-images).
 
 **Events.** clew finds the [event](events.md) records when the image is built, and registers the
 hints for each record, its `input` and its source's position, and for the access, predicate and
-source beans. Declare a `@Bean` method for one of those with the bean's class as its return type. A
+source beans. Declare a `@Bean` method for one of those with the bean's class as its return type,
+unless it returns a lambda; startup fails if clew cannot find the bean's methods in the image. A
 method called from an expression, such as `isMember` in `@teams.isMember(...)`, needs Spring's
 `@Reflective` if nothing else registers it. All four stores work in an image; Kafka needs no hints
 or flags of your own, and Redis needs the flags [below](#other-libraries).

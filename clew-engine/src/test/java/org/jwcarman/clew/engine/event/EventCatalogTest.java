@@ -1156,17 +1156,23 @@ class EventCatalogTest {
           served(Void.class, null, EventBeans.of(bean, Void.class), null));
     }
 
-    @Test
-    void a_class_whose_method_cannot_be_found_is_refused() {
+    /**
+     * Its accepts is seen only as the interface's own, as when an image lacks the class's hints.
+     */
+    abstract static class HiddenPredicate implements ClewEventPredicate<OrderShipped, Void> {}
+
+    @ParameterizedTest
+    @ValueSource(classes = {String.class, HiddenPredicate.class})
+    void a_class_whose_method_cannot_be_found_is_refused(Class<?> beanClass) {
       assertRefused(
           ("Event 'order_shipped' (%s): the accepts method of predicate class %s is not found, so"
                   + " its security annotations cannot be checked; in a native image, declare the"
                   + " bean's own class as the return type of its @Bean method")
-              .formatted(OrderShipped.class.getName(), String.class.getName()),
+              .formatted(OrderShipped.class.getName(), beanClass.getName()),
           served(
               Void.class,
               null,
-              new EventBean<>(new OrderPredicate(), String.class, Void.class),
+              new EventBean<>(new OrderPredicate(), beanClass, Void.class),
               null));
     }
   }

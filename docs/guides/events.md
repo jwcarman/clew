@@ -272,7 +272,8 @@ The check can also be a Spring Security annotation on `allows`. One that reads n
 To hide single events, such as incidents of other teams, use a predicate: only there are the caller
 (`ctx.identity()`) and the event both known. An access bean and a predicate work together.
 
-If you declare the bean with `@Bean`, use its class or its full generic type as the return type. A
+If you declare the bean with `@Bean`, use its class or its full generic type as the return type; in a
+[native image](native-image.md), use its class unless it is a lambda. A
 lazy bean declared as `Object` is not found, and then protects nothing. To check, set the logger
 `org.jwcarman.clew.autoconfigure.ClewHandlerScanner` to DEBUG: at startup it names each event's
 access bean.
