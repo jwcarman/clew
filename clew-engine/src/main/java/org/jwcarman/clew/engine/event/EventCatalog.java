@@ -74,8 +74,9 @@ public final class EventCatalog {
    *     Mcp-Name} header; a retention shorter than two poll intervals, or set on an event with a
    *     source; an input whose creator leaves a component out or whose schema does, or, with
    *     neither a predicate nor a source, one that cannot be compared with the payload; a predicate
-   *     beside a source; a bean for another subscription type; or an access bean {@code access}
-   *     refuses, or a lambda of another interface
+   *     beside a source; a bean for another subscription type; an access bean {@code access}
+   *     refuses; a security annotation on a predicate or source that nothing applies; or a bean
+   *     that is a lambda of another interface
    */
   public static EventCatalog of(
       List<EventDeclaration> declarations, ToolSchemaGenerator schemas, HandlerAccess access) {
@@ -119,6 +120,9 @@ public final class EventCatalog {
     requireInput(subject, declaration.inputType());
     requireRetention(subject, declaration);
     requireBeans(declaration);
+    requireEnforced(subject, "predicate", declaration.predicate(), access, BeanCalls.ACCEPTS);
+    requireEnforced(
+        subject, "source", declaration.source(), access, BeanCalls.HEAD, BeanCalls.READ);
     if (declaration.inputType() != Void.class) {
       schemas.requireEveryComponent(
           declaration.inputType(), "Event '%s': input".formatted(declaration.name()));
@@ -332,7 +336,7 @@ public final class EventCatalog {
     }
     Class<?> accessClass = declaration.access().beanClass();
     if (accessClass.isSynthetic()) {
-      requirePlainLambda(subject, accessClass);
+      requirePlainLambda(subject, "access", accessClass, ClewEventAccess.class);
       return access.unannotatedGate();
     }
     Method allows =
@@ -349,21 +353,64 @@ public final class EventCatalog {
   }
 
   /**
-   * Refuses a lambda of any interface but {@link ClewEventAccess}. Its interface may carry a
+   * Fails startup if the bean carries a security annotation that nothing would apply. Every method
+   * that could be the one clew calls is checked, whatever its other parameter types: a generic
+   * class may leave them to where the bean is declared.
+   *
+   * @param kind what the bean is, in a startup error
+   * @param called the methods of clew's interface that clew calls, all of that one interface
+   */
+  private static void requireEnforced(
+      String subject, String kind, EventBean<?> bean, HandlerAccess access, Method... called) {
+    if (bean == null) {
+      return;
+    }
+    Class<?> beanClass = bean.beanClass();
+    if (beanClass.isSynthetic()) {
+      requirePlainLambda(subject, kind, beanClass, called[0].getDeclaringClass());
+      return;
+    }
+    for (Method call : called) {
+      List<Method> implementations =
+          methods(beanClass).filter(method -> implementsCall(method, call)).distinct().toList();
+      if (implementations.isEmpty()) {
+        throw new IllegalStateException(
+            ("%s: the %s method of %s class %s is not found, so its security annotations cannot be"
+                    + " checked; in a native image, declare the bean's own class as the return type"
+                    + " of its @Bean method")
+                .formatted(subject, call.getName(), kind, beanClass.getName()));
+      }
+      implementations.forEach(method -> access.requireEnforced(method, beanClass, bean.bean()));
+    }
+  }
+
+  private static boolean implementsCall(Method method, Method call) {
+    Class<?>[] parameters = method.getParameterTypes();
+    return method.getName().equals(call.getName())
+        && !method.isBridge()
+        && parameters.length == call.getParameterCount()
+        && parameters[parameters.length - 1] == call.getParameterTypes()[parameters.length - 1];
+  }
+
+  /**
+   * Refuses a lambda of any interface but clew's own, {@code expected}. Its interface may carry a
    * security annotation, on the type or on {@code allows}, that unannotated code's gate would
    * ignore: the event would be listed to callers it should be hidden from, and with no
    * method-security proxy nothing would enforce the annotation.
    */
-  private static void requirePlainLambda(String subject, Class<?> accessClass) {
-    List<Class<?>> interfaces = List.of(accessClass.getInterfaces());
-    if (!interfaces.equals(List.of(ClewEventAccess.class))) {
+  private static void requirePlainLambda(
+      String subject, String kind, Class<?> beanClass, Class<?> expected) {
+    List<Class<?>> interfaces = List.of(beanClass.getInterfaces());
+    if (!interfaces.equals(List.of(expected))) {
       throw new IllegalStateException(
-          ("%s: its access bean is a lambda or method reference that implements %s, and clew does"
-                  + " not read security annotations from a lambda's interface; write the access"
+          ("%s: its %s bean is a lambda or method reference that implements %s, and clew does"
+                  + " not read security annotations from a lambda's interface; write the %s"
                   + " bean as a class")
               .formatted(
                   subject,
-                  interfaces.stream().map(Class::getName).collect(Collectors.joining(", "))));
+                  kind,
+                  interfaces.stream().map(Class::getName).collect(Collectors.joining(", ")),
+                  kind));
     }
   }
 
@@ -373,12 +420,17 @@ public final class EventCatalog {
    * less visible superclass behind a bridge; it is still what finds an interface's default method.
    */
   private static Optional<Method> allows(Class<?> accessClass, Class<?> inputType) {
-    Stream<Method> declared =
-        Stream.<Class<?>>iterate(accessClass, Objects::nonNull, Class::getSuperclass)
-            .flatMap(type -> Arrays.stream(type.getDeclaredMethods()));
-    return Stream.concat(declared, Arrays.stream(accessClass.getMethods()))
+    return methods(accessClass)
         .filter(method -> implementsAllows(method, accessClass, inputType))
         .findFirst();
+  }
+
+  /** The methods of {@code beanClass}, its superclasses and its interfaces; some come twice. */
+  private static Stream<Method> methods(Class<?> beanClass) {
+    Stream<Method> declared =
+        Stream.<Class<?>>iterate(beanClass, Objects::nonNull, Class::getSuperclass)
+            .flatMap(type -> Arrays.stream(type.getDeclaredMethods()));
+    return Stream.concat(declared, Arrays.stream(beanClass.getMethods()));
   }
 
   private static boolean implementsAllows(Method method, Class<?> accessClass, Class<?> inputType) {

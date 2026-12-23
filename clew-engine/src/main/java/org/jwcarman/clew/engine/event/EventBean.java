@@ -22,7 +22,7 @@ import java.util.Objects;
  *
  * @param bean the finished bean, its proxy when it has one: the one that is called
  * @param beanClass the class its author wrote, not its proxy: messages name it, and the security
- *     annotations of an access bean are read from it
+ *     annotations are read from it
  * @param subscriptionType the {@code S} it is declared with
  */
 public record EventBean<T>(T bean, Class<?> beanClass, Class<?> subscriptionType) {

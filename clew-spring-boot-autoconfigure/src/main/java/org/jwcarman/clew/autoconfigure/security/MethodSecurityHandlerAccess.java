@@ -266,20 +266,12 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   public HandlerGate gate(HandlerMethod handler, Object bean) {
     Method method = handler.method();
     Class<?> userClass = handler.beanClass();
-    requireNoReturnObjectAuthorization(method, userClass);
+    requireEnforced(method, userClass, bean);
     PreAuthorize pre = preAuthorizeScanner.scan(method, userClass);
     PostAuthorize post = postAuthorizeScanner.scan(method, userClass);
-    PreFilter preFilter = preFilterScanner.scan(method, userClass);
-    PostFilter postFilter = postFilterScanner.scan(method, userClass);
     Secured roles = securedScanner.scan(method, userClass);
-    List<String> jsrTypes = jsr250 == null ? List.of() : jsr250Types(method, userClass);
-    boolean jsr = !jsrTypes.isEmpty();
+    boolean jsr = !jsr250Types(method, userClass).isEmpty();
     String name = HandlerMethod.describe(HANDLER, method, userClass);
-    Set<String> annotationTypes =
-        annotationTypes(pre, post, preFilter, postFilter, roles, jsrTypes);
-    if (!annotationTypes.isEmpty()) {
-      coverage.require(name, method, userClass, bean, annotationTypes);
-    }
     if (pre == null && post == null && roles == null && !jsr) {
       return unannotated;
     }
@@ -303,6 +295,25 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
     MethodInvocation listInvocation = new SimpleMethodInvocation(bean, method, noValues);
     return new MethodSecurityGate(
         name, listInvocation, argumentFree, withoutCalling, callers, unannotated);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>{@code @AuthorizeReturnObject} is refused too: clew does not apply it.
+   */
+  @Override
+  public void requireEnforced(Method method, Class<?> beanClass, Object bean) {
+    requireNoReturnObjectAuthorization(method, beanClass);
+    Set<String> annotationTypes = annotationTypes(method, beanClass);
+    if (!annotationTypes.isEmpty()) {
+      coverage.require(
+          HandlerMethod.describe(HANDLER, method, beanClass),
+          method,
+          beanClass,
+          bean,
+          annotationTypes);
+    }
   }
 
   /** The gate that only runs the code as its caller, as for a handler with no annotation. */
@@ -344,19 +355,13 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
   }
 
   /** The names of the annotation types found, for the proxy-coverage check. */
-  private static Set<String> annotationTypes(
-      PreAuthorize pre,
-      PostAuthorize post,
-      PreFilter preFilter,
-      PostFilter postFilter,
-      Secured roles,
-      List<String> jsrTypes) {
-    Set<String> types = new HashSet<>(jsrTypes);
-    addIfPresent(types, pre, PreAuthorize.class);
-    addIfPresent(types, post, PostAuthorize.class);
-    addIfPresent(types, preFilter, PreFilter.class);
-    addIfPresent(types, postFilter, PostFilter.class);
-    addIfPresent(types, roles, Secured.class);
+  private Set<String> annotationTypes(Method method, Class<?> userClass) {
+    Set<String> types = new HashSet<>(jsr250Types(method, userClass));
+    addIfPresent(types, preAuthorizeScanner.scan(method, userClass), PreAuthorize.class);
+    addIfPresent(types, postAuthorizeScanner.scan(method, userClass), PostAuthorize.class);
+    addIfPresent(types, preFilterScanner.scan(method, userClass), PreFilter.class);
+    addIfPresent(types, postFilterScanner.scan(method, userClass), PostFilter.class);
+    addIfPresent(types, securedScanner.scan(method, userClass), Secured.class);
     return types;
   }
 
@@ -367,8 +372,14 @@ final class MethodSecurityHandlerAccess implements HandlerAccess {
     }
   }
 
-  /** The JSR-250 annotation types on the method or its class, found as Spring finds them. */
-  private static List<String> jsr250Types(Method method, Class<?> userClass) {
+  /**
+   * The JSR-250 annotation types on the method or its class, found as Spring finds them; none
+   * without JSR-250 on the classpath.
+   */
+  private List<String> jsr250Types(Method method, Class<?> userClass) {
+    if (jsr250 == null) {
+      return List.of();
+    }
     MergedAnnotations onMethod = MergedAnnotations.from(method, SearchStrategy.TYPE_HIERARCHY);
     MergedAnnotations onClass = MergedAnnotations.from(userClass, SearchStrategy.TYPE_HIERARCHY);
     return JSR_250.stream()

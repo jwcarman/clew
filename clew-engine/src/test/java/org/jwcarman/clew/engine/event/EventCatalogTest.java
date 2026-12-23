@@ -31,6 +31,7 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -260,6 +261,14 @@ class EventCatalogTest {
 
     final List<HandlerMethod> handlers = new ArrayList<>();
     final List<Object> beans = new ArrayList<>();
+    final List<Method> checked = new ArrayList<>();
+    final List<Object> checkedBeans = new ArrayList<>();
+
+    @Override
+    public void requireEnforced(Method method, Class<?> beanClass, Object bean) {
+      checked.add(method);
+      checkedBeans.add(bean);
+    }
 
     @Override
     public HandlerGate gate(HandlerMethod handler, Object bean) {
@@ -1085,6 +1094,80 @@ class EventCatalogTest {
                   OpenAccess.class.getName(),
                   IncidentSubscription.class.getName()),
           guarded(new IncidentAccess(), OpenAccess.class));
+    }
+  }
+
+  @Nested
+  class Security_annotations_on_a_predicate_or_source {
+
+    interface GuardedPredicate extends ClewEventPredicate<OrderShipped, Void> {}
+
+    @Test
+    void a_predicates_method_is_checked_on_the_finished_bean() throws NoSuchMethodException {
+      OrderPredicate bean = new OrderPredicateProxy();
+
+      catalog(
+          served(Void.class, null, new EventBean<>(bean, OrderPredicate.class, Void.class), null));
+
+      assertThat(recording.checked)
+          .containsExactly(
+              OrderPredicate.class.getDeclaredMethod(
+                  "accepts", OrderShipped.class, Void.class, ClewEventContext.class));
+      assertThat(recording.checkedBeans).containsExactly(bean);
+    }
+
+    @Test
+    void both_methods_of_a_source_are_checked() {
+      catalog(sourced(null));
+
+      assertThat(recording.checked)
+          .extracting(Method::getName)
+          .containsExactlyInAnyOrder("head", "read");
+    }
+
+    @Test
+    void methods_inherited_from_a_generic_source_are_checked() {
+      catalog(served(ByOwner.class, null, null, EventBeans.of(new OwnerSource(), ByOwner.class)));
+
+      assertThat(recording.checked)
+          .extracting(Method::getDeclaringClass)
+          .hasSize(2)
+          .containsOnly(RawSource.class);
+    }
+
+    @Test
+    void a_plain_lambda_has_nothing_to_check() {
+      ClewEventPredicate<OrderShipped, Void> bean = (event, subscription, ctx) -> true;
+
+      catalog(served(Void.class, null, EventBeans.of(bean, Void.class), null));
+
+      assertThat(recording.checked).isEmpty();
+    }
+
+    @Test
+    void a_lambda_of_another_interface_is_refused() {
+      GuardedPredicate bean = (event, subscription, ctx) -> true;
+
+      assertRefused(
+          ("Event 'order_shipped' (%s): its predicate bean is a lambda or method reference that"
+                  + " implements %s, and clew does not read security annotations from a lambda's"
+                  + " interface; write the predicate bean as a class")
+              .formatted(OrderShipped.class.getName(), GuardedPredicate.class.getName()),
+          served(Void.class, null, EventBeans.of(bean, Void.class), null));
+    }
+
+    @Test
+    void a_class_whose_method_cannot_be_found_is_refused() {
+      assertRefused(
+          ("Event 'order_shipped' (%s): the accepts method of predicate class %s is not found, so"
+                  + " its security annotations cannot be checked; in a native image, declare the"
+                  + " bean's own class as the return type of its @Bean method")
+              .formatted(OrderShipped.class.getName(), String.class.getName()),
+          served(
+              Void.class,
+              null,
+              new EventBean<>(new OrderPredicate(), String.class, Void.class),
+              null));
     }
   }
 }

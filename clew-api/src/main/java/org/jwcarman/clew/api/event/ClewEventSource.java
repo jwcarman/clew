@@ -76,7 +76,7 @@ import org.jwcarman.clew.api.error.ClewProtocolException;
  * <p><strong>Filtering and access.</strong> The source applies the subscriber's arguments, and any
  * limit on what the caller may see, in its own query. A {@link ClewEventAccess} bean still decides
  * who may subscribe. Spring applies security annotations on this bean through its proxy, as on any
- * other bean, and clew does not check that it has one. Startup fails if the event also has a {@link
+ * other bean, and startup fails if no proxy does. Startup fails if the event also has a {@link
  * ClewEventPredicate}, if it has two sources, if {@code E} is not a {@link ClewEvent} type, or if
  * {@code S} is not the event's input.
  *

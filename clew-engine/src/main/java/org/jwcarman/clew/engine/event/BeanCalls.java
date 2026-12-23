@@ -35,12 +35,18 @@ final class BeanCalls {
 
   private static final Method ALLOWS =
       method(ClewEventAccess.class, "allows", Object.class, ClewEventContext.class);
-  private static final Method ACCEPTS =
+
+  /** {@link ClewEventPredicate#accepts}. */
+  static final Method ACCEPTS =
       method(
           ClewEventPredicate.class, "accepts", Object.class, Object.class, ClewEventContext.class);
-  private static final Method HEAD =
+
+  /** {@link ClewEventSource#head}. */
+  static final Method HEAD =
       method(ClewEventSource.class, "head", Object.class, ClewEventContext.class);
-  private static final Method READ =
+
+  /** {@link ClewEventSource#read}. */
+  static final Method READ =
       method(ClewEventSource.class, "read", Object.class, Object.class, ClewEventReadContext.class);
 
   private BeanCalls() {}

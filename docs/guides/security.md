@@ -288,9 +288,8 @@ An [event](events.md) is guarded by its `ClewEventAccess` bean. Without one, eve
 reaches the endpoint may read it.
 
 - **Write the check in plain code first.** It works with no `@EnableMethodSecurity`. The annotations
-  above work on the `allows` method too; clew checks at startup that a proxy applies them there, and
-  only there. On a predicate or a source they need `@EnableMethodSecurity` as well, and nothing
-  tells you when it is missing.
+  above work on the `allows` method too, and on the methods of a predicate or a source. Startup
+  fails if no proxy applies them.
 - **What a refused caller gets.** With an argument-free check, `events/list` leaves the event out
   and a poll gets -32023 `Event not found`. With one that reads `#subscription`, or in plain code,
   the event is listed and a poll gets -32024 `Forbidden`. A

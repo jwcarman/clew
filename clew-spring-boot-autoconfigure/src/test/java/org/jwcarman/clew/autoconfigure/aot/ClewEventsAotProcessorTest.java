@@ -33,6 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.jwcarman.clew.api.event.ClewEventAccess;
 import org.jwcarman.clew.api.event.ClewEventContext;
 import org.jwcarman.clew.api.event.ClewEventPage;
+import org.jwcarman.clew.api.event.ClewEventPredicate;
 import org.jwcarman.clew.api.event.ClewEventReadContext;
 import org.jwcarman.clew.api.event.ClewEventSource;
 import org.jwcarman.clew.autoconfigure.events.EventBeanResolver;
@@ -226,6 +227,33 @@ class ClewEventsAotProcessorTest {
                   type.getDeclaredMethod("allows", ByTeam.class, ClewEventContext.class)));
     }
     assertThat(hints).matches(REFLECTION.onType(ClewEventAccess.class));
+  }
+
+  static class AnyPredicate implements ClewEventPredicate<IncidentOpened, ByTeam> {
+    @Override
+    public boolean accepts(IncidentOpened event, ByTeam subscription, ClewEventContext ctx) {
+      return true;
+    }
+  }
+
+  @Test
+  void predicate_and_source_methods_are_found_for_the_security_check() throws Exception {
+    RuntimeHints hints = new RuntimeHints();
+    process(hints, true, AnyPredicate.class, IncidentSource.class);
+
+    assertThat(hints)
+        .matches(
+            REFLECTION.onMethodInvocation(
+                AnyPredicate.class.getDeclaredMethod(
+                    "accepts", IncidentOpened.class, ByTeam.class, ClewEventContext.class)))
+        .matches(
+            REFLECTION.onMethodInvocation(
+                IncidentSource.class.getDeclaredMethod(
+                    "head", ByTeam.class, ClewEventContext.class)))
+        .matches(
+            REFLECTION.onMethodInvocation(
+                IncidentSource.class.getDeclaredMethod(
+                    "read", List.class, ByTeam.class, ClewEventReadContext.class)));
   }
 
   @Test

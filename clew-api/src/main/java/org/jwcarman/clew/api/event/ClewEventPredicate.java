@@ -41,7 +41,7 @@ import org.jwcarman.clew.api.ClewBeta;
  * <p>This is also the place to hide single occurrences from a caller, because only here are the
  * caller and the occurrence both known. Whether the caller may subscribe at all is for {@link
  * ClewEventAccess}. Spring applies security annotations on this bean through its proxy, as on any
- * other bean, and clew does not check that it has one.
+ * other bean, and startup fails if no proxy does.
  *
  * <p>Startup fails if an event has two predicates, if {@code E} is not a {@link ClewEvent} type, if
  * {@code S} is not the event's input, or if the event has a {@link ClewEventSource}, which filters

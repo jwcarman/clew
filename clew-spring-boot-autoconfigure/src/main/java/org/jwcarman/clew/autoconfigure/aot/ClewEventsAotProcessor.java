@@ -16,6 +16,7 @@
 package org.jwcarman.clew.autoconfigure.aot;
 
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.lang.model.element.Modifier;
@@ -50,12 +51,13 @@ import org.springframework.javapoet.CodeBlock;
  *   <li>binding hints for each event's payload and input, and for each source's cursor type;
  *   <li>a type hint on the class of each access, predicate and source bean and on its supertypes,
  *       whose generic signatures say which event the bean is for;
- *   <li>an {@code INVOKE} hint on each {@code allows} an access bean declares or inherits, as for a
- *       handler method, so that method security finds its annotations.
+ *   <li>an {@code INVOKE} hint on each method clew calls that such a bean declares or inherits, as
+ *       for a handler method, so that method security finds its annotations.
  * </ul>
  *
  * <p>A bean's class is the one its definition declares, so a {@code @Bean} method that returns an
- * annotated access bean must declare its class as the return type.
+ * annotated access bean, or any predicate or source that is not a lambda, must declare its class as
+ * the return type.
  */
 final class ClewEventsAotProcessor implements BeanFactoryInitializationAotProcessor {
 
@@ -134,12 +136,15 @@ final class ClewEventsAotProcessor implements BeanFactoryInitializationAotProces
 
   private static void registerBeanType(ReflectionHints hints, Class<?> type, Class<?> kind) {
     hints.registerType(type);
-    if (kind == ClewEventAccess.class) {
-      for (Method method : type.getDeclaredMethods()) {
-        if (method.getName().equals("allows") && method.getParameterCount() == 2) {
-          hints.registerMethod(method, ExecutableMode.INVOKE);
-        }
+    for (Method method : type.getDeclaredMethods()) {
+      if (Arrays.stream(kind.getMethods()).anyMatch(called -> implementsCall(method, called))) {
+        hints.registerMethod(method, ExecutableMode.INVOKE);
       }
     }
+  }
+
+  private static boolean implementsCall(Method method, Method called) {
+    return method.getName().equals(called.getName())
+        && method.getParameterCount() == called.getParameterCount();
   }
 }

@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -79,6 +80,7 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcResponse;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -252,6 +254,59 @@ class EventAccessSecurityTest {
     }
   }
 
+  static class OnCallPredicate implements ClewEventPredicate<IncidentOpened, ByTeam> {
+    @Override
+    @PreAuthorize("hasRole('ONCALL')")
+    public boolean accepts(IncidentOpened event, ByTeam subscription, ClewEventContext ctx) {
+      return true;
+    }
+  }
+
+  @PreAuthorize("hasRole('ONCALL')")
+  static class OnCallClassPredicate implements ClewEventPredicate<IncidentOpened, ByTeam> {
+    @Override
+    public boolean accepts(IncidentOpened event, ByTeam subscription, ClewEventContext ctx) {
+      return true;
+    }
+  }
+
+  /** Its types are known only where a bean of it is declared. */
+  static class AnyOnCallPredicate<E, S> implements ClewEventPredicate<E, S> {
+    @Override
+    @PreAuthorize("hasRole('ONCALL')")
+    public boolean accepts(E event, S subscription, ClewEventContext ctx) {
+      return true;
+    }
+  }
+
+  static class OnCallHeadSource implements ClewEventSource<IncidentOpened, ByTeam, Long> {
+    @Override
+    @PreAuthorize("hasRole('ONCALL')")
+    public Long head(ByTeam subscription, ClewEventContext ctx) {
+      return 1L;
+    }
+
+    @Override
+    public ClewEventPage<IncidentOpened, Long> read(
+        Long after, ByTeam subscription, ClewEventReadContext ctx) {
+      return ClewEventPage.of(List.of(), after);
+    }
+  }
+
+  static class OnCallReadSource implements ClewEventSource<IncidentOpened, ByTeam, Long> {
+    @Override
+    public Long head(ByTeam subscription, ClewEventContext ctx) {
+      return 1L;
+    }
+
+    @Override
+    @PreAuthorize("hasRole('ONCALL')")
+    public ClewEventPage<IncidentOpened, Long> read(
+        Long after, ByTeam subscription, ClewEventReadContext ctx) {
+      return ClewEventPage.of(List.of(), after);
+    }
+  }
+
   /** A service of the application that checks only who calls. */
   static class Reports {
     @PreAuthorize("authentication.name == 'alice'")
@@ -318,8 +373,10 @@ class EventAccessSecurityTest {
             source == null ? Duration.ofHours(1) : null,
             Duration.ofSeconds(30),
             eventBean(access, accessClass),
-            predicate == null ? null : eventBean(predicate, predicate.getClass()),
-            source == null ? null : eventBean(source, source.getClass()),
+            predicate == null
+                ? null
+                : eventBean(predicate, AopProxyUtils.ultimateTargetClass(predicate)),
+            source == null ? null : eventBean(source, AopProxyUtils.ultimateTargetClass(source)),
             source == null ? null : Long.class);
     EventCatalog catalog =
         EventCatalog.of(List.of(declaration), new ToolSchemaGenerator(binding), security);
@@ -546,6 +603,67 @@ class EventAccessSecurityTest {
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessageContaining(OnCallContract.class.getName())
           .hasMessageEndingWith("write the access bean as a class");
+    }
+  }
+
+  @Nested
+  class An_annotated_predicate_or_source {
+
+    private void serveBean(Object bean) {
+      if (bean instanceof ClewEventPredicate<?, ?> predicate) {
+        serve(null, null, predicate, null);
+      } else {
+        serve(null, null, null, (ClewEventSource<?, ?, ?>) bean);
+      }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "OnCallPredicate, accepts",
+      "OnCallClassPredicate, accepts",
+      "AnyOnCallPredicate, accepts",
+      "OnCallHeadSource, head",
+      "OnCallReadSource, read"
+    })
+    void without_a_security_proxy_fails_startup(String type, String method)
+        throws ClassNotFoundException {
+      Class<?> beanClass = Class.forName(EventAccessSecurityTest.class.getName() + "$" + type);
+      Object bean = bean(NoMethodSecurity.class, beanClass);
+
+      assertThatThrownBy(() -> serveBean(bean))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(
+              "Handler %s.%s carries @PreAuthorize, which no Spring Security method-security"
+                  .formatted(beanClass.getName(), method));
+    }
+
+    @ParameterizedTest
+    @ValueSource(classes = {JdkProxies.class, CglibProxies.class})
+    void a_proxied_predicate_starts_and_is_enforced(Class<?> security) {
+      serveBean(bean(security, OnCallPredicate.class));
+      signIn("ROLE_ONCALL");
+      String cursor = start("payments");
+      appender.append(
+          List.of(appender.toNewEvent(new IncidentOpened("INC-1", "payments")).orElseThrow()));
+
+      assertThat(poll("payments", cursor).required("events")).hasSize(1);
+
+      signIn("ROLE_USER");
+
+      assertForbidden(refusal("payments", cursor));
+    }
+
+    @ParameterizedTest
+    @ValueSource(classes = {JdkProxies.class, CglibProxies.class})
+    void a_proxied_source_starts_and_is_enforced(Class<?> security) {
+      serveBean(bean(security, OnCallHeadSource.class));
+      signIn("ROLE_ONCALL");
+
+      assertThat(poll("payments", null).required("events")).isEmpty();
+
+      signIn("ROLE_USER");
+
+      assertForbidden(refusal("payments", null));
     }
   }
 
