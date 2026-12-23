@@ -18,6 +18,9 @@ package org.jwcarman.clew.event.multinode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.redis.testcontainers.RedisContainer;
 import io.nats.client.Connection;
 import io.nats.client.JetStreamApiException;
@@ -71,6 +74,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -111,6 +115,10 @@ class EventMultiNodeIT {
 
   /** The most a request may take, which only a failing one does. */
   private static final Duration DEADLINE = Duration.ofSeconds(30);
+
+  /** Warns of the JDK's own timer thread, which the NATS store's timeouts start and which stays. */
+  private static final String TOMCATS_LEAK_CHECK =
+      "org.apache.catalina.loader.WebappClassLoaderBase";
 
   private static final String BOB = "bob";
   private static final String ERROR = "error";
@@ -339,10 +347,11 @@ class EventMultiNodeIT {
   }
 
   /**
-   * Starts a node that keeps its events in {@code store}, with the given encryption keys. Every
-   * node can reach the other backends too, so this checks that it did get the store it was to have.
+   * Starts a node that keeps its events in {@code store}, with the given encryption keys and other
+   * properties. Every node can reach the other backends too, so this checks that it did get the
+   * store it was to have.
    */
-  private Node start(String store, String... keys) {
+  private Node start(String store, String... more) {
     List<String> properties =
         new ArrayList<>(
             List.of(
@@ -359,7 +368,7 @@ class EventMultiNodeIT {
                 "spring.datasource.username=" + POSTGRES.getUsername(),
                 "spring.datasource.password=" + POSTGRES.getPassword(),
                 "spring.kafka.bootstrap-servers=" + KAFKA_BROKER.getBootstrapServers()));
-    properties.addAll(List.of(keys));
+    properties.addAll(List.of(more));
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(sources(store))
             .web(WebApplicationType.SERVLET)
@@ -619,6 +628,65 @@ class EventMultiNodeIT {
         assertThat(onA.next()).isEqualTo("INC-2");
         assertThat(onB.next()).isEqualTo("INC-2");
       }
+    }
+
+    /** These stores tell of an append themselves: the next check comes after the test's timeout. */
+    @ParameterizedTest(name = "over {0}")
+    @ValueSource(strings = {REDIS, NATS})
+    void an_event_does_not_wait_for_the_next_check(String store) {
+      String rarely = "clew.events.push.interval=10m";
+      Node a = start(store, SHARED_KEY, rarely);
+      Node b = start(store, SHARED_KEY, rarely);
+      try (Push onA = new Push(a, null)) {
+        publishUntilTold(b, onA);
+
+        publish(b, "at once");
+        assertThat(onA.next()).isEqualTo("at once");
+      }
+    }
+
+    /**
+     * Publishes until the stream gets an event, and reads all of them. Its node subscribes once the
+     * stream is open, and is not told of what came before that.
+     */
+    private static void publishUntilTold(Node node, Push stream) {
+      CompletableFuture<String> first =
+          CompletableFuture.supplyAsync(stream::next, task -> Thread.ofVirtual().start(task));
+      int published = 0;
+      while (!first.isDone()) {
+        publish(node, "INC-" + published);
+        published++;
+      }
+      assertThat(first.join()).isEqualTo("INC-0");
+      assertThat(stream.next(published - 1)).hasSize(published - 1);
+    }
+
+    /** The streams end before the store, and the store before its client. */
+    @ParameterizedTest(name = "over {0}")
+    @ValueSource(strings = {REDIS, NATS})
+    void a_node_that_is_told_of_events_stops_cleanly_with_an_open_stream(String store) {
+      Node node = start(store, SHARED_KEY, "clew.events.push.interval=10m");
+      Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+      ListAppender<ILoggingEvent> logs = new ListAppender<>();
+      try (Push stream = new Push(node, null)) {
+        publishUntilTold(node, stream);
+        logs.start();
+        root.addAppender(logs);
+        long start = System.nanoTime();
+
+        node.close();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(10));
+      } finally {
+        root.detachAppender(logs);
+      }
+      assertThat(logs.list)
+          .extracting(ILoggingEvent::getLoggerName, ILoggingEvent::getFormattedMessage)
+          .filteredOn(line -> !line.toList().getFirst().equals(TOMCATS_LEAK_CHECK))
+          .isEmpty();
+      assertThat(Thread.getAllStackTraces().keySet())
+          .extracting(Thread::getName)
+          .noneMatch(name -> name.startsWith("lettuce-") || name.startsWith("nats"));
     }
 
     @OverEachStore
