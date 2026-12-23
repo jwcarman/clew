@@ -49,7 +49,6 @@ import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.NewEvent;
 import org.jwcarman.clew.engine.event.StoredEvent;
 import org.slf4j.LoggerFactory;
-import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -383,27 +382,42 @@ class NatsEventStoreIT {
 
     /** As when it hangs, or the network drops everything. */
     @Test
-    void a_server_that_stops_answering_fails_an_append_and_a_read_in_time() {
-      append("a");
-      NatsEventStore impatient =
-          store(JetStreamOptions.builder().requestTimeout(Duration.ofMillis(500)).build());
-      assertThat(impatient.head(name)).isEqualTo("nats:1");
-      var docker = DockerClientFactory.instance().client();
-      docker.pauseContainerCmd(NATS.getContainerId()).exec();
-      try {
-        long start = System.nanoTime();
-        List<NewEvent> events = List.of(new NewEvent(name, "b", Instant.EPOCH, "{\"secret\":1}"));
-
-        assertThatThrownBy(() -> impatient.append(events))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("Event '%s': NATS failed: no answer within PT0.5S", name);
-        assertThatThrownBy(() -> impatient.read(name, "nats:0", null, 10))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessageStartingWith("Event '%s': NATS failed:", name);
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(4));
-      } finally {
-        docker.unpauseContainerCmd(NATS.getContainerId()).exec();
+    void a_server_that_stops_answering_fails_an_append_and_a_read_in_time() throws Exception {
+      // The shell, not the server, is the container's first process, which cannot be stopped.
+      try (GenericContainer<?> hanging =
+          NatsFixture.container("2.11.0-alpine")
+              .withCommand("sh", "-c", "nats-server -js -p 4222 & wait")) {
+        hanging.start();
+        Connection connected = NatsFixture.connect(hanging);
+        try {
+          NatsFixture.create(connected, NatsFixture.stream(name).build());
+          NatsEventStore impatient =
+              new NatsEventStore(
+                  connected,
+                  JetStreamOptions.builder().requestTimeout(Duration.ofMillis(500)).build(),
+                  NatsFixture.PREFIX);
+          assertThat(impatient.head(name)).isEqualTo("nats:0");
+          assertThat(hanging.execInContainer("killall", "-STOP", "nats-server").getExitCode())
+              .isZero();
+          assertFailsInTime(impatient);
+        } finally {
+          hanging.execInContainer("killall", "-CONT", "nats-server");
+          connected.close();
+        }
       }
+    }
+
+    private void assertFailsInTime(NatsEventStore impatient) {
+      List<NewEvent> events = List.of(new NewEvent(name, "b", Instant.EPOCH, "{\"secret\":1}"));
+      long start = System.nanoTime();
+
+      assertThatThrownBy(() -> impatient.append(events))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("Event '%s': NATS failed: no answer within PT0.5S", name);
+      assertThatThrownBy(() -> impatient.read(name, "nats:0", null, 10))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Event '%s': NATS failed:", name);
+      assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(4));
     }
   }
 }
