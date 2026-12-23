@@ -1054,26 +1054,64 @@ class EventStreamsTest {
       }
     }
 
+    /** A client that does not read until {@code reads} is counted down. */
+    private static Client blocked(CountDownLatch writing, CountDownLatch reads) {
+      return new Client(_ -> {
+        writing.countDown();
+        try {
+          assertThat(reads.await(30, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException e) {
+          throw new IllegalStateException(e);
+        }
+      });
+    }
+
+    @Test
+    void shutdown_returns_only_when_a_stream_that_takes_long_has_ended() throws Exception {
+      serveInRealTime();
+      CountDownLatch writing = new CountDownLatch(1);
+      CountDownLatch reads = new CountDownLatch(1);
+      Client blocked = blocked(writing, reads);
+      List<String> heardBefore = new CopyOnWriteArrayList<>();
+      try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+        Future<JsonNode> open = threads.submit(() -> stream(ALICE, blocked));
+        assertThat(writing.await(10, TimeUnit.SECONDS)).isTrue();
+        Thread stopping =
+            Thread.ofPlatform()
+                .start(() -> {
+                  shutdown(Duration.ofSeconds(30));
+                  heardBefore.addAll(counting.heard);
+                });
+        try {
+          while (stopping.getState() != Thread.State.TIMED_WAITING && stopping.isAlive()) {
+            Thread.onSpinWait();
+          }
+          assertThat(stopping.isAlive()).as("still waits").isTrue();
+        } finally {
+          reads.countDown();
+        }
+        assertThat(stopping.join(Duration.ofSeconds(10))).isTrue();
+        assertThat(open.get(10, TimeUnit.SECONDS).isObject()).isTrue();
+      }
+
+      assertThat(heardBefore).contains("ended order_shipped SHUTDOWN");
+    }
+
     @Test
     void shutdown_does_not_wait_for_a_blocked_writer_past_its_grace() throws Exception {
       serveInRealTime();
       CountDownLatch writing = new CountDownLatch(1);
       CountDownLatch reads = new CountDownLatch(1);
-      Client blocked =
-          new Client(_ -> {
-            writing.countDown();
-            try {
-              assertThat(reads.await(30, TimeUnit.SECONDS)).isTrue();
-            } catch (InterruptedException e) {
-              throw new IllegalStateException(e);
-            }
-          });
+      Client blocked = blocked(writing, reads);
       try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
         Future<JsonNode> open = threads.submit(() -> stream(ALICE, blocked));
         assertThat(writing.await(10, TimeUnit.SECONDS)).isTrue();
 
+        long start = System.nanoTime();
         shutdown(Duration.ofMillis(50));
 
+        assertThat(Duration.ofNanos(System.nanoTime() - start))
+            .isBetween(Duration.ofMillis(50), Duration.ofSeconds(10));
         assertThat(open.isDone()).isFalse();
         reads.countDown();
         assertThat(open.get(10, TimeUnit.SECONDS).isObject()).isTrue();

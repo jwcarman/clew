@@ -109,6 +109,11 @@ class EventStreamTest {
     /** What the next read of a stream returns in place of the log's own events. */
     private EventRead instead;
 
+    /**
+     * Whether the tail's reads find nothing and do not reach the end, as when a backend is slow.
+     */
+    private boolean tailStalls;
+
     WatchedStore(EventStore store) {
       this.store = store;
     }
@@ -131,6 +136,9 @@ class EventStreamTest {
       reads.add(read);
       beforeRead.accept(read);
       requireWhole();
+      if (limit == 500 && tailStalls) {
+        return new EventRead(List.of(), after, false, false);
+      }
       if (limit == 100 && instead != null) {
         EventRead replaced = instead;
         instead = null;
@@ -775,6 +783,21 @@ class EventStreamTest {
       assertThat(store.readsByStreams()).isEqualTo(1);
     }
 
+    /** The client's {@code maxAgeMs} would allow it. */
+    @Test
+    void so_is_one_that_the_client_would_still_take() {
+      String start = cursorNow();
+      publish(1, 3);
+      tailReads();
+      time.block(RETENTION);
+      store.trim(ORDER, time.instant().minus(RETENTION));
+
+      runFor(0.1, start, time.instant().minus(RETENTION.multipliedBy(2)));
+
+      assertThat(sink.sent).containsExactly("3601 active truncated");
+      assertThat(store.readsByStreams()).isEqualTo(1);
+    }
+
     /** Record 4 is no event, and the last one when the tail reads. */
     @Test
     void records_that_are_no_events_do_not_break_it() {
@@ -939,6 +962,24 @@ class EventStreamTest {
 
       assertThat(ends).containsExactly(StreamEnd.SHUTDOWN);
       assertThat(sink.sent).containsExactly("12 active");
+    }
+
+    /** The tail reads at every check, but does not get as far as the event that is there. */
+    @Test
+    void one_that_starts_from_now_waits_while_the_tail_does_not_reach_the_end() {
+      try (Listener other = watch.open(ORDER)) {
+        time.advance(Duration.ofMillis(500));
+        assertThat(other.latest()).isNotNull();
+        store.tailStalls = true;
+        publish(4, 4);
+        time.advance(Duration.ofSeconds(3));
+        time.at(4.5, () -> others.close());
+        endAt(6);
+
+        run(null);
+      }
+
+      assertThat(sink.sent).containsExactly("4 active");
     }
 
     /** Nothing has been read for long, and the checks say that there is nothing. */
