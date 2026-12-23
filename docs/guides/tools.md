@@ -256,6 +256,13 @@ record component get the same keywords from the same annotations. Swagger's `@Sc
 clew; Jakarta Validation does not: add `jakarta.validation:jakarta.validation-api` (Spring Boot
 manages its version) if you use its annotations.
 
+- A constraint on a type argument applies to the value there, at any depth:
+  `Optional<@Positive BigDecimal>` means the same as `@Positive Optional<BigDecimal>`,
+  `List<@Size(max = 4) String>` limits each element (under `items`), and
+  `Map<@Size(max = 4) String, @Positive Integer>` limits each key (`propertyNames`) and each value
+  (`additionalProperties`). A constraint no keyword can carry, such as one on the type argument of
+  your own generic type or on a map key that is not a `String`, fails startup naming the parameter
+  or component.
 - `@Pattern` keeps its Jakarta meaning, a match of the whole value: `@Pattern(regexp = "[A-Z]{3}")`
   is written `"pattern": "^(?:[A-Z]{3})$(?![\\s\\S])"`, so `"xxABCxx"` and `"ABC\n"` are rejected.
   `@Email(regexp)` is anchored the same way. The flags `CASE_INSENSITIVE`, `MULTILINE` and
@@ -267,6 +274,8 @@ manages its version) if you use its annotations.
   may fail on it. A pattern without flags uses `(?:`, which every engine reads.
 - The annotations are metadata. No Bean Validation provider runs, and `@NotNull` leaves `required`
   to the Java type.
+- Only tools and elicitation forms are held to these constraints. A prompt has no schema, so a
+  constraint on a prompt argument is not checked.
 - A `URI` argument is `format: uri-reference`, since the mapper reads relative URIs; a `URL` is
   `uri`. A `Map<String, V>` describes `V` under `additionalProperties`.
 - Schemas describe values as the application's `JsonMapper` writes them: an enum by the values it

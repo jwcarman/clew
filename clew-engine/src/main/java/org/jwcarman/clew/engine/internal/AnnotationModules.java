@@ -15,10 +15,14 @@
  */
 package org.jwcarman.clew.engine.internal;
 
+import com.fasterxml.classmate.TypeResolver;
 import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import com.github.victools.jsonschema.module.swagger2.Swagger2Module;
 import java.lang.reflect.AnnotatedElement;
+import java.lang.reflect.Parameter;
+import java.lang.reflect.Type;
 import java.util.List;
+import java.util.function.Function;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -77,20 +81,41 @@ public final class AnnotationModules {
    * component, the keywords of the element's Swagger annotations, and of its Jakarta Validation
    * annotations when that jar is on the class path. Done once, when the schema is built; the same
    * mapping serves tool schemas and elicitation forms, so one annotation gives both the same
-   * keywords.
+   * keywords. A constraint on the type argument of an {@code Optional} counts as the element's own;
+   * those deeper in the type are {@link #parameterSchema}'s.
    *
    * @param element the parameter, field or accessor that carries the annotations
    * @param schema the schema to add keywords to; its {@code type}, if set, picks the length keyword
    * @param mapper the application's binding mapper, which reads example and default text
    */
   public static void applyTo(AnnotatedElement element, ObjectNode schema, ObjectMapper mapper) {
-    if (element.getAnnotations().length == 0) {
-      return;
-    }
     if (JAKARTA) {
-      JakartaParameterKeywords.apply(element, schema);
+      JakartaParameterKeywords.apply(
+          TypeArgumentConstraints.annotationsOf(element), element.toString(), schema);
     }
-    SwaggerParameterKeywords.apply(element, schema, mapper);
+    if (element.getAnnotations().length > 0) {
+      SwaggerParameterKeywords.apply(element, schema, mapper);
+    }
+  }
+
+  /**
+   * Describes the type of a tool method parameter, with the keywords of the Jakarta Validation
+   * constraints inside it: on the elements of a collection or array, and on the keys and values of
+   * a map, at any depth. {@link #applyTo} adds the keywords of the parameter itself.
+   *
+   * @param parameter the parameter
+   * @param type its type, with the type variables of its bean resolved
+   * @param standard the generator's own schema of a type, an {@code Optional} already unwrapped
+   * @param where the parameter as an error names it
+   * @throws UnsupportedAnnotationException if a constraint sits where no keyword can carry it
+   */
+  public static ObjectNode parameterSchema(
+      Parameter parameter, Type type, Function<Type, ObjectNode> standard, String where) {
+    if (JAKARTA && TypeArgumentConstraints.constrained(parameter.getAnnotatedType())) {
+      return new TypeArgumentConstraints(standard::apply, where)
+          .describe(parameter.getAnnotatedType(), new TypeResolver().resolve(type), true);
+    }
+    return standard.apply(type);
   }
 
   /** The schema's single {@code type}, or null when it states none or several. */

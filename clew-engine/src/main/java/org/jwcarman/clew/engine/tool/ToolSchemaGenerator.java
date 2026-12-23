@@ -558,7 +558,12 @@ public final class ToolSchemaGenerator {
       if (parameter.isContext()) {
         continue;
       }
-      ObjectNode reference = builder.createSchemaReference(schemaType(parameter.type()));
+      ObjectNode reference =
+          AnnotationModules.parameterSchema(
+              declared[i],
+              parameter.type().type(),
+              type -> builder.createSchemaReference(schemaType(TypeRef.of(type))),
+              "parameter '%s'".formatted(parameter.name()));
       AnnotationModules.applyTo(declared[i], reference, mapper);
       resolveTitle(reference, sig, parameter);
       references.put(parameter, reference);

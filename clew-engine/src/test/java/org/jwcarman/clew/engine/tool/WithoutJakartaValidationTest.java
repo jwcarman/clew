@@ -23,6 +23,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
@@ -55,6 +56,11 @@ class WithoutJakartaValidationTest {
     public String direct(
         @NotBlank @Size(max = 4) @Schema(description = "A name", example = "Ann") String name) {
       return name;
+    }
+
+    @ClewTool(description = "Listed")
+    public String listed(@Schema(description = "Names") List<@Size(max = 4) String> names) {
+      return "";
     }
   }
 
@@ -102,5 +108,17 @@ class WithoutJakartaValidationTest {
 
     assertThat(input.at("/properties/name"))
         .hasToString("{\"type\":\"string\",\"description\":\"A name\",\"examples\":[\"Ann\"]}");
+  }
+
+  @Test
+  void a_constraint_on_a_type_argument_gets_no_keyword_either() {
+    Method method =
+        Arrays.stream(Tools.class.getMethods())
+            .filter(m -> m.getName().equals("listed"))
+            .findFirst()
+            .orElseThrow();
+    ObjectNode input = generator.inputSchema(ToolSignature.of(method, Tools.class));
+
+    assertThat(input.at("/properties/names/items")).hasToString("{\"type\":\"string\"}");
   }
 }

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A Jakarta Validation constraint on a type argument is no longer ignored. On a tool parameter,
+  `Optional<@Positive BigDecimal>`, `List<@Size(max = 4) String>` and
+  `Map<@Size(max = 4) String, @Positive Integer>` now add their keywords to the input schema, and a
+  call that breaks one is refused; so do constraints deeper inside a record component's type. One
+  that no schema keyword can carry, such as on the type argument of your own generic type, now
+  fails startup naming the parameter or component. See
+  [Tools](https://jwcarman.org/clew/guides/tools/#schemas).
+- A constraint on a `Map` tool parameter itself, such as `@NotEmpty Map<String, Integer>`, now adds
+  `minProperties` or `maxProperties`.
+- `Optional<@Size(max = 4) List<String>>` on a record component limits only the list, not the
+  length of each string too.
+- An elicitation form shows a limit placed inside an `Optional`, such as
+  `Optional<@Size(max = 40) String>`. Before, the answer was held to a limit the form did not show.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added
