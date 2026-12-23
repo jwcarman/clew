@@ -307,7 +307,7 @@ public final class NatsEventStore implements EventStore {
             new Stored(
                 sequence,
                 Instant.parse(answer.getHeaders().getFirst("Nats-Time-Stamp")),
-                answer.getData()));
+                new String(answer.getData(), StandardCharsets.UTF_8)));
       }
     } finally {
       if (answers.isActive()) {
@@ -370,7 +370,9 @@ public final class NatsEventStore implements EventStore {
             message.path("seq").asLong(),
             Instant.parse(message.path("time").asString()),
             // NATS leaves this out of a message that is empty.
-            Base64.getDecoder().decode(message.path("data").asString(""))));
+            new String(
+                Base64.getDecoder().decode(message.path("data").asString("")),
+                StandardCharsets.UTF_8)));
   }
 
   /** {@inheritDoc} It purges the stream up to the first message that may stay. */
@@ -414,7 +416,7 @@ public final class NatsEventStore implements EventStore {
 
   /** The event in a message, or empty if clew did not write it. */
   private static Optional<StoredEvent> event(Stored stored) {
-    Matcher value = VALUE.matcher(new String(stored.data(), StandardCharsets.UTF_8));
+    Matcher value = VALUE.matcher(stored.text());
     if (value.matches()) {
       try {
         return Optional.of(
@@ -432,7 +434,7 @@ public final class NatsEventStore implements EventStore {
   }
 
   /** A message of a stream. */
-  private record Stored(long sequence, Instant time, byte[] data) {}
+  private record Stored(long sequence, Instant time, String text) {}
 
   @FunctionalInterface
   private interface Call<T> {

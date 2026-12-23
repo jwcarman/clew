@@ -349,10 +349,10 @@ class NatsEventStoreIT {
 
     @Test
     void an_event_larger_than_the_server_takes_is_refused() {
-      NewEvent huge =
-          new NewEvent(name, "a", Instant.EPOCH, "{\"x\":\"" + "x".repeat(1024 * 1024) + "\"}");
+      String json = "{\"x\":\"" + "x".repeat(1024 * 1024) + "\"}";
+      List<NewEvent> huge = List.of(new NewEvent(name, "a", Instant.EPOCH, json));
 
-      assertThatThrownBy(() -> store.append(List.of(huge)))
+      assertThatThrownBy(() -> store.append(huge))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessageContaining("payload size exceed");
       assertThat(store.head(name)).isEqualTo("nats:0");
