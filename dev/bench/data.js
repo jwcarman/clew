@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798000467377,
+  "lastUpdate": 1798001503421,
   "repoUrl": "https://github.com/jwcarman/clew",
   "entries": {
     "Clew request path": [
@@ -2794,6 +2794,90 @@ window.BENCHMARK_DATA = {
           {
             "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListTwoHundredGuardedTools",
             "value": 278.95037535367857,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jwcarman@gmail.com",
+            "name": "James Carman",
+            "username": "jwcarman"
+          },
+          "committer": {
+            "email": "jwcarman@gmail.com",
+            "name": "James Carman",
+            "username": "jwcarman"
+          },
+          "distinct": true,
+          "id": "cddeb950752730459c415fe004e54d82e5d0f76f",
+          "message": "Merge branch 'nats-events': events kept in NATS JetStream (#18)\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-22T23:41:49-05:00",
+          "tree_id": "afec4a4c0d584e3113422a149bac619235ca9880",
+          "url": "https://github.com/jwcarman/clew/commit/cddeb950752730459c415fe004e54d82e5d0f76f"
+        },
+        "date": 1798001502630,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallNoArguments",
+            "value": 2.956523349928543,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallNoArgumentsWithSpringSecurity",
+            "value": 3.0945283653613145,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallNoArgumentsWithSpringSecurityLiveCaller",
+            "value": 2.9996005705423943,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallRecordArgument",
+            "value": 7.8160790864256064,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftyGuardedTools",
+            "value": 38.44377133089824,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftyGuardedToolsLiveCaller",
+            "value": 36.712462942770536,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftySimpleOpenTools",
+            "value": 15.966722354516948,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftyTools",
+            "value": 134.8952866456664,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListTwentyFiveSimpleOpenTools",
+            "value": 9.025200799820745,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListTwoHundredGuardedTools",
+            "value": 277.1771557571604,
             "unit": "us/op",
             "extra": "iterations: 5\nforks: 3\nthreads: 1"
           }
