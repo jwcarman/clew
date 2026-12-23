@@ -1,0 +1,240 @@
+# clew Events: push delivery Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** A client of a clew app with events on opens `events/stream` over Streamable HTTP or stdio and gets each stored event about a second after it is published, resumes on any node by cursor, and costs the store nothing while it waits.
+
+**Architecture:** One `EventWatch` per node asks the store for the heads of the event types that have a stream, once per interval. One `EventTail` per type reads what is new and shares it as an immutable batch. Each request runs its own `EventStream` on its own virtual thread: catch up from the store, wait on a semaphore, take the latest batch. The transports learn from `ResponseSink.keepOpen()` that a request has no time limit.
+
+**Tech Stack:** Java 25, Spring Boot 4.2, Jackson 3, Micrometer, JUnit 5 + AssertJ (Awaitility where a module has it), Testcontainers, GraalVM native.
+
+**Design:** [2026-12-23-clew-events-push-design.md](../specs/2026-12-23-clew-events-push-design.md) (its section numbers are used below). **Spec:** `modelcontextprotocol/ext-events@537c03d`, `specification/beta/events/events.mdx`, "Push-Based Delivery".
+
+## Global Constraints
+
+- Target 0.7.0. Beta and opt-in: every public type is `@ClewBeta` where its neighbours are.
+- Nothing an application writes against changes, and no new method that an `EventStore` must implement.
+- Push stays unsupported to clients (`-32026`, and `"delivery": ["poll"]`) until Task 7 turns it on.
+- `clew-api`, `clew-model` and `clew-engine` stay Spring-free.
+- No star imports, no warning suppression, no fully qualified names in code, no mocks, never catch `Error` or `Throwable`.
+- Tests: `@Nested`, snake_case with `ReplaceUnderscores`, one throwing call per exception lambda, controllable time or a blocking wait with a limit, never a sleep.
+- Commands: `MVN` below stands for `./mvnw -B -Dmaven.repo.local=<private repo> -Dmaven.repo.local.tail=$HOME/.m2/repository`; never install into `~/.m2`. Targeted tests while iterating; `-Pci verify` once per changed module per task; the whole reactor only at the gate.
+- Commits name their paths; no push to main.
+
+## Rulings
+
+Where the design is silent, or an exact reading of it would lose something. R1 to R6 are built in Tasks 1 to 3. R7 to R14 are proposals for the later tasks.
+
+- **R1. A tail's first batch is empty.** The design does not say where a tail starts. A tail starts at the first head it learns, and publishes an empty batch there (`from` = `next` = that head). A stream that has caught up to the same place has nothing to do; one that is elsewhere reads the store, as for any batch that does not fit. Without it, an event published between a stream's catch-up and the tail's first check would reach the stream only with the next event.
+- **R2. A truncated read is published even when it is empty.** Section 5.2 says "each non-empty batch". But when a log was trimmed to its end, or lost and made again, the read has no events and is truncated. A stream not told then keeps a position that the store no longer knows, and its next read reports a gap *and skips the events published since*.
+- **R3. A failed check does not hold up the healthy types.** `heads` is one question, so one event type that fails, such as one whose Kafka topic was deleted, fails it for all. The design's backoff of the check would then stop push for every type on the node. Instead, when the check fails, each tail asks and reads for itself on its own thread. Those that succeed are back in the next shared check; those that fail tell their streams and back off, and are left out of the shared check meanwhile. So the backoff is the tail's alone. In a full outage that costs one call per type at each retry, and one warning per type beside that of the check.
+- **R4. `heads` is asked only for tails that are not already reading.** A tail that is reading keeps the head it was sent for, so the next check finds a newer one.
+- **R5. Streams are woken once per run of failures**, as it is logged once. A stream that opens during an outage finds out by its own read.
+- **R6. A read that finds nothing and does not end the log** (its backend timed out) ends the round and is not a failure. The next check sees the head still unread and reads again.
+- **R7. The request id.** A `MethodHandler` does not see the JSON-RPC id, which every notification must carry. `RequestContext` gets a nullable `requestId`, which the engine sets before dispatch.
+- **R8. The request's observation ends when the stream opens.** An observation that has started cannot be dropped: a tracing span would never end. So `keepOpen()` stops it, and `mcp.server.operation.duration` records how long the opening took. Section 5.9 says "left out"; its reason, that no request is counted as an hour long, holds.
+- **R9. A stdio cancel may come before the stream is open.** The transport notes a `notifications/cancelled` on any running request with that id. It takes effect at once if the request has called `keepOpen()`, or as soon as it does. For any other request the note does nothing, as today.
+- **R10. A failing access bean is not a refusal.** At the periodic check, `false`, a gate that does not admit, or a failure that translates to `Forbidden` terminates the stream. Any other failure sends `error` and is tried again after the delays of 5.2, and no event goes out until the check passes.
+- **R11. `maxAgeMs` is worked out once, when the stream opens**, and applies only to the stream's own reads. What the tails share is always newer.
+- **R12. The shutdown phase is `DEFAULT_PHASE - 512`.** Phases stop from the highest down, and the web server's graceful phase is `DEFAULT_PHASE - 1024`. It waits at most 5 s for streams to write their result: a client that does not read must not hold it.
+- **R13. Streams have their own params reader**, as `PollParams` names `events/poll` in its messages. The two share the member checks.
+- **R14. A predicate that always throws on one event blocks its streams at that event**, as it blocks polls. The delay reaches 30 s, and the client gets one `error` for each run of failures, not one for each try.
+
+## File Structure
+
+**clew-engine** (`.../engine/event/`): `EventStore` (Task 1); `EventSubscribers`, `HostedPoll` (Task 2); `EventBatch`, `EventTail`, `EventWatch`, `EventTimer` (Task 3); `SubscriptionParams`, `StreamParams`, `EventStream` (Tasks 5, 6); `EventStreams`, `StreamLimits`, `StreamEnd`, `StreamListener`, `EventHandlers` (Task 7). `engine/ResponseSink`, `GuardedSink`, `RequestContext`, `ClewEngine` (Task 4).
+
+**Stores:** `clew-event-tck` `EventStoreContract`, `clew-event-jdbc` `JdbcEventStore` + `JdbcEventStatements`, `clew-event-kafka` `KafkaEventStore` (Task 1).
+
+**clew-model** (`.../model/event/`): Task 5. **clew-http**: Task 8. **clew-stdio**, **clew-stdio-it**: Task 9. **clew-spring-boot-autoconfigure**: Task 10. **clew-event-multinode**: Task 11. **Docs, examples**: Task 12. **clew-native-smoke**, `benchmark.sh`: Task 13.
+
+---
+
+### Task 1: `EventStore.heads`
+
+**Files:**
+- Modify: `clew-engine/.../event/EventStore.java`; `clew-event-jdbc/.../JdbcEventStore.java`, `JdbcEventStatements.java`; `clew-event-kafka/.../KafkaEventStore.java`
+- Test: `clew-event-tck/.../EventStoreContract.java` (new nested `Heads`), `JdbcEventStoreContract`, `KafkaEventStoreIT`
+
+**Interfaces:**
+- Produces: `default Map<String, String> heads(Collection<String> names)` as in 5.2. One entry for each name, one never published included; empty for no names; the names are distinct.
+- JDBC: one `SELECT name, position … WHERE name IN (…)`, outside the caller's transaction like `head`; a name with no row is `jdbc:0`; no query for no names.
+- Kafka: one `Admin.listOffsets` with every topic, within the read limit. Redis, NATS and memory keep the default.
+
+- [ ] **Step 1: Write the failing tests.** Contract, on every store: `heads_agrees_with_head_for_every_name` (one with events, one never published, one trimmed to its end; exactly those keys); `heads_of_no_names_is_empty`. JDBC: `heads_inside_a_transaction_sees_exactly_what_is_committed`. Kafka: `heads_asks_for_every_topic_at_once` (a counting `Admin` proxy or its metrics: one `listOffsets` call).
+- [ ] **Step 2: Run** `MVN -pl clew-event-tck,clew-event-jdbc -am test -Dtest='InMemoryEventStoreContractTest,H2EventStoreContractTest' -Dsurefire.failIfNoSpecifiedTests=false`; expect compilation failure.
+- [ ] **Step 3: Implement**; run again (PASS).
+- [ ] **Step 4:** `MVN -Pci verify` on `clew-engine`, `clew-event-tck` and all four store modules (containers).
+- [ ] **Step 5: Commit** `feat(events): a store gives the heads of many logs at once`.
+
+---
+
+### Task 2: One filter for polls and streams
+
+**Files:**
+- Create: `clew-engine/.../event/EventSubscribers.java`
+- Modify: `clew-engine/.../event/HostedPoll.java`
+- Test: `HostedPollTest` unchanged and green: it covers every branch that moves.
+
+**Interfaces:**
+- Produces: package-private `final class EventSubscribers`: `EventSubscribers(ObjectMapper binding, HandlerFailures failures)`; `Subscriber subscriber(EventType event, Object input, ClewEventContext context)`; nested `final class Subscriber`: `Optional<EventOccurrence> occurrence(StoredEvent stored)` (throws `JsonRpcException` when a predicate or payload throws), `int skipped()`.
+- Moves with it: the first skipped event at WARN and each at DEBUG. The "skipped N in one poll" summary stays in `HostedPoll`.
+
+- [ ] **Step 1: Run** `MVN -pl clew-engine -am test -Dtest=HostedPollTest -Dsurefire.failIfNoSpecifiedTests=false` (PASS, the baseline).
+- [ ] **Step 2: Move** the code; run again (PASS, with the test file untouched).
+- [ ] **Step 3: Commit** `refactor(events): the filter of a poll, for streams to share`.
+
+---
+
+### Task 3: `EventWatch` and `EventTail`
+
+**Files:**
+- Create: `clew-engine/.../event/EventBatch.java`, `EventTail.java`, `EventWatch.java`, `EventTimer.java`
+- Test: `clew-engine/.../event/EventWatchTest.java`
+
+**Interfaces:**
+- `record EventBatch(String from, List<StoredEvent> events, String next, boolean truncated)`, package-private, immutable.
+- `public final class EventWatch`: `public EventWatch(EventStore store, Duration interval)`; package-private `EventWatch(EventStore store, Duration interval, EventTimer timer)` and `EventTail.Listener open(String name)`. A stream opens its listener *before* it catches up, so it hears of everything it does not read itself. The first check is at once, the next one an interval after the last has ended; with no listener left, the checks end.
+- `final class EventTail`: reads 500 at a time, on a virtual thread of its own; `Listener implements AutoCloseable`: `boolean await(Duration atMost) throws InterruptedException`, `void wake()`, `EventBatch latest()` (null before the first check), `boolean failing()`, `void close()`.
+- `@FunctionalInterface interface EventTimer { void after(Duration delay, Runnable task); }`: the seam for controllable time. The real one starts a virtual thread that has the creator's context class loader, since a Kafka consumer made on it loads classes by name.
+- A head is news when it equals neither the head last read for nor the tail's own position. Retries: 1 s, doubled to 30 s, back to 1 s after a success. WARN once per run of failures, with the exception's class; each failure at DEBUG with its stack; INFO when it is over.
+
+- [ ] **Step 1: Write the failing tests**, over an `InMemoryEventStore` in a wrapper that records its calls, and a hand-driven timer:
+  - `Checking`: `one_check_an_interval_asks_for_every_watched_type` (3 types, 5 listeners: one `heads` call with 3 names per interval, no `head`); `a_quiet_check_reads_nothing`; `only_a_type_whose_head_changed_is_read`; `the_checks_stop_when_the_last_listener_closes` and `…start_again_with_the_next`; `a_closed_type_is_not_asked_for`.
+  - `Reading`: `the_first_batch_is_empty_and_at_the_head`; `new_events_come_as_a_batch_from_the_last_position`; `a_long_backlog_is_read_until_the_log_ends` (1,201 events: 3 reads, `latest` holds the last 201 only); `an_empty_truncated_read_is_published`; `a_read_that_finds_nothing_before_the_end_is_tried_at_the_next_check`; `a_log_read_past_its_head_is_not_read_again`.
+  - `Listening`: `a_batch_wakes_every_listener_of_its_type_and_no_other`; `wakes_missed_while_busy_count_as_one`; `an_unwoken_listener_waits_its_time_out`; `an_event_published_while_a_stream_catches_up_is_not_lost`.
+  - `Failing`: `a_failing_type_backs_off_from_1_to_30_seconds_and_logs_once` (retries at +1, 2, 4, 8, 16, 30, 30 s; one WARN; woken once); `a_success_starts_the_delays_again`; `a_failing_type_does_not_hold_up_the_others`; `a_failed_check_lets_each_type_read_for_itself`; `a_retry_ends_with_its_last_listener`.
+  - `On_real_threads`: `a_slow_type_does_not_hold_up_the_others` (its read blocks on a latch); `tasks_run_with_the_creators_class_loader`; `every_event_reaches_a_listener_that_joins_while_publishing` (a stream's loop written in the test: no event lost or repeated).
+- [ ] **Step 2: Run** `MVN -pl clew-engine -am test -Dtest=EventWatchTest -Dsurefire.failIfNoSpecifiedTests=false`; expect compilation failure.
+- [ ] **Step 3: Implement**; run again (PASS), 20 times for the threaded ones.
+- [ ] **Step 4:** `MVN -pl clew-engine -am -Pci verify`.
+- [ ] **Step 5: Commit** `feat(events): one check a node for new events, and shared reads`.
+
+---
+
+### Task 4: A request that stays open, in the engine
+
+**Files:** Modify `ResponseSink.java`, `GuardedSink.java`, `RequestContext.java`, `ClewEngine.java`; tests `ResponseSinkTest`, `GuardedSinkTest`, `RequestContextTest`, `ClewEngineTest`, and the engine's observation tests.
+
+**Interfaces:**
+- `ResponseSink`: `default void keepOpen() {}`: "This request has no time limit from now on. Call it before the first notification." `GuardedSink` forwards it, checks its thread, and refuses it after the response.
+- `RequestContext`: new last component `JsonNode requestId` (nullable) and `withRequestId(JsonNode)`; the shorter constructors stay (R7).
+- `ClewEngine.handleRequest`: starts, scopes and stops the observation itself, so that `keepOpen()` can stop it early and only once (R8). Everything else about an observed request stays as it is.
+
+- [ ] **Step 1: Failing tests:** `keep_open_reaches_the_transport`; `keep_open_from_another_thread_is_refused`; `a_handler_sees_the_request_id`; `a_kept_open_request_is_observed_until_then_and_once` (`TestObservationRegistry`: stopped at `keepOpen`, no second stop, no error from a later cancel); `a_request_that_fails_before_keep_open_is_observed_as_before`.
+- [ ] **Step 2:** `MVN -pl clew-engine -am test -Dtest='GuardedSinkTest,RequestContextTest,ClewEngineTest' -Dsurefire.failIfNoSpecifiedTests=false`; then implement; then `-Pci verify` on `clew-engine`, and the tests of `clew-http` and `clew-stdio`.
+- [ ] **Step 3: Commit** `feat(engine): a request can ask to stay open`.
+
+---
+
+### Task 5: Wire types and params of a stream
+
+**Files:** Create in `clew-model/.../model/event/`: `StreamEventsParams`, `StreamEventsResult`, `EventStreamActive`, `EventStreamHeartbeat`, `EventStreamError`; modify `EventOccurrence`. Create `clew-engine/.../event/SubscriptionParams.java` (from `PollParams`), `StreamParams.java`; modify `ErrorCodes`. Tests `EventWireTest`, `StreamParamsTest`, `EventsSpecSchemaIT`.
+
+**Interfaces:**
+- `StreamEventsParams(String name, ObjectNode arguments, String cursor, Long maxAgeMs, Long heartbeatMs, Map<String, Object> meta)`; `StreamEventsResult(Map<String, Object> meta, String resultType)`.
+- `EventStreamActive(String cursor, boolean truncated, long heartbeatMs, meta)`; `EventStreamHeartbeat(String cursor, meta)`; `EventStreamError(ErrorObject error, meta)` for both `error` and `terminated`, with `ErrorObject(int code, String message, JsonNode data)`.
+- `EventOccurrence` gets `String cursor` before `meta`: null, and so left out, in a poll's result.
+- `SubscriptionParams`: the member checks, given the method's name (R13). `heartbeatMs` is an integer of at least 1.
+- `ErrorCodes.EVENT_RESOURCE_EXHAUSTED = -32025`, message `"Resource exhausted"`.
+
+- [ ] **Step 1: Failing tests:** the exact JSON of each message in the spec's section, `_meta` with the id as the number or string it was; `a_poll_occurrence_has_no_cursor`; `heartbeat_ms_must_be_a_positive_integer`; every type against the pinned `schema.json`.
+- [ ] **Step 2: Implement**; `-Pci verify` on `clew-model` and `clew-engine`.
+- [ ] **Step 3: Commit** `feat(events): wire types for push delivery`.
+
+---
+
+### Task 6: `EventStream`
+
+**Files:** Create `clew-engine/.../event/EventStream.java`, `StreamEnd.java`; test `EventStreamTest`.
+
+**Interfaces:**
+- `enum StreamEnd { CLIENT, REVOKED, SHUTDOWN, LIFETIME, ERROR }`.
+- `final class EventStream`: made for one request with the store, `EventCursors`, `Subscriber`, `CursorBinding`, the access check (`Runnable` that throws the refusal), the `ResponseSink`, the request id, the granted heartbeat, the lifetime and a nanosecond clock; `StreamEnd run(EventTail.Listener listener)`; `void end()`, callable from any thread: sets a flag and wakes the listener.
+- Opening order: listener, then start position (cursor or `head`), then the first read, then `keepOpen()`, then `active` with that read's `truncated` (design 4). A store that fails before `active` is a plain error.
+- The loop of 5.3, reads of 100, one deadline: the earliest of heartbeat, access check, retry and lifetime. Heartbeat: 5 s to 60 s, 30 s by default. Lifetime: the setting less up to 10% at random.
+- `cancelRequested()` is looked at after every write and wait, so a dead client ends the stream as `CLIENT`.
+
+- [ ] **Step 1: Failing tests**, each on the in-memory store with controllable time. `Joining` a batch: at its `from`, at a middle event, at its last event, after a missed batch, at the `from` of a truncated one, before the tail's first check. `Delivery`: `no_event_is_lost_or_repeated_while_publishing_races_with_opening`; `a_filtered_out_event_moves_the_heartbeats_cursor`; `a_poll_goes_on_from_a_streams_cursor` and the reverse; `a_cursor_that_does_not_open_starts_from_now_truncated`; `a_later_gap_sends_a_second_active`. `Heartbeats`: in silence, during a long catch-up, not while events flow; the three grants. `Access`: `revoked_access_ends_a_busy_stream` (`terminated` with -32024, then the result); `a_failing_access_bean_pauses_the_stream`. `Failing`: `a_throwing_predicate_is_told_once_and_the_event_is_tried_again`; no exception message on the wire. One test for each `StreamEnd`.
+- [ ] **Step 2: Implement**; `MVN -pl clew-engine -am test -Dtest=EventStreamTest …`; `-Pci verify`.
+- [ ] **Step 3: Commit** `feat(events): a stream follows its event and resumes by cursor`.
+
+---
+
+### Task 7: `EventStreams` and the `events/stream` method
+
+**Files:** Create `EventStreams.java`, `StreamLimits.java`, `StreamListener.java`; modify `EventHandlers.java`. Tests `EventStreamsTest`, `EventsListTest`, `HostedPollTest` (only its assertion on push).
+
+**Interfaces:**
+- `record StreamLimits(Duration maxDuration, int maxStreams, int maxStreamsPerCaller)`.
+- `interface StreamListener { void opened(String event); void pushed(String event); void ended(String event, StreamEnd end, Duration lasted); StreamListener NONE; }`: the engine has no meters.
+- `public final class EventStreams`: `EventStreams(EventStore, EventWatch, EventCursors, StreamLimits, EventSubscribers, StreamListener, …)`; package-private `StreamEventsResult serve(…)`; `public void shutdown(Duration grace) throws InterruptedException` ends every stream, waits for them, and makes later ones end right after `active`.
+- Limits: the node's first, then the caller's by `ClewIdentity.key()`; anonymous callers have only the node's. `-32025` with `{"limit": "streams" | "streamsPerCaller", "max": n}`. A place is given back in a `finally`.
+- `EventHandlers`: with an `EventStreams`, `events/stream` runs the checks that a poll runs, inside the gate; `delivery` is `["poll", "push"]` for a stored event and `["poll"]` for a source's, whose stream gets `-32026`. Without one (push off) everything is as today.
+
+- [ ] **Step 1: Failing tests:** each limit and its place given back, also after a failure to open; `anonymous_callers_share_only_the_nodes_limit`; `shutdown_ends_every_stream_with_its_result`; `a_stream_after_shutdown_ends_at_once`; `shutdown_does_not_wait_for_a_blocked_writer_past_its_grace`; `everything_a_poll_refuses_a_stream_refuses_the_same_way` (parameterized); delivery modes with push on and off, and for a source.
+- [ ] **Step 2: Implement**; `-Pci verify` on `clew-engine`.
+- [ ] **Step 3: Commit** `feat(events): events/stream, its limits and its shutdown`.
+
+---
+
+### Task 8: Streams over HTTP
+
+**Files:** Modify `HttpResponseSink.java`, `ClewHttpController.java` (javadoc). Tests `HttpResponseSinkTest`, new `ClewHttpStreamIT`.
+
+**Interfaces:** `HttpResponseSink.keepOpen()`: the emitter it then creates has no timeout. `ErrorStatus` stays: `-32025` is 200 with the error in the body, as every other event error.
+
+- [ ] **Step 1: Failing tests:** `an_emitter_made_after_keep_open_has_no_timeout`; `the_limit_applies_until_the_first_notification`. IT with real Tomcat and a short request timeout: `a_stream_outlives_the_request_timeout`; `a_client_that_vanishes_is_released_at_the_next_write`; `a_client_that_stops_reading_does_not_delay_another`.
+- [ ] **Step 2: Implement**; `MVN -pl clew-http -am -Pci verify`.
+- [ ] **Step 3: Commit** `feat(http): a kept-open request has no time limit`.
+
+---
+
+### Task 9: Streams over stdio
+
+**Files:** Modify `StdioTransport.java`, `StdioResponseSink.java`. Tests `StdioTransportTest`, `StdioProcessIT`.
+
+**Interfaces:** `inFlight` maps each thread to a private `Running` (request id, cancelled, cancel asked, kept open) instead of the bare flag. `notifications/cancelled` finds its request by `params.requestId`, compared as JSON (R9). At the end of input, kept-open requests are cancelled before the grace starts.
+
+- [ ] **Step 1: Failing tests:** `a_cancel_ends_only_the_stream_it_names`; `a_cancel_that_comes_before_the_stream_is_open_ends_it`; `a_cancel_of_any_other_request_is_ignored`; `the_id_1_is_not_the_id_"1"`; `the_end_of_input_does_not_wait_for_streams`; `…still_waits_for_other_requests`. Process IT: end of input ends the process well inside the grace.
+- [ ] **Step 2: Implement**; `-Pci verify` on `clew-stdio` and `clew-stdio-it`.
+- [ ] **Step 3: Commit** `feat(stdio): notifications/cancelled ends a stream`.
+
+---
+
+### Task 10: Settings, beans, shutdown and metrics
+
+**Files:** Modify `ClewProperties.java` (`Events.Push`), `ClewEventsAutoConfiguration.java`, `ClewStartupBanner.java`, the configuration metadata, `ClewMetricsAutoConfiguration.java`. Create `events/EventStreamsLifecycle.java`, `observation/EventStreamMeters.java`. Tests beside each; `ClewRuntimeHints` finds the new model types by itself.
+
+**Interfaces:**
+- `record Push(@DefaultValue("true") boolean enabled, @DefaultValue("1s") Duration interval, @DefaultValue("1h") Duration maxDuration, @DefaultValue("4000") int maxStreams, @DefaultValue("100") int maxStreamsPerCaller)`; each must be positive, and the message names `clew.events.push.<property>`.
+- `EventStreamsLifecycle implements SmartLifecycle`, phase `DEFAULT_PHASE - 512`, `stop` with 5 s (R12).
+- `EventStreamMeters implements StreamListener`: `clew.event.streams`, `clew.event.pushed`, `clew.event.stream.duration`, tagged as in 5.9; only with a `MeterRegistry`.
+
+- [ ] **Step 1: Failing tests:** defaults; each refusal; push off leaves `events/stream` unsupported and makes no watch; the bean graph has one `EventWatch`; `a_graceful_stop_with_open_streams_takes_seconds`; each meter and tag, and `an_open_stream_is_no_long_request`.
+- [ ] **Step 2: Implement**; `MVN -pl clew-spring-boot-autoconfigure -am -Pci verify`.
+- [ ] **Step 3: Commit** `feat(events): push delivery is on with events`.
+
+---
+
+### Task 11: Two nodes, every store
+
+**Files:** `clew-event-multinode/.../EventMultiNodeIT.java`.
+
+- [ ] **Step 1: Tests** on PostgreSQL, Redis, Kafka and NATS: `an_event_published_on_one_node_reaches_a_stream_on_the_other`; `a_stream_resumes_on_the_other_node_and_misses_nothing`; `a_client_switches_between_poll_and_push`.
+- [ ] **Step 2:** `MVN -pl clew-event-multinode -am -Pci verify`. **Commit** `test(events): push across nodes`.
+
+---
+
+### Task 12: Docs and example
+
+**Files:** `docs/guides/events.md` (a "Push" section: what a client sees, delay, limits, the proxy's idle timeout, HTTP/2, a rejected stream; and the lines that say clew only polls), `docs/configuration.md`, `docs/guides/observability.md`, `docs/guides/transports.md` (stdio cancel), `README.md`, `llms.txt`, `CHANGELOG.md` (`EventStore.heads` too), `examples/events` (a stream by hand with `curl -N`, and one scenario for every store).
+
+- [ ] Write; `mkdocs build --strict`; the example's ITs. **Commit** `docs: push delivery of events`.
+
+---
+
+### Task 13: Native image, load and the gate
+
+- [ ] On hodor, when it is free: a stream over HTTP and one over stdio in the native smoke app; section 9's load runs and overnight soak. Compare with the claims of section 6 and correct the design or the defaults.
+- [ ] The full reactor with `-Pci verify`; zero SonarCloud issues; review; then the pull request.
