@@ -1,168 +1,25 @@
 classPath:
-- {name: org.jwcarman.clew.api.AppVisibility, hash: 3412272652, hierarchicalHash: cb63260c}
-- {name: org.jwcarman.clew.api.ClewApp, hash: 4099781246, hierarchicalHash: f45db27e}
-- {name: org.jwcarman.clew.api.ClewCompletion, hash: 2780798663, hierarchicalHash: a5bf9ec7}
-- {name: org.jwcarman.clew.api.ClewCompletionContext, hash: 2789357822, hierarchicalHash: a64238fe}
-- {name: org.jwcarman.clew.api.ClewElicitationDeclinedException, hash: 2482380973, hierarchicalHash: dd0253be}
-- {name: org.jwcarman.clew.api.ClewExceptionTranslator, hash: 631609460, hierarchicalHash: 25a59874}
-- {name: org.jwcarman.clew.api.ClewExceptionTranslator$1, hash: 4127814814, hierarchicalHash: 11baf0d12}
-- {name: org.jwcarman.clew.api.ClewIcon, hash: 1115541467, hierarchicalHash: 427dcfdb}
-- {name: org.jwcarman.clew.api.ClewIcons, hash: 3477179094, hierarchicalHash: cf418ad6}
-- {name: org.jwcarman.clew.api.ClewIdentity, hash: 3518366844, hierarchicalHash: d1b6047c}
-- {name: org.jwcarman.clew.api.ClewInteractiveContext, hash: 1596615065, hierarchicalHash: 5f2a6999}
-- {name: org.jwcarman.clew.api.ClewParam, hash: 1548063347, hierarchicalHash: 5c459273}
-- {name: org.jwcarman.clew.api.ClewPrompt, hash: 2244515789, hierarchicalHash: 85c897cd}
-- {name: org.jwcarman.clew.api.ClewPromptContext, hash: 2280929119, hierarchicalHash: 87f4375f}
-- {name: org.jwcarman.clew.api.ClewPromptTemplate, hash: 797791895, hierarchicalHash: 2f8d5697}
-- {name: org.jwcarman.clew.api.ClewPromptTemplates, hash: 1464946113, hierarchicalHash: 57514dc1}
-- {name: org.jwcarman.clew.api.ClewProtocolException, hash: 2932806530, hierarchicalHash: aecf1382}
-- {name: org.jwcarman.clew.api.ClewRequestContext, hash: 3279501401, hierarchicalHash: c3793859}
-- {name: org.jwcarman.clew.api.ClewResource, hash: 4239630053, hierarchicalHash: fcb39ee5}
-- {name: org.jwcarman.clew.api.ClewResourceContext, hash: 2608543983, hierarchicalHash: 9b7b38ef}
-- {name: org.jwcarman.clew.api.ClewResourceTemplate, hash: 2471209137, hierarchicalHash: 934ba8b1}
-- {name: org.jwcarman.clew.api.ClewTask, hash: 1568714098, hierarchicalHash: 5d80ad72}
-- {name: org.jwcarman.clew.api.ClewTool, hash: 750439325, hierarchicalHash: 2cbacb9d}
-- {name: org.jwcarman.clew.api.ClewToolContext, hash: 1334983566, hierarchicalHash: 4f923b8e}
-- {name: org.jwcarman.clew.api.ClewToolException, hash: 1225536273, hierarchicalHash: 490c3311}
-- {name: org.jwcarman.clew.api.ElicitForm, hash: 1593125189, hierarchicalHash: 5ef52945}
-- {name: org.jwcarman.clew.api.ElicitResult, hash: 3101045014, hierarchicalHash: b8d63116}
-- {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 2463618556, hierarchicalHash: 14bae0712}
-- {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 2260374787, hierarchicalHash: 13f90c619}
-- {name: org.jwcarman.clew.api.ElicitResult$Declined, hash: 4135883307, hierarchicalHash: 1af5ac341}
-- {name: org.jwcarman.clew.api.Hint, hash: 729999465, hierarchicalHash: 2b82e869}
-- {name: org.jwcarman.clew.api.Progress, hash: 406693240, hierarchicalHash: 183da578}
-- {name: org.jwcarman.clew.api.ProtocolError, hash: 1944018619, hierarchicalHash: 73df5ebb}
-- {name: org.jwcarman.clew.api.StepKey, hash: 1272654800, hierarchicalHash: 4bdb2bd0}
-- {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3415014731, hierarchicalHash: cb8cfd4b}
-- {name: org.jwcarman.clew.api.Theme, hash: 2985683711, hierarchicalHash: b1f5eaff}
-- {name: org.jwcarman.clew.api.ToolError, hash: 2148674803, hierarchicalHash: 80122cf3}
-- {name: org.jwcarman.clew.api.ToolResult, hash: 2340548923, hierarchicalHash: 8b81f13b}
-- {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
-- {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
-- {name: org.jwcarman.clew.model.Annotations, hash: 1147815191, hierarchicalHash: 446a4517}
-- {name: org.jwcarman.clew.model.CacheScope, hash: 1175600900, hierarchicalHash: 46123f04}
-- {name: org.jwcarman.clew.model.Icon, hash: 443229781, hierarchicalHash: 1a6b2655}
-- {name: org.jwcarman.clew.model.InputRequiredResult, hash: 3429438826, hierarchicalHash: cc69156a}
-- {name: org.jwcarman.clew.model.ProgressNotificationParams, hash: 3316957942, hierarchicalHash: c5b4c2f6}
-- {name: org.jwcarman.clew.model.ResultType, hash: 922576237, hierarchicalHash: 36fd656d}
-- {name: org.jwcarman.clew.model.Role, hash: 3269472116, hierarchicalHash: c2e02f74}
-- {name: org.jwcarman.clew.model.apps.AppPermission, hash: 85810719, hierarchicalHash: 51d5e1f}
-- {name: org.jwcarman.clew.model.apps.AppViewMeta, hash: 18885670, hierarchicalHash: 1202c26}
-- {name: org.jwcarman.clew.model.apps.AppViewMeta$Csp, hash: 2584774613, hierarchicalHash: 9b30b3fb}
-- {name: org.jwcarman.clew.model.apps.package-info, hash: 985015323, hierarchicalHash: 3ab6241b}
-- {name: org.jwcarman.clew.model.completion.CompleteResult, hash: 2393473406, hierarchicalHash: 8ea9817e}
-- {name: org.jwcarman.clew.model.completion.CompleteResult$Completion, hash: 2478213370,
-  hierarchicalHash: 122600a78}
-- {name: org.jwcarman.clew.model.completion.package-info, hash: 2283611815, hierarchicalHash: 881d26a7}
-- {name: org.jwcarman.clew.model.content.AudioContent, hash: 228550457, hierarchicalHash: d9f6739}
-- {name: org.jwcarman.clew.model.content.ContentBlock, hash: 1139793445, hierarchicalHash: 43efde25}
-- {name: org.jwcarman.clew.model.content.EmbeddedResource, hash: 103456293, hierarchicalHash: 62a9e25}
-- {name: org.jwcarman.clew.model.content.ImageContent, hash: 289892003, hierarchicalHash: 114766a3}
-- {name: org.jwcarman.clew.model.content.ResourceLink, hash: 3200394962, hierarchicalHash: bec226d2}
-- {name: org.jwcarman.clew.model.content.TextContent, hash: 2037464780, hierarchicalHash: 79713ecc}
-- {name: org.jwcarman.clew.model.content.package-info, hash: 3774031205, hierarchicalHash: e0f32565}
-- {name: org.jwcarman.clew.model.elicitation.ElicitRequest, hash: 3900989471, hierarchicalHash: e884601f}
-- {name: org.jwcarman.clew.model.elicitation.ElicitRequestFormParams, hash: 4263319686,
-  hierarchicalHash: fe1d1886}
-- {name: org.jwcarman.clew.model.elicitation.package-info, hash: 3130205955, hierarchicalHash: ba932703}
-- {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
-- {name: org.jwcarman.clew.model.prompt.GetPromptResult, hash: 320152795, hierarchicalHash: 131524db}
-- {name: org.jwcarman.clew.model.prompt.ListPromptsResult, hash: 1635137155, hierarchicalHash: '61763683'}
-- {name: org.jwcarman.clew.model.prompt.Prompt, hash: 1159081844, hierarchicalHash: 45162f74}
-- {name: org.jwcarman.clew.model.prompt.PromptArgument, hash: 814222162, hierarchicalHash: 30880b52}
-- {name: org.jwcarman.clew.model.prompt.PromptMessage, hash: 1647896384, hierarchicalHash: '6238e740'}
-- {name: org.jwcarman.clew.model.prompt.package-info, hash: 2965513483, hierarchicalHash: b0c2250b}
-- {name: org.jwcarman.clew.model.resource.BlobResourceContents, hash: 969802943, hierarchicalHash: 39ce04bf}
-- {name: org.jwcarman.clew.model.resource.ListResourceTemplatesResult, hash: 4144327003,
-  hierarchicalHash: f705695b}
-- {name: org.jwcarman.clew.model.resource.ListResourcesResult, hash: 4274931035, hierarchicalHash: fece455b}
-- {name: org.jwcarman.clew.model.resource.ReadResourceResult, hash: 1502600581, hierarchicalHash: 598fdd85}
-- {name: org.jwcarman.clew.model.resource.Resource, hash: 3608247724, hierarchicalHash: d7117dac}
-- {name: org.jwcarman.clew.model.resource.ResourceContents, hash: 1233861298, hierarchicalHash: 498b3ab2}
-- {name: org.jwcarman.clew.model.resource.ResourceTemplate, hash: 251752922, hierarchicalHash: f0171da}
-- {name: org.jwcarman.clew.model.resource.TextResourceContents, hash: 4233627288, hierarchicalHash: fc580698}
-- {name: org.jwcarman.clew.model.resource.package-info, hash: 430384595, hierarchicalHash: 19a725d3}
-- {name: org.jwcarman.clew.model.server.DiscoverResult, hash: 750027590, hierarchicalHash: 2cb48346}
-- {name: org.jwcarman.clew.model.server.Implementation, hash: 1983748174, hierarchicalHash: 763d984e}
-- {name: org.jwcarman.clew.model.server.ProtocolVersion, hash: 3128910183, hierarchicalHash: ba7f6167}
-- {name: org.jwcarman.clew.model.server.ServerCapabilities, hash: 2735185679, hierarchicalHash: a3079f0f}
-- {name: org.jwcarman.clew.model.server.ServerCapabilities$Completions, hash: 504300056,
-  hierarchicalHash: c116a127}
-- {name: org.jwcarman.clew.model.server.ServerCapabilities$Prompts, hash: 3744005104,
-  hierarchicalHash: 182309aff}
-- {name: org.jwcarman.clew.model.server.ServerCapabilities$Resources, hash: 2201295584,
-  hierarchicalHash: 1263cb9ef}
-- {name: org.jwcarman.clew.model.server.ServerCapabilities$Tools, hash: 759035617, hierarchicalHash: d04595f0}
-- {name: org.jwcarman.clew.model.server.package-info, hash: 2896372992, hierarchicalHash: aca32500}
-- {name: org.jwcarman.clew.model.skill.GetSkillResult, hash: 4054248921, hierarchicalHash: f1a6edd9}
-- {name: org.jwcarman.clew.model.skill.ListSkillsResult, hash: 1783835861, hierarchicalHash: 6a532cd5}
-- {name: org.jwcarman.clew.model.skill.ReadResourceDirectoryResult, hash: 2235781635,
-  hierarchicalHash: '85435203'}
-- {name: org.jwcarman.clew.model.skill.Skill, hash: 371052197, hierarchicalHash: 161dcea5}
-- {name: org.jwcarman.clew.model.skill.SkillResource, hash: 2979059521, hierarchicalHash: b190d741}
-- {name: org.jwcarman.clew.model.skill.package-info, hash: 1897735303, hierarchicalHash: 711d2487}
-- {name: org.jwcarman.clew.model.task.CreateTaskResult, hash: 3739882447, hierarchicalHash: deea13cf}
-- {name: org.jwcarman.clew.model.task.GetTaskResult, hash: 3727025275, hierarchicalHash: de25e47b}
-- {name: org.jwcarman.clew.model.task.TaskStatus, hash: 1298823036, hierarchicalHash: 4d6a777c}
-- {name: org.jwcarman.clew.model.task.package-info, hash: 980821018, hierarchicalHash: 3a76241a}
-- {name: org.jwcarman.clew.model.tool.CallToolRequestParams, hash: 1327354738, hierarchicalHash: 4f1dd372}
-- {name: org.jwcarman.clew.model.tool.CallToolResult, hash: 3115881405, hierarchicalHash: b9b893bd}
-- {name: org.jwcarman.clew.model.tool.ListToolsResult, hash: 3606652273, hierarchicalHash: d6f92571}
-- {name: org.jwcarman.clew.model.tool.Tool, hash: 3993270028, hierarchicalHash: ee04770c}
-- {name: org.jwcarman.clew.model.tool.ToolAnnotations, hash: 1822110185, hierarchicalHash: 6c9b31e9}
-- {name: org.jwcarman.clew.model.tool.package-info, hash: 1050158117, hierarchicalHash: '3e982425'}
 - {name: org.jwcarman.clew.task.redis.RedisFixture, hash: 2116002802, hierarchicalHash: 7e1fa3f2}
-- {name: org.jwcarman.clew.task.redis.RedisTaskFields, hash: 1800168557, hierarchicalHash: 6b4c646d}
-- {name: org.jwcarman.clew.task.redis.RedisTaskFieldsTest, hash: 4062563168, hierarchicalHash: f225cb60}
+- {name: org.jwcarman.clew.task.redis.RedisTaskFields, hash: 3256642613, hierarchicalHash: c21c6c35}
+- {name: org.jwcarman.clew.task.redis.RedisTaskFieldsTest, hash: 1716572470, hierarchicalHash: 6650d136}
 - {name: org.jwcarman.clew.task.redis.RedisTaskFieldsTest$Bad_fields, hash: 3505317643,
-  hierarchicalHash: 1c314b26b}
-- {name: org.jwcarman.clew.task.redis.RedisTaskFieldsTest$Round_trips, hash: 1602016996,
-  hierarchicalHash: 151a2a244}
+  hierarchicalHash: 1373fb841}
+- {name: org.jwcarman.clew.task.redis.RedisTaskFieldsTest$Round_trips, hash: 877583546,
+  hierarchicalHash: 9a9fadf0}
 - {name: org.jwcarman.clew.task.redis.RedisTaskStore, hash: 3398918626, hierarchicalHash: ca9761e2}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT, hash: 1348354765,
-  hierarchicalHash: 12170ad0f}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, hash: 4174827924, hierarchicalHash: f8d6d194}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, hash: 1518477092, hierarchicalHash: 12b948966}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest, hash: 319809235, hierarchicalHash: 130fe6d3}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Active_sets, hash: 1305810968,
-  hierarchicalHash: 60e4feeb}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Drift, hash: 3955114148, hierarchicalHash: fece2777}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Expiry, hash: 1002956924, hierarchicalHash: 4ed7cf4f}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, hash: 501929834, hierarchicalHash: 1dead76a}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest, hash: 3918064809, hierarchicalHash: e988eca9}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Active_sets, hash: 928914428,
+  hierarchicalHash: 120e708a5}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Drift, hash: 3955114148, hierarchicalHash: 1d5472d4d}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Expiry, hash: 1002956924, hierarchicalHash: 12550d525}
 - {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Key_prefix, hash: 260411057,
-  hierarchicalHash: '22957584'}
+  hierarchicalHash: f90e7b5a}
 - {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Stored_records, hash: 3154837473,
-  hierarchicalHash: cf1ae6b4}
+  hierarchicalHash: 1a593ec8a}
 - {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Writing_only_what_changed,
-  hash: 2237567872, hierarchicalHash: 986e7a53}
+  hash: 2237567872, hierarchicalHash: 16ee78029}
 - {name: org.jwcarman.clew.task.redis.package-info, hash: 1018176544, hierarchicalHash: 3cb02420}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract, hash: 3507644994, hierarchicalHash: d1126a42}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Attributes, hash: 207789334, hierarchicalHash: dd750758}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Await_input, hash: 490518077,
-  hierarchicalHash: ee4f207f}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Cancel, hash: 3790533933, hierarchicalHash: 1b3015f6f}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Claim, hash: 935273136, hierarchicalHash: 108d18cf2}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Concurrency, hash: 2244900802,
-  hierarchicalHash: 156e0e204}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Count_active, hash: 2665203704,
-  hierarchicalHash: 16fee323a}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Create, hash: 1341063532, hierarchicalHash: 121016bae}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Exact_owners, hash: 125796338,
-  hierarchicalHash: d891ea34}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Expiry, hash: 767704345, hierarchicalHash: fed4a75b}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Fenced_writes, hash: 1950321843,
-  hierarchicalHash: 14551f6f5}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Get, hash: 2626234320, hierarchicalHash: 16d9b9212}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Payloads, hash: 3395398110, hierarchicalHash: 19b741420}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Record_journal, hash: 3451417097,
-  hierarchicalHash: 19ecadc4b}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Renew_lease, hash: 2343304909,
-  hierarchicalHash: 15cbe690f}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Report_status, hash: 3516994247,
-  hierarchicalHash: 1a2b37d09}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Resume, hash: 99957118, hierarchicalHash: d707a3c0}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Settle, hash: 2722684893, hierarchicalHash: 1735b4a1f}
-- {name: org.jwcarman.clew.task.tck.TaskStoreContract$Trees, hash: 135229042, hierarchicalHash: d921d8b4}
-- {name: org.jwcarman.clew.task.tck.package-info, hash: 3519423305, hierarchicalHash: d1c62349}
 files:
 - name: RedisTaskFields.java
   classes:
@@ -176,8 +33,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_has_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 162
       method: toFields
@@ -187,8 +43,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_has_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 164
       method: toFields
@@ -198,8 +53,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_has_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 164
       method: toFields
@@ -209,8 +63,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:the_callers_trees_are_not_changed()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 170
       method: toFields
@@ -220,8 +73,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_has_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 170
       method: toFields
@@ -231,8 +83,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:the_callers_trees_are_not_changed()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 173
       method: toFields
@@ -242,8 +93,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_has_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest]
     - line: 175
       method: toFields
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/util/Map;
@@ -252,8 +102,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_has_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 176
       method: toFields
@@ -263,8 +112,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_has_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 177
       method: toFields
@@ -274,8 +122,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_has_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 179
       method: toFields
@@ -285,8 +132,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_has_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 199
       method: fromFields
@@ -296,8 +142,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 199
       method: fromFields
       methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/engine/task/TaskRecord;
@@ -306,8 +151,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_comes_back_equal_in_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 213
       method: fromFields
       methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/engine/task/TaskRecord;
@@ -316,8 +160,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 232
       method: inputOf
       methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/engine/task/TaskInput;
@@ -326,8 +169,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 232
       method: inputOf
       methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/engine/task/TaskInput;
@@ -336,8 +178,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_comes_back_equal_in_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 235
       method: inputOf
       methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/engine/task/TaskInput;
@@ -346,8 +187,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_comes_back_equal_in_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest]
     - line: 244
       method: leaseOf
       methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/engine/task/Lease;
@@ -356,8 +196,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 244
       method: leaseOf
       methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/engine/task/Lease;
@@ -366,8 +205,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_comes_back_equal_in_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 247
       method: leaseOf
       methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/engine/task/Lease;
@@ -376,8 +214,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_round_trips_field_for_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest]
     - line: 251
       method: putIfPresent
       methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;)V
@@ -386,8 +223,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_has_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 251
       method: putIfPresent
@@ -397,8 +233,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 257
       method: putTree
@@ -408,8 +243,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_has_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 257
       method: putTree
@@ -419,8 +253,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:the_callers_trees_are_not_changed()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 264
       method: text
@@ -430,8 +263,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 269
       method: millis
@@ -441,8 +273,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 273
       method: tree
@@ -452,8 +283,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 273
       method: tree
       methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/JsonNode;
@@ -462,8 +292,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_comes_back_equal_in_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 273
       method: tree
       methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/JsonNode;
@@ -472,8 +301,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_comes_back_equal_in_every_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 277
       method: object
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ltools/jackson/databind/node/ObjectNode;
@@ -482,8 +310,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Bad_fields]/[method:attributes_that_are_not_an_object_are_rejected()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 277
       method: object
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ltools/jackson/databind/node/ObjectNode;
@@ -492,8 +319,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Bad_fields]/[method:attributes_that_are_not_an_object_are_rejected()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 278
       method: object
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ltools/jackson/databind/node/ObjectNode;
@@ -502,8 +328,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 284
       method: array
       methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/node/ArrayNode;
@@ -512,8 +337,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 284
       method: array
       methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/node/ArrayNode;
@@ -522,8 +346,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Bad_fields]/[method:a_journal_that_is_not_an_array_is_rejected()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 285
       method: array
       methodDesc: (Ljava/lang/String;)Ltools/jackson/databind/node/ArrayNode;
@@ -532,8 +355,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 292
       method: required
       methodDesc: (Ljava/util/Map;Ljava/lang/String;)Ljava/lang/String;
@@ -542,8 +364,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Bad_fields]/[method:a_missing_required_field_is_rejected()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 292
       method: required
       methodDesc: (Ljava/util/Map;Ljava/lang/String;)Ljava/lang/String;
@@ -552,8 +373,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 295
       method: required
       methodDesc: (Ljava/util/Map;Ljava/lang/String;)Ljava/lang/String;
@@ -562,8 +382,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 300
       method: number
       methodDesc: (Ljava/util/Map;Ljava/lang/String;)J
@@ -572,8 +391,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 307
       method: instant
       methodDesc: (Ljava/util/Map;Ljava/lang/String;)Ljava/time/Instant;
@@ -582,8 +400,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_minimal_record_omits_its_null_parts()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
 - name: RedisTaskStore.java
   classes:
   - name: org.jwcarman.clew.task.redis.RedisTaskStore
@@ -755,9 +572,7 @@ files:
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [95]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT]/[nested-class:Create]/[method:create_returns_the_record_given()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT
+      status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
@@ -806,9 +621,7 @@ files:
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [33]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Claim]/[method:a_parked_task_that_never_ran_does_not_count_an_attempt()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 395
@@ -826,10 +639,7 @@ files:
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [35]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Fenced_writes]/[test-template:a_fenced_write_is_refused(java.lang.String,
-        java.lang.String)]/[test-template-invocation:#6]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 403
@@ -837,9 +647,7 @@ files:
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ltools/jackson/databind/node/ArrayNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
       indexes: [18]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Record_journal]/[method:the_journal_is_recorded()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 403
@@ -847,10 +655,7 @@ files:
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ltools/jackson/databind/node/ArrayNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [18]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Fenced_writes]/[test-template:a_fenced_write_is_refused(java.lang.String,
-        java.lang.String)]/[test-template-invocation:#12]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 408
@@ -868,10 +673,7 @@ files:
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [34]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT]/[nested-class:Fenced_writes]/[test-template:a_fenced_write_is_refused(java.lang.String,
-        java.lang.String)]/[test-template-invocation:#18]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT
+      status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 417
@@ -879,9 +681,7 @@ files:
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [11]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Settle]/[method:a_state_other_than_completed_or_failed_is_refused()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 417
@@ -889,9 +689,7 @@ files:
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [14]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Settle]/[method:a_state_other_than_completed_or_failed_is_refused()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 421
@@ -909,10 +707,7 @@ files:
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [83]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Fenced_writes]/[test-template:a_fenced_write_is_refused(java.lang.String,
-        java.lang.String)]/[test-template-invocation:#24]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 441
@@ -920,9 +715,7 @@ files:
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ltools/jackson/databind/node/ArrayNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
       indexes: [49]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Await_input]/[method:the_task_waits_for_input()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 441
@@ -930,10 +723,7 @@ files:
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ltools/jackson/databind/node/ArrayNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [49]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Fenced_writes]/[test-template:a_fenced_write_is_refused(java.lang.String,
-        java.lang.String)]/[test-template-invocation:#30]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 457
@@ -941,9 +731,7 @@ files:
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [14]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Resume]/[method:a_task_resumes_with_no_lease()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 457
@@ -951,9 +739,7 @@ files:
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [14]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Resume]/[method:an_anonymous_task_is_resumed_by_an_anonymous_caller()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 458
@@ -961,9 +747,7 @@ files:
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [29]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Resume]/[method:a_task_resumes_with_no_lease()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 458
@@ -971,9 +755,7 @@ files:
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [29]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Resume]/[method:an_anonymous_task_is_resumed_by_an_anonymous_caller()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 459
@@ -981,9 +763,7 @@ files:
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [45]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Claim]/[method:resuming_after_input_does_not_count_an_attempt()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 459
@@ -991,9 +771,7 @@ files:
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [45]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT]/[nested-class:Resume]/[method:an_anonymous_task_is_resumed_by_an_anonymous_caller()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 468
@@ -1001,9 +779,7 @@ files:
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [115]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Claim]/[method:resuming_after_input_does_not_count_an_attempt()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 473
@@ -1021,9 +797,7 @@ files:
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [13]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Cancel]/[method:an_unknown_task_is_not_cancelled()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 492
@@ -1147,9 +921,7 @@ files:
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [4]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Settle]/[method:a_failed_task_without_an_error_message_has_no_status()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 537
@@ -1217,9 +989,7 @@ files:
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [12]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT]/[nested-class:Cancel]/[method:an_unknown_task_is_not_cancelled()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT
+      status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 573
@@ -1227,9 +997,7 @@ files:
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [15]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT]/[nested-class:Claim]/[method:an_unknown_task_is_not_claimed()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 573
@@ -1237,9 +1005,7 @@ files:
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [15]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Claim]/[method:a_parked_task_that_never_ran_does_not_count_an_attempt()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 578
@@ -1247,9 +1013,7 @@ files:
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
       indexes: [40]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Claim]/[method:a_parked_task_that_never_ran_does_not_count_an_attempt()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 578
@@ -1257,9 +1021,7 @@ files:
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
       indexes: [43]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Claim]/[method:a_parked_task_that_never_ran_does_not_count_an_attempt()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 578
@@ -1267,9 +1029,7 @@ files:
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
       indexes: [43]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Claim]/[method:a_parked_task_that_never_ran_does_not_count_an_attempt()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 579
@@ -1277,9 +1037,7 @@ files:
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
       indexes: [54]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Claim]/[method:a_parked_task_that_never_ran_does_not_count_an_attempt()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 581
@@ -1287,9 +1045,7 @@ files:
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [69]
-      status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]/[nested-class:Claim]/[method:a_parked_task_that_never_ran_does_not_count_an_attempt()]
-      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreContractIT
+      status: NO_COVERAGE
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
         org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
     - line: 585

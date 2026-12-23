@@ -1,51 +1,70 @@
 classPath:
-- {name: org.jwcarman.clew.api.AppVisibility, hash: 3412272652, hierarchicalHash: cb63260c}
-- {name: org.jwcarman.clew.api.ClewApp, hash: 4099781246, hierarchicalHash: f45db27e}
-- {name: org.jwcarman.clew.api.ClewCompletion, hash: 2780798663, hierarchicalHash: a5bf9ec7}
-- {name: org.jwcarman.clew.api.ClewCompletionContext, hash: 2789357822, hierarchicalHash: a64238fe}
-- {name: org.jwcarman.clew.api.ClewElicitationDeclinedException, hash: 2482380973, hierarchicalHash: dd0253be}
-- {name: org.jwcarman.clew.api.ClewExceptionTranslator, hash: 631609460, hierarchicalHash: 25a59874}
-- {name: org.jwcarman.clew.api.ClewExceptionTranslator$1, hash: 4127814814, hierarchicalHash: 11baf0d12}
+- {name: org.jwcarman.clew.api.ClewBeta, hash: 4046880531, hierarchicalHash: f1367f13}
+- {name: org.jwcarman.clew.api.ClewClaims, hash: 1385743966, hierarchicalHash: 5298c65e}
 - {name: org.jwcarman.clew.api.ClewIcon, hash: 1115541467, hierarchicalHash: 427dcfdb}
 - {name: org.jwcarman.clew.api.ClewIcons, hash: 3477179094, hierarchicalHash: cf418ad6}
-- {name: org.jwcarman.clew.api.ClewIdentity, hash: 3518366844, hierarchicalHash: d1b6047c}
-- {name: org.jwcarman.clew.api.ClewInteractiveContext, hash: 1596615065, hierarchicalHash: 5f2a6999}
+- {name: org.jwcarman.clew.api.ClewIdentity, hash: 2707584427, hierarchicalHash: a16275ab}
+- {name: org.jwcarman.clew.api.ClewInteractiveContext, hash: 561215241, hierarchicalHash: '21737709'}
 - {name: org.jwcarman.clew.api.ClewParam, hash: 1548063347, hierarchicalHash: 5c459273}
-- {name: org.jwcarman.clew.api.ClewPrompt, hash: 2244515789, hierarchicalHash: 85c897cd}
-- {name: org.jwcarman.clew.api.ClewPromptContext, hash: 2280929119, hierarchicalHash: 87f4375f}
-- {name: org.jwcarman.clew.api.ClewPromptTemplate, hash: 797791895, hierarchicalHash: 2f8d5697}
-- {name: org.jwcarman.clew.api.ClewPromptTemplates, hash: 1464946113, hierarchicalHash: 57514dc1}
-- {name: org.jwcarman.clew.api.ClewProtocolException, hash: 2932806530, hierarchicalHash: aecf1382}
 - {name: org.jwcarman.clew.api.ClewRequestContext, hash: 3279501401, hierarchicalHash: c3793859}
-- {name: org.jwcarman.clew.api.ClewResource, hash: 4239630053, hierarchicalHash: fcb39ee5}
-- {name: org.jwcarman.clew.api.ClewResourceContext, hash: 2608543983, hierarchicalHash: 9b7b38ef}
-- {name: org.jwcarman.clew.api.ClewResourceTemplate, hash: 2471209137, hierarchicalHash: 934ba8b1}
-- {name: org.jwcarman.clew.api.ClewTask, hash: 1568714098, hierarchicalHash: 5d80ad72}
-- {name: org.jwcarman.clew.api.ClewTool, hash: 750439325, hierarchicalHash: 2cbacb9d}
-- {name: org.jwcarman.clew.api.ClewToolContext, hash: 1334983566, hierarchicalHash: 4f923b8e}
-- {name: org.jwcarman.clew.api.ClewToolException, hash: 1225536273, hierarchicalHash: 490c3311}
-- {name: org.jwcarman.clew.api.ElicitForm, hash: 1593125189, hierarchicalHash: 5ef52945}
-- {name: org.jwcarman.clew.api.ElicitResult, hash: 3101045014, hierarchicalHash: b8d63116}
-- {name: org.jwcarman.clew.api.ElicitResult$Accepted, hash: 2463618556, hierarchicalHash: 14bae0712}
-- {name: org.jwcarman.clew.api.ElicitResult$Cancelled, hash: 2260374787, hierarchicalHash: 13f90c619}
-- {name: org.jwcarman.clew.api.ElicitResult$Declined, hash: 4135883307, hierarchicalHash: 1af5ac341}
-- {name: org.jwcarman.clew.api.Hint, hash: 729999465, hierarchicalHash: 2b82e869}
 - {name: org.jwcarman.clew.api.Progress, hash: 406693240, hierarchicalHash: 183da578}
-- {name: org.jwcarman.clew.api.ProtocolError, hash: 1944018619, hierarchicalHash: 73df5ebb}
 - {name: org.jwcarman.clew.api.StepKey, hash: 1272654800, hierarchicalHash: 4bdb2bd0}
-- {name: org.jwcarman.clew.api.TakeoverPolicy, hash: 3415014731, hierarchicalHash: cb8cfd4b}
 - {name: org.jwcarman.clew.api.Theme, hash: 2985683711, hierarchicalHash: b1f5eaff}
-- {name: org.jwcarman.clew.api.ToolError, hash: 2148674803, hierarchicalHash: 80122cf3}
-- {name: org.jwcarman.clew.api.ToolResult, hash: 2340548923, hierarchicalHash: 8b81f13b}
-- {name: org.jwcarman.clew.api.TranslatedError, hash: 2309178914, hierarchicalHash: 89a34622}
+- {name: org.jwcarman.clew.api.app.AppVisibility, hash: 2533109444, hierarchicalHash: 96fc2ec4}
+- {name: org.jwcarman.clew.api.app.ClewApp, hash: 2805446362, hierarchicalHash: a737b6da}
+- {name: org.jwcarman.clew.api.app.package-info, hash: 2527011534, hierarchicalHash: 969f22ce}
+- {name: org.jwcarman.clew.api.completion.ClewCompletion, hash: 2293343035, hierarchicalHash: 88b1a33b}
+- {name: org.jwcarman.clew.api.completion.ClewCompletionContext, hash: 4187962738, hierarchicalHash: f99f3d72}
+- {name: org.jwcarman.clew.api.completion.package-info, hash: 383133134, hierarchicalHash: 16d625ce}
+- {name: org.jwcarman.clew.api.elicit.ClewElicitationDeclinedException, hash: 4215420683,
+  hierarchicalHash: 19cf37d14}
+- {name: org.jwcarman.clew.api.elicit.ElicitForm, hash: 4027791717, hierarchicalHash: f0133965}
+- {name: org.jwcarman.clew.api.elicit.ElicitResult, hash: 3137947974, hierarchicalHash: bb094946}
+- {name: org.jwcarman.clew.api.elicit.ElicitResult$Accepted, hash: 2649877372, hierarchicalHash: 158fb34c2}
+- {name: org.jwcarman.clew.api.elicit.ElicitResult$Cancelled, hash: 2919279235, hierarchicalHash: 16909f3c9}
+- {name: org.jwcarman.clew.api.elicit.ElicitResult$Declined, hash: 2247403435, hierarchicalHash: 140fdf0f1}
+- {name: org.jwcarman.clew.api.elicit.package-info, hash: 867902474, hierarchicalHash: 33bb240a}
+- {name: org.jwcarman.clew.api.error.ClewExceptionTranslator, hash: 439069548, hierarchicalHash: 1a2bab6c}
+- {name: org.jwcarman.clew.api.error.ClewExceptionTranslator$1, hash: 501057430, hierarchicalHash: '38093302'}
+- {name: org.jwcarman.clew.api.error.ClewProtocolException, hash: 4168754203, hierarchicalHash: f87a241b}
+- {name: org.jwcarman.clew.api.error.ClewToolException, hash: 2712749577, hierarchicalHash: a1b14609}
+- {name: org.jwcarman.clew.api.error.ProtocolError, hash: 1211069458, hierarchicalHash: 482f7412}
+- {name: org.jwcarman.clew.api.error.ToolError, hash: 1401503723, hierarchicalHash: 53893feb}
+- {name: org.jwcarman.clew.api.error.TranslatedError, hash: 4164504895, hierarchicalHash: f8394d3f}
+- {name: org.jwcarman.clew.api.error.package-info, hash: 135865273, hierarchicalHash: 81923b9}
+- {name: org.jwcarman.clew.api.event.ClewEvent, hash: 3512518767, hierarchicalHash: d15cc86f}
+- {name: org.jwcarman.clew.api.event.ClewEventAccess, hash: 3027472872, hierarchicalHash: b47391e8}
+- {name: org.jwcarman.clew.api.event.ClewEventContext, hash: 2264288637, hierarchicalHash: 86f64d7d}
+- {name: org.jwcarman.clew.api.event.ClewEventOccurrence, hash: 2291078246, hierarchicalHash: 888f1466}
+- {name: org.jwcarman.clew.api.event.ClewEventPage, hash: 3356757314, hierarchicalHash: c8140d42}
+- {name: org.jwcarman.clew.api.event.ClewEventPredicate, hash: 822320743, hierarchicalHash: '31039e67'}
+- {name: org.jwcarman.clew.api.event.ClewEventReadContext, hash: 3532223914, hierarchicalHash: d28975aa}
+- {name: org.jwcarman.clew.api.event.ClewEventSource, hash: 2140535761, hierarchicalHash: 7f95fbd1}
+- {name: org.jwcarman.clew.api.event.package-info, hash: 3766368783, hierarchicalHash: e07e3a0f}
 - {name: org.jwcarman.clew.api.package-info, hash: 3705741658, hierarchicalHash: dce1215a}
-- {name: org.jwcarman.clew.http.ClewHttpController, hash: 1950126345, hierarchicalHash: 743c9109}
+- {name: org.jwcarman.clew.api.prompt.ClewPrompt, hash: 3059391141, hierarchicalHash: b65a9aa5}
+- {name: org.jwcarman.clew.api.prompt.ClewPromptContext, hash: 2519874103, hierarchicalHash: 96323a37}
+- {name: org.jwcarman.clew.api.prompt.ClewPromptTemplate, hash: 2613401967, hierarchicalHash: 9bc5596f}
+- {name: org.jwcarman.clew.api.prompt.ClewPromptTemplates, hash: 2909295473, hierarchicalHash: ad685371}
+- {name: org.jwcarman.clew.api.prompt.package-info, hash: 1122444338, hierarchicalHash: '42e72432'}
+- {name: org.jwcarman.clew.api.resource.ClewResource, hash: 2355012229, hierarchicalHash: 8c5ea285}
+- {name: org.jwcarman.clew.api.resource.ClewResourceContext, hash: 1303526543, hierarchicalHash: 4db23c8f}
+- {name: org.jwcarman.clew.api.resource.ClewResourceTemplate, hash: 2050927697, hierarchicalHash: 7a3eac51}
+- {name: org.jwcarman.clew.api.resource.package-info, hash: 2852594938, hierarchicalHash: aa0724fa}
+- {name: org.jwcarman.clew.api.tool.ClewTask, hash: 3873747784, hierarchicalHash: e6e4b348}
+- {name: org.jwcarman.clew.api.tool.ClewTool, hash: 1385222515, hierarchicalHash: 5290d173}
+- {name: org.jwcarman.clew.api.tool.ClewToolContext, hash: 3905764736, hierarchicalHash: e8cd3d80}
+- {name: org.jwcarman.clew.api.tool.Hint, hash: 2414474261, hierarchicalHash: 8fe9f415}
+- {name: org.jwcarman.clew.api.tool.TakeoverPolicy, hash: 2221213958, hierarchicalHash: '84650906'}
+- {name: org.jwcarman.clew.api.tool.ToolResult, hash: 3524135074, hierarchicalHash: d20e08a2}
+- {name: org.jwcarman.clew.api.tool.package-info, hash: 3529777996, hierarchicalHash: d264234c}
+- {name: org.jwcarman.clew.http.ClewHttpController, hash: 2369224590, hierarchicalHash: 8d377f8e}
 - {name: org.jwcarman.clew.http.ClewHttpSettings, hash: 3080831896, hierarchicalHash: b7a1c398}
-- {name: org.jwcarman.clew.http.ClewIdentityResolver, hash: 3634287064, hierarchicalHash: d89ed1d8}
+- {name: org.jwcarman.clew.http.ClewIdentityResolver, hash: 853403615, hierarchicalHash: 32dde7df}
 - {name: org.jwcarman.clew.http.ErrorStatus, hash: 1518635793, hierarchicalHash: 5a848b11}
-- {name: org.jwcarman.clew.http.HeaderValidator, hash: 1531228210, hierarchicalHash: 5b44b032}
-- {name: org.jwcarman.clew.http.HttpResponseSink, hash: 2145178201, hierarchicalHash: 7fdcd259}
-- {name: org.jwcarman.clew.http.HttpResponseSink$Mode, hash: 3131520139, hierarchicalHash: 13a8406e4}
+- {name: org.jwcarman.clew.http.HeaderValidator, hash: 1053812663, hierarchicalHash: 3ecfe7b7}
+- {name: org.jwcarman.clew.http.HttpResponseSink, hash: 4167885574, hierarchicalHash: f86ce306}
+- {name: org.jwcarman.clew.http.HttpResponseSink$Mode, hash: 3131520139, hierarchicalHash: 1b3141791}
 - {name: org.jwcarman.clew.http.RequestFailure, hash: 4053308582, hierarchicalHash: f19894a6}
 - {name: org.jwcarman.clew.http.RequestLifecycle, hash: 3825818859, hierarchicalHash: e4095ceb}
 - {name: org.jwcarman.clew.http.package-info, hash: 444408289, hierarchicalHash: 1a7d21e1}
@@ -53,7 +72,7 @@ classPath:
 - {name: org.jwcarman.clew.model.CacheScope, hash: 1175600900, hierarchicalHash: 46123f04}
 - {name: org.jwcarman.clew.model.Icon, hash: 443229781, hierarchicalHash: 1a6b2655}
 - {name: org.jwcarman.clew.model.InputRequiredResult, hash: 3429438826, hierarchicalHash: cc69156a}
-- {name: org.jwcarman.clew.model.ProgressNotificationParams, hash: 3316957942, hierarchicalHash: c5b4c2f6}
+- {name: org.jwcarman.clew.model.ProgressNotificationParams, hash: 3537625653, hierarchicalHash: d2dbe235}
 - {name: org.jwcarman.clew.model.ResultType, hash: 922576237, hierarchicalHash: 36fd656d}
 - {name: org.jwcarman.clew.model.Role, hash: 3269472116, hierarchicalHash: c2e02f74}
 - {name: org.jwcarman.clew.model.apps.AppPermission, hash: 85810719, hierarchicalHash: 51d5e1f}
@@ -72,9 +91,15 @@ classPath:
 - {name: org.jwcarman.clew.model.content.TextContent, hash: 2037464780, hierarchicalHash: 79713ecc}
 - {name: org.jwcarman.clew.model.content.package-info, hash: 3774031205, hierarchicalHash: e0f32565}
 - {name: org.jwcarman.clew.model.elicitation.ElicitRequest, hash: 3900989471, hierarchicalHash: e884601f}
-- {name: org.jwcarman.clew.model.elicitation.ElicitRequestFormParams, hash: 4263319686,
-  hierarchicalHash: fe1d1886}
+- {name: org.jwcarman.clew.model.elicitation.ElicitRequestFormParams, hash: 1999377222,
+  hierarchicalHash: 772c1346}
 - {name: org.jwcarman.clew.model.elicitation.package-info, hash: 3130205955, hierarchicalHash: ba932703}
+- {name: org.jwcarman.clew.model.event.EventDescriptor, hash: 2563266388, hierarchicalHash: 98c85754}
+- {name: org.jwcarman.clew.model.event.EventOccurrence, hash: 3889549718, hierarchicalHash: e7d5d196}
+- {name: org.jwcarman.clew.model.event.ListEventsResult, hash: 2758992543, hierarchicalHash: a472e29f}
+- {name: org.jwcarman.clew.model.event.PollEventsParams, hash: 4088593792, hierarchicalHash: f3b2fd80}
+- {name: org.jwcarman.clew.model.event.PollEventsResult, hash: 1399856113, hierarchicalHash: 53701bf1}
+- {name: org.jwcarman.clew.model.event.package-info, hash: 1914315914, hierarchicalHash: 721a248a}
 - {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
 - {name: org.jwcarman.clew.model.prompt.GetPromptResult, hash: 320152795, hierarchicalHash: 131524db}
 - {name: org.jwcarman.clew.model.prompt.ListPromptsResult, hash: 1635137155, hierarchicalHash: '61763683'}
@@ -108,17 +133,17 @@ classPath:
 - {name: org.jwcarman.clew.model.skill.ListSkillsResult, hash: 1783835861, hierarchicalHash: 6a532cd5}
 - {name: org.jwcarman.clew.model.skill.ReadResourceDirectoryResult, hash: 2235781635,
   hierarchicalHash: '85435203'}
-- {name: org.jwcarman.clew.model.skill.Skill, hash: 371052197, hierarchicalHash: 161dcea5}
+- {name: org.jwcarman.clew.model.skill.Skill, hash: 2378822330, hierarchicalHash: 8dc9f2ba}
 - {name: org.jwcarman.clew.model.skill.SkillResource, hash: 2979059521, hierarchicalHash: b190d741}
 - {name: org.jwcarman.clew.model.skill.package-info, hash: 1897735303, hierarchicalHash: 711d2487}
 - {name: org.jwcarman.clew.model.task.CreateTaskResult, hash: 3739882447, hierarchicalHash: deea13cf}
-- {name: org.jwcarman.clew.model.task.GetTaskResult, hash: 3727025275, hierarchicalHash: de25e47b}
+- {name: org.jwcarman.clew.model.task.GetTaskResult, hash: 3146567370, hierarchicalHash: bb8cceca}
 - {name: org.jwcarman.clew.model.task.TaskStatus, hash: 1298823036, hierarchicalHash: 4d6a777c}
 - {name: org.jwcarman.clew.model.task.package-info, hash: 980821018, hierarchicalHash: 3a76241a}
-- {name: org.jwcarman.clew.model.tool.CallToolRequestParams, hash: 1327354738, hierarchicalHash: 4f1dd372}
+- {name: org.jwcarman.clew.model.tool.CallToolRequestParams, hash: 1170930684, hierarchicalHash: 45cafbfc}
 - {name: org.jwcarman.clew.model.tool.CallToolResult, hash: 3115881405, hierarchicalHash: b9b893bd}
 - {name: org.jwcarman.clew.model.tool.ListToolsResult, hash: 3606652273, hierarchicalHash: d6f92571}
-- {name: org.jwcarman.clew.model.tool.Tool, hash: 3993270028, hierarchicalHash: ee04770c}
+- {name: org.jwcarman.clew.model.tool.Tool, hash: 3332546326, hierarchicalHash: c6a29f16}
 - {name: org.jwcarman.clew.model.tool.ToolAnnotations, hash: 1822110185, hierarchicalHash: 6c9b31e9}
 - {name: org.jwcarman.clew.model.tool.package-info, hash: 1050158117, hierarchicalHash: '3e982425'}
 - {name: org.jwcarman.clew.oauth2.AudienceCheckingJwtDecoder, hash: 2508484077, hierarchicalHash: 95846ded}
@@ -145,7 +170,7 @@ classPath:
 - {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, hash: 2385289370, hierarchicalHash: 8e2ca09a}
 - {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$A_query_string_token_is_never_accepted,
   hash: 837524702, hierarchicalHash: c0183d78}
-- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$App, hash: 1989710729, hierarchicalHash: 104c53423}
+- {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$App, hash: 1256299232, hierarchicalHash: d90e3b7a}
 - {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$Audience_matching_is_exact_and_list_aware,
   hash: 1016007781, hierarchicalHash: cabbacff}
 - {name: org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest$Challenges, hash: 3155689270,
@@ -171,16 +196,16 @@ classPath:
 - {name: org.jwcarman.clew.oauth2.ClewOAuth2SettingsTest$Valid_settings, hash: 2112661764,
   hierarchicalHash: 14829e89d}
 - {name: org.jwcarman.clew.oauth2.ContextPathTest, hash: 3362737716, hierarchicalHash: c86f4e34}
-- {name: org.jwcarman.clew.oauth2.JwtIdentityResolver, hash: 16346446, hierarchicalHash: f96d4e}
-- {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest, hash: 2233345287, hierarchicalHash: '851e2507'}
-- {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest$Claim_kinds, hash: 525443592,
-  hierarchicalHash: a46fc70f}
-- {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest$With_a_token, hash: 3818714173,
-  hierarchicalHash: 168bb1944}
-- {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest$Without_a_token, hash: 2299009751,
-  hierarchicalHash: 10e263fde}
+- {name: org.jwcarman.clew.oauth2.JwtIdentityResolver, hash: 3012861479, hierarchicalHash: b3949e27}
+- {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest, hash: 3378005408, hierarchicalHash: c95845a0}
+- {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest$Claim_kinds, hash: 4103380942,
+  hierarchicalHash: 1bdece56e}
+- {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest$With_a_token, hash: 1123304704,
+  hierarchicalHash: 10c4c8aa0}
+- {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest$Without_a_token, hash: 2002727490,
+  hierarchicalHash: 140b777e2}
 - {name: org.jwcarman.clew.oauth2.JwtIdentityResolverTest$Without_a_user_principal,
-  hash: 4288201246, hierarchicalHash: 184b6e725}
+  hash: 3819829240, hierarchicalHash: 1ad063d98}
 - {name: org.jwcarman.clew.oauth2.McpAuthenticationFilter, hash: 4086243460, hierarchicalHash: f38f2084}
 - {name: org.jwcarman.clew.oauth2.McpAuthenticationFilterTest, hash: 668668522, hierarchicalHash: 27db126a}
 - {name: org.jwcarman.clew.oauth2.McpAuthenticationFilterTest$At_the_root, hash: 2605291440,
@@ -1180,7 +1205,7 @@ files:
   classes:
   - name: org.jwcarman.clew.oauth2.JwtIdentityResolver
     mutants:
-    - line: 80
+    - line: 78
       method: resolve
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1189,7 +1214,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Without_a_token]/[method:no_principal_is_anonymous()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 80
+    - line: 78
       method: resolve
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1198,7 +1223,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Without_a_token]/[method:another_principal_is_its_name_with_no_issuer()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 81
+    - line: 79
       method: resolve
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1207,16 +1232,16 @@ files:
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Without_a_token]/[method:no_principal_is_anonymous()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 83
+    - line: 81
       method: resolve
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [19]
       status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:an_integer_beyond_long_stays_a_big_integer()]
+      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:With_a_token]/[method:the_issuer_and_subject_are_the_tokens()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 83
+    - line: 81
       method: resolve
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1225,7 +1250,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Without_a_token]/[method:another_principal_is_its_name_with_no_issuer()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 84
+    - line: 82
       method: resolve
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1234,34 +1259,25 @@ files:
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Without_a_token]/[method:another_principal_is_its_name_with_no_issuer()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 90
+    - line: 87
       method: resolve
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [76]
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [74]
       status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:an_integer_beyond_long_stays_a_big_integer()]
+      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:With_a_token]/[method:only_the_configured_claims_are_copied()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 90
-      method: resolve
-      methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [76]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:null_claims_are_dropped()]
-      killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 94
+    - line: 89
       method: resolve
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [105]
+      indexes: [100]
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:With_a_token]/[method:a_token_without_an_issuer_has_none()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 104
+    - line: 101
       method: principal
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/security/Principal;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1270,7 +1286,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Without_a_token]/[method:another_principal_is_its_name_with_no_issuer()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 104
+    - line: 101
       method: principal
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/security/Principal;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1279,7 +1295,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Without_a_user_principal]/[method:another_authentication_in_the_security_context_is_its_name()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 105
+    - line: 102
       method: principal
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/security/Principal;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1288,7 +1304,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Without_a_token]/[method:another_principal_is_its_name_with_no_issuer()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 109
+    - line: 106
       method: principal
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/security/Principal;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1297,7 +1313,7 @@ files:
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Without_a_user_principal]/[method:another_authentication_in_the_security_context_is_its_name()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 109
+    - line: 106
       method: principal
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/security/Principal;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1306,58 +1322,76 @@ files:
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Without_a_user_principal]/[method:an_anonymous_authentication_is_anonymous()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 119
+    - line: 115
       method: snapshot
-      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
-      indexes: [12]
+      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Lorg/jwcarman/clew/api/ClewClaims;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [4]
       status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:an_integer_beyond_long_stays_a_big_integer()]
+      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:null_claims_are_dropped()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 123
+    - line: 115
       method: snapshot
-      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
+      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Lorg/jwcarman/clew/api/ClewClaims;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [4]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:With_a_token]/[method:only_the_configured_claims_are_copied()]
+      killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
+    - line: 116
+      method: snapshot
+      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Lorg/jwcarman/clew/api/ClewClaims;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:null_claims_are_dropped()]
+      killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
+    - line: 119
+      method: snapshot
+      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Lorg/jwcarman/clew/api/ClewClaims;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
+      indexes: [24]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:With_a_token]/[method:only_the_configured_claims_are_copied()]
+      killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
+    - line: 122
+      method: snapshot
+      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Lorg/jwcarman/clew/api/ClewClaims;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [49]
+      indexes: [56]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 123
+    - line: 122
       method: snapshot
-      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
+      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Lorg/jwcarman/clew/api/ClewClaims;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [49]
+      indexes: [56]
       status: KILLED
       killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:collections_of_strings_are_lists()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
     - line: 126
       method: snapshot
-      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [72]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:null_claims_are_dropped()]
-      killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 126
-      method: snapshot
-      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [72]
-      status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:an_integer_beyond_long_stays_a_big_integer()]
-      killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
-      coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
-    - line: 130
-      method: snapshot
-      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
+      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Lorg/jwcarman/clew/api/ClewClaims;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [92]
+      indexes: [83]
       status: KILLED
-      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:an_integer_beyond_long_stays_a_big_integer()]
+      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:strings_and_booleans_stay()]
       killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.oauth2.ClewOAuth2ConfigurerTest, org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
+    - line: 128
+      method: snapshot
+      methodDesc: (Ljava/lang/String;Ljava/lang/Object;)Lorg/jwcarman/clew/api/ClewClaims;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [91]
+      status: KILLED
+      killingTest: org.jwcarman.clew.oauth2.JwtIdentityResolverTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.oauth2.JwtIdentityResolverTest]/[nested-class:Claim_kinds]/[method:an_integer_claim_beyond_long_is_left_out()]
+      killingTestClass: org.jwcarman.clew.oauth2.JwtIdentityResolverTest
+      coveringTestClasses: [org.jwcarman.clew.oauth2.JwtIdentityResolverTest]
 - name: McpAuthenticationFilter.java
   classes:
   - name: org.jwcarman.clew.oauth2.McpAuthenticationFilter

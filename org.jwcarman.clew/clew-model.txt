@@ -1,35 +1,37 @@
 classPath:
 - {name: org.jwcarman.clew.model.Annotations, hash: 1147815191, hierarchicalHash: 446a4517}
 - {name: org.jwcarman.clew.model.CacheScope, hash: 1175600900, hierarchicalHash: 46123f04}
-- {name: org.jwcarman.clew.model.FactoriesTest, hash: 569002762, hierarchicalHash: 21ea4b0a}
-- {name: org.jwcarman.clew.model.FactoriesTest$Call_tool_results, hash: 500110048, hierarchicalHash: 3fb95dea}
-- {name: org.jwcarman.clew.model.FactoriesTest$Complete_results, hash: 2851339539, hierarchicalHash: cbde481d}
-- {name: org.jwcarman.clew.model.FactoriesTest$Content_blocks, hash: 4125480579, hierarchicalHash: 117d0218d}
-- {name: org.jwcarman.clew.model.FactoriesTest$Get_prompt_results, hash: 3784442050,
-  hierarchicalHash: 1037c4bcc}
-- {name: org.jwcarman.clew.model.FactoriesTest$Input_required, hash: 1483818660, hierarchicalHash: 7a5b91ae}
-- {name: org.jwcarman.clew.model.FactoriesTest$Prompt_messages, hash: 2416052743, hierarchicalHash: b1ec5511}
-- {name: org.jwcarman.clew.model.FactoriesTest$Read_resource_results, hash: 1894852822,
-  hierarchicalHash: 92db73e0}
-- {name: org.jwcarman.clew.model.FactoriesTest$Resource_contents, hash: 3297275197,
-  hierarchicalHash: e672b847}
-- {name: org.jwcarman.clew.model.FactoriesTest$Resource_links, hash: 1387502987, hierarchicalHash: 749de895}
-- {name: org.jwcarman.clew.model.FactoriesTest$Server_capabilities, hash: 1847895016,
-  hierarchicalHash: 900eeef2}
+- {name: org.jwcarman.clew.model.FactoriesTest, hash: 749816596, hierarchicalHash: 2cb14b14}
+- {name: org.jwcarman.clew.model.FactoriesTest$Call_tool_results, hash: 1890521861,
+  hierarchicalHash: 9d605e19}
+- {name: org.jwcarman.clew.model.FactoriesTest$Complete_results, hash: 3124886822, hierarchicalHash: e6f3483a}
+- {name: org.jwcarman.clew.model.FactoriesTest$Content_blocks, hash: 1679021742, hierarchicalHash: 90c521c2}
+- {name: org.jwcarman.clew.model.FactoriesTest$Get_prompt_results, hash: 204144863,
+  hierarchicalHash: 38dc4bf3}
+- {name: org.jwcarman.clew.model.FactoriesTest$Input_required, hash: 492863131, hierarchicalHash: 4a11c9af}
+- {name: org.jwcarman.clew.model.FactoriesTest$Prompt_messages, hash: 2454587916, hierarchicalHash: beff5520}
+- {name: org.jwcarman.clew.model.FactoriesTest$Read_resource_results, hash: 3091933435,
+  hierarchicalHash: e4fc740f}
+- {name: org.jwcarman.clew.model.FactoriesTest$Resource_contents, hash: 3693636944,
+  hierarchicalHash: 108d9b864}
+- {name: org.jwcarman.clew.model.FactoriesTest$Resource_links, hash: 2085658028, hierarchicalHash: a901e8c0}
+- {name: org.jwcarman.clew.model.FactoriesTest$Server_capabilities, hash: 1905828846,
+  hierarchicalHash: 9e49ef02}
 - {name: org.jwcarman.clew.model.Icon, hash: 443229781, hierarchicalHash: 1a6b2655}
 - {name: org.jwcarman.clew.model.InputRequiredResult, hash: 3429438826, hierarchicalHash: cc69156a}
-- {name: org.jwcarman.clew.model.ProgressNotificationParams, hash: 3316957942, hierarchicalHash: c5b4c2f6}
+- {name: org.jwcarman.clew.model.ProgressNotificationParams, hash: 3537625653, hierarchicalHash: d2dbe235}
 - {name: org.jwcarman.clew.model.ResultType, hash: 922576237, hierarchicalHash: 36fd656d}
 - {name: org.jwcarman.clew.model.Role, hash: 3269472116, hierarchicalHash: c2e02f74}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest, hash: 1835289474, hierarchicalHash: 6d644b82}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Content_block_polymorphism, hash: 964430714,
-  hierarchicalHash: a6e056fc}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Input_required, hash: 1424031951,
-  hierarchicalHash: c2454c51}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Records, hash: 3835901695, hierarchicalHash: '152078281'}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Round_trip, hash: 67500490, hierarchicalHash: 716a454c}
-- {name: org.jwcarman.clew.model.SchemaConformanceTest$Validator_wiring, hash: 1393277375,
-  hierarchicalHash: c0700541}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest, hash: 2304772179, hierarchicalHash: '89600853'}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Content_block_polymorphism, hash: 2842692554,
+  hierarchicalHash: 132d0141d}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Input_required, hash: 1988608884,
+  hierarchicalHash: ffe7cbc7}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Records, hash: 68040492, hierarchicalHash: 8d6e3f7f}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Round_trip, hash: 655821292,
+  hierarchicalHash: b077123f}
+- {name: org.jwcarman.clew.model.SchemaConformanceTest$Validator_wiring, hash: 1832696290,
+  hierarchicalHash: f69cc235}
 - {name: org.jwcarman.clew.model.SpecSchema, hash: 4190950301, hierarchicalHash: f9ccd39d}
 - {name: org.jwcarman.clew.model.apps.AppPermission, hash: 85810719, hierarchicalHash: 51d5e1f}
 - {name: org.jwcarman.clew.model.apps.AppViewMeta, hash: 18885670, hierarchicalHash: 1202c26}
@@ -52,9 +54,20 @@ classPath:
 - {name: org.jwcarman.clew.model.content.TextContent, hash: 2037464780, hierarchicalHash: 79713ecc}
 - {name: org.jwcarman.clew.model.content.package-info, hash: 3774031205, hierarchicalHash: e0f32565}
 - {name: org.jwcarman.clew.model.elicitation.ElicitRequest, hash: 3900989471, hierarchicalHash: e884601f}
-- {name: org.jwcarman.clew.model.elicitation.ElicitRequestFormParams, hash: 4263319686,
-  hierarchicalHash: fe1d1886}
+- {name: org.jwcarman.clew.model.elicitation.ElicitRequestFormParams, hash: 1999377222,
+  hierarchicalHash: 772c1346}
 - {name: org.jwcarman.clew.model.elicitation.package-info, hash: 3130205955, hierarchicalHash: ba932703}
+- {name: org.jwcarman.clew.model.event.EventDescriptor, hash: 2563266388, hierarchicalHash: 98c85754}
+- {name: org.jwcarman.clew.model.event.EventOccurrence, hash: 3889549718, hierarchicalHash: e7d5d196}
+- {name: org.jwcarman.clew.model.event.EventWireTest, hash: 2675094054, hierarchicalHash: 9f72b226}
+- {name: org.jwcarman.clew.model.event.EventWireTest$Deserialization, hash: 3473003692,
+  hierarchicalHash: 16e7486d2}
+- {name: org.jwcarman.clew.model.event.EventWireTest$Serialization, hash: 73414409,
+  hierarchicalHash: a3d2e92f}
+- {name: org.jwcarman.clew.model.event.ListEventsResult, hash: 2758992543, hierarchicalHash: a472e29f}
+- {name: org.jwcarman.clew.model.event.PollEventsParams, hash: 4088593792, hierarchicalHash: f3b2fd80}
+- {name: org.jwcarman.clew.model.event.PollEventsResult, hash: 1399856113, hierarchicalHash: 53701bf1}
+- {name: org.jwcarman.clew.model.event.package-info, hash: 1914315914, hierarchicalHash: 721a248a}
 - {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
 - {name: org.jwcarman.clew.model.prompt.GetPromptResult, hash: 320152795, hierarchicalHash: 131524db}
 - {name: org.jwcarman.clew.model.prompt.ListPromptsResult, hash: 1635137155, hierarchicalHash: '61763683'}
@@ -88,28 +101,26 @@ classPath:
 - {name: org.jwcarman.clew.model.skill.ListSkillsResult, hash: 1783835861, hierarchicalHash: 6a532cd5}
 - {name: org.jwcarman.clew.model.skill.ReadResourceDirectoryResult, hash: 2235781635,
   hierarchicalHash: '85435203'}
-- {name: org.jwcarman.clew.model.skill.Skill, hash: 371052197, hierarchicalHash: 161dcea5}
+- {name: org.jwcarman.clew.model.skill.Skill, hash: 2378822330, hierarchicalHash: 8dc9f2ba}
 - {name: org.jwcarman.clew.model.skill.SkillResource, hash: 2979059521, hierarchicalHash: b190d741}
-- {name: org.jwcarman.clew.model.skill.SkillWireTest, hash: 2989386080, hierarchicalHash: b22e6960}
-- {name: org.jwcarman.clew.model.skill.SkillWireTest$Deserialization, hash: 3372406808,
-  hierarchicalHash: 17b314178}
-- {name: org.jwcarman.clew.model.skill.SkillWireTest$Serialization, hash: 3259997267,
-  hierarchicalHash: 1747e05b3}
+- {name: org.jwcarman.clew.model.skill.SkillWireTest, hash: 975346261, hierarchicalHash: 3a229a55}
+- {name: org.jwcarman.clew.model.skill.SkillWireTest$Deserialization, hash: 2716259889,
+  hierarchicalHash: dc097086}
+- {name: org.jwcarman.clew.model.skill.SkillWireTest$Serialization, hash: 2340805, hierarchicalHash: 3a46521a}
 - {name: org.jwcarman.clew.model.skill.package-info, hash: 1897735303, hierarchicalHash: 711d2487}
 - {name: org.jwcarman.clew.model.task.CreateTaskResult, hash: 3739882447, hierarchicalHash: deea13cf}
-- {name: org.jwcarman.clew.model.task.GetTaskResult, hash: 3727025275, hierarchicalHash: de25e47b}
-- {name: org.jwcarman.clew.model.task.TaskModelTest, hash: 2187442050, hierarchicalHash: 8261b782}
-- {name: org.jwcarman.clew.model.task.TaskModelTest$1, hash: 2666507428, hierarchicalHash: 21abee05b}
-- {name: org.jwcarman.clew.model.task.TaskModelTest$Create_task_result, hash: 1644492370,
-  hierarchicalHash: e466add4}
-- {name: org.jwcarman.clew.model.task.TaskModelTest$Get_task_result, hash: 866360376,
-  hierarchicalHash: b60553ba}
+- {name: org.jwcarman.clew.model.task.GetTaskResult, hash: 3146567370, hierarchicalHash: bb8cceca}
+- {name: org.jwcarman.clew.model.task.TaskModelTest, hash: 937131845, hierarchicalHash: 37db7f45}
+- {name: org.jwcarman.clew.model.task.TaskModelTest$Create_task_result, hash: 220395010,
+  hierarchicalHash: 44fe7547}
+- {name: org.jwcarman.clew.model.task.TaskModelTest$Get_task_result, hash: 789818201,
+  hierarchicalHash: 66ef2a9e}
 - {name: org.jwcarman.clew.model.task.TaskStatus, hash: 1298823036, hierarchicalHash: 4d6a777c}
 - {name: org.jwcarman.clew.model.task.package-info, hash: 980821018, hierarchicalHash: 3a76241a}
-- {name: org.jwcarman.clew.model.tool.CallToolRequestParams, hash: 1327354738, hierarchicalHash: 4f1dd372}
+- {name: org.jwcarman.clew.model.tool.CallToolRequestParams, hash: 1170930684, hierarchicalHash: 45cafbfc}
 - {name: org.jwcarman.clew.model.tool.CallToolResult, hash: 3115881405, hierarchicalHash: b9b893bd}
 - {name: org.jwcarman.clew.model.tool.ListToolsResult, hash: 3606652273, hierarchicalHash: d6f92571}
-- {name: org.jwcarman.clew.model.tool.Tool, hash: 3993270028, hierarchicalHash: ee04770c}
+- {name: org.jwcarman.clew.model.tool.Tool, hash: 3332546326, hierarchicalHash: c6a29f16}
 - {name: org.jwcarman.clew.model.tool.ToolAnnotations, hash: 1822110185, hierarchicalHash: 6c9b31e9}
 - {name: org.jwcarman.clew.model.tool.package-info, hash: 1050158117, hierarchicalHash: '3e982425'}
 files:
@@ -533,9 +544,9 @@ files:
   classes:
   - name: org.jwcarman.clew.model.elicitation.ElicitRequestFormParams
     mutants:
-    - line: 38
+    - line: 41
       method: of
-      methodDesc: (Ljava/lang/String;Ljava/util/Map;)Lorg/jwcarman/clew/model/elicitation/ElicitRequestFormParams;
+      methodDesc: (Ljava/lang/String;Ltools/jackson/databind/node/ObjectNode;)Lorg/jwcarman/clew/model/elicitation/ElicitRequestFormParams;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [10]
       status: KILLED
@@ -618,7 +629,7 @@ files:
   classes:
   - name: org.jwcarman.clew.model.task.GetTaskResult
     mutants:
-    - line: 66
+    - line: 67
       method: of
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -627,7 +638,7 @@ files:
       killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:a_working_task_has_no_payload_and_complete_result_type()]
       killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
       coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
-    - line: 83
+    - line: 84
       method: withStatusMessage
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -636,7 +647,7 @@ files:
       killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:with_status_message_and_poll_interval_keep_the_payload()]
       killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
       coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
-    - line: 100
+    - line: 101
       method: withPollIntervalMs
       methodDesc: (Ljava/lang/Long;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -645,7 +656,7 @@ files:
       killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:with_status_message_and_poll_interval_keep_the_payload()]
       killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
       coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
-    - line: 118
+    - line: 119
       method: withInputRequests
       methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -654,40 +665,31 @@ files:
       killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:an_input_required_detailed_task_inlines_its_requests_in_order()]
       killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
       coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
-    - line: 128
+    - line: 129
       method: withResult
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/task/GetTaskResult;
+      methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [16]
+      indexes: [15]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:result_and_error_are_copied_defensively()]
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:a_completed_detailed_task_inlines_its_result()]
       killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
       coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
-    - line: 134
+    - line: 135
       method: withError
-      methodDesc: (Ljava/util/Map;)Lorg/jwcarman/clew/model/task/GetTaskResult;
+      methodDesc: (Ltools/jackson/databind/node/ObjectNode;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [16]
+      indexes: [15]
       status: KILLED
       killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:a_failed_detailed_task_inlines_its_error()]
       killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
       coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
-    - line: 138
-      method: copy
-      methodDesc: (Ljava/util/Map;)Ljava/util/Map;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [8]
-      status: KILLED
-      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:a_failed_detailed_task_inlines_its_error()]
-      killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
-      coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
-    - line: 146
+    - line: 143
       method: withPayload
-      methodDesc: (Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)Lorg/jwcarman/clew/model/task/GetTaskResult;
+      methodDesc: (Ljava/lang/String;Ljava/util/Map;Ltools/jackson/databind/node/ObjectNode;Ltools/jackson/databind/node/ObjectNode;)Lorg/jwcarman/clew/model/task/GetTaskResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [26]
       status: KILLED
-      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:a_failed_detailed_task_inlines_its_error()]
+      killingTest: org.jwcarman.clew.model.task.TaskModelTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.model.task.TaskModelTest]/[nested-class:Get_task_result]/[method:a_completed_detailed_task_inlines_its_result()]
       killingTestClass: org.jwcarman.clew.model.task.TaskModelTest
       coveringTestClasses: [org.jwcarman.clew.model.task.TaskModelTest]
 - name: ImageContent.java

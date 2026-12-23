@@ -1,0 +1,979 @@
+classPath:
+- {name: org.jwcarman.clew.event.kafka.KafkaEventClients, hash: 524497706, hierarchicalHash: 1f43332a}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventClientsTest, hash: 3323786316, hierarchicalHash: c61cf44c}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventClientsTest$Producer_limits, hash: 3843845168,
+  hierarchicalHash: 1ab39607c}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStore, hash: 2417105055, hierarchicalHash: 9012189f}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStore$Log, hash: 3358047246, hierarchicalHash: 15839d4ad}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStoreIT$Consumers, hash: 996769311,
+  hierarchicalHash: 866bb88b}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStoreIT$Failures, hash: 3454671315,
+  hierarchicalHash: 118ec543f}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStoreIT$Foreign_records, hash: 1207502396,
+  hierarchicalHash: 92fb40a8}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStoreIT$Many_polls, hash: 3472434072,
+  hierarchicalHash: 119fb5e04}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStoreIT$Offsets_with_gaps, hash: 1433611623,
+  hierarchicalHash: a07567d3}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStoreIT$RecordedConsumers, hash: 2080399745,
+  hierarchicalHash: 1b4a326df}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStoreIT$Records, hash: 4197833313,
+  hierarchicalHash: 1453814cd}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStoreIT$Settings_of_the_application,
+  hash: 3225879485, hierarchicalHash: 10b493e29}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStoreIT$While_a_read_runs, hash: 3193724831,
+  hierarchicalHash: 1095e9a0b}
+- {name: org.jwcarman.clew.event.kafka.KafkaEventStoreIT$While_a_read_runs$1, hash: 1626584933,
+  hierarchicalHash: 20cf0a1f6}
+- {name: org.jwcarman.clew.event.kafka.KafkaFixture, hash: 2490112781, hierarchicalHash: 946c1b0d}
+- {name: org.jwcarman.clew.event.kafka.KafkaTopicCheck, hash: 3827231768, hierarchicalHash: e41eec18}
+- {name: org.jwcarman.clew.event.kafka.KafkaTopicCheckIT$1, hash: 3920210731, hierarchicalHash: 14e1e7054}
+- {name: org.jwcarman.clew.event.kafka.KafkaTopicCheckIT$Payload, hash: 367625193, hierarchicalHash: 268d767a}
+- {name: org.jwcarman.clew.event.kafka.KafkaTopicCheckIT$Settings_that_the_broker_does_not_report,
+  hash: 718347207, hierarchicalHash: 3b750e58}
+- {name: org.jwcarman.clew.event.kafka.KafkaTopicCheckIT$Settings_that_the_broker_does_not_report$1,
+  hash: 1226477421, hierarchicalHash: c7bc7dcc}
+- {name: org.jwcarman.clew.event.kafka.KafkaTopicCheckIT$Settings_that_the_broker_does_not_report$1$1,
+  hash: 2579100725, hierarchicalHash: '158865162'}
+- {name: org.jwcarman.clew.event.kafka.package-info, hash: 1801331831, hierarchicalHash: 6b5e2477}
+files:
+- name: KafkaEventClients.java
+  classes:
+  - name: org.jwcarman.clew.event.kafka.KafkaEventClients
+    mutants:
+    - line: 61
+      method: producer
+      methodDesc: (Ljava/util/Map;)Lorg/springframework/kafka/core/KafkaTemplate;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [22]
+      status: KILLED
+      killingTest: org.jwcarman.clew.event.kafka.KafkaEventClientsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.kafka.KafkaEventClientsTest]/[nested-class:Producer_limits]/[method:give_way_to_the_applications_wait_for_metadata_alone()]
+      killingTestClass: org.jwcarman.clew.event.kafka.KafkaEventClientsTest
+      coveringTestClasses: [org.jwcarman.clew.event.kafka.KafkaEventClientsTest]
+    - line: 61
+      method: producer
+      methodDesc: (Ljava/util/Map;)Lorg/springframework/kafka/core/KafkaTemplate;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [22]
+      status: KILLED
+      killingTest: org.jwcarman.clew.event.kafka.KafkaEventClientsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.kafka.KafkaEventClientsTest]/[nested-class:Producer_limits]/[test-template:leave_kafkas_own_beside_one_that_the_application_sets(java.lang.String,
+        java.lang.String)]/[test-template-invocation:#3]
+      killingTestClass: org.jwcarman.clew.event.kafka.KafkaEventClientsTest
+      coveringTestClasses: [org.jwcarman.clew.event.kafka.KafkaEventClientsTest]
+    - line: 77
+      method: producer
+      methodDesc: (Ljava/util/Map;)Lorg/springframework/kafka/core/KafkaTemplate;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [93]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.event.kafka.KafkaEventClientsTest]
+    - line: 78
+      method: producer
+      methodDesc: (Ljava/util/Map;)Lorg/springframework/kafka/core/KafkaTemplate;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [97]
+      status: KILLED
+      killingTest: org.jwcarman.clew.event.kafka.KafkaEventClientsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.kafka.KafkaEventClientsTest]/[nested-class:Producer_limits]/[method:give_way_to_the_applications_wait_for_metadata_alone()]
+      killingTestClass: org.jwcarman.clew.event.kafka.KafkaEventClientsTest
+      coveringTestClasses: [org.jwcarman.clew.event.kafka.KafkaEventClientsTest]
+    - line: 101
+      method: consumers
+      methodDesc: (Ljava/util/Map;)Lorg/springframework/kafka/core/ConsumerFactory;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [72]
+      status: KILLED
+      killingTest: org.jwcarman.clew.event.kafka.KafkaEventClientsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.kafka.KafkaEventClientsTest]/[method:consumers_fetch_less_than_kafkas_own_unless_the_application_says_how_much()]
+      killingTestClass: org.jwcarman.clew.event.kafka.KafkaEventClientsTest
+      coveringTestClasses: [org.jwcarman.clew.event.kafka.KafkaEventClientsTest]
+- name: KafkaEventStore.java
+  classes:
+  - name: org.jwcarman.clew.event.kafka.KafkaEventStore
+    mutants:
+    - line: 172
+      method: append
+      methodDesc: (Ljava/util/List;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 172
+      method: append
+      methodDesc: (Ljava/util/List;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [5]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 179
+      method: lambda$append$0
+      methodDesc: (Lorg/jwcarman/clew/engine/event/NewEvent;)Ljava/util/concurrent/CompletableFuture;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [21]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 182
+      method: append
+      methodDesc: (Ljava/util/List;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [33]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 183
+      method: append
+      methodDesc: (Ljava/util/List;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [38]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 186
+      method: append
+      methodDesc: (Ljava/util/List;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [53]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 186
+      method: append
+      methodDesc: (Ljava/util/List;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [53]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 193
+      method: value
+      methodDesc: (Lorg/jwcarman/clew/engine/event/NewEvent;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [9]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 198
+      method: head
+      methodDesc: (Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [11]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 208
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [5]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 208
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [5]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 214
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [32]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 231
+      method: close
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [9]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 232
+      method: close
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [15]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 237
+      method: closeIdle
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [12]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 237
+      method: closeIdle
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [12]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 239
+      method: closeIdle
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [16]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 245
+      method: close
+      methodDesc: (Lorg/apache/kafka/clients/consumer/Consumer;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [6]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 249
+      method: format
+      methodDesc: (J)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [5]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 254
+      method: parse
+      methodDesc: (Ljava/lang/String;)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [6]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 254
+      method: parse
+      methodDesc: (Ljava/lang/String;)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [6]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 255
+      method: parse
+      methodDesc: (Ljava/lang/String;)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
+      indexes: [10]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 259
+      method: parse
+      methodDesc: (Ljava/lang/String;)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [25]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 259
+      method: parse
+      methodDesc: (Ljava/lang/String;)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [25]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 259
+      method: parse
+      methodDesc: (Ljava/lang/String;)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
+      indexes: [33]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 261
+      method: parse
+      methodDesc: (Ljava/lang/String;)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
+      indexes: [41]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+  - name: org.jwcarman.clew.event.kafka.KafkaEventStore$Log
+    mutants:
+    - line: 270
+      method: <init>
+      methodDesc: (Lorg/jwcarman/clew/event/kafka/KafkaEventStore;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [19]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 280
+      method: left
+      methodDesc: ()Ljava/time/Duration;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [6]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 281
+      method: left
+      methodDesc: ()Ljava/time/Duration;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [15]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 281
+      method: left
+      methodDesc: ()Ljava/time/Duration;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [15]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 284
+      method: left
+      methodDesc: ()Ljava/time/Duration;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [25]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 288
+      method: tooSlow
+      methodDesc: ()Ljava/lang/IllegalStateException;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [31]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 295
+      method: offset
+      methodDesc: (Lorg/apache/kafka/clients/admin/OffsetSpec;)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
+      indexes: [45]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 314
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [23]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 314
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [23]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 315
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [34]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 318
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [45]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 318
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [45]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 318
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [49]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 318
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [49]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 319
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [68]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 319
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [68]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 319
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [75]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 319
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [75]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 322
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [92]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 325
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [151]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 327
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [122]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 327
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [122]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 329
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [140]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 329
+      method: read
+      methodDesc: (Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [140]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 336
+      method: floor
+      methodDesc: (Ljava/time/Instant;J)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [16]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 336
+      method: floor
+      methodDesc: (Ljava/time/Instant;J)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [16]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 336
+      method: floor
+      methodDesc: (Ljava/time/Instant;J)J
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
+      indexes: [26]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 344
+      method: events
+      methodDesc: (JJI)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [6]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 344
+      method: events
+      methodDesc: (JJI)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [6]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 347
+      method: events
+      methodDesc: (JJI)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [22]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 348
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [7]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 349
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [14]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 351
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [27]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 351
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [27]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 351
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [36]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 351
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [36]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 353
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [59]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 353
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [59]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 353
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [63]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 353
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [63]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 354
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [74]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 358
+      method: lambda$events$0
+      methodDesc: (JIJLorg/apache/kafka/clients/consumer/Consumer;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [86]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 366
+      method: poll
+      methodDesc: (Lorg/apache/kafka/clients/consumer/Consumer;)Lorg/apache/kafka/clients/consumer/ConsumerRecords;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [12]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 379
+      method: event
+      methodDesc: (Lorg/apache/kafka/clients/consumer/ConsumerRecord;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [16]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 379
+      method: event
+      methodDesc: (Lorg/apache/kafka/clients/consumer/ConsumerRecord;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [19]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 381
+      method: event
+      methodDesc: (Lorg/apache/kafka/clients/consumer/ConsumerRecord;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [57]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 383
+      method: event
+      methodDesc: (Lorg/apache/kafka/clients/consumer/ConsumerRecord;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [29]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 392
+      method: event
+      methodDesc: (Lorg/apache/kafka/clients/consumer/ConsumerRecord;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [67]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 392
+      method: event
+      methodDesc: (Lorg/apache/kafka/clients/consumer/ConsumerRecord;)Ljava/util/Optional;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [67]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 405
+      method: withConsumer
+      methodDesc: (Ljava/util/function/Function;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [4]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 408
+      method: withConsumer
+      methodDesc: (Ljava/util/function/Function;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [16]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 408
+      method: withConsumer
+      methodDesc: (Ljava/util/function/Function;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [16]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 415
+      method: withConsumer
+      methodDesc: (Ljava/util/function/Function;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [58]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 417
+      method: withConsumer
+      methodDesc: (Ljava/util/function/Function;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [48, 67]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 420
+      method: withConsumer
+      methodDesc: (Ljava/util/function/Function;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [80, 54]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 426
+      method: acquire
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [11]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 426
+      method: acquire
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [11]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 430
+      method: acquire
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [28]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 437
+      method: giveBack
+      methodDesc: (Lorg/apache/kafka/clients/consumer/Consumer;Z)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [4]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 437
+      method: giveBack
+      methodDesc: (Lorg/apache/kafka/clients/consumer/Consumer;Z)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [4]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 438
+      method: giveBack
+      methodDesc: (Lorg/apache/kafka/clients/consumer/Consumer;Z)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [11]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 440
+      method: giveBack
+      methodDesc: (Lorg/apache/kafka/clients/consumer/Consumer;Z)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [17]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 442
+      method: giveBack
+      methodDesc: (Lorg/apache/kafka/clients/consumer/Consumer;Z)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [24]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 442
+      method: giveBack
+      methodDesc: (Lorg/apache/kafka/clients/consumer/Consumer;Z)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [24]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 443
+      method: giveBack
+      methodDesc: (Lorg/apache/kafka/clients/consumer/Consumer;Z)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [29]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+- name: KafkaTopicCheck.java
+  classes:
+  - name: org.jwcarman.clew.event.kafka.KafkaTopicCheck
+    mutants:
+    - line: 85
+      method: start
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [6]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 89
+      method: start
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [36]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 92
+      method: start
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [55]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 92
+      method: start
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [55]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 97
+      method: start
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [69]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 97
+      method: start
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [69]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 100
+      method: start
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [81]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 100
+      method: start
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [81]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 104
+      method: start
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [106]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 117
+      method: isRunning
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [5]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 117
+      method: isRunning
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [5]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 123
+      method: getPhase
+      methodDesc: ()I
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
+      indexes: [4]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 129
+      method: checkOnceKnown
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;J)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [11]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 132
+      method: checkOnceKnown
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;J)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [24]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 132
+      method: checkOnceKnown
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;J)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [24]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 133
+      method: checkOnceKnown
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;J)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [29]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 133
+      method: checkOnceKnown
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;J)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [32]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 133
+      method: checkOnceKnown
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;J)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [32]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 136
+      method: checkOnceKnown
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;J)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [43]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 147
+      method: check
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [34]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 147
+      method: check
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [34]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 155
+      method: check
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [95]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 155
+      method: check
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [95]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 161
+      method: check
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [127]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 161
+      method: check
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [127]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 170
+      method: check
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [164]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 170
+      method: check
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [164]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 170
+      method: check
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [169]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 170
+      method: check
+      methodDesc: (Lorg/jwcarman/clew/engine/event/EventDeclaration;Ljava/lang/String;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [169]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 184
+      method: setting
+      methodDesc: (Lorg/apache/kafka/clients/admin/Config;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [10]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 184
+      method: setting
+      methodDesc: (Lorg/apache/kafka/clients/admin/Config;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [13]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 184
+      method: setting
+      methodDesc: (Lorg/apache/kafka/clients/admin/Config;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [24]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 189
+      method: get
+      methodDesc: (Lorg/apache/kafka/common/KafkaFuture;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [8]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 196
+      method: problem
+      methodDesc: (Ljava/lang/Throwable;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
+      indexes: [15]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 196
+      method: problem
+      methodDesc: (Ljava/lang/Throwable;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [72]
+      status: NO_COVERAGE
+      coveringTestClasses: []
