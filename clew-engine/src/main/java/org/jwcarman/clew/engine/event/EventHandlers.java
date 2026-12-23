@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.event.ClewEventContext;
@@ -38,6 +39,7 @@ import org.jwcarman.clew.model.event.EventDescriptor;
 import org.jwcarman.clew.model.event.ListEventsResult;
 import org.jwcarman.clew.model.event.PollEventsParams;
 import org.jwcarman.clew.model.event.PollEventsResult;
+import org.jwcarman.clew.model.event.StreamEventsParams;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -46,13 +48,14 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The Events extension's methods: {@code events/list} and {@code events/poll}, and an error for
- * those of the delivery modes clew does not offer.
+ * The Events extension's methods: {@code events/list}, {@code events/poll} and, if the server
+ * pushes events, {@code events/stream}, and an error for those of the delivery modes it does not
+ * offer.
  */
 public final class EventHandlers {
 
-  /** The delivery modes of every event: clew serves polls only. */
-  private static final List<String> DELIVERY = List.of("poll");
+  private static final String PUSH = "push";
+  private static final String WEBHOOK = "webhook";
 
   private static final Logger LOG = LoggerFactory.getLogger(EventHandlers.class);
 
@@ -65,8 +68,14 @@ public final class EventHandlers {
   private final ClewObservations observations;
   private final Map<String, SchemaValidator> validators;
 
-  /** The poll as the application's beans see it. */
-  private record PollContext(ClewIdentity identity) implements ClewEventContext {}
+  /** Serves the streams; null if the server does not push events. */
+  private final EventStreams streams;
+
+  /** The request as the application's beans see it. */
+  private record SubscriptionContext(ClewIdentity identity) implements ClewEventContext {}
+
+  /** Who asks for an event that is visible to them, with arguments that are valid. */
+  private record Applicant(EventType event, Object input, ClewEventContext context) {}
 
   /**
    * Creates the handlers, and compiles each event's input schema into the validator of its
@@ -102,12 +111,36 @@ public final class EventHandlers {
             .collect(
                 Collectors.toUnmodifiableMap(
                     event -> event.declaration().name(), EventHandlers::compile));
+    this.streams = null;
+  }
+
+  private EventHandlers(EventHandlers handlers, EventStreams streams) {
+    this.events = handlers.events;
+    this.hosted = handlers.hosted;
+    this.sourced = handlers.sourced;
+    this.wire = handlers.wire;
+    this.binding = handlers.binding;
+    this.failures = handlers.failures;
+    this.observations = handlers.observations;
+    this.validators = handlers.validators;
+    this.streams = streams;
+  }
+
+  /**
+   * Returns these handlers with push delivery for the events clew stores. One that a source
+   * supplies is polled only.
+   *
+   * @param streams serves the streams
+   */
+  public EventHandlers withStreams(EventStreams streams) {
+    return new EventHandlers(this, Objects.requireNonNull(streams, "streams"));
   }
 
   /**
    * Registers the methods, or nothing when there is no event, so a server without events answers
-   * them with method not found. Those of push and webhook delivery say that it is unsupported,
-   * whatever their params: {@code events/unsubscribe} is for webhooks only.
+   * them with method not found. Those of webhook delivery, and of push without {@linkplain
+   * #withStreams streams}, say that it is unsupported, whatever their params: {@code
+   * events/unsubscribe} is for webhooks only.
    *
    * <p>The list result is built here, once: events do not change after startup. An event is left
    * out for a caller its gate does not permit.
@@ -123,39 +156,46 @@ public final class EventHandlers {
         events.all().stream().map(event -> VisibleList.Entry.of(event.gate())).toList();
     registry.register("events/list", VisibleList.handler(listResult, "events", entries));
     registry.register("events/poll", this::poll);
-    registry.register("events/stream", unsupported("push"));
-    registry.register("events/subscribe", unsupported("webhook"));
-    registry.register("events/unsubscribe", unsupported("webhook"));
+    registry.register("events/stream", streams == null ? refusing(PUSH) : this::stream);
+    registry.register("events/subscribe", refusing(WEBHOOK));
+    registry.register("events/unsubscribe", refusing(WEBHOOK));
   }
 
-  private static MethodHandler unsupported(String deliveryMode) {
+  private static MethodHandler refusing(String deliveryMode) {
     return (_, _, _) -> {
-      throw new JsonRpcException.ProtocolError(
-          ErrorCodes.EVENT_UNSUPPORTED,
-          ErrorCodes.EVENT_UNSUPPORTED_MESSAGE,
-          JsonNodeFactory.instance
-              .objectNode()
-              .put("feature", "deliveryMode")
-              .put("value", deliveryMode));
+      throw unsupported(deliveryMode);
     };
   }
 
+  private static JsonRpcException unsupported(String deliveryMode) {
+    return new JsonRpcException.ProtocolError(
+        ErrorCodes.EVENT_UNSUPPORTED,
+        ErrorCodes.EVENT_UNSUPPORTED_MESSAGE,
+        JsonNodeFactory.instance
+            .objectNode()
+            .put("feature", "deliveryMode")
+            .put("value", deliveryMode));
+  }
+
   private ListEventsResult listEventsResult() {
-    List<EventDescriptor> descriptors =
-        events.all().stream().map(EventHandlers::descriptor).toList();
+    List<EventDescriptor> descriptors = events.all().stream().map(this::descriptor).toList();
     return new ListEventsResult(null, ResultType.COMPLETE, descriptors, null);
   }
 
-  private static EventDescriptor descriptor(EventType event) {
+  private EventDescriptor descriptor(EventType event) {
     EventDeclaration declaration = event.declaration();
     return new EventDescriptor(
         declaration.name(),
         declaration.title(),
         declaration.description(),
-        DELIVERY,
+        pushes(event) ? List.of("poll", PUSH) : List.of("poll"),
         event.inputSchema(),
         event.payloadSchema(),
         null);
+  }
+
+  private boolean pushes(EventType event) {
+    return streams != null && event.hosted();
   }
 
   private static SchemaValidator compile(EventType event) {
@@ -174,29 +214,83 @@ public final class EventHandlers {
 
   private JsonNode poll(JsonNode params, RequestContext ctx, ResponseSink sink) {
     PollEventsParams request = PollParams.read(params);
-    // The request is observed by the event it names, whether or not its caller may poll it.
-    Optional<EventType> named = events.find(request.name());
-    named.ifPresent(found -> observations.targetNamed(found.declaration().name()));
-    // An event hidden from the caller is as absent as an unknown one, and answers before any check
-    // of the arguments could tell them apart.
-    EventType event =
-        named
-            .filter(found -> found.gate().admits(ctx.identity()))
-            .orElseThrow(EventHandlers::notFound);
-    EventDeclaration declaration = event.declaration();
-    Object input = input(declaration, request.arguments());
-    ClewEventContext context = new PollContext(ctx.identity());
-    // The gate runs the event's beans as the caller, as it does a tool.
-    return wire.valueToTree(
-        event.gate().invoke(ctx.identity(), false, () -> serve(event, request, input, context)));
+    EventType event = visible(request.name(), ctx);
+    Applicant applicant = applicant(event, request.arguments(), ctx);
+    return asCaller(applicant, () -> servePoll(applicant, request));
   }
 
-  private PollEventsResult serve(
-      EventType event, PollEventsParams request, Object input, ClewEventContext context) {
-    requireAccess(event.declaration(), input, context);
+  private PollEventsResult servePoll(Applicant applicant, PollEventsParams request) {
+    EventType event = applicant.event();
     return event.hosted()
-        ? hosted.poll(event, request, input, context)
-        : sourced.poll(event, request, input, context);
+        ? hosted.poll(event, request, applicant.input(), applicant.context())
+        : sourced.poll(event, request, applicant.input(), applicant.context());
+  }
+
+  private JsonNode stream(JsonNode params, RequestContext ctx, ResponseSink sink) {
+    StreamEventsParams request = StreamParams.read(params);
+    EventType event = visible(request.name(), ctx);
+    if (!event.hosted()) {
+      throw unsupported(PUSH);
+    }
+    Applicant applicant = applicant(event, request.arguments(), ctx);
+    StreamChannel channel = new StreamChannel(sink, wire, ctx.requestId());
+    return asCaller(
+        applicant,
+        () ->
+            streams.serve(
+                event,
+                request,
+                applicant.input(),
+                applicant.context(),
+                () -> requireAccessStill(applicant),
+                channel));
+  }
+
+  /**
+   * Returns the event with this name. One hidden from the caller is as absent as an unknown one,
+   * and answers before any check of the arguments could tell them apart.
+   */
+  private EventType visible(String name, RequestContext ctx) {
+    // The request is observed by the event it names, whether or not its caller may see it.
+    Optional<EventType> named = events.find(name);
+    named.ifPresent(found -> observations.targetNamed(found.declaration().name()));
+    return named
+        .filter(found -> found.gate().admits(ctx.identity()))
+        .orElseThrow(EventHandlers::notFound);
+  }
+
+  private Applicant applicant(EventType event, ObjectNode arguments, RequestContext ctx) {
+    return new Applicant(
+        event, input(event.declaration(), arguments), new SubscriptionContext(ctx.identity()));
+  }
+
+  /** Checks access and serves the request; the gate runs both as the caller, as it does a tool. */
+  private JsonNode asCaller(Applicant applicant, Supplier<Object> serve) {
+    return wire.valueToTree(
+        applicant
+            .event()
+            .gate()
+            .invoke(
+                applicant.context().identity(),
+                false,
+                () -> {
+                  requireAccess(applicant);
+                  return serve.get();
+                }));
+  }
+
+  /** Checks again, while a stream is open, everything that may have changed for its caller. */
+  private void requireAccessStill(Applicant applicant) {
+    boolean admitted;
+    try {
+      admitted = applicant.event().gate().admits(applicant.context().identity());
+    } catch (RuntimeException e) {
+      throw failures.toProtocolFailure(label(applicant.event()), e);
+    }
+    if (!admitted) {
+      throw forbidden();
+    }
+    requireAccess(applicant);
   }
 
   private static JsonRpcException notFound() {
@@ -209,7 +303,7 @@ public final class EventHandlers {
   /**
    * Reads the arguments into the event's input record; null if it takes none. They are checked
    * against the input schema first: the mapper alone would read {@code ""} for a {@code UUID} as no
-   * value, and the subscriber would get every occurrence.
+   * value, and the applicant would get every occurrence.
    *
    * @throws JsonRpcException.InvalidParams listing how the arguments break the schema, or saying
    *     only that they are invalid if the record itself refuses them
@@ -242,19 +336,29 @@ public final class EventHandlers {
   }
 
   /** Asks the event's access bean, through its proxy if it has one. */
-  private void requireAccess(EventDeclaration declaration, Object input, ClewEventContext context) {
+  private void requireAccess(Applicant applicant) {
+    EventDeclaration declaration = applicant.event().declaration();
     if (declaration.access() == null) {
       return;
     }
     boolean allowed;
     try {
-      allowed = BeanCalls.allows(declaration.access().bean(), input, context);
+      allowed =
+          BeanCalls.allows(declaration.access().bean(), applicant.input(), applicant.context());
     } catch (RuntimeException e) {
-      throw failures.toProtocolFailure("event '" + declaration.name() + "'", e);
+      throw failures.toProtocolFailure(label(applicant.event()), e);
     }
     if (!allowed) {
-      throw new JsonRpcException.ProtocolError(
-          ErrorCodes.EVENT_FORBIDDEN, ErrorCodes.EVENT_FORBIDDEN_MESSAGE);
+      throw forbidden();
     }
+  }
+
+  private static JsonRpcException forbidden() {
+    return new JsonRpcException.ProtocolError(
+        ErrorCodes.EVENT_FORBIDDEN, ErrorCodes.EVENT_FORBIDDEN_MESSAGE);
+  }
+
+  private static String label(EventType event) {
+    return "event '" + event.declaration().name() + "'";
   }
 }

@@ -70,6 +70,11 @@ public final class EventWatch {
     this.timer = Objects.requireNonNull(timer, "timer");
   }
 
+  /** Returns the store that is watched. */
+  EventStore store() {
+    return store;
+  }
+
   /**
    * Starts to listen for an event's news. To miss nothing, a stream does this first, and then reads
    * the store from its own position until the log ends.

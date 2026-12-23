@@ -27,21 +27,24 @@ import org.jwcarman.clew.model.event.PollEventsParams;
  */
 record PollLimits(int maxEvents, Instant notBefore) {
 
-  /**
-   * Works out the limits of a poll made now.
-   *
-   * <p>A time before 1970 is no limit: every event is later, and a store's backend need not accept
-   * such a time.
-   */
+  /** Works out the limits of a poll made now. */
   static PollLimits of(PollEventsParams params, EventSettings settings, Clock clock) {
-    Long maxAgeMs = params.maxAgeMs();
     Long requested = params.maxEvents();
     return new PollLimits(
         requested == null
             ? settings.defaultMaxEvents()
             : (int) Math.min(requested, settings.maxEvents()),
-        maxAgeMs == null || maxAgeMs > clock.millis()
-            ? null
-            : clock.instant().minusMillis(maxAgeMs));
+        notBefore(params.maxAgeMs(), clock.instant()));
+  }
+
+  /**
+   * Returns the earliest time of an event that is {@code maxAgeMs} old at most, or null for no
+   * limit.
+   *
+   * <p>A time before 1970 is no limit: every event is later, and a store's backend need not accept
+   * such a time.
+   */
+  static Instant notBefore(Long maxAgeMs, Instant now) {
+    return maxAgeMs == null || maxAgeMs > now.toEpochMilli() ? null : now.minusMillis(maxAgeMs);
   }
 }

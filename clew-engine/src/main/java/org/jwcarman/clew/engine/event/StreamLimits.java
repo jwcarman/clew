@@ -1,0 +1,28 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.event;
+
+import java.time.Duration;
+
+/**
+ * How many streams one node keeps open, and for how long.
+ *
+ * @param maxDuration the longest a stream stays open; each gets up to a tenth less at random
+ * @param maxStreams the most streams open at once
+ * @param maxStreamsPerCaller the most of them that one identified caller may have; anonymous
+ *     callers cannot be told apart, so it does not apply to them
+ */
+public record StreamLimits(Duration maxDuration, int maxStreams, int maxStreamsPerCaller) {}
