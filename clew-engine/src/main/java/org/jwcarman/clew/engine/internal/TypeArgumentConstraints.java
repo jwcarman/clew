@@ -267,7 +267,7 @@ final class TypeArgumentConstraints {
       if (!resolved.getArrayElementType().isPrimitive()) {
         requirePlaces(component, resolved.getArrayElementType(), declared);
       } else if (!declared) {
-        refuse(component, "the type " + name(resolved));
+        refuse(component, resolved);
       }
     } else if (type instanceof AnnotatedParameterizedType generic) {
       Class<?> as = container(resolved);
@@ -292,13 +292,13 @@ final class TypeArgumentConstraints {
    */
   private void requirePlace(AnnotatedType argument, ResolvedType holder, Class<?> as, int role) {
     if (role < 0) {
-      refuse(argument, "the type " + name(holder));
+      refuse(argument, holder);
     } else if (argument instanceof AnnotatedWildcardType) {
       refuse(argument, "a wildcard of the type " + name(holder));
     } else {
       ResolvedType resolved = parameter(holder, as, role);
       if (as == Map.class && role == 0 && resolved.getErasedType() != String.class) {
-        refuse(argument, "the type " + name(holder));
+        refuse(argument, holder);
       }
       requirePlaces(argument, resolved, false);
     }
@@ -314,6 +314,10 @@ final class TypeArgumentConstraints {
 
   private static String name(ResolvedType type) {
     return type.getErasedType().getSimpleName();
+  }
+
+  private void refuse(AnnotatedType type, ResolvedType holder) {
+    refuse(type, "the type " + name(holder));
   }
 
   /** Refuses the first constraint in {@code type}, if there is one, naming what holds it. */

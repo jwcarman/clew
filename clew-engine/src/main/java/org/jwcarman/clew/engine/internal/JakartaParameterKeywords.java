@@ -120,17 +120,20 @@ final class JakartaParameterKeywords {
       putPattern(where, schema, pattern, email);
     }
     if (type != null) {
-      int minimum = minimumLength(minimumSize, notEmpty);
-      if (schema.path("contentEncoding").asString("").equals("base64")) {
-        minimum = Base64Length.atLeast(minimum);
-        maximumSize = Base64Length.atMost(maximumSize);
-      }
-      if (minimum > 0) {
-        schema.put(lengthKeyword(type, "min"), minimum);
-      }
-      if (maximumSize != Integer.MAX_VALUE) {
-        schema.put(lengthKeyword(type, "max"), maximumSize);
-      }
+      putLength(schema, type, minimumLength(minimumSize, notEmpty), maximumSize);
+    }
+  }
+
+  /** Writes the limits on a value's size, those of bytes as limits on their base64 string. */
+  private static void putLength(ObjectNode schema, String type, int minimum, int maximum) {
+    boolean base64 = schema.path("contentEncoding").asString("").equals("base64");
+    int shortest = base64 ? Base64Length.atLeast(minimum) : minimum;
+    int longest = base64 ? Base64Length.atMost(maximum) : maximum;
+    if (shortest > 0) {
+      schema.put(lengthKeyword(type, "min"), shortest);
+    }
+    if (longest != Integer.MAX_VALUE) {
+      schema.put(lengthKeyword(type, "max"), longest);
     }
   }
 
