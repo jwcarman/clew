@@ -233,9 +233,19 @@ jobs:
         if: needs.resolve.outputs.push == 'true'
         env:
           TAG: ${{ needs.resolve.outputs.version }}-${{ matrix.arch }}
+        # ghcr.io now and then refuses a layer it was just sent ("unknown blob"). Another push sends
+        # only what is missing, so try again here rather than build the images again.
         run: |
-          docker push "ghcr.io/jwcarman/clew-everything:$TAG"
-          docker push "ghcr.io/jwcarman/clew-everything-stdio:$TAG"
+          push() {
+            for wait in 15 30 60 120; do
+              docker push "$1" && return
+              echo "::warning::pushing $1 failed; trying again in $wait seconds"
+              sleep "$wait"
+            done
+            docker push "$1"
+          }
+          push "ghcr.io/jwcarman/clew-everything:$TAG"
+          push "ghcr.io/jwcarman/clew-everything-stdio:$TAG"
 
   # Per image: one multi-arch image from the two per-arch tags, and its provenance.
   publish:
