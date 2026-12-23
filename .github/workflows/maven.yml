@@ -30,7 +30,7 @@ permissions:
 jobs:
   # The shared CI build. The job is named build, so branch protection requires "build / build".
   build:
-    uses: jwcarman/.github/.github/workflows/maven-ci.yml@f5d0c4bb946c7459007c936c686c596d39a995cb # 1.3.0
+    uses: jwcarman/.github/.github/workflows/maven-ci.yml@951fc683634dbf10dd0317ae2c338589b0e627dc # 1.4.0
     permissions:
       contents: read
       # SonarQube Cloud through OIDC, no token secret
@@ -39,3 +39,5 @@ jobs:
       java-versions: '["25"]'
       # Four modules at a time: most of the build waits for containers.
       maven-args: '-T 4'
+      # No test of clew reads its docs. A push is skipped only if the commit before it has passed.
+      skip-docs-only: true
