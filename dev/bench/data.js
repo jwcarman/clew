@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798031346218,
+  "lastUpdate": 1798031949789,
   "repoUrl": "https://github.com/jwcarman/clew",
   "entries": {
     "Clew request path": [
@@ -3046,6 +3046,90 @@ window.BENCHMARK_DATA = {
           {
             "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListTwoHundredGuardedTools",
             "value": 356.1841541431505,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jwcarman@gmail.com",
+            "name": "James Carman",
+            "username": "jwcarman"
+          },
+          "committer": {
+            "email": "jwcarman@gmail.com",
+            "name": "James Carman",
+            "username": "jwcarman"
+          },
+          "distinct": true,
+          "id": "8d1ab16e3020192520ad1d8adb5b739104df7718",
+          "message": "Merge branch 'shared-workflows-1.3.0': releases rely on CI (#21)\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2026-12-23T08:08:14-05:00",
+          "tree_id": "466cadb0381590b3fa327cb4c68cb26ab3e3106c",
+          "url": "https://github.com/jwcarman/clew/commit/8d1ab16e3020192520ad1d8adb5b739104df7718"
+        },
+        "date": 1798031949292,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallNoArguments",
+            "value": 3.6094202496971017,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallNoArgumentsWithSpringSecurity",
+            "value": 3.768015250328944,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallNoArgumentsWithSpringSecurityLiveCaller",
+            "value": 3.734780078423729,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolCallBenchmark.toolsCallRecordArgument",
+            "value": 10.084208646499414,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftyGuardedTools",
+            "value": 52.885264933584025,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftyGuardedToolsLiveCaller",
+            "value": 48.97075281439291,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftySimpleOpenTools",
+            "value": 20.736806625784478,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListFiftyTools",
+            "value": 185.13129990042944,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListTwentyFiveSimpleOpenTools",
+            "value": 11.36790490071181,
+            "unit": "us/op",
+            "extra": "iterations: 5\nforks: 3\nthreads: 1"
+          },
+          {
+            "name": "org.jwcarman.clew.benchmarks.ToolListBenchmark.toolsListTwoHundredGuardedTools",
+            "value": 352.29263022398925,
             "unit": "us/op",
             "extra": "iterations: 5\nforks: 3\nthreads: 1"
           }
