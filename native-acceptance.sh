@@ -927,5 +927,5 @@ if [[ ${#PERF_APP[@]} -gt 0 ]]; then
 fi
 echo
 echo "  Logs: ${OUT}"
-echo "  (stdio's and everything's build times include their tests; events adds up its four images; conformance counts include the failures its expected-failures files list.)"
+echo "  (stdio's and everything's build times include their tests; events adds up its five images; conformance counts include the failures its expected-failures files list.)"
 exit "${failed}"
