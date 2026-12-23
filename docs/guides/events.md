@@ -522,6 +522,13 @@ NewTopic incidentOpenedTopic() {
 
 - **clew makes its own Kafka clients** from `spring.kafka.*`. Your `KafkaTemplate` and consumer
   factory customizers do not apply to them.
+- **Kafka's client logs two INFO lines for every poll that reads the topic**, `Assigned to
+  partition(s)` and `Seeking to offset`, which soon fill a log. Turn them off:
+
+    ```properties
+    logging.level.org.apache.kafka.clients.consumer.internals.ClassicKafkaConsumer=warn
+    ```
+
 - **Redpanda works too.** clew's build runs the event store contract on it as well as on Kafka. Set
   `spring.kafka.bootstrap-servers` to its brokers, and create the topics in the same way.
 
