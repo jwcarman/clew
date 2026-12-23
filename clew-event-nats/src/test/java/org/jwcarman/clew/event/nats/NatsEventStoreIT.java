@@ -121,14 +121,29 @@ class NatsEventStoreIT {
     private static final String API = "$JS.API.";
 
     private NatsEventStore reader(Consumer<Message> batches) {
+      return reader(batches, this::pass);
+    }
+
+    /** Passes a request on to the server, which answers the store. */
+    private void pass(Message request) {
+      String subject = request.getSubject();
+      connection.publish(
+          API + subject.substring(subject.indexOf('.') + 1),
+          request.getReplyTo(),
+          request.getData());
+    }
+
+    private NatsEventStore reader(Consumer<Message> batches, Consumer<Message> leader) {
       String prefix = "other-" + UUID.randomUUID();
       Dispatcher proxy =
           connection.createDispatcher(request -> {
             String call = request.getSubject().substring(prefix.length() + 1);
             if (call.startsWith("DIRECT.GET.")) {
               batches.accept(request);
+            } else if (call.startsWith("STREAM.MSG.GET.")) {
+              leader.accept(request);
             } else {
-              connection.publish(API + call, request.getReplyTo(), request.getData());
+              pass(request);
             }
           });
       proxy.subscribe(prefix + ".>");
@@ -210,6 +225,70 @@ class NatsEventStoreIT {
       assertThatThrownBy(() -> reader.read(name, "nats:0", null, 10))
           .isInstanceOf(IllegalStateException.class)
           .hasMessage("Event '%s': NATS failed: no answer within PT2S", name);
+    }
+
+    /** Has the server answer with a status, as it does to a request that it cannot read. */
+    private void refuse(Message request) {
+      connection.publish(
+          API + "DIRECT.GET." + stream,
+          request.getReplyTo(),
+          "{}".getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void assertReadFails(NatsEventStore reader, String reason) {
+      assertThatThrownBy(() -> reader.read(name, "nats:0", null, 10))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("Event '%s': NATS failed: %s", name, reason);
+    }
+
+    @Test
+    void that_refuses_the_batch_fails_the_read() {
+      append("a");
+
+      assertReadFails(reader(this::refuse), "408");
+    }
+
+    @Test
+    void whose_leader_does_not_answer_fails_the_read() {
+      append("a");
+
+      assertReadFails(reader(this::end, _ -> {}), "no answer within PT2S");
+    }
+
+    @Test
+    void whose_leader_refuses_fails_the_read() {
+      append("a");
+
+      assertReadFails(reader(this::end, this::refuse), "408");
+    }
+
+    @Test
+    void whose_leader_has_lost_the_stream_fails_the_read() {
+      append("a");
+
+      assertReadFails(
+          reader(
+              this::end,
+              request ->
+                  connection.publish(
+                      API + "STREAM.MSG.GET.gone", request.getReplyTo(), request.getData())),
+          "stream not found");
+    }
+
+    @Test
+    void does_not_keep_an_interrupted_reader_waiting() {
+      append("a");
+      Thread reading = Thread.currentThread();
+      NatsEventStore reader = reader(_ -> reading.interrupt());
+
+      try {
+        assertThatThrownBy(() -> reader.read(name, "nats:0", null, 10))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Event '%s': interrupted while waiting for NATS", name)
+            .hasCauseInstanceOf(InterruptedException.class);
+      } finally {
+        assertThat(Thread.interrupted()).isTrue();
+      }
     }
   }
 
@@ -344,8 +423,29 @@ class NatsEventStoreIT {
         .isEqualTo(new EventRead(List.of(), "nats:1", true, true));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"nats:-1", "nats:", "nats:x", "kafka:1", ""})
+  void a_position_that_is_not_the_stores_starts_again_from_the_head(String position) {
+    append("a");
+
+    assertThat(store.read(name, position, null, 10))
+        .isEqualTo(new EventRead(List.of(), "nats:1", true, true));
+  }
+
   @Nested
   class Failures {
+
+    @Test
+    void a_connection_that_is_closed_makes_no_store() throws Exception {
+      Connection closed = NatsFixture.connect(NATS);
+      closed.close();
+      JetStreamOptions options = JetStreamOptions.defaultOptions();
+
+      assertThatThrownBy(() -> new NatsEventStore(closed, options, NatsFixture.PREFIX))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith("NATS JetStream cannot be used: ")
+          .hasCauseInstanceOf(IOException.class);
+    }
 
     @Test
     void an_event_larger_than_the_server_takes_is_refused() {
