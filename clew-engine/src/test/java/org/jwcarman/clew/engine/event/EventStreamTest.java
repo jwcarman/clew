@@ -1912,8 +1912,9 @@ class EventStreamTest {
         endAll(streams, ends);
       }
 
-      assertThat(sinks).hasSize(STREAMS);
-      assertThat(sinks).allSatisfy(each -> assertThat(each.events).isEqualTo(ids(1, EVENTS)));
+      assertThat(sinks)
+          .hasSize(STREAMS)
+          .allSatisfy(each -> assertThat(each.events).isEqualTo(ids(1, EVENTS)));
       // Reading alone, ten streams would need a read each for nearly every publication.
       assertThat(shared.readsByStreams()).isLessThan(STREAMS * EVENTS / 10 / 2);
     }

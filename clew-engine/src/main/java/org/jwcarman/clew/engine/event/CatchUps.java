@@ -96,7 +96,7 @@ final class CatchUps {
         if (!allowed) {
           // If one is free, nobody in the queue sleeps: a sleeper would have been given it.
           if (free > 0) {
-            allow(this);
+            allow();
           } else {
             waiting.add(this);
             logIfStuck();
@@ -153,36 +153,36 @@ final class CatchUps {
         lock.unlock();
       }
     }
-  }
 
-  /** Gives what is free to the first in the queue that sleep. */
-  private void giveOut() {
-    while (free > 0) {
-      Optional<Turn> next = waiting.stream().filter(turn -> turn.asleep).findFirst();
-      if (next.isEmpty()) {
-        return;
+    /** Gives what is free to the first in the queue that sleep. */
+    private void giveOut() {
+      while (free > 0) {
+        Optional<Turn> next = waiting.stream().filter(turn -> turn.asleep).findFirst();
+        if (next.isEmpty()) {
+          return;
+        }
+        next.get().allow();
+        next.get().wake.run();
       }
-      allow(next.get());
-      next.get().wake.run();
     }
-  }
 
-  private void allow(Turn turn) {
-    waiting.remove(turn);
-    free--;
-    turn.allowed = true;
-    lastAllowed = time.nanos();
-  }
+    private void allow() {
+      waiting.remove(this);
+      free--;
+      allowed = true;
+      lastAllowed = time.nanos();
+    }
 
-  private void logIfStuck() {
-    if (!stuck && time.nanos() - lastAllowed > TOO_LONG.toNanos()) {
-      stuck = true;
-      LOG.warn(
-          "Streams that have to read the store have waited more than {} seconds for one of the {}"
-              + " reads that may run at the same time (clew.events.push.max-catch-ups) to end;"
-              + " until one does, only streams that need no read get events",
-          TOO_LONG.toSeconds(),
-          most);
+    private void logIfStuck() {
+      if (!stuck && time.nanos() - lastAllowed > TOO_LONG.toNanos()) {
+        stuck = true;
+        LOG.warn(
+            "Streams that have to read the store have waited more than {} seconds for one of the {}"
+                + " reads that may run at the same time (clew.events.push.max-catch-ups) to end;"
+                + " until one does, only streams that need no read get events",
+            TOO_LONG.toSeconds(),
+            most);
+      }
     }
   }
 }

@@ -107,7 +107,7 @@ class RedisAppendHintsIT {
   @Test
   void an_append_of_many_events_is_one_hint() {
     NewEvent event = new NewEvent(name, "id", Instant.EPOCH, "{}");
-    try (EventSubscription _ = store.subscribe(name, told::incrementAndGet)) {
+    try (var _ = store.subscribe(name, told::incrementAndGet)) {
       store.append(List.of(event, event, event));
       append(store);
 
@@ -118,7 +118,7 @@ class RedisAppendHintsIT {
 
   @Test
   void a_user_without_rights_on_channels_appends_but_tells_nobody() {
-    try (EventSubscription _ = store.subscribe(name, told::incrementAndGet)) {
+    try (var _ = store.subscribe(name, told::incrementAndGet)) {
       append(restricted);
       assertThat(store.read(name, "redis:0-0", null, 10).events()).hasSize(1);
 
@@ -135,7 +135,7 @@ class RedisAppendHintsIT {
         .hasStackTraceContaining("NOPERM");
     cli("acl", "setuser", USER, "allchannels");
 
-    try (EventSubscription _ = restricted.subscribe(name, told::incrementAndGet)) {
+    try (var _ = restricted.subscribe(name, told::incrementAndGet)) {
       append(store);
 
       await().until(() -> told.get() > 0);
@@ -148,7 +148,7 @@ class RedisAppendHintsIT {
   void one_that_fails_beside_another_does_not_harm_it() {
     String allowed = "allowed-" + UUID.randomUUID();
     cli("acl", "setuser", USER, "resetchannels", "&" + PREFIX + allowed);
-    try (EventSubscription _ = restricted.subscribe(allowed, told::incrementAndGet)) {
+    try (var _ = restricted.subscribe(allowed, told::incrementAndGet)) {
       assertThatThrownBy(() -> restricted.subscribe(name, () -> {}))
           .hasStackTraceContaining("NOPERM");
 
@@ -160,7 +160,7 @@ class RedisAppendHintsIT {
 
   @Test
   void hints_come_back_by_themselves_after_the_connection_was_cut() {
-    try (EventSubscription _ = store.subscribe(name, told::incrementAndGet)) {
+    try (var _ = store.subscribe(name, told::incrementAndGet)) {
       assertThat(subscribers()).isNotEmpty();
 
       cli("client", "kill", "type", "pubsub");

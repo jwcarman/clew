@@ -166,7 +166,7 @@ class GuardedSinkTest {
     }
 
     @Test
-    void keep_open_from_another_thread_is_refused() throws Exception {
+    void keep_open_from_another_thread_is_refused() {
       try (ExecutorService other = Executors.newVirtualThreadPerTaskExecutor()) {
         Future<?> call = other.submit(sink::keepOpen);
 

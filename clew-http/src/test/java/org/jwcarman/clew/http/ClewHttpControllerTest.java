@@ -1141,7 +1141,7 @@ class ClewHttpControllerTest {
           };
 
       assertThatThrownBy(() -> listTools(resolver))
-          .isExactlyInstanceOf(IllegalStateException.class)
+          .isExactlyInstanceOf(NullPointerException.class)
           .hasMessage("The ClewIdentityResolver returned null for the credential's expiry");
     }
 

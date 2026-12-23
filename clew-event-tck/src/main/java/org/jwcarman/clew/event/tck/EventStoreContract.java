@@ -231,7 +231,7 @@ public abstract class EventStoreContract {
       String start = store().head(name);
       Queue<EventRead> reads = new ConcurrentLinkedQueue<>();
 
-      try (EventSubscription _ = subscribeReading(name, start, reads)) {
+      try (var _ = subscribeReading(name, start, reads)) {
         assertTold(other, name);
       }
 
@@ -263,7 +263,7 @@ public abstract class EventStoreContract {
       assertTold(other, name);
       second.close();
 
-      try (EventSubscription _ = store().subscribe(name, told::release)) {
+      try (var _ = store().subscribe(name, told::release)) {
         assertTold(other, name);
       }
     }

@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 /**
@@ -53,7 +54,7 @@ final class EventBuffer {
 
   private final long mostBytes;
   private final Map<String, Place> places = new ConcurrentHashMap<>();
-  private volatile EventBatch latest;
+  private final AtomicReference<EventBatch> latest = new AtomicReference<>();
 
   /** Only who adds uses what follows. */
   private final Deque<EventBatch> batches = new ArrayDeque<>();
@@ -71,12 +72,13 @@ final class EventBuffer {
 
   /** Returns the newest batch; null until there is one. */
   EventBatch latest() {
-    return latest;
+    return latest.get();
   }
 
   /** Adds what comes next, and forgets what is there if it does not. */
   void add(EventBatch batch) {
-    if (latest == null || batch.truncated() || !batch.from().equals(latest.next())) {
+    EventBatch before = latest.get();
+    if (before == null || batch.truncated() || !batch.from().equals(before.next())) {
       places.clear();
       batches.clear();
       bytes = 0;
@@ -93,7 +95,7 @@ final class EventBuffer {
     while (bytes > mostBytes && batches.size() > 1) {
       drop(batches.remove());
     }
-    latest = batch;
+    latest.set(batch);
   }
 
   /** Forgets the oldest batch, all but its end, which is the start of the next. */
@@ -119,7 +121,7 @@ final class EventBuffer {
    *     next is too old
    */
   Optional<EventRead> readOn(String after, Instant earliest) {
-    EventBatch newest = latest;
+    EventBatch newest = latest.get();
     Place place = places.get(after);
     if (place == null) {
       return Optional.empty();

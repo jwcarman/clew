@@ -49,7 +49,7 @@ final class EventStreamMeters implements StreamListener {
   private final Map<String, AtomicInteger> open = new ConcurrentHashMap<>();
 
   /** The counter of each event that has been sent, so that it is looked up only once. */
-  private final Map<String, Counter> pushed = new ConcurrentHashMap<>();
+  private final Map<String, Counter> counters = new ConcurrentHashMap<>();
 
   EventStreamMeters(MeterRegistry meters) {
     this.meters = meters;
@@ -71,7 +71,7 @@ final class EventStreamMeters implements StreamListener {
 
   @Override
   public void pushed(String event) {
-    pushed.computeIfAbsent(event, this::counted).increment();
+    counters.computeIfAbsent(event, this::counted).increment();
   }
 
   private Counter counted(String event) {

@@ -20,6 +20,7 @@ import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
@@ -319,7 +320,7 @@ class EventStreamHttpIT {
 
   private double open() {
     return server.getBean(MeterRegistry.class).find("clew.event.streams").gauges().stream()
-        .mapToDouble(gauge -> gauge.value())
+        .mapToDouble(Gauge::value)
         .sum();
   }
 
@@ -479,8 +480,9 @@ class EventStreamHttpIT {
     publish("p-1");
     poll(start);
     String request = " in [mcp.server.operation.duration, http.server.requests], traced";
-    assertThat(observed.calls).contains("access" + request, "predicate" + request);
-    assertThat(observed.calls).allMatch(call -> call.endsWith(request));
+    assertThat(observed.calls)
+        .contains("access" + request, "predicate" + request)
+        .allMatch(call -> call.endsWith(request));
 
     Client client =
         new Client("events/stream", params(null).put("heartbeatMs", 5_000), null, 65_536);

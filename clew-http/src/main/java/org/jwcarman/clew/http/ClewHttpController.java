@@ -203,12 +203,10 @@ public class ClewHttpController {
 
   /** When the caller's credential expires; null if it does not, or if that is not known. */
   private Instant expiryOf(HttpServletRequest servletRequest) {
-    Optional<Instant> expiry = identities.credentialExpiry(servletRequest);
-    if (expiry == null) {
-      throw new IllegalStateException(
-          "The ClewIdentityResolver returned null for the credential's expiry");
-    }
-    return expiry.orElse(null);
+    return Objects.requireNonNull(
+            identities.credentialExpiry(servletRequest),
+            "The ClewIdentityResolver returned null for the credential's expiry")
+        .orElse(null);
   }
 
   /** Returns the id of a request, or null for a notification, which has none. */

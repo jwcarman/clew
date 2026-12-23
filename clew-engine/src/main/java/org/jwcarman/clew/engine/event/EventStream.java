@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jwcarman.clew.engine.event.EventSubscribers.Subscriber;
 import org.jwcarman.clew.engine.event.EventTail.Listener;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -108,7 +109,7 @@ final class EventStream implements AutoCloseable {
   private final Trouble reading = new Trouble();
   private final Trouble sending = new Trouble();
 
-  private volatile Listener listener;
+  private final AtomicReference<Listener> listener = new AtomicReference<>();
   private volatile boolean ending;
 
   /** The last event sent or passed over. */
@@ -170,7 +171,7 @@ final class EventStream implements AutoCloseable {
    *     everything it does not read itself
    */
   void open(Listener listener) {
-    this.listener = listener;
+    this.listener.set(listener);
     Optional<String> start = start();
     position = start.orElseGet(this::now);
     seen = listener.latest();
@@ -191,7 +192,7 @@ final class EventStream implements AutoCloseable {
    */
   private String now() {
     while (!turn.request()) {
-      Optional<String> end = listener.end();
+      Optional<String> end = listener.get().end();
       if (end.isPresent()) {
         return end.get();
       }
@@ -269,7 +270,7 @@ final class EventStream implements AutoCloseable {
   }
 
   private void wake() {
-    Listener waiting = listener;
+    Listener waiting = listener.get();
     if (waiting != null) {
       waiting.wake();
     }
@@ -338,10 +339,10 @@ final class EventStream implements AutoCloseable {
       send(pending.get(sent));
       return true;
     }
-    if (behind || listener.latest() != seen) {
+    if (behind || listener.get().latest() != seen) {
       return readOn();
     }
-    if (listener.failing()) {
+    if (listener.get().failing()) {
       reading.tell(internalError());
     } else {
       reading.isOver();
@@ -370,7 +371,7 @@ final class EventStream implements AutoCloseable {
 
   /** Reads on from the position; returns false if the stream has to wait for its turn. */
   private boolean readOn() {
-    seen = listener.latest();
+    seen = listener.get().latest();
     Optional<EventRead> recent = fromMemory();
     if (recent.isPresent()) {
       goOn(recent.get());
@@ -410,7 +411,7 @@ final class EventStream implements AutoCloseable {
       retry.in(reading.delay.afterFailure());
       return;
     }
-    if (!listener.failing()) {
+    if (!listener.get().failing()) {
       reading.isOver();
     }
     goOn(read);
@@ -424,7 +425,9 @@ final class EventStream implements AutoCloseable {
     Instant kept = timing.time().now().minus(subscription.retention());
     Instant notBefore = subscription.notBefore();
     Optional<EventRead> recent =
-        listener.readOn(position, notBefore == null || notBefore.isBefore(kept) ? kept : notBefore);
+        listener
+            .get()
+            .readOn(position, notBefore == null || notBefore.isBefore(kept) ? kept : notBefore);
     recent.ifPresent(_ -> turn.close());
     return recent;
   }
@@ -492,7 +495,7 @@ final class EventStream implements AutoCloseable {
   private boolean await(Duration atMost) throws InterruptedException {
     turn.fallAsleep();
     try {
-      timing.time().await(listener, atMost);
+      timing.time().await(listener.get(), atMost);
     } catch (InterruptedException e) {
       turn.close();
       throw e;

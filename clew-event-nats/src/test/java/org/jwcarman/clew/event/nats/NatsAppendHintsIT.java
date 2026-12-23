@@ -142,7 +142,7 @@ class NatsAppendHintsIT {
 
   @Test
   void an_append_of_many_events_is_one_hint() throws Exception {
-    try (EventSubscription _ = subscribe(store, connection)) {
+    try (var _ = subscribe(store, connection)) {
       store.append(List.of(event(), event(), event()));
       append(store);
 
@@ -166,7 +166,7 @@ class NatsAppendHintsIT {
   @Test
   void a_user_who_may_not_publish_hints_appends_but_tells_nobody() throws Exception {
     Connection restricted = connect("no-publish");
-    try (EventSubscription _ = subscribe(store, connection)) {
+    try (var _ = subscribe(store, connection)) {
       append(store(restricted));
       append(store(restricted));
       restricted.flush(Duration.ofSeconds(10));
@@ -190,7 +190,7 @@ class NatsAppendHintsIT {
   @Test
   void a_user_who_may_not_subscribe_is_not_told_and_appends_and_reads() throws Exception {
     Connection restricted = connect("no-subscribe");
-    try (EventSubscription _ = subscribe(store(restricted), restricted)) {
+    try (var _ = subscribe(store(restricted), restricted)) {
       append(store(restricted));
 
       assertThat(store(restricted).read(name, "nats:0", null, 10).events()).hasSize(1);
@@ -245,7 +245,7 @@ class NatsAppendHintsIT {
   @Test
   void hints_come_back_by_themselves_after_the_connection_was_cut() throws Exception {
     Connection cut = connect("all");
-    try (EventSubscription _ = subscribe(store(cut), cut)) {
+    try (var _ = subscribe(store(cut), cut)) {
       cut.forceReconnect();
 
       await()
