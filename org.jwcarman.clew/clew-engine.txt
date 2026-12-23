@@ -1673,10 +1673,19 @@ classPath:
 - {name: org.jwcarman.clew.engine.replay.elsewhere.Elsewhere$Secluded, hash: 2614468213,
   hierarchicalHash: 17f4e56ad}
 - {name: org.jwcarman.clew.engine.replay.package-info, hash: 3719177564, hierarchicalHash: ddae255c}
+- {name: org.jwcarman.clew.engine.resource.FileMimeTypes, hash: 3187033773, hierarchicalHash: bdf646ad}
+- {name: org.jwcarman.clew.engine.resource.FileMimeTypesTest, hash: 1396123171, hierarchicalHash: '53372623'}
+- {name: org.jwcarman.clew.engine.resource.FileReturnType, hash: 4096788751, hierarchicalHash: f430090f}
 - {name: org.jwcarman.clew.engine.resource.RegisteredResource, hash: 2329154923, hierarchicalHash: 8ad4156b}
 - {name: org.jwcarman.clew.engine.resource.RegisteredResourceTemplate, hash: 3028582425,
   hierarchicalHash: b4848019}
-- {name: org.jwcarman.clew.engine.resource.ResourceHandlers, hash: 577873151, hierarchicalHash: 2271a4ff}
+- {name: org.jwcarman.clew.engine.resource.ResourceFile, hash: 4170376437, hierarchicalHash: f892e4f5}
+- {name: org.jwcarman.clew.engine.resource.ResourceFileTest, hash: 1432772893, hierarchicalHash: 5566611d}
+- {name: org.jwcarman.clew.engine.resource.ResourceFileTest$Contents, hash: 2339362642,
+  hierarchicalHash: e0d6386f}
+- {name: org.jwcarman.clew.engine.resource.ResourceFileTest$Equality, hash: 4288613127,
+  hierarchicalHash: 155056c24}
+- {name: org.jwcarman.clew.engine.resource.ResourceHandlers, hash: 1277406511, hierarchicalHash: 4c23ad2f}
 - {name: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, hash: 2213763973,
   hierarchicalHash: 83f35b85}
 - {name: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest$1, hash: 2999931869,
@@ -1759,7 +1768,7 @@ classPath:
   hierarchicalHash: d523dabe}
 - {name: org.jwcarman.clew.engine.resource.ResourceRegistryTest$Templates_registry,
   hash: 439062692, hierarchicalHash: b4c163ac}
-- {name: org.jwcarman.clew.engine.resource.ResourceResultMapper, hash: 1953768707, hierarchicalHash: '74742503'}
+- {name: org.jwcarman.clew.engine.resource.ResourceResultMapper, hash: 137122666, hierarchicalHash: 82c536a}
 - {name: org.jwcarman.clew.engine.resource.ResourceResultMapperTest, hash: 2281833475,
   hierarchicalHash: '88020403'}
 - {name: org.jwcarman.clew.engine.resource.ResourceResultMapperTest$A_read_resource_result,
@@ -1776,7 +1785,7 @@ classPath:
   hierarchicalHash: 135b7a27b}
 - {name: org.jwcarman.clew.engine.resource.ResourceResultMapperTest$User_values, hash: 2158794803,
   hierarchicalHash: 108ae9c36}
-- {name: org.jwcarman.clew.engine.resource.ResourceSignature, hash: 4242503514, hierarchicalHash: fcdf775a}
+- {name: org.jwcarman.clew.engine.resource.ResourceSignature, hash: 3183794111, hierarchicalHash: bdc4d7bf}
 - {name: org.jwcarman.clew.engine.resource.ResourceSignatureTest, hash: 3309715902,
   hierarchicalHash: c54641be}
 - {name: org.jwcarman.clew.engine.resource.ResourceSignatureTest$A_method_without_the_annotation,
@@ -1793,8 +1802,8 @@ classPath:
   hierarchicalHash: 198bd5a9d}
 - {name: org.jwcarman.clew.engine.resource.ResourceSignatureTest$Views, hash: 2068676607,
   hierarchicalHash: 14093c1bd}
-- {name: org.jwcarman.clew.engine.resource.ResourceTemplateSignature, hash: 3899369976,
-  hierarchicalHash: e86ba9f8}
+- {name: org.jwcarman.clew.engine.resource.ResourceTemplateSignature, hash: 3043546786,
+  hierarchicalHash: b568d6a2}
 - {name: org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest, hash: 217813990,
   hierarchicalHash: cfb93e6}
 - {name: org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest$Describing,
@@ -1831,8 +1840,8 @@ classPath:
 - {name: org.jwcarman.clew.engine.resource.UriTemplateTest$Parsing, hash: 2035214995,
   hierarchicalHash: 1498425fd}
 - {name: org.jwcarman.clew.engine.resource.package-info, hash: 1330587193, hierarchicalHash: 4f4f2639}
-- {name: org.jwcarman.clew.engine.skill.SkillCatalog, hash: 610401354, hierarchicalHash: 2461fc4a}
-- {name: org.jwcarman.clew.engine.skill.SkillCatalog$FileEntry, hash: 1179586333, hierarchicalHash: 6ab10b67}
+- {name: org.jwcarman.clew.engine.skill.SkillCatalog, hash: 4145674898, hierarchicalHash: f719fa92}
+- {name: org.jwcarman.clew.engine.skill.SkillCatalog$FileEntry, hash: 3836979296, hierarchicalHash: 1dbcda2f2}
 - {name: org.jwcarman.clew.engine.skill.SkillCatalogTest, hash: 3149248415, hierarchicalHash: bbb5b79f}
 - {name: org.jwcarman.clew.engine.skill.SkillCatalogTest$Content, hash: 1607712878,
   hierarchicalHash: 11b89780d}
@@ -1854,8 +1863,6 @@ classPath:
   hierarchicalHash: 187f9b0fd}
 - {name: org.jwcarman.clew.engine.skill.SkillHandlersTest$Get, hash: 919757913, hierarchicalHash: 1253b176c}
 - {name: org.jwcarman.clew.engine.skill.SkillHandlersTest$List_, hash: 153969298, hierarchicalHash: f79615a5}
-- {name: org.jwcarman.clew.engine.skill.SkillMimeTypes, hash: 1060264923, hierarchicalHash: 3f325bdb}
-- {name: org.jwcarman.clew.engine.skill.SkillMimeTypesTest, hash: 624763967, hierarchicalHash: 253d243f}
 - {name: org.jwcarman.clew.engine.skill.SkillRules, hash: 1974390217, hierarchicalHash: 75aecdc9}
 - {name: org.jwcarman.clew.engine.skill.SkillRulesTest, hash: 4202531892, hierarchicalHash: fa7d8c34}
 - {name: org.jwcarman.clew.engine.skill.SkillRulesTest$Across_skills, hash: 43173004,
@@ -18846,6 +18853,155 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.event.HostedPollTest, org.jwcarman.clew.engine.event.SourcedPollTest,
         org.jwcarman.clew.engine.handler.ExceptionTranslatorsTest, org.jwcarman.clew.engine.handler.HandlerFailuresTest,
         org.jwcarman.clew.engine.tool.ToolHandlersEdgeTest, org.jwcarman.clew.engine.tool.ToolHandlersTest]
+- name: FileMimeTypes.java
+  classes:
+  - name: org.jwcarman.clew.engine.resource.FileMimeTypes
+    mutants:
+    - line: 69
+      method: of
+      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.FileMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.FileMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
+        boolean, java.lang.String)]/[test-template-invocation:#6]
+      killingTestClass: org.jwcarman.clew.engine.resource.FileMimeTypesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.FileMimeTypesTest, org.jwcarman.clew.engine.resource.ResourceFileTest,
+        org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 72
+      method: of
+      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
+      indexes: [20]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.FileMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.FileMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
+        boolean, java.lang.String)]/[test-template-invocation:#36]
+      killingTestClass: org.jwcarman.clew.engine.resource.FileMimeTypesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.FileMimeTypesTest, org.jwcarman.clew.engine.resource.ResourceFileTest,
+        org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 72
+      method: of
+      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
+      indexes: [20]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.FileMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.FileMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
+        boolean, java.lang.String)]/[test-template-invocation:#17]
+      killingTestClass: org.jwcarman.clew.engine.resource.FileMimeTypesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.FileMimeTypesTest, org.jwcarman.clew.engine.resource.ResourceFileTest,
+        org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 72
+      method: of
+      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [29]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.FileMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.FileMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
+        boolean, java.lang.String)]/[test-template-invocation:#19]
+      killingTestClass: org.jwcarman.clew.engine.resource.FileMimeTypesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.FileMimeTypesTest, org.jwcarman.clew.engine.resource.ResourceFileTest,
+        org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 73
+      method: of
+      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [41]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.FileMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.FileMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
+        boolean, java.lang.String)]/[test-template-invocation:#17]
+      killingTestClass: org.jwcarman.clew.engine.resource.FileMimeTypesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.FileMimeTypesTest, org.jwcarman.clew.engine.resource.ResourceFileTest,
+        org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 73
+      method: of
+      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [41]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.FileMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.FileMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
+        boolean, java.lang.String)]/[test-template-invocation:#36]
+      killingTestClass: org.jwcarman.clew.engine.resource.FileMimeTypesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.FileMimeTypesTest, org.jwcarman.clew.engine.resource.ResourceFileTest,
+        org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 74
+      method: of
+      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [45]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.FileMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.FileMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
+        boolean, java.lang.String)]/[test-template-invocation:#19]
+      killingTestClass: org.jwcarman.clew.engine.resource.FileMimeTypesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.FileMimeTypesTest, org.jwcarman.clew.engine.resource.ResourceFileTest,
+        org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 76
+      method: of
+      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [50]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.FileMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.FileMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
+        boolean, java.lang.String)]/[test-template-invocation:#29]
+      killingTestClass: org.jwcarman.clew.engine.resource.FileMimeTypesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.FileMimeTypesTest, org.jwcarman.clew.engine.resource.ResourceFileTest,
+        org.jwcarman.clew.engine.skill.SkillCatalogTest]
+    - line: 76
+      method: of
+      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [50]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.FileMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.FileMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
+        boolean, java.lang.String)]/[test-template-invocation:#36]
+      killingTestClass: org.jwcarman.clew.engine.resource.FileMimeTypesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.FileMimeTypesTest, org.jwcarman.clew.engine.resource.ResourceFileTest,
+        org.jwcarman.clew.engine.skill.SkillCatalogTest]
+    - line: 76
+      method: of
+      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [58]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.FileMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.FileMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
+        boolean, java.lang.String)]/[test-template-invocation:#29]
+      killingTestClass: org.jwcarman.clew.engine.resource.FileMimeTypesTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.FileMimeTypesTest, org.jwcarman.clew.engine.resource.ResourceFileTest,
+        org.jwcarman.clew.engine.skill.SkillCatalogTest]
+- name: FileReturnType.java
+  classes:
+  - name: org.jwcarman.clew.engine.resource.FileReturnType
+    mutants:
+    - line: 44
+      method: read
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [7]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 44
+      method: read
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:a_resource_that_is_not_a_view_is_left_alone()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 44
+      method: read
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [21]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:a_resource_that_is_not_a_view_is_left_alone()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
 - name: Fingerprint.java
   classes:
   - name: org.jwcarman.clew.engine.replay.Fingerprint
@@ -35438,6 +35594,176 @@ files:
         org.jwcarman.clew.engine.tool.ToolSchemaCarryOversTest, org.jwcarman.clew.engine.tool.ToolSchemaGeneratorTest,
         org.jwcarman.clew.engine.tool.ToolSchemaRequiredTest, org.jwcarman.clew.engine.tool.ToolSchemaRoundTripTest,
         org.jwcarman.clew.engine.tool.ToolValidationTest]
+- name: ResourceFile.java
+  classes:
+  - name: org.jwcarman.clew.engine.resource.ResourceFile
+    mutants:
+    - line: 52
+      method: contents
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [9]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Contents]/[method:keep_a_declared_mime_type_over_the_names()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest, org.jwcarman.clew.engine.skill.SkillCatalogTest,
+        org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 52
+      method: contents
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [9]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Contents]/[method:of_an_empty_file_are_empty_text()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest, org.jwcarman.clew.engine.skill.SkillCatalogTest,
+        org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 54
+      method: contents
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [23]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Contents]/[method:of_a_file_without_a_name_take_their_type_from_the_bytes()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest, org.jwcarman.clew.engine.skill.SkillCatalogTest,
+        org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 54
+      method: contents
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [23]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Contents]/[method:of_a_file_without_a_name_take_their_type_from_the_bytes()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest, org.jwcarman.clew.engine.skill.SkillCatalogTest,
+        org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 55
+      method: contents
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [38]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Contents]/[method:keep_a_declared_mime_type_over_the_names()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest, org.jwcarman.clew.engine.skill.SkillCatalogTest,
+        org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 55
+      method: contents
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [38]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Contents]/[method:of_anything_else_are_a_base64_blob()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest, org.jwcarman.clew.engine.skill.SkillCatalogTest,
+        org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 55
+      method: contents
+      methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ResourceContents;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [65]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Contents]/[method:keep_a_declared_mime_type_over_the_names()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest, org.jwcarman.clew.engine.skill.SkillCatalogTest,
+        org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 63
+      method: text
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [26]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Contents]/[method:keep_a_declared_mime_type_over_the_names()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest, org.jwcarman.clew.engine.skill.SkillCatalogTest,
+        org.jwcarman.clew.engine.skill.SkillHandlersTest]
+    - line: 70
+      method: text
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [34]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Contents]/[method:of_anything_else_are_a_base64_blob()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest, org.jwcarman.clew.engine.skill.SkillCatalogTest]
+    - line: 76
+      method: equals
+      methodDesc: (Ljava/lang/Object;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [49]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Equality]/[method:compares_the_bytes_and_the_name()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest]
+    - line: 77
+      method: equals
+      methodDesc: (Ljava/lang/Object;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [33]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Equality]/[method:compares_the_bytes_and_the_name()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest]
+    - line: 77
+      method: equals
+      methodDesc: (Ljava/lang/Object;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [33]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Equality]/[method:compares_the_bytes_and_the_name()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest]
+    - line: 78
+      method: equals
+      methodDesc: (Ljava/lang/Object;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Equality]/[method:compares_the_bytes_and_the_name()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest]
+    - line: 78
+      method: equals
+      methodDesc: (Ljava/lang/Object;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [40]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Equality]/[method:compares_the_bytes_and_the_name()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest]
+    - line: 83
+      method: hashCode
+      methodDesc: ()I
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Equality]/[method:compares_the_bytes_and_the_name()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest]
+    - line: 83
+      method: hashCode
+      methodDesc: ()I
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
+      indexes: [11]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest]
+    - line: 83
+      method: hashCode
+      methodDesc: ()I
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
+      indexes: [12]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest]
+    - line: 88
+      method: toString
+      methodDesc: ()Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [9]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceFileTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceFileTest]/[nested-class:Equality]/[method:its_text_shows_the_size_not_the_bytes()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceFileTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceFileTest]
 - name: ResourceHandlers.java
   classes:
   - name: org.jwcarman.clew.engine.resource.ResourceHandlers
@@ -35964,51 +36290,40 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:StaticViews]/[method:a_reloading_view_reads_its_supplier_each_time()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 293
+    - line: 294
       method: execute
       methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [43]
+      indexes: [46]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Replay_of_resources_read]/[method:a_swallowed_suspension_then_the_resources_own_failure_still_returns_input_required()]
-      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
-      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 293
-      method: execute
-      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [43]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Failures]/[method:runtime_exception_is_internal_error_without_its_message()]
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Replay_of_resources_read]/[method:resource_state_for_other_uri_is_rejected()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest]
     - line: 294
       method: execute
       methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [49]
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [46]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Replay_of_resources_read]/[method:a_swallowed_suspension_then_the_resources_own_failure_still_returns_input_required()]
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Template_reading]/[method:a_value_that_fails_conversion_is_invalid_params_naming_the_variable()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 299
+    - line: 295
+      method: execute
+      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [52]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Replay_of_resources_read]/[method:resource_state_for_other_uri_is_rejected()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 300
       method: execute
       methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [76]
+      indexes: [79]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Replay_of_resources_read]/[method:a_swallowed_suspension_still_returns_input_required()]
-      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 299
-      method: execute
-      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [76]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Reading]/[method:resource_not_found_data_is_clews_own_whatever_the_application_mapper()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
@@ -36016,68 +36331,79 @@ files:
     - line: 300
       method: execute
       methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [82]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Replay_of_resources_read]/[method:a_swallowed_suspension_still_returns_input_required()]
-      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
-      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 302
-      method: execute
-      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [87]
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [79]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Reading]/[method:resource_not_found_data_is_clews_own_whatever_the_application_mapper()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 302
-      method: execute
-      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [87]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Rendering]/[test-template:null_contents_are_the_resources_failure_and_a_warning(java.lang.String)]/[test-template-invocation:#2]
-      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 306
-      method: execute
-      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [99]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Rendering]/[test-template:null_contents_are_the_resources_failure_and_a_warning(java.lang.String)]/[test-template-invocation:#2]
-      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 306
-      method: execute
-      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [99]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Reading]/[method:the_context_is_passed()]
-      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 309
+    - line: 301
       method: execute
       methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [117]
+      indexes: [85]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Reading]/[method:the_context_is_passed()]
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Replay_of_resources_read]/[method:a_swallowed_suspension_still_returns_input_required()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 303
+      method: execute
+      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [90]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Reading]/[method:resource_not_found_data_is_clews_own_whatever_the_application_mapper()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 317
+    - line: 303
+      method: execute
+      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [90]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Template_reading]/[method:a_static_resource_wins_over_a_template_match()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 307
+      method: execute
+      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [102]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Rendering]/[test-template:null_contents_are_the_resources_failure_and_a_warning(java.lang.String)]/[test-template-invocation:#2]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 307
+      method: execute
+      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [102]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Template_reading]/[method:a_static_resource_wins_over_a_template_match()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 310
+      method: execute
+      methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;Lorg/jwcarman/clew/engine/replay/ReplayRequest;Lorg/jwcarman/clew/engine/replay/Round;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/api/resource/ClewResourceContext;)Ltools/jackson/databind/JsonNode;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [120]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Template_reading]/[method:a_static_resource_wins_over_a_template_match()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 318
       method: variables
       methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -36086,7 +36412,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 317
+    - line: 318
       method: variables
       methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -36097,7 +36423,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 321
+    - line: 322
       method: variables
       methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -36107,7 +36433,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 322
+    - line: 323
       method: variables
       methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -36117,7 +36443,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 327
+    - line: 328
       method: contentsProblem
       methodDesc: (Ljava/lang/Object;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
@@ -36128,7 +36454,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 327
+    - line: 328
       method: contentsProblem
       methodDesc: (Ljava/lang/Object;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -36139,7 +36465,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 328
+    - line: 329
       method: contentsProblem
       methodDesc: (Ljava/lang/Object;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -36149,7 +36475,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 328
+    - line: 329
       method: contentsProblem
       methodDesc: (Ljava/lang/Object;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -36159,7 +36485,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 329
+    - line: 330
       method: contentsProblem
       methodDesc: (Ljava/lang/Object;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -36168,7 +36494,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Reading]/[method:a_whole_result_is_sent_as_it_is()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 329
+    - line: 330
       method: contentsProblem
       methodDesc: (Ljava/lang/Object;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -36177,7 +36503,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Rendering]/[test-template:null_contents_are_the_resources_failure_and_a_warning(java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 331
+    - line: 332
       method: contentsProblem
       methodDesc: (Ljava/lang/Object;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -36186,7 +36512,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Reading]/[method:a_whole_result_is_sent_as_it_is()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 331
+    - line: 332
       method: contentsProblem
       methodDesc: (Ljava/lang/Object;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -36195,7 +36521,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersTest]/[nested-class:Rendering]/[test-template:null_contents_are_the_resources_failure_and_a_warning(java.lang.String)]/[test-template-invocation:#3]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 338
+    - line: 339
       method: hasNull
       methodDesc: (Ljava/util/List;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -36205,7 +36531,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 338
+    - line: 339
       method: hasNull
       methodDesc: (Ljava/util/List;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -36215,7 +36541,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 346
+    - line: 347
       method: notFound
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -36226,7 +36552,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 351
+    - line: 352
       method: render
       methodDesc: (Ljava/lang/String;Ljava/lang/Object;Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;Ljava/lang/String;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -36237,7 +36563,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 355
+    - line: 356
       method: lambda$render$0
       methodDesc: (Ljava/lang/Object;Ljava/lang/String;Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -36248,7 +36574,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 356
+    - line: 357
       method: lambda$render$0
       methodDesc: (Ljava/lang/Object;Ljava/lang/String;Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -36259,7 +36585,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 356
+    - line: 357
       method: lambda$render$0
       methodDesc: (Ljava/lang/Object;Ljava/lang/String;Lorg/jwcarman/clew/engine/resource/ResourceMatch$Method;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -36270,7 +36596,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest]
-    - line: 368
+    - line: 369
       method: asView
       methodDesc: (Lorg/jwcarman/clew/model/resource/ReadResourceResult;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -36279,7 +36605,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:a_string_view_is_served_as_the_app_mime_type()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 374
+    - line: 375
       method: asView
       methodDesc: (Lorg/jwcarman/clew/model/resource/ResourceContents;Ljava/lang/String;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/ResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
@@ -36288,7 +36614,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:a_string_view_is_served_as_the_app_mime_type()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 374
+    - line: 375
       method: asView
       methodDesc: (Lorg/jwcarman/clew/model/resource/ResourceContents;Ljava/lang/String;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/ResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -36297,7 +36623,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:a_string_view_is_served_as_the_app_mime_type()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 378
+    - line: 379
       method: asView
       methodDesc: (Lorg/jwcarman/clew/model/resource/ResourceContents;Ljava/lang/String;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/ResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -36306,7 +36632,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:configured_meta_is_added_to_items_without_their_own()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 378
+    - line: 379
       method: asView
       methodDesc: (Lorg/jwcarman/clew/model/resource/ResourceContents;Ljava/lang/String;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/ResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -36315,7 +36641,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:a_string_view_is_served_as_the_app_mime_type()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 383
+    - line: 384
       method: asView
       methodDesc: (Lorg/jwcarman/clew/model/resource/ResourceContents;Ljava/lang/String;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/ResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -36324,7 +36650,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:configured_meta_is_added_to_a_blob_item_too()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 383
+    - line: 384
       method: asView
       methodDesc: (Lorg/jwcarman/clew/model/resource/ResourceContents;Ljava/lang/String;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Lorg/jwcarman/clew/model/resource/ResourceContents;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -36333,7 +36659,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:content_items_get_the_views_uri_and_mime_type()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 389
+    - line: 390
       method: addsUi
       methodDesc: (Ljava/util/Map;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -36342,7 +36668,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:configured_meta_is_added_to_items_without_their_own()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 389
+    - line: 390
       method: addsUi
       methodDesc: (Ljava/util/Map;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -36351,7 +36677,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:a_string_view_is_served_as_the_app_mime_type()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 389
+    - line: 390
       method: addsUi
       methodDesc: (Ljava/util/Map;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -36360,7 +36686,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:an_items_own_ui_meta_replaces_the_configured_one_whole()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 389
+    - line: 390
       method: addsUi
       methodDesc: (Ljava/util/Map;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -36369,7 +36695,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:configured_meta_is_added_to_items_without_their_own()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 389
+    - line: 390
       method: addsUi
       methodDesc: (Ljava/util/Map;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -36378,7 +36704,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:configured_meta_is_added_beside_an_items_other_meta_keys()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 389
+    - line: 390
       method: addsUi
       methodDesc: (Ljava/util/Map;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -36387,7 +36713,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:an_items_own_ui_meta_replaces_the_configured_one_whole()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]
-    - line: 389
+    - line: 390
       method: addsUi
       methodDesc: (Ljava/util/Map;Lorg/jwcarman/clew/model/apps/AppViewMeta;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -36976,7 +37302,18 @@ files:
   classes:
   - name: org.jwcarman.clew.engine.resource.ResourceResultMapper
     mutants:
-    - line: 56
+    - line: 60
+      method: read
+      methodDesc: (Ljava/lang/Object;)Ljava/lang/Object;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest]/[nested-class:MethodViews]/[method:a_resource_that_is_not_a_view_is_left_alone()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest]
+    - line: 76
       method: map
       methodDesc: (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -36987,7 +37324,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceResultMapperTest]
-    - line: 56
+    - line: 76
       method: map
       methodDesc: (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -36998,7 +37335,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceResultMapperTest]
-    - line: 59
+    - line: 79
       method: map
       methodDesc: (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -37009,7 +37346,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceResultMapperTest]
-    - line: 68
+    - line: 88
       method: mapped
       methodDesc: (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
@@ -37020,18 +37357,18 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceResultMapperTest]
-    - line: 68
+    - line: 88
       method: mapped
       methodDesc: (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [160]
+      indexes: [178]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.resource.ResourceResultMapperTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceResultMapperTest]/[nested-class:A_result_with_absent_contents]/[method:keeps_them_absent_for_the_result_check_to_reject()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceResultMapperTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGatesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceResultMapperTest]
-    - line: 69
+    - line: 89
       method: mapped
       methodDesc: (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37039,7 +37376,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceResultMapperTest]
-    - line: 69
+    - line: 89
       method: mapped
       methodDesc: (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -37075,9 +37412,23 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceRegistryTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 94
+    - line: 93
       method: of
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [8]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Return_types]/[test-template:supported_return_types_are_accepted(java.lang.String)]/[test-template-invocation:#2]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
+        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest,
+        org.jwcarman.clew.engine.handler.AnnotationTextTest, org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
+        org.jwcarman.clew.engine.resource.ResourceSignatureTest]
+    - line: 100
+      method: of
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [11]
       status: KILLED
@@ -37089,9 +37440,9 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 94
+    - line: 100
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [11]
       status: KILLED
@@ -37103,9 +37454,9 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 100
+    - line: 106
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [49]
       status: KILLED
@@ -37117,11 +37468,11 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 101
+    - line: 107
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [54]
+      indexes: [55]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Return_types]/[test-template:unsupported_return_type_fails_startup(java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
@@ -37131,11 +37482,11 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 103
+    - line: 109
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [64]
+      indexes: [65]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Uri]/[method:header_unsafe_uri_fails_startup()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
@@ -37145,11 +37496,11 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 104
+    - line: 110
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [69]
+      indexes: [70]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Uri]/[test-template:relative_uri_fails_startup(java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
@@ -37159,11 +37510,11 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 106
+    - line: 112
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [80]
+      indexes: [81]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Views]/[method:a_scheme_in_another_case_fails()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
@@ -37173,13 +37524,13 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 106
+    - line: 112
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [80]
+      indexes: [81]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Naming]/[method:the_default_name_is_snake_case()]
+      killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Return_types]/[test-template:supported_return_types_are_accepted(java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
         org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest,
@@ -37187,23 +37538,23 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 107
+    - line: 113
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [85]
+      indexes: [86]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Views]/[method:a_scheme_in_another_case_fails()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 110
+    - line: 116
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [142]
+      indexes: [143]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Naming]/[method:the_default_name_is_snake_case()]
+      killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Return_types]/[test-template:supported_return_types_are_accepted(java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
         org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.discover.DiscoverHandlerTest,
@@ -37211,7 +37562,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 127
+    - line: 133
       method: viewMimeType
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37221,7 +37572,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 127
+    - line: 133
       method: viewMimeType
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37230,7 +37581,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Views]/[method:a_view_with_another_mime_type_fails()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 133
+    - line: 139
       method: viewMimeType
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -37240,7 +37591,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 141
+    - line: 147
       method: requireNoArguments
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37250,7 +37601,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 141
+    - line: 147
       method: requireNoArguments
       methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -37260,7 +37611,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 153
+    - line: 159
       method: requireAbsolute
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37274,7 +37625,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 153
+    - line: 159
       method: requireAbsolute
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -37288,7 +37639,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 157
+    - line: 163
       method: requireAbsolute
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37302,7 +37653,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 157
+    - line: 163
       method: requireAbsolute
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -37316,11 +37667,11 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 167
+    - line: 175
       method: requireResourceResult
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/String;)V
+      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/String;Lorg/jwcarman/clew/engine/resource/FileReturnType;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [6]
+      indexes: [10]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Return_types]/[test-template:unsupported_return_type_fails_startup(java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
@@ -37333,24 +37684,17 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceRegistryTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 167
+    - line: 175
       method: requireResourceResult
-      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/String;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [6]
+      methodDesc: (Lorg/jwcarman/clew/engine/handler/HandlerMethod;Ljava/lang/String;Lorg/jwcarman/clew/engine/resource/FileReturnType;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [16]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Uri]/[test-template:relative_uri_fails_startup(java.lang.String)]/[test-template-invocation:#2]
+      killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Return_types]/[test-template:unsupported_return_type_fails_startup(java.lang.String)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
-      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
-        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.completion.CompletionRegistryTest,
-        org.jwcarman.clew.engine.discover.DiscoverHandlerTest, org.jwcarman.clew.engine.handler.AnnotationTextTest,
-        org.jwcarman.clew.engine.handler.DescriptionsEdgesTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
-        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
-        org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
-        org.jwcarman.clew.engine.resource.ResourceRegistryTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest,
+      coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceSignatureTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 177
+    - line: 185
       method: isResourceResult
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37367,7 +37711,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceRegistryTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 177
+    - line: 185
       method: isResourceResult
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -37384,7 +37728,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceRegistryTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 178
+    - line: 186
       method: isResourceResult
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -37394,7 +37738,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 178
+    - line: 186
       method: isResourceResult
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -37404,7 +37748,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 180
+    - line: 188
       method: isResourceResult
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37421,7 +37765,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceRegistryTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 180
+    - line: 188
       method: isResourceResult
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -37438,7 +37782,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceRegistryTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 180
+    - line: 188
       method: isResourceResult
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37449,7 +37793,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 180
+    - line: 188
       method: isResourceResult
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -37460,7 +37804,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 180
+    - line: 188
       method: isResourceResult
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -37477,7 +37821,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceRegistryTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 182
+    - line: 190
       method: isResourceResult
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37488,7 +37832,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 182
+    - line: 190
       method: isResourceResult
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37498,7 +37842,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest, org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 188
+    - line: 196
       method: isContentsType
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37506,7 +37850,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 188
+    - line: 196
       method: isContentsType
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -37516,7 +37860,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 189
+    - line: 197
       method: isContentsType
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -37525,7 +37869,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Return_types]/[test-template:supported_return_types_are_accepted(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 189
+    - line: 197
       method: isContentsType
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -37534,7 +37878,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Return_types]/[test-template:unsupported_return_type_fails_startup(java.lang.String)]/[test-template-invocation:#5]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 190
+    - line: 198
       method: lambda$isContentsType$0
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -37543,7 +37887,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Return_types]/[test-template:supported_return_types_are_accepted(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 190
+    - line: 198
       method: lambda$isContentsType$0
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -37552,7 +37896,7 @@ files:
       killingTest: org.jwcarman.clew.engine.resource.ResourceSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceSignatureTest]/[nested-class:Return_types]/[test-template:unsupported_return_type_fails_startup(java.lang.String)]/[test-template-invocation:#5]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 192
+    - line: 200
       method: isContentsType
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -37562,7 +37906,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 192
+    - line: 200
       method: isContentsType
       methodDesc: (Lorg/jwcarman/specular/TypeRef;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -37572,7 +37916,7 @@ files:
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceSignatureTest
       coveringTestClasses: [org.jwcarman.clew.engine.resource.ResourceHandlersAppsTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceSignatureTest]
-    - line: 196
+    - line: 204
       method: emptyToNull
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37588,7 +37932,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest, org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 196
+    - line: 204
       method: emptyToNull
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -37604,7 +37948,7 @@ files:
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersStaticTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceSignatureTest, org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 196
+    - line: 204
       method: emptyToNull
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -37762,9 +38106,23 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 154
+    - line: 153
       method: of
       methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [9]
+      status: KILLED
+      killingTest: org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]/[nested-class:Parameters]/[method:optional_variable_parameter_is_allowed()]
+      killingTestClass: org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest
+      coveringTestClasses: [org.jwcarman.clew.engine.access.HandlerGateTest, org.jwcarman.clew.engine.access.HandlerGatesTest,
+        org.jwcarman.clew.engine.completion.CompletionHandlersTest, org.jwcarman.clew.engine.completion.CompletionRegistryTest,
+        org.jwcarman.clew.engine.handler.AnnotationTextTest, org.jwcarman.clew.engine.observe.ClewMdcTest,
+        org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
+        org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
+        org.jwcarman.clew.engine.resource.ResourceRegistryTest, org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
+    - line: 167
+      method: of
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [11]
       status: KILLED
@@ -37777,9 +38135,9 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 154
+    - line: 167
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [11]
       status: KILLED
@@ -37792,9 +38150,9 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 161
+    - line: 174
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [54]
       status: KILLED
@@ -37807,9 +38165,9 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 162
+    - line: 175
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [59]
       status: KILLED
@@ -37822,9 +38180,9 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 162
+    - line: 175
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [59]
       status: KILLED
@@ -37837,9 +38195,9 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 169
+    - line: 182
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [92]
       status: KILLED
@@ -37852,9 +38210,9 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 170
+    - line: 183
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [98]
       status: KILLED
@@ -37867,11 +38225,11 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 171
+    - line: 184
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [103]
+      indexes: [104]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]/[nested-class:Templates_and_results]/[method:unsupported_return_type_fails_startup()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest
@@ -37882,11 +38240,11 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 179
+    - line: 192
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [126]
+      indexes: [127]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.handler.DescriptionsEdgesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.handler.DescriptionsEdgesTest]/[nested-class:Resource_templates]/[method:a_parameter_without_a_description_is_refused()]
       killingTestClass: org.jwcarman.clew.engine.handler.DescriptionsEdgesTest
@@ -37897,11 +38255,11 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 180
+    - line: 193
       method: of
-      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
+      methodDesc: (Ljava/lang/reflect/Method;Ljava/lang/Class;Lorg/jwcarman/clew/engine/handler/StringConverter;Lorg/jwcarman/clew/engine/handler/AnnotationText;Lorg/jwcarman/clew/engine/resource/FileReturnType;)Lorg/jwcarman/clew/engine/resource/ResourceTemplateSignature;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [169]
+      indexes: [170]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]/[nested-class:Parameters]/[method:optional_variable_parameter_is_allowed()]
       killingTestClass: org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest
@@ -37911,7 +38269,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationEdgesTest, org.jwcarman.clew.engine.observe.ObservationTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest, org.jwcarman.clew.engine.resource.ResourceHandlersTest,
         org.jwcarman.clew.engine.resource.ResourceRegistryTest, org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 199
+    - line: 212
       method: parse
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/engine/resource/UriTemplate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37926,7 +38284,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 199
+    - line: 212
       method: parse
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/engine/resource/UriTemplate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -37941,7 +38299,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 204
+    - line: 217
       method: parse
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/engine/resource/UriTemplate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -37956,7 +38314,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 204
+    - line: 217
       method: parse
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/engine/resource/UriTemplate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -37971,7 +38329,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 209
+    - line: 222
       method: parse
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Lorg/jwcarman/clew/engine/resource/UriTemplate;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -37986,7 +38344,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 221
+    - line: 234
       method: requireVariablesAsParameters
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/resource/UriTemplate;Lorg/jwcarman/clew/engine/handler/HandlerMethod;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -38001,7 +38359,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 221
+    - line: 234
       method: requireVariablesAsParameters
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/resource/UriTemplate;Lorg/jwcarman/clew/engine/handler/HandlerMethod;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -38016,7 +38374,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 224
+    - line: 237
       method: requireVariablesAsParameters
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/resource/UriTemplate;Lorg/jwcarman/clew/engine/handler/HandlerMethod;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -38031,7 +38389,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 224
+    - line: 237
       method: requireVariablesAsParameters
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/resource/UriTemplate;Lorg/jwcarman/clew/engine/handler/HandlerMethod;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -38046,7 +38404,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 231
+    - line: 244
       method: requireVariablesAsParameters
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/resource/UriTemplate;Lorg/jwcarman/clew/engine/handler/HandlerMethod;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -38061,7 +38419,7 @@ files:
         org.jwcarman.clew.engine.observe.ObservationTest, org.jwcarman.clew.engine.resource.ResourceHandlersEdgesTest,
         org.jwcarman.clew.engine.resource.ResourceHandlersTest, org.jwcarman.clew.engine.resource.ResourceRegistryTest,
         org.jwcarman.clew.engine.resource.ResourceTemplateSignatureTest]
-    - line: 231
+    - line: 244
       method: requireVariablesAsParameters
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/resource/UriTemplate;Lorg/jwcarman/clew/engine/handler/HandlerMethod;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -42636,7 +42994,7 @@ files:
   classes:
   - name: org.jwcarman.clew.engine.skill.SkillCatalog
     mutants:
-    - line: 90
+    - line: 85
       method: none
       methodDesc: ()Lorg/jwcarman/clew/engine/skill/SkillCatalog;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -42645,7 +43003,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:none_is_empty()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 101
+    - line: 96
       method: of
       methodDesc: (Ljava/util/List;Ljava/time/Duration;)Lorg/jwcarman/clew/engine/skill/SkillCatalog;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -42654,7 +43012,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:the_rules_run_first()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 106
+    - line: 101
       method: of
       methodDesc: (Ljava/util/List;Ljava/time/Duration;)Lorg/jwcarman/clew/engine/skill/SkillCatalog;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -42663,7 +43021,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:skills_are_listed_in_skill_path_order()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 116
+    - line: 111
       method: lambda$of$1
       methodDesc: (Lorg/jwcarman/clew/engine/skill/SkillFile;Ljava/util/Map;Ljava/lang/String;)Lorg/jwcarman/clew/engine/skill/SkillCatalog$FileEntry;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -42672,7 +43030,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:the_manifest_lists_skill_md_and_every_file_with_digest_and_size()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 118
+    - line: 113
       method: of
       methodDesc: (Ljava/util/List;Ljava/time/Duration;)Lorg/jwcarman/clew/engine/skill/SkillCatalog;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -42681,7 +43039,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:an_outer_skill_lists_its_nested_skills_files()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 137
+    - line: 132
       method: lambda$of$2
       methodDesc: (Lorg/jwcarman/clew/model/resource/ReadResourceResult;)Lorg/jwcarman/clew/model/resource/ReadResourceResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -42690,7 +43048,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Content]/[method:a_text_file_with_an_unknown_extension_is_served_as_plain_text()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest]
-    - line: 138
+    - line: 133
       method: of
       methodDesc: (Ljava/util/List;Ljava/time/Duration;)Lorg/jwcarman/clew/engine/skill/SkillCatalog;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -42699,7 +43057,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Directories]/[method:a_namespace_folder_lists_the_skills_below_it()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 142
+    - line: 137
       method: of
       methodDesc: (Ljava/util/List;Ljava/time/Duration;)Lorg/jwcarman/clew/engine/skill/SkillCatalog;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -42708,7 +43066,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Directories]/[method:a_namespace_folder_lists_the_skills_below_it()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 143
+    - line: 138
       method: of
       methodDesc: (Ljava/util/List;Ljava/time/Duration;)Lorg/jwcarman/clew/engine/skill/SkillCatalog;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -42717,7 +43075,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:the_manifest_lists_skill_md_and_every_file_with_digest_and_size()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 160
+    - line: 155
       method: addToFolders
       methodDesc: (Ljava/util/Map;Ljava/lang/String;Lorg/jwcarman/clew/model/resource/Resource;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -42726,7 +43084,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Directories]/[method:a_namespace_folder_lists_the_skills_below_it()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 160
+    - line: 155
       method: addToFolders
       methodDesc: (Ljava/util/Map;Ljava/lang/String;Lorg/jwcarman/clew/model/resource/Resource;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -42735,7 +43093,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:the_manifest_lists_skill_md_and_every_file_with_digest_and_size()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 163
+    - line: 158
       method: lambda$addToFolders$0
       methodDesc: (Ljava/lang/String;)Ljava/util/TreeMap;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -42744,14 +43102,14 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:the_manifest_lists_skill_md_and_every_file_with_digest_and_size()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 164
+    - line: 159
       method: addToFolders
       methodDesc: (Ljava/util/Map;Ljava/lang/String;Lorg/jwcarman/clew/model/resource/Resource;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [43]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 164
+    - line: 159
       method: addToFolders
       methodDesc: (Ljava/util/Map;Ljava/lang/String;Lorg/jwcarman/clew/model/resource/Resource;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -42760,7 +43118,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Directories]/[method:a_namespace_folder_lists_the_skills_below_it()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 175
+    - line: 170
       method: isEmpty
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -42769,7 +43127,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:none_is_empty()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 175
+    - line: 170
       method: isEmpty
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -42778,7 +43136,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:none_is_empty()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 180
+    - line: 175
       method: list
       methodDesc: ()Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -42787,7 +43145,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:skills_are_listed_in_skill_path_order()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 185
+    - line: 180
       method: paths
       methodDesc: ()Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -42796,7 +43154,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:skills_are_listed_in_skill_path_order()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest]
-    - line: 190
+    - line: 185
       method: get
       methodDesc: (Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -42805,7 +43163,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:the_manifest_lists_skill_md_and_every_file_with_digest_and_size()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest]
-    - line: 199
+    - line: 194
       method: directory
       methodDesc: (Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -42814,7 +43172,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Directories]/[method:a_namespace_folder_lists_the_skills_below_it()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 207
+    - line: 202
       method: directories
       methodDesc: ()Ljava/util/Map;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -42823,7 +43181,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillHandlersTest]/[nested-class:Directory]/[method:the_children_are_those_the_catalog_gives()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 212
+    - line: 207
       method: ttlMs
       methodDesc: ()J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -42832,7 +43190,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Content]/[method:reads_are_public_complete_and_carry_the_ttl()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 217
+    - line: 212
       method: registerFiles
       methodDesc: (Lorg/jwcarman/clew/engine/resource/ResourceRegistry;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -42841,7 +43199,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Content]/[method:a_short_file_name_is_its_own_name_and_has_no_description()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest]
-    - line: 223
+    - line: 218
       method: digest
       methodDesc: ([B)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -42850,7 +43208,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Digests]/[method:sha256_of_abc_is_the_known_vector()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 232
+    - line: 227
       method: skillMdUri
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -42859,7 +43217,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:the_manifest_lists_skill_md_and_every_file_with_digest_and_size()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 236
+    - line: 231
       method: lastSegment
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -42868,7 +43226,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Content]/[method:a_short_file_name_is_its_own_name_and_has_no_description()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 236
+    - line: 231
       method: lastSegment
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -42879,70 +43237,34 @@ files:
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
   - name: org.jwcarman.clew.engine.skill.SkillCatalog$FileEntry
     mutants:
-    - line: 246
+    - line: 244
       method: of
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/skill/SkillFile;Ljava/util/Map;)Lorg/jwcarman/clew/engine/skill/SkillCatalog$FileEntry;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [16]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Content]/[method:a_text_file_with_an_unknown_extension_is_served_as_plain_text()]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 246
-      method: of
-      methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/skill/SkillFile;Ljava/util/Map;)Lorg/jwcarman/clew/engine/skill/SkillCatalog$FileEntry;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [16]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Content]/[method:an_unknown_binary_extension_is_an_octet_stream_blob()]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 248
-      method: of
-      methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/skill/SkillFile;Ljava/util/Map;)Lorg/jwcarman/clew/engine/skill/SkillCatalog$FileEntry;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [29]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Content]/[method:a_text_file_with_an_unknown_extension_is_served_as_plain_text()]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 248
-      method: of
-      methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/skill/SkillFile;Ljava/util/Map;)Lorg/jwcarman/clew/engine/skill/SkillCatalog$FileEntry;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [29]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Content]/[method:an_unknown_binary_extension_is_an_octet_stream_blob()]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 255
-      method: of
-      methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/skill/SkillFile;Ljava/util/Map;)Lorg/jwcarman/clew/engine/skill/SkillCatalog$FileEntry;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [75]
+      indexes: [36]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Directories]/[method:a_nested_skills_skill_md_carries_its_own_name()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 255
+    - line: 244
       method: of
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/skill/SkillFile;Ljava/util/Map;)Lorg/jwcarman/clew/engine/skill/SkillCatalog$FileEntry;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [75]
+      indexes: [36]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:the_manifest_lists_skill_md_and_every_file_with_digest_and_size()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 260
+    - line: 249
       method: of
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/skill/SkillFile;Ljava/util/Map;)Lorg/jwcarman/clew/engine/skill/SkillCatalog$FileEntry;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [132]
+      indexes: [94]
       status: KILLED
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:the_manifest_lists_skill_md_and_every_file_with_digest_and_size()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 270
+    - line: 259
       method: owner
       methodDesc: (Ljava/lang/String;Ljava/util/Map;)Lorg/jwcarman/clew/engine/skill/SkillSource;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -42951,7 +43273,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Content]/[method:a_short_file_name_is_its_own_name_and_has_no_description()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 270
+    - line: 259
       method: owner
       methodDesc: (Ljava/lang/String;Ljava/util/Map;)Lorg/jwcarman/clew/engine/skill/SkillSource;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -42960,7 +43282,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Directories]/[method:a_nested_skills_skill_md_carries_its_own_name()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 273
+    - line: 262
       method: owner
       methodDesc: (Ljava/lang/String;Ljava/util/Map;)Lorg/jwcarman/clew/engine/skill/SkillSource;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -42969,7 +43291,7 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:the_manifest_lists_skill_md_and_every_file_with_digest_and_size()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 273
+    - line: 262
       method: owner
       methodDesc: (Ljava/lang/String;Ljava/util/Map;)Lorg/jwcarman/clew/engine/skill/SkillSource;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -42978,24 +43300,24 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Directories]/[method:a_nested_skills_skill_md_carries_its_own_name()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 284
-      method: decode
-      methodDesc: ([B)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [24]
+    - line: 266
+      method: mimeType
+      methodDesc: (Lorg/jwcarman/clew/model/resource/ResourceContents;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
+      indexes: [15]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Content]/[method:a_bom_and_crlf_text_file_is_served_byte_for_byte()]
+      killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Manifests]/[method:the_manifest_lists_skill_md_and_every_file_with_digest_and_size()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
-    - line: 286
-      method: decode
-      methodDesc: ([B)Ljava/lang/String;
+    - line: 266
+      method: mimeType
+      methodDesc: (Lorg/jwcarman/clew/model/resource/ResourceContents;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [32]
+      indexes: [46]
       status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Content]/[method:an_unknown_binary_extension_is_an_octet_stream_blob()]
+      killingTest: org.jwcarman.clew.engine.skill.SkillCatalogTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillCatalogTest]/[nested-class:Directories]/[method:a_namespace_folder_lists_the_skills_below_it()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillCatalogTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest]
+      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest]
 - name: SkillFile.java
   classes:
   - name: org.jwcarman.clew.engine.skill.SkillFile
@@ -43236,147 +43558,6 @@ files:
       killingTest: org.jwcarman.clew.engine.skill.SkillHandlersTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillHandlersTest]/[nested-class:Directory]/[method:the_children_are_those_the_catalog_gives()]
       killingTestClass: org.jwcarman.clew.engine.skill.SkillHandlersTest
       coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillHandlersTest]
-- name: SkillMimeTypes.java
-  classes:
-  - name: org.jwcarman.clew.engine.skill.SkillMimeTypes
-    mutants:
-    - line: 70
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
-      indexes: [8]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#17]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest,
-        org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 71
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [16]
-      status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest,
-        org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 71
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [16]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#17]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest,
-        org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 72
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [20]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#2]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest,
-        org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 76
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
-      indexes: [31]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#34]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest,
-        org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 76
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
-      indexes: [31]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#17]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest,
-        org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 76
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
-      indexes: [40]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#17]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest,
-        org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 77
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [52]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#17]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest,
-        org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 77
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [52]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#34]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest,
-        org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 78
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [56]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#17]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillHandlersTest,
-        org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 80
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [61]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#29]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 80
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [61]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#33]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
-    - line: 80
-      method: of
-      methodDesc: (Ljava/lang/String;Z)Ljava/lang/String;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [69]
-      status: KILLED
-      killingTest: org.jwcarman.clew.engine.skill.SkillMimeTypesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.engine.skill.SkillMimeTypesTest]/[test-template:maps_a_path_to_its_mime_type(java.lang.String,
-        boolean, java.lang.String)]/[test-template-invocation:#29]
-      killingTestClass: org.jwcarman.clew.engine.skill.SkillMimeTypesTest
-      coveringTestClasses: [org.jwcarman.clew.engine.skill.SkillCatalogTest, org.jwcarman.clew.engine.skill.SkillMimeTypesTest]
 - name: SkillRules.java
   classes:
   - name: org.jwcarman.clew.engine.skill.SkillRules
