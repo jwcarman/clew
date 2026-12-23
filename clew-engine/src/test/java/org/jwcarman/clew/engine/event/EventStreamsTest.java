@@ -84,6 +84,8 @@ import tools.jackson.databind.node.JsonNodeFactory;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class EventStreamsTest {
 
+  private static final long BUFFER = 4_000_000;
+
   record Order(String id) {}
 
   record ById(Optional<String> id) {}
@@ -243,7 +245,7 @@ class EventStreamsTest {
   private EventStreams streams;
 
   private void serve(StreamLimits limits) {
-    EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), time);
+    EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), BUFFER, time);
     serve(new EventStreams(watch, cursors, limits, binding, simulated, failures, counting));
   }
 
@@ -440,7 +442,7 @@ class EventStreamsTest {
               store.trim(name, appendedBefore);
             }
           };
-      EventWatch watch = new EventWatch(failsOnce, Duration.ofSeconds(1), time);
+      EventWatch watch = new EventWatch(failsOnce, Duration.ofSeconds(1), BUFFER, time);
       StreamLimits one = new StreamLimits(Duration.ofSeconds(100), 1, 1, 4);
       serve(new EventStreams(watch, cursors, one, binding, simulated, failures, counting));
       Client client = new Client();
@@ -517,7 +519,7 @@ class EventStreamsTest {
       StreamLimits limits = new StreamLimits(Duration.ofMinutes(5), 1000, 1000, 3);
       serve(
           new EventStreams(
-              new EventWatch(slow, Duration.ofMillis(1)),
+              new EventWatch(slow, Duration.ofMillis(1), BUFFER),
               cursors,
               limits,
               binding,
@@ -953,7 +955,7 @@ class EventStreamsTest {
 
     @Test
     void none_hears_nothing() {
-      EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), time);
+      EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), BUFFER, time);
       serve(
           new EventStreams(
               watch, cursors, LIMITS, binding, simulated, failures, StreamListener.NONE));
@@ -1013,7 +1015,7 @@ class EventStreamsTest {
 
     private void serveInRealTime() {
       Clock clock = Clock.systemUTC();
-      EventWatch watch = new EventWatch(store, Duration.ofMillis(10));
+      EventWatch watch = new EventWatch(store, Duration.ofMillis(10), BUFFER);
       serve(new EventStreams(watch, cursors, LIMITS, binding, clock, failures, counting));
     }
 

@@ -163,6 +163,7 @@ Kafka and NATS stores are in the next four sections.
 | `clew.events.push.max-streams` | `int` | `4000` | The most streams each node keeps open; at least 1. A stream may hold a connection of its own, so keep this well below what the web server accepts. |
 | `clew.events.push.max-streams-per-caller` | `int` | `100` | The most streams one caller has open on each node; at least 1. Anonymous callers cannot be told apart, so only clew.events.push.max-streams applies to them. |
 | `clew.events.push.max-catch-ups` | `int` | `4` | The most streams on each node that read the store for themselves at the same time, because they open with an old cursor or have fallen far behind; at least 1. The others wait their turn. With JDBC each read takes a connection of the pool, so keep this well below its size. |
+| `clew.events.push.buffer-size` | `DataSize` | `4MB` | About how much of the newest events each node keeps in memory for each event name that has a stream open; 0 keeps only what was read last. A client that comes back soon is served from it. At worst a node keeps this size times the number of event names with an open stream, and about twice that for text outside Latin-1: lower it for many event names on a small heap. |
 
 ### Redis event store
 

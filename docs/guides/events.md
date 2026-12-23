@@ -658,10 +658,14 @@ with Redis and NATS one for each event name, whatever the number of streams. The
 well, because a message to a node can get lost: the event then comes with the next check.
 
 **A client that comes back soon costs the store nothing.** While a node has a stream of an event, it
-keeps the newest events in memory: about 4 MB for each event name, up to twice that if the payloads
-have text outside Latin-1, and more only while the last 500 events are larger. A stream that opens with a recent cursor, or is a little slow, goes on
-from there. Events past their retention, or older than the client's `maxAgeMs`, are never served from
-memory.
+keeps the newest events in memory, about `clew.events.push.buffer-size` (4 MB) for each event name. A
+stream that opens with a recent cursor, or is a little slow, goes on from there. Events past their
+retention, or older than the client's `maxAgeMs`, are never served from memory.
+
+At worst a node needs that size times the number of event names with an open stream, and about twice
+that if the payloads have text outside Latin-1: 50 event names take 200 MB, or 400 MB. If you have
+many event names and a small heap, lower it. With 0 a node keeps only what it read last, which are up
+to 500 events of each name; it keeps those whatever the size is.
 
 ### When a stream ends
 
@@ -740,6 +744,7 @@ public class IntrospectedCaller implements ClewIdentityResolver {
 | Streams open on one node | 4000 | `clew.events.push.max-streams` |
 | Streams of one caller open on one node | 100 | `clew.events.push.max-streams-per-caller` |
 | Streams that read the store at the same time on one node | 4 | `clew.events.push.max-catch-ups` |
+| Newest events of one event name in the memory of one node | about 4 MB | `clew.events.push.buffer-size` |
 
 A client that sends a larger `maxEvents` gets the most it may have, not an error. A poll that stops
 at a limit says `hasMore`, and the next one goes on from there; one that reached the scan limit may

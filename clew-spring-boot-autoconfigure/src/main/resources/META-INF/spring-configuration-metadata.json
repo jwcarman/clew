@@ -580,6 +580,13 @@
       "defaultValue": 4
     },
     {
+      "name": "clew.events.push.buffer-size",
+      "type": "org.springframework.util.unit.DataSize",
+      "description": "About how much of the newest events each node keeps in memory for each event name that has a stream open; 0 keeps only what was read last. A client that comes back soon is served from it. At worst a node keeps this size times the number of event names with an open stream, and about twice that for text outside Latin-1: lower it for many event names on a small heap.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "defaultValue": "4MB"
+    },
+    {
       "name": "clew.events.redis.key-prefix",
       "type": "java.lang.String",
       "description": "What every Redis key of the event store starts with, when clew-event-redis keeps the events: each event name has one stream, at <prefix><name>. Redis must be 7.0 or later.",

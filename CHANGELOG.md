@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and within about a second with the others. It is on when events are; `clew.events.push.enabled=false` turns it off. A stream ends
   after an hour at most, or when the caller's JWT expires; `ClewIdentityResolver.credentialExpiry`
   gives the time for other credentials. Clients still poll an event that a `ClewEventSource`
-  supplies. A client that reconnects soon is served from memory, and at most
+  supplies. A client that reconnects soon is served from memory
+  (`clew.events.push.buffer-size`, 4 MB for each event name), and at most
   `clew.events.push.max-catch-ups` streams on a node read the store at the same time. New properties
   are under `clew.events.push`, and new meters are `clew.event.streams`,
   `clew.event.pushed` and `clew.event.stream.duration`. See

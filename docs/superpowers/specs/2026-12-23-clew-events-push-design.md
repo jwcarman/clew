@@ -123,9 +123,11 @@ the tail's first check is not late.
 
 **The batches kept** are an unbroken run up to the newest: each batch's `from` is the `next` of the one before. A truncated
 batch, or one that does not fit, empties the run and starts it again. A map finds the place of a position in one lookup.
-The run takes about 4 MB for each event type, counted as a byte for each character of the payload and 400 bytes for each
-event (text outside Latin-1 takes twice as much); the oldest batches go
-first, and the newest stays whatever its size. It goes with the type's last stream.
+The run takes about `clew.events.push.buffer-size` (4 MB) for each event type, counted as a byte for each character of the
+payload and 400 bytes for each event and each batch (text outside Latin-1 takes twice as much). The oldest batches go
+first, and the newest stays whatever its size, so with 0 it is the only one. The run goes with the type's last stream. A
+read that finds no event but moves the position, as at the end of a Kafka topic whose last record is none, is a batch too:
+without it the next would not fit.
 
 This costs one more round trip when there is something new, and saves one for every type when there is not, which is
 nearly always.
@@ -231,7 +233,12 @@ queue.
 
 A stream that must wait while it opens sends its `active` at once, from the client's own cursor and with `truncated`
 false. So the wait does not count against the request's time limit. If the first read finds a gap, a second `active` says
-so. A stream that starts from now takes the tail's newest position instead of asking the store.
+so.
+
+A stream that starts from now needs the log's end, and must not get events from before it opened. When it is not its turn
+to ask the store, it takes the tail's position, if the tail does not fail and has found the log to end there within the
+last two intervals: a check that finds nothing new says so, and so does a read that reaches the end. The time that counts
+is when the store was asked. Otherwise the stream waits until it is its turn, or the tail is at the end again.
 
 If a stream waits and no read has been allowed for more than 10 s, clew logs a warning, and a line when one is again.
 
@@ -265,7 +272,7 @@ bound for such a stream is `max-duration`, and until then it keeps its place.
 ### 5.8 Settings
 
 All under `clew.events.push`: `enabled` (true when events are on), `interval` (1s), `max-duration` (1h), `max-streams`
-(4000), `max-streams-per-caller` (100), `max-catch-ups` (4). The heartbeat's bounds are constants until someone needs
+(4000), `max-streams-per-caller` (100), `max-catch-ups` (4), `buffer-size` (4MB). The heartbeat's bounds are constants until someone needs
 them. Startup refuses
 values that are not positive, and times over 100,000 days, naming the property.
 

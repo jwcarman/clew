@@ -32,7 +32,9 @@ class EventBufferTest {
 
   private static final int MEBIBYTE = 1024 * 1024;
 
-  private final EventBuffer buffer = new EventBuffer();
+  private static final int MOST = 4 * MEBIBYTE;
+
+  private EventBuffer buffer = new EventBuffer(MOST);
 
   private static StoredEvent event(int number, int bytes) {
     return new StoredEvent(
@@ -164,7 +166,7 @@ class EventBufferTest {
 
   @Test
   void many_small_events_count_for_what_they_take_beside_their_payload() {
-    int most = (int) (EventBuffer.MOST_BYTES / EventBuffer.EVENT_BYTES);
+    int most = MOST / EventBuffer.EVENT_BYTES;
     for (int from = 0; from < 2 * most; from += 100) {
       buffer.add(batch(from, from + 100, false));
     }
@@ -185,6 +187,29 @@ class EventBufferTest {
     addLarge(3, 1);
     assertThat(after(1)).isEmpty();
     assertThat(allAfter(2)).containsExactly("3");
+  }
+
+  @Test
+  void with_no_room_only_the_newest_batch_stays() {
+    buffer = new EventBuffer(0);
+    buffer.add(batch(0, 0, false));
+    buffer.add(batch(0, 2, false));
+    buffer.add(batch(2, 3, false));
+
+    assertThat(after(1)).isEmpty();
+    assertThat(allAfter(2)).containsExactly("3");
+  }
+
+  /** As on a Kafka topic that gets records that are no events, and nothing else. */
+  @Test
+  void batches_without_events_take_room_too() {
+    int most = MOST / EventBuffer.EVENT_BYTES;
+    for (int from = 0; from < 2 * most; from++) {
+      buffer.add(new EventBatch("p" + from, List.of(), "p" + (from + 1), false));
+    }
+
+    assertThat(after(most / 2)).isEmpty();
+    assertThat(after(2 * most - 2)).isPresent();
   }
 
   @Test

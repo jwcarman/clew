@@ -30,17 +30,16 @@ import java.util.stream.Stream;
  * not from the store. A batch that does not fit the run, or that tells of missed events, starts a
  * new one, so nobody can read across a gap without being told.
  *
- * <p>It holds about {@link #MOST_BYTES}, and drops the oldest batches beyond that. The newest
- * stays, whatever its size.
+ * <p>It drops the oldest batches when all take too much. The newest stays, whatever its size.
  *
  * <p>One thread at a time adds; any may read meanwhile, without waiting.
  */
 final class EventBuffer {
 
-  /** What the events held may take. */
-  static final long MOST_BYTES = 4L * 1024 * 1024;
-
-  /** About what an event takes beside its payload: its objects, id, position and place. */
+  /**
+   * About what an event takes beside its payload: its objects, id, position and place. A batch
+   * counts as one more, so that those without events are not kept for ever.
+   */
   static final int EVENT_BYTES = 400;
 
   /**
@@ -52,6 +51,7 @@ final class EventBuffer {
    */
   private record Place(EventBatch batch, int index, boolean truncated) {}
 
+  private final long mostBytes;
   private final Map<String, Place> places = new ConcurrentHashMap<>();
   private volatile EventBatch latest;
 
@@ -59,6 +59,15 @@ final class EventBuffer {
   private final Deque<EventBatch> batches = new ArrayDeque<>();
 
   private long bytes;
+
+  /**
+   * Creates an empty one.
+   *
+   * @param mostBytes about what the batches held may take
+   */
+  EventBuffer(long mostBytes) {
+    this.mostBytes = mostBytes;
+  }
 
   /** Returns the newest batch; null until there is one. */
   EventBatch latest() {
@@ -81,7 +90,7 @@ final class EventBuffer {
       places.put(events.get(i - 1).position(), new Place(batch, i, false));
     }
     places.put(batch.from(), new Place(batch, 0, batch.truncated()));
-    while (bytes > MOST_BYTES && batches.size() > 1) {
+    while (bytes > mostBytes && batches.size() > 1) {
       drop(batches.remove());
     }
     latest = batch;
@@ -96,9 +105,10 @@ final class EventBuffer {
   }
 
   private static long bytesOf(EventBatch batch) {
-    return batch.events().stream()
-        .mapToLong(event -> (long) event.json().length() + EVENT_BYTES)
-        .sum();
+    return EVENT_BYTES
+        + batch.events().stream()
+            .mapToLong(event -> (long) event.json().length() + EVENT_BYTES)
+            .sum();
   }
 
   /**

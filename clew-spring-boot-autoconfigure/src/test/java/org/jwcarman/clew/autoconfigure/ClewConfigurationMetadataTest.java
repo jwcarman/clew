@@ -259,6 +259,7 @@ class ClewConfigurationMetadataTest {
                   entry("push.max-streams", "4000"),
                   entry("push.max-streams-per-caller", "100"),
                   entry("push.max-catch-ups", "4"),
+                  entry("push.buffer-size", "4MB"),
                   entry("redis.key-prefix", "clew:events:"),
                   entry("jdbc.table-prefix", "clew_"),
                   entry("kafka.topic-prefix", "clew.events."),

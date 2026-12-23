@@ -217,7 +217,8 @@ public class ClewEventsAutoConfiguration {
     @Bean
     @Lazy
     EventWatch clewEventWatch(EventStore store, ClewProperties properties) {
-      return new EventWatch(store, properties.events().push().interval());
+      ClewProperties.Events.Push push = properties.events().push();
+      return new EventWatch(store, push.interval(), push.bufferSize().toBytes());
     }
 
     /** The streams tell clew's own meters, by name: the listener's type is not for applications. */

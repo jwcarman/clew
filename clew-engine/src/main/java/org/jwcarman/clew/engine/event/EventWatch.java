@@ -45,10 +45,14 @@ public final class EventWatch {
   /** A check takes long when it takes this many intervals, and {@link #AT_LEAST}. */
   private static final int MANY = 10;
 
+  /** For how many intervals it holds that a log has nothing new: each check confirms it. */
+  private static final int RECENT = 2;
+
   private static final Duration AT_LEAST = Duration.ofSeconds(10);
 
   private final EventStore store;
   private final Duration interval;
+  private final long bufferBytes;
   private final Duration tooLong;
   private final EventTimer timer;
 
@@ -78,15 +82,18 @@ public final class EventWatch {
    *
    * @param store holds the events
    * @param interval the time from the end of one check to the next
+   * @param bufferBytes about how much of each event's log is kept in memory while a stream is open;
+   *     with 0 only what was read last
    */
-  public EventWatch(EventStore store, Duration interval) {
-    this(store, interval, EventTimer.onVirtualThreads());
+  public EventWatch(EventStore store, Duration interval, long bufferBytes) {
+    this(store, interval, bufferBytes, EventTimer.onVirtualThreads());
   }
 
-  EventWatch(EventStore store, Duration interval, EventTimer timer) {
+  EventWatch(EventStore store, Duration interval, long bufferBytes, EventTimer timer) {
     this.store = Objects.requireNonNull(store, "store");
     this.interval = Objects.requireNonNull(interval, "interval");
     Duration many = interval.multipliedBy(MANY);
+    this.bufferBytes = bufferBytes;
     this.tooLong = many.compareTo(AT_LEAST) < 0 ? AT_LEAST : many;
     this.timer = Objects.requireNonNull(timer, "timer");
   }
@@ -109,7 +116,14 @@ public final class EventWatch {
       EventTail tail = tails.get(name);
       boolean first = tail == null;
       if (first) {
-        tail = new EventTail(name, store, timer, this::close);
+        tail =
+            new EventTail(
+                name,
+                store,
+                timer,
+                new EventBuffer(bufferBytes),
+                interval.multipliedBy(RECENT),
+                this::close);
         tails.put(name, tail);
       }
       Listener listener = tail.listen();
@@ -177,19 +191,20 @@ public final class EventWatch {
       return;
     }
     Map<String, String> heads;
+    long asOf = timer.nanos();
     try {
       // Copied, so that whatever is wrong with the store's map comes to light here.
       heads = new HashMap<>(store.heads(idle.stream().map(EventTail::name).toList()));
     } catch (RuntimeException e) {
       failed(e);
-      idle.forEach(tail -> tail.check(null));
+      idle.forEach(tail -> tail.check(null, asOf));
       return;
     }
     if (failing) {
       failing = false;
       LOG.info("Checking for new events works again");
     }
-    idle.forEach(tail -> tail.check(heads.get(tail.name())));
+    idle.forEach(tail -> tail.check(heads.get(tail.name()), asOf));
   }
 
   private void lookAgain(long seen) {

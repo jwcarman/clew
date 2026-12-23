@@ -24,6 +24,11 @@ interface EventTimer {
   /** Runs a task once, when this much time has passed; at once for a delay of zero. */
   void after(Duration delay, Runnable task);
 
+  /** Returns a time in nanoseconds that only its differences give a meaning. */
+  default long nanos() {
+    return System.nanoTime();
+  }
+
   /**
    * Returns a timer that runs each task on a new virtual thread, which also waits for its time: a
    * shared timer thread would keep the class loader of the request that happened to start it, which

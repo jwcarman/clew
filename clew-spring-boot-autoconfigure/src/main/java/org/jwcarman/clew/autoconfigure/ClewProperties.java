@@ -185,6 +185,10 @@ public record ClewProperties(
      * @param maxCatchUps the most streams on each node that read the store for themselves at the
      *     same time, 4 by default: those that open with an old cursor, or have fallen far behind.
      *     Each read may take a connection that the application's own work needs too
+     * @param bufferSize about how much of the newest events each node keeps in memory for each
+     *     event name that has a stream open, 4 MB by default. A client that comes back soon is
+     *     served from it. Text outside Latin-1 takes up to twice as much. With 0 only what was read
+     *     last is kept
      */
     public record Push(
         @DefaultValue("true") boolean enabled,
@@ -192,13 +196,14 @@ public record ClewProperties(
         @DefaultValue("1h") Duration maxDuration,
         @DefaultValue("4000") int maxStreams,
         @DefaultValue("100") int maxStreamsPerCaller,
-        @DefaultValue("4") int maxCatchUps) {
+        @DefaultValue("4") int maxCatchUps,
+        @DefaultValue("4MB") DataSize bufferSize) {
 
       /** The longest time; a little more no longer fits in a count of nanoseconds. */
       private static final int MOST_DAYS = 100_000;
 
       /**
-       * Rejects a bound that is not positive, and a time too long to be counted.
+       * Rejects a bound that is not positive, a time too long to be counted, and a negative size.
        *
        * @throws IllegalArgumentException naming the property
        */
@@ -210,6 +215,10 @@ public record ClewProperties(
         requirePositive("push.max-streams", maxStreams);
         requirePositive("push.max-streams-per-caller", maxStreamsPerCaller);
         requirePositive("push.max-catch-ups", maxCatchUps);
+        if (bufferSize.isNegative()) {
+          throw new IllegalArgumentException(
+              "clew.events.push.buffer-size is %s; set it to 0 or more".formatted(bufferSize));
+        }
       }
 
       private static void requireCountable(String property, Duration value) {

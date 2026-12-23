@@ -29,6 +29,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -81,6 +83,8 @@ import tools.jackson.databind.node.JsonNodeFactory;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class EventStreamTest {
 
+  private static final long BUFFER = 4_000_000;
+
   record Order(String id) {}
 
   private record Caller(ClewIdentity identity) implements ClewEventContext {}
@@ -94,6 +98,11 @@ class EventStreamTest {
     private final EventStore store;
     private final List<Read> reads = new CopyOnWriteArrayList<>();
     private volatile boolean broken;
+    private Runnable beforeHead = () -> {};
+
+    /** The ids of records that a reader passes over, as those of a Kafka topic that are none. */
+    private Set<String> noEvents = Set.of();
+
     private Consumer<Read> beforeRead = _ -> {};
     private Consumer<Read> afterRead = _ -> {};
 
@@ -111,6 +120,7 @@ class EventStreamTest {
 
     @Override
     public String head(String name) {
+      beforeHead.run();
       requireWhole();
       return store.head(name);
     }
@@ -128,12 +138,23 @@ class EventStreamTest {
       }
       EventRead found = store.read(name, after, notBefore, limit);
       afterRead.accept(read);
-      return found;
+      return withoutNoEvents(found);
     }
 
     @Override
     public void trim(String name, Instant appendedBefore) {
       store.trim(name, appendedBefore);
+    }
+
+    /** The end stays past the last event only if there is none, as the contract has it. */
+    private EventRead withoutNoEvents(EventRead read) {
+      List<StoredEvent> events =
+          read.events().stream().filter(event -> !noEvents.contains(event.eventId())).toList();
+      return new EventRead(
+          events,
+          events.isEmpty() ? read.next() : events.getLast().position(),
+          read.truncated(),
+          read.endOfLog());
     }
 
     private void requireWhole() {
@@ -216,7 +237,7 @@ class EventStreamTest {
       new EventCursors(new Sealer(EncryptionKeys.ephemeral()), wire);
   private final Simulation time = new Simulation();
   private final WatchedStore store = new WatchedStore(new InMemoryEventStore(time, 100_000));
-  private final EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), time);
+  private final EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), BUFFER, time);
   private final NotingSink sink = new NotingSink();
   private final List<String> pushed = Collections.synchronizedList(new ArrayList<>());
   private final Logger logger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew.engine");
@@ -754,6 +775,40 @@ class EventStreamTest {
       assertThat(store.readsByStreams()).isEqualTo(1);
     }
 
+    /** Record 4 is no event, and the last one when the tail reads. */
+    @Test
+    void records_that_are_no_events_do_not_break_it() {
+      store.noEvents = Set.of("4", "7");
+      String head = store.store.head(ORDER);
+      publish(1, 3);
+      tailReads();
+      String afterTwo = cursorAt(store.store.read(ORDER, head, null, 2).next());
+      publish(4, 4);
+      tailReads();
+      publish(5, 6);
+      tailReads();
+      publish(7, 7);
+      tailReads();
+
+      runFor(0.1, afterTwo, null);
+
+      assertThat(sink.sent).containsExactly("4 active", "4 event 3", "4 event 5", "4 event 6");
+      assertThat(store.readsByStreams()).isZero();
+    }
+
+    @Test
+    void nor_do_they_send_an_open_stream_to_the_store() {
+      store.noEvents = Set.of("2");
+      time.at(1.1, () -> publish(1, 1));
+      time.at(2.1, () -> publish(2, 2));
+      time.at(3.1, () -> publish(3, 3));
+
+      runFor(5, cursorNow(), null);
+
+      assertThat(sink.sent).containsExactly("0 active", "2 event 1", "4 event 3");
+      assertThat(store.readsByStreams()).isZero();
+    }
+
     @Test
     void it_ends_with_the_last_stream() {
       String start = cursorNow();
@@ -841,11 +896,92 @@ class EventStreamTest {
       assertThat(sink.sent).containsExactly("0 active truncated");
     }
 
+    /** The tail does not know the log's end, and events that are older are not for this client. */
+    @Test
+    void one_that_starts_from_now_waits_while_the_tail_fails() {
+      try (Listener other = watch.open(ORDER)) {
+        time.advance(Duration.ofMillis(500));
+        store.broken = true;
+        publish(4, 4);
+        time.advance(Duration.ofSeconds(2));
+        assertThat(other.failing()).isTrue();
+        publish(5, 6);
+        store.broken = false;
+        time.at(2.6, () -> others.close());
+        time.at(4.2, () -> publish(7, 7));
+        endAt(8);
+
+        run(null);
+      }
+
+      assertThat(sink.sent.getFirst()).isEqualTo("2 active");
+      assertThat(sink.events()).containsExactly("7");
+    }
+
+    /** The check hangs, so the tail has not been at the log's end for long. */
+    @Test
+    void one_that_starts_from_now_waits_while_the_check_hangs() {
+      List<StreamEnd> ends = new ArrayList<>();
+      try (Listener other = watch.open(ORDER)) {
+        time.advance(Duration.ofMillis(500));
+        assertThat(other.latest()).isNotNull();
+        store.beforeHead =
+            () -> {
+              store.beforeHead = () -> {};
+              time.block(Duration.ofSeconds(10));
+              publish(4, 6);
+              time.at(12, () -> others.close());
+              endAt(14);
+              ends.add(run(null));
+            };
+        time.advance(Duration.ofSeconds(1));
+      }
+
+      assertThat(ends).containsExactly(StreamEnd.SHUTDOWN);
+      assertThat(sink.sent).containsExactly("12 active");
+    }
+
+    /** Nothing has been read for long, and the checks say that there is nothing. */
+    @Test
+    void one_that_starts_from_now_does_not_wait_when_the_log_is_quiet() {
+      try (Listener other = watch.open(ORDER)) {
+        time.advance(Duration.ofSeconds(100));
+        assertThat(other.latest()).isNotNull();
+        time.at(100.5, () -> publish(4, 4));
+        endAt(103);
+
+        run(null);
+      }
+
+      assertThat(sink.sent).containsExactly("100 active", "101 event 4");
+      assertThat(store.readsByStreams()).isZero();
+    }
+
+    /**
+     * The first check after the trouble finds nothing new, which wakes nobody who is up to date.
+     */
+    @Test
+    void one_that_starts_from_now_goes_on_as_soon_as_the_tail_is_at_the_end_again() {
+      try (Listener other = watch.open(ORDER)) {
+        time.advance(Duration.ofMillis(500));
+        store.broken = true;
+        time.advance(Duration.ofSeconds(2));
+        assertThat(other.failing()).isTrue();
+        store.broken = false;
+        endAt(8);
+
+        run(null);
+      }
+
+      assertThat(sink.sent).containsExactly("4 active");
+    }
+
     @Test
     void one_that_starts_from_now_fails_if_the_store_does() {
       store.broken = true;
+      time.at(1, () -> others.close());
 
-      assertThatThrownBy(() -> run(null)).isInstanceOf(JsonRpcException.InternalError.class);
+      assertThatThrownBy(() -> run(null)).hasMessage("SECRET");
 
       assertThat(sink.sent).isEmpty();
     }
@@ -1514,6 +1650,56 @@ class EventStreamTest {
     }
   }
 
+  /** Tells of an append before it, after it, twice, or not at all, as it happens. */
+  private static final class HintingStore implements EventStore {
+
+    private final EventStore store;
+    private final Random random = new Random(7);
+    private final Set<Runnable> hints = ConcurrentHashMap.newKeySet();
+
+    HintingStore(EventStore store) {
+      this.store = store;
+    }
+
+    @Override
+    public void append(List<NewEvent> events) {
+      int when = random.nextInt(4);
+      if (when == 0) {
+        hint();
+      }
+      store.append(events);
+      for (int i = 0; i < when - 1; i++) {
+        hint();
+      }
+    }
+
+    private void hint() {
+      hints.forEach(Runnable::run);
+    }
+
+    @Override
+    public EventSubscription subscribe(String name, Runnable onAppend) {
+      Runnable hint = onAppend::run;
+      hints.add(hint);
+      return () -> hints.remove(hint);
+    }
+
+    @Override
+    public String head(String name) {
+      return store.head(name);
+    }
+
+    @Override
+    public EventRead read(String name, String after, Instant notBefore, int limit) {
+      return store.read(name, after, notBefore, limit);
+    }
+
+    @Override
+    public void trim(String name, Instant appendedBefore) {
+      store.trim(name, appendedBefore);
+    }
+  }
+
   /** Lets all clients read, or none. */
   private static final class Readers {
 
@@ -1653,7 +1839,7 @@ class EventStreamTest {
     void no_event_is_lost_or_repeated_while_publishing_races_with_opening() throws Exception {
       Clock clock = Clock.systemUTC();
       WatchedStore shared = new WatchedStore(new InMemoryEventStore(clock, 100_000));
-      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1));
+      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1), BUFFER);
       String start = cursorAt(shared.head(ORDER));
       lifetime = Duration.ofMinutes(5);
       List<EventStream> streams = new ArrayList<>();
@@ -1696,7 +1882,7 @@ class EventStreamTest {
     void clients_that_stop_reading_do_not_keep_others_from_catching_up() throws Exception {
       Clock clock = Clock.systemUTC();
       StreamTime realTime = StreamTime.of(clock);
-      EventWatch realWatch = new EventWatch(store, Duration.ofMillis(1));
+      EventWatch realWatch = new EventWatch(store, Duration.ofMillis(1), BUFFER);
       catchUps = new CatchUps(2, realTime);
       lifetime = Duration.ofMinutes(5);
       String start = cursorNow();
@@ -1742,7 +1928,7 @@ class EventStreamTest {
     void clients_that_come_and_go_get_every_event_once_or_are_told() throws Exception {
       Clock clock = Clock.systemUTC();
       WatchedStore shared = new WatchedStore(new InMemoryEventStore(clock, 100_000));
-      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1));
+      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1), BUFFER);
       StreamTime realTime = StreamTime.of(clock);
       catchUps = new CatchUps(2, realTime);
       lifetime = Duration.ofMinutes(5);
@@ -1753,17 +1939,7 @@ class EventStreamTest {
       try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
         List<Future<?>> done = new ArrayList<>();
         for (Returning client : clients) {
-          done.add(
-              threads.submit(() -> {
-                while (!client.finished()) {
-                  client.begin();
-                  try (EventStream opened = stream(shared, client, client.cursor, null, realTime);
-                      Listener listener = realWatch.open(ORDER)) {
-                    opened.open(listener);
-                    opened.follow();
-                  }
-                }
-              }));
+          done.add(threads.submit(() -> comeAndGo(realWatch, shared, client, realTime)));
         }
         Random random = new Random(42);
         int published = 0;
@@ -1801,6 +1977,53 @@ class EventStreamTest {
       assertAllTurnsAreFree(2);
     }
 
+    /** Lets a client come and go until it has the last event. */
+    private void comeAndGo(EventWatch on, EventStore from, Returning client, StreamTime realTime) {
+      while (!client.finished()) {
+        client.begin();
+        try (EventStream opened = stream(from, client, client.cursor, null, realTime);
+            Listener listener = on.open(ORDER)) {
+          opened.open(listener);
+          opened.follow();
+        }
+      }
+    }
+
+    /** The store drops nothing, so whatever the hints do, there is no gap to tell of. */
+    @RepeatedTest(10)
+    void hints_at_any_time_make_no_gap() throws Exception {
+      Clock clock = Clock.systemUTC();
+      HintingStore shared = new HintingStore(new InMemoryEventStore(clock, 100_000));
+      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(5), BUFFER);
+      StreamTime realTime = StreamTime.of(clock);
+      catchUps = new CatchUps(2, realTime);
+      lifetime = Duration.ofMinutes(5);
+      String start = cursorAt(shared.head(ORDER));
+      Readers readers = new Readers();
+      List<Returning> clients =
+          IntStream.range(0, 12).mapToObj(seed -> new Returning(seed, start, readers)).toList();
+      try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+        List<Future<?>> done = new ArrayList<>();
+        for (Returning client : clients) {
+          done.add(threads.submit(() -> comeAndGo(realWatch, shared, client, realTime)));
+        }
+        Random random = new Random(42);
+        int published = 0;
+        while (published < EVENTS) {
+          int more = Math.min(EVENTS, published + 1 + random.nextInt(8));
+          shared.append(
+              IntStream.rangeClosed(published + 1, more).mapToObj(EventStreamTest::order).toList());
+          published = more;
+          Thread.yield();
+        }
+        for (Future<?> each : done) {
+          each.get(30, TimeUnit.SECONDS);
+        }
+      }
+
+      assertThat(clients).allSatisfy(client -> assertThat(client.noted).isEqualTo(ids(1, EVENTS)));
+    }
+
     private void assertAllTurnsAreFree(int most) {
       List<Turn> turns = Stream.generate(() -> catchUps.turn(() -> {})).limit(most).toList();
       assertThat(turns).allMatch(Turn::request);
@@ -1812,7 +2035,7 @@ class EventStreamTest {
     void a_stream_that_the_log_outruns_is_told_of_every_gap_and_reaches_the_end() throws Exception {
       Clock clock = Clock.systemUTC();
       EventStore small = new InMemoryEventStore(clock, 50);
-      EventWatch realWatch = new EventWatch(small, Duration.ofMillis(1));
+      EventWatch realWatch = new EventWatch(small, Duration.ofMillis(1), BUFFER);
       String start = cursorAt(small.head(ORDER));
       lifetime = Duration.ofMinutes(5);
       List<SlowSink> slow = Stream.generate(() -> new SlowSink(EVENTS)).limit(5).toList();
@@ -1850,7 +2073,7 @@ class EventStreamTest {
       int events = 50;
       Clock clock = Clock.systemUTC();
       WatchedStore shared = new WatchedStore(new InMemoryEventStore(clock, 100_000));
-      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1));
+      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1), BUFFER);
       lifetime = Duration.ofMinutes(5);
       List<CountingSink> sinks = Stream.generate(CountingSink::new).limit(streamCount).toList();
       List<EventStream> streams =

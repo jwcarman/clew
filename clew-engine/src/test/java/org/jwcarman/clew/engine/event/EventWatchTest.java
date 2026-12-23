@@ -59,6 +59,8 @@ import org.slf4j.LoggerFactory;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class EventWatchTest {
 
+  private static final long BUFFER = 4_000_000;
+
   private static final String A = "a.happened";
   private static final String B = "b.happened";
   private static final String C = "c.happened";
@@ -75,6 +77,11 @@ class EventWatchTest {
 
     /** Whether it cannot run a task at once, as when no thread can be made. */
     private boolean exhausted;
+
+    @Override
+    public long nanos() {
+      return now.toNanos();
+    }
 
     @Override
     public void after(Duration delay, Runnable task) {
@@ -201,7 +208,7 @@ class EventWatchTest {
 
   private final ManualTimer timer = new ManualTimer();
   private final WatchedStore store = new WatchedStore();
-  private final EventWatch watch = new EventWatch(store, INTERVAL, timer);
+  private final EventWatch watch = new EventWatch(store, INTERVAL, BUFFER, timer);
   private final Logger logger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew.engine.event");
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
 
@@ -940,7 +947,7 @@ class EventWatchTest {
   @Nested
   class On_real_threads {
 
-    private final EventWatch real = new EventWatch(store, Duration.ofMillis(2));
+    private final EventWatch real = new EventWatch(store, Duration.ofMillis(2), BUFFER);
     private final AtomicInteger shared = new AtomicInteger();
 
     @Test
@@ -996,7 +1003,7 @@ class EventWatchTest {
       EventWatch created;
       thread.setContextClassLoader(application);
       try {
-        created = new EventWatch(store, Duration.ofMillis(2));
+        created = new EventWatch(store, Duration.ofMillis(2), BUFFER);
       } finally {
         thread.setContextClassLoader(before);
       }
@@ -1075,7 +1082,7 @@ class EventWatchTest {
     void hints_from_many_threads_lose_no_event() throws Exception {
       int publishers = 8;
       int each = 250;
-      EventWatch hinted = new EventWatch(store, Duration.ofHours(1));
+      EventWatch hinted = new EventWatch(store, Duration.ofHours(1), BUFFER);
       Set<String> got = new HashSet<>();
       try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
           Listener listener = hinted.open(A)) {

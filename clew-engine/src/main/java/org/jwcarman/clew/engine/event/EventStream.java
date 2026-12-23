@@ -185,16 +185,17 @@ final class EventStream implements AutoCloseable {
   }
 
   /**
-   * The log's end. If it is not this stream's turn to ask the store, that is where the tail has
-   * come: it lags by one check at most, and does not wait for a turn.
+   * The log's end. If it is not this stream's turn to ask the store, that is where the tail is, if
+   * the tail has lately found the log to end there. If not, the stream waits for either: events
+   * from before it opened are not for its client.
    */
   private String now() {
     while (!turn.request()) {
-      EventBatch latest = listener.latest();
-      if (latest != null) {
-        return latest.next();
+      Optional<String> end = listener.end();
+      if (end.isPresent()) {
+        return end.get();
       }
-      if (ending || listener.failing()) {
+      if (ending) {
         throw internalError();
       }
       try {
@@ -446,11 +447,11 @@ final class EventStream implements AutoCloseable {
     pending = read.events();
     sent = 0;
     if (pending.isEmpty()) {
-      position = read.next();
-      if (behind) {
+      if (behind && position.equals(read.next())) {
         // The store's backend timed out: reading on at once could go on for ever.
         retry.in(RetryDelay.FIRST);
       }
+      position = read.next();
     }
   }
 
