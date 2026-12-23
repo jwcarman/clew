@@ -208,6 +208,58 @@ class StdioProcessIT {
     }
   }
 
+  /** Methods that return a Spring {@code Resource}, whose files must be in a native image. */
+  @Nested
+  class Files {
+
+    private static String read(int id, String uri) {
+      return request(id, "resources/read", JSON.createObjectNode().put("uri", uri));
+    }
+
+    @Test
+    void a_text_file_is_read_as_text() {
+      Server server = start();
+
+      server.send(read(1, "file:///guide.md"));
+
+      JsonNode contents = server.result(1).at("/contents/0");
+      assertThat(contents.path("text").asString()).isEqualTo("# Guide é\n");
+      assertThat(contents.path("mimeType").asString()).isEqualTo("text/markdown");
+    }
+
+    @Test
+    void a_binary_file_is_read_as_a_blob() {
+      Server server = start();
+
+      server.send(read(1, "file:///dot.png"));
+
+      JsonNode contents = server.result(1).at("/contents/0");
+      assertThat(contents.path("blob").asString()).isEqualTo("iVBORw0KGgr/AA==");
+      assertThat(contents.path("mimeType").asString()).isEqualTo("image/png");
+    }
+
+    @Test
+    void bytes_in_memory_are_read_as_text() {
+      Server server = start();
+
+      server.send(read(1, "file:///note"));
+
+      assertThat(server.result(1).at("/contents/0/text").asString()).isEqualTo("in memory");
+    }
+
+    @Test
+    void a_template_reads_the_file_it_names_and_refuses_a_missing_one() {
+      Server server = start();
+
+      server.send(read(1, "file:///any/guide.md"));
+      assertThat(server.result(1).at("/contents/0/text").asString()).isEqualTo("# Guide é\n");
+      server.send(read(2, "file:///any/none.md"));
+
+      assertThat(server.response(2, _ -> {}).at("/error/message").asString())
+          .contains("Resource not found");
+    }
+  }
+
   @Nested
   class Streams {
 
