@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.jwcarman.clew.engine.skill;
+package org.jwcarman.clew.engine.resource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -24,7 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
-class SkillMimeTypesTest {
+class FileMimeTypesTest {
 
   @ParameterizedTest
   @CsvSource({
@@ -66,6 +66,6 @@ class SkillMimeTypesTest {
     "png, false, application/octet-stream"
   })
   void maps_a_path_to_its_mime_type(String path, boolean text, String expected) {
-    assertThat(SkillMimeTypes.of(path, text)).isEqualTo(expected);
+    assertThat(FileMimeTypes.of(path, text)).isEqualTo(expected);
   }
 }

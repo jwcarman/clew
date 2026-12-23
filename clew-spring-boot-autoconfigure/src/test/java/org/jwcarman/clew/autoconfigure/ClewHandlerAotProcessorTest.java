@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -62,7 +63,9 @@ import org.springframework.beans.factory.support.RegisteredBean;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.aot.ApplicationContextAotGenerator;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.InputStreamSource;
+import org.springframework.core.io.Resource;
 import org.springframework.javapoet.ClassName;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -122,6 +125,20 @@ class ClewHandlerAotProcessorTest {
     @ClewTool(description = "Caller")
     public ClewIdentity caller(ClewToolContext context) {
       return context.identity();
+    }
+  }
+
+  /** Resources read from files, which nothing binds to JSON. */
+  public static class FileHandlers {
+
+    @ClewResource(uri = "clew://file", description = "A file")
+    public Resource file() {
+      return new ClassPathResource("file.txt");
+    }
+
+    @ClewResourceTemplate(uriTemplate = "clew://files/{name}", description = "A file")
+    public ClassPathResource named(@Schema(description = "The name") String name) {
+      return new ClassPathResource(name);
     }
   }
 
@@ -496,6 +513,16 @@ class ClewHandlerAotProcessorTest {
     void the_completion_context_gets_no_binding_hints() {
       assertThat(hintsFor(ContextHandlers.class))
           .matches(REFLECTION.onType(ClewCompletionContext.class).negate());
+    }
+
+    @Test
+    void a_returned_spring_resource_gets_no_binding_hints() {
+      assertThat(hintsFor(FileHandlers.class))
+          .matches(REFLECTION.onMethodInvocation(FileHandlers.class, "file"))
+          .matches(REFLECTION.onMethodInvocation(FileHandlers.class, "named"))
+          .matches(REFLECTION.onType(Resource.class).negate())
+          .matches(REFLECTION.onType(ClassPathResource.class).negate())
+          .matches(REFLECTION.onType(File.class).negate());
     }
 
     @Test

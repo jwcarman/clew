@@ -46,10 +46,13 @@ import org.jwcarman.clew.api.error.ProtocolError;
  * byte[]} (sent base64-encoded as blob contents), any {@code ResourceContents}, a {@code List} of
  * them (or {@code List<? extends ResourceContents>}), or a whole {@code ReadResourceResult}, which
  * is sent as it is. Text and blob contents built from a {@code String} or {@code byte[]} carry the
- * resource's URI and {@link #mimeType()}. Any other return type, {@code void} included, fails
- * startup. Returning {@code null} means the resource does not exist right now: the client gets
- * invalid params, "Resource not found", with the URI as data. A list holding {@code null} is a
- * failure: the client gets an internal error and the server logs a warning.
+ * resource's URI and {@link #mimeType()}. In a Spring application it may also return a Spring
+ * {@code org.springframework.core.io.Resource}: its bytes are sent as text if they are valid UTF-8
+ * and as a base64 blob if not, its MIME type comes from its file name unless {@link #mimeType()} is
+ * set, and one that does not exist is the same as {@code null}. Any other return type, {@code void}
+ * included, fails startup. Returning {@code null} means the resource does not exist right now: the
+ * client gets invalid params, "Resource not found", with the URI as data. A list holding {@code
+ * null} is a failure: the client gets an internal error and the server logs a warning.
  *
  * <p><strong>Errors.</strong> To fail the request with a JSON-RPC error the client sees, throw
  * {@link ClewProtocolException}, or register a {@link ClewExceptionTranslator} that returns a

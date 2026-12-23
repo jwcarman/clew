@@ -285,8 +285,9 @@ public final class ResourceHandlers {
     Object value;
     String problem;
     try {
-      value = match.invoker().invoke(variables(match), context);
-      // Reading the returned list is still the resource's code: a list that throws is its failure.
+      // Reading the returned file or list is still the resource's code: one that throws is its
+      // failure.
+      value = mapper.read(match.invoker().invoke(variables(match), context));
       problem = contentsProblem(value);
     } catch (RuntimeException e) {
       Optional<JsonNode> settled = replay.settle(round, request, ctx, label, false, null);
@@ -300,7 +301,7 @@ public final class ResourceHandlers {
       return settled.get();
     }
     if (value == null) {
-      // A resource that returns null does not exist right now (SEP-2164).
+      // A resource that returns null, or a missing file, does not exist right now (SEP-2164).
       throw notFound(label, uri);
     }
     if (problem != null) {
