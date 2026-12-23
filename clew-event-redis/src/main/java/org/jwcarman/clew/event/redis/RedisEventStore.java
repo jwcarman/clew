@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jwcarman.clew.api.ClewBeta;
@@ -27,8 +28,13 @@ import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
 import org.jwcarman.clew.engine.event.StoredEvent;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.core.task.VirtualThreadTaskExecutor;
+import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.data.redis.listener.ChannelTopic;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 
 /**
  * An {@link EventStore} in Redis 7.0 or later, standalone, replicated or clustered. The events of
@@ -40,6 +46,13 @@ import org.springframework.data.redis.core.script.RedisScript;
  * <p>A position is {@code redis:} and a stream entry's ID, {@code <milliseconds>-<sequence>}, and
  * the milliseconds are the append time. Redis assigns both, by the clock of the server, and never
  * lets them decrease, even if that clock goes back.
+ *
+ * <p>An append publishes one empty message on the channel that has the name of the stream's key,
+ * and a store with a {@linkplain #subscribe subscription} listens there, on one connection for all
+ * of them. That needs the right to use the channels {@code <prefix>*}, which Redis gives no user
+ * but the default one by itself. Without it events are stored and read as ever, and nobody is told.
+ * The store must be {@linkplain #destroy destroyed} to end that connection; Spring does so for a
+ * bean.
  *
  * <p>An event is stored at once and never joins the caller's transaction. clew's bridge appends
  * after the transaction has committed, so an event is lost, and logged, if Redis fails just then.
@@ -63,12 +76,16 @@ import org.springframework.data.redis.core.script.RedisScript;
  * been appended, because the head is then past its position again.
  */
 @ClewBeta
-public final class RedisEventStore implements EventStore {
+public final class RedisEventStore implements EventStore, DisposableBean {
 
   /** What a position starts with, so that no other store's is taken for one of this store's. */
   private static final String PREFIX = "redis:";
 
-  /** Takes the stream, then the ID, time and payload of each event. */
+  /**
+   * Takes the stream, then the ID, time and payload of each event. The events are stored once the
+   * script gets to {@code PUBLISH}, so {@code pcall} ignores its failure, as for a user without the
+   * right to.
+   */
   private static final RedisScript<Void> APPEND =
       RedisScript.of(
           """
@@ -76,6 +93,7 @@ public final class RedisEventStore implements EventStore {
             redis.call('XADD', KEYS[1], '*',
               'id', ARGV[i], 'occurredAt', ARGV[i + 1], 'data', ARGV[i + 2])
           end
+          redis.pcall('PUBLISH', KEYS[1], '')
           """);
 
   /**
@@ -123,6 +141,15 @@ public final class RedisEventStore implements EventStore {
 
   private final StringRedisTemplate redis;
   private final String keyPrefix;
+
+  /** Holds the connection for all subscriptions, from the first to the last. */
+  private final RedisMessageListenerContainer channels;
+
+  /**
+   * Held while a subscription is added or removed. The container does not allow for both at once: a
+   * listener that is added while the last one goes may wait for ever.
+   */
+  private final ReentrantLock changing = new ReentrantLock();
 
   /** An entry's ID, which Redis orders by its two numbers. */
   private record EntryId(long millis, long sequence) implements Comparable<EntryId> {
@@ -175,6 +202,15 @@ public final class RedisEventStore implements EventStore {
       throw new IllegalArgumentException("The key prefix must not be blank");
     }
     this.keyPrefix = keyPrefix;
+    this.channels = new RedisMessageListenerContainer();
+    channels.setConnectionFactory(redis.getRequiredConnectionFactory());
+    // What a subscription runs returns at once, so the client's own thread may run it.
+    channels.setTaskExecutor(Runnable::run);
+    // Jedis has a thread wait for messages; Lettuce does not use this.
+    channels.setSubscriptionExecutor(new VirtualThreadTaskExecutor("clew-event-redis-"));
+    channels.afterPropertiesSet();
+    // Without a listener this opens no connection.
+    channels.start();
   }
 
   /**
@@ -200,6 +236,50 @@ public final class RedisEventStore implements EventStore {
                     event.json()))
             .toArray();
     redis.execute(APPEND, keys(name), values);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>After the connection was lost, the Redis client subscribes again by itself.
+   */
+  @Override
+  public EventSubscription subscribe(String name, Runnable onAppend) {
+    MessageListener listener = (_, _) -> onAppend.run();
+    changing.lock();
+    try {
+      channels.addMessageListener(listener, ChannelTopic.of(keyPrefix + name));
+    } catch (RuntimeException e) {
+      // The container keeps a listener that it could not subscribe.
+      removeAfter(e, listener);
+      throw e;
+    } finally {
+      changing.unlock();
+    }
+    return () -> remove(listener);
+  }
+
+  private void removeAfter(RuntimeException failure, MessageListener listener) {
+    try {
+      channels.removeMessageListener(listener);
+    } catch (RuntimeException e) {
+      failure.addSuppressed(e);
+    }
+  }
+
+  private void remove(MessageListener listener) {
+    changing.lock();
+    try {
+      channels.removeMessageListener(listener);
+    } finally {
+      changing.unlock();
+    }
+  }
+
+  /** Ends the subscriptions and their connection. The store can still append and read. */
+  @Override
+  public void destroy() {
+    channels.stop();
   }
 
   @Override

@@ -19,6 +19,7 @@ import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -34,7 +35,8 @@ abstract class RedisEventStoreContract extends EventStoreContract {
 
   private LettuceConnectionFactory factory;
   private StringRedisTemplate redis;
-  private EventStore store;
+  private RedisEventStore store;
+  private RedisEventStore otherNode;
 
   /** Returns a connection to the class's container, which has started. */
   abstract LettuceConnectionFactory connection();
@@ -44,16 +46,24 @@ abstract class RedisEventStoreContract extends EventStoreContract {
     factory = connection();
     redis = new StringRedisTemplate(factory);
     store = new RedisEventStore(redis, "clew:events:");
+    otherNode = new RedisEventStore(redis, "clew:events:");
   }
 
   @AfterAll
   void disconnect() {
+    store.destroy();
+    otherNode.destroy();
     factory.destroy();
   }
 
   @Override
   protected EventStore store() {
     return store;
+  }
+
+  @Override
+  protected Optional<EventStore> otherNode() {
+    return Optional.of(otherNode);
   }
 
   @Override
