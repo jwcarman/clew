@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.tool;
 
+import com.fasterxml.classmate.ResolvedType;
 import com.github.victools.jsonschema.generator.CustomDefinition;
 import com.github.victools.jsonschema.generator.FieldScope;
 import com.github.victools.jsonschema.generator.MethodScope;
@@ -30,7 +31,6 @@ import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.RecordComponent;
-import java.lang.reflect.Type;
 import java.math.BigInteger;
 import java.net.URI;
 import java.net.URL;
@@ -48,9 +48,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
-import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -62,6 +59,7 @@ import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
+import org.jwcarman.clew.engine.internal.OptionalValues;
 import org.jwcarman.clew.engine.internal.SchemaAnnotations;
 import org.jwcarman.clew.engine.internal.UnsupportedAnnotationException;
 import org.jwcarman.specular.TypeRef;
@@ -104,7 +102,9 @@ import tools.jackson.databind.node.ObjectNode;
  * ["string", "null"]}, or a {@code -nullable} definition under {@code $defs}) in both the input and
  * the output schema; so does such a top-level parameter in the input schema ({@code "type": [<t>,
  * "null"]}, or {@code anyOf} its schema and {@code null}), unless it is mirrored into a header,
- * which cannot carry null. A known {@code @Nullable} on a primitive is a startup error.
+ * which cannot carry null. An {@code Optional} inside a list, array or map, at any depth, admits
+ * {@code null} too, as the empty value it is read as; any other element does not. A known
+ * {@code @Nullable} on a primitive is a startup error.
  *
  * <p>Keywords: Swagger {@code @Schema} annotations, and Jakarta Validation constraints when that
  * jar is on the class path, add keywords (see {@link AnnotationModules}); a {@code Map}'s values
@@ -134,12 +134,7 @@ public final class ToolSchemaGenerator {
   private static final String TYPE = "type";
   private static final String TITLE = "title";
   private static final String DESCRIPTION = "description";
-  private static final String NULL = "null";
   private static final String INTEGER = "integer";
-
-  /** The keywords after which a schema's own {@code type} cannot simply be widened to null. */
-  private static final List<String> CONSTRAINING =
-      List.of(REF, "allOf", "anyOf", "oneOf", "enum", "const");
 
   private static final String STRING = "string";
   private static final String FORMAT = "format";
@@ -198,26 +193,22 @@ public final class ToolSchemaGenerator {
           Float.class, FLOAT_RANGE,
           double.class, DOUBLE_RANGE,
           Double.class, DOUBLE_RANGE,
-          OptionalDouble.class, DOUBLE_RANGE,
           byte.class, BYTE_RANGE,
           Byte.class, BYTE_RANGE,
           long.class, LONG_RANGE,
-          Long.class, LONG_RANGE,
-          OptionalLong.class, LONG_RANGE);
+          Long.class, LONG_RANGE);
 
   /**
    * The types whose generator default disagrees with what the binding mapper writes and reads, with
-   * the type (and format) that agrees: an {@code OptionalInt}, which the generator does not know; a
-   * {@code byte[]} (base64) and {@code char[]}, which it writes as one string; a {@code LocalTime},
-   * which has no offset, so is not an RFC 3339 {@code time}; a {@code Duration} or {@code Period},
-   * which may be negative ({@code PT-1M}), so is not an RFC 3339 {@code duration}; a {@code URI},
-   * which may be relative; and {@code URL}, {@code Locale}, {@code Year}, {@code YearMonth}, {@code
-   * MonthDay} and {@code ZoneOffset}, which it writes as scalars. Each entry is the definition's
-   * keywords and values, in pairs.
+   * the type (and format) that agrees: a {@code byte[]} (base64) and {@code char[]}, which it
+   * writes as one string; a {@code LocalTime}, which has no offset, so is not an RFC 3339 {@code
+   * time}; a {@code Duration} or {@code Period}, which may be negative ({@code PT-1M}), so is not
+   * an RFC 3339 {@code duration}; a {@code URI}, which may be relative; and {@code URL}, {@code
+   * Locale}, {@code Year}, {@code YearMonth}, {@code MonthDay} and {@code ZoneOffset}, which it
+   * writes as scalars. Each entry is the definition's keywords and values, in pairs.
    */
   private static final Map<Class<?>, List<String>> FIXED_TYPES =
       Map.ofEntries(
-          Map.entry(OptionalInt.class, List.of(TYPE, INTEGER)),
           Map.entry(byte[].class, List.of(TYPE, STRING, "contentEncoding", "base64")),
           Map.entry(char[].class, List.of(TYPE, STRING)),
           Map.entry(LocalTime.class, List.of(TYPE, STRING)),
@@ -364,9 +355,19 @@ public final class ToolSchemaGenerator {
     }
     config
         .forTypesInGeneral()
-        .withCustomDefinitionProvider(
-            (javaType, context) -> customDefinition(javaType.getErasedType(), binding));
+        .withCustomDefinitionProvider((javaType, context) ->
+            OptionalValues.valueType(javaType)
+                .map(value -> optionalDefinition(value, context))
+                .orElseGet(() -> customDefinition(javaType.getErasedType(), binding)));
     config.with(Option.MAP_VALUES_AS_ADDITIONAL_PROPERTIES);
+    // The option's own check would call the items of an Optional<List<T>> nullable, so clew unwraps
+    // a member's Optional itself and RequiredFields alone says what may be null.
+    config.without(Option.FLATTENED_OPTIONALS);
+    config.with(Option.NULLABLE_ARRAY_ITEMS_ALLOWED);
+    config
+        .forFields()
+        .withTargetTypeOverridesResolver(
+            field -> OptionalValues.valueType(field.getType()).map(List::of).orElse(null));
     AnnotationModules.register(config, binding);
     return new SchemaGenerator(
         config
@@ -375,6 +376,15 @@ public final class ToolSchemaGenerator {
                     JacksonOption.FLATTENED_ENUMS_FROM_JSONVALUE,
                     JacksonOption.FLATTENED_ENUMS_FROM_JSONPROPERTY))
             .build());
+  }
+
+  /**
+   * The definition of an {@code Optional} that is not a member's own type or the item of its
+   * container, such as a map's value: its value or {@code null}, inline.
+   */
+  private static CustomDefinition optionalDefinition(
+      ResolvedType value, SchemaGenerationContext context) {
+    return inline(OptionalValues.orNull(context.createDefinitionReference(value)));
   }
 
   /**
@@ -558,7 +568,12 @@ public final class ToolSchemaGenerator {
       if (parameter.isContext()) {
         continue;
       }
-      ObjectNode reference = builder.createSchemaReference(schemaType(parameter.type()));
+      ObjectNode reference =
+          AnnotationModules.parameterSchema(
+              declared[i],
+              parameter.type().type(),
+              builder::createSchemaReference,
+              "parameter '%s'".formatted(parameter.name()));
       AnnotationModules.applyTo(declared[i], reference, mapper);
       resolveTitle(reference, sig, parameter);
       references.put(parameter, reference);
@@ -611,8 +626,8 @@ public final class ToolSchemaGenerator {
     if (parameter.header() != null) {
       // Mirrored into a header, which cannot carry null: the argument is omitted instead.
       property = headerProperty(sig, parameter, reference, defs);
-    } else if (nullable) {
-      property = withNull(reference);
+    } else if (nullable && !OptionalValues.admitsAnyType(reference)) {
+      property = OptionalValues.orNull(reference);
     } else {
       property = reference;
     }
@@ -812,32 +827,6 @@ public final class ToolSchemaGenerator {
   }
 
   /**
-   * {@code property} admitting {@code null} too, by victools' own rule: {@code "type": [<t>,
-   * "null"]} when it states one type and none of {@code $ref}, {@code allOf}, {@code anyOf}, {@code
-   * oneOf}, {@code enum} or {@code const}; else, when it has any of those, {@code anyOf} the
-   * property and {@code null}. A property with none of them and no {@code type}, such as one for
-   * {@code Object}, already admits anything, null included.
-   */
-  private ObjectNode withNull(ObjectNode property) {
-    boolean constrained = CONSTRAINING.stream().anyMatch(property::has);
-    JsonNode type = property.get(TYPE);
-    if (!constrained && type != null && type.isString()) {
-      ArrayNode types = property.putArray(TYPE);
-      types.add(type.asString());
-      types.add(NULL);
-      return property;
-    }
-    if (!constrained && type == null) {
-      return property;
-    }
-    ObjectNode wrapped = mapper.createObjectNode();
-    ArrayNode anyOf = wrapped.putArray("anyOf");
-    anyOf.add(property);
-    anyOf.addObject().put(TYPE, NULL);
-    return wrapped;
-  }
-
-  /**
    * The property of an argument mirrored into a header: a client checks its type where it stands,
    * without following {@code $ref}, so a reference into {@code $defs} is replaced by a copy.
    */
@@ -867,13 +856,5 @@ public final class ToolSchemaGenerator {
     }
     property.put(X_MCP_HEADER, parameter.header());
     return property;
-  }
-
-  /** An {@code Optional<T>} argument is described as its {@code T}, since absence is allowed. */
-  private static Type schemaType(TypeRef<?> type) {
-    if (type.erasure() == Optional.class) {
-      return type.typeArgument(Optional.class, 0).map(TypeRef::type).orElse(Object.class);
-    }
-    return type.type();
   }
 }

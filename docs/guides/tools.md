@@ -83,8 +83,10 @@ type.
 An optional field that is not a primitive may also be `null`: its schema admits `null`
 (`"type": ["string", "null"]`, say), in input and output schemas alike. A top-level argument of any
 `Optional` kind, or a non-primitive `@Nullable` one, is left out or sent as `null`, and the method
-receives the empty `Optional` or `null`. `OptionalInt` and `OptionalLong` are described as
-`integer`, `OptionalDouble` as `number`.
+receives the empty `Optional` or `null`. An `Optional` inside a list, array or map, such as
+`List<Optional<String>>` or `Map<String, Optional<Integer>>`, admits `null` too, read and written as
+the empty `Optional`; any other element may not be `null`. `OptionalInt` and `OptionalLong` are
+described as `integer`, `OptionalDouble` as `number`.
 
 A result's schema is stricter about what it promises. A property is `required` there only if the
 mapper always writes it: the effective `@JsonInclude` (resolved in Jackson's order) is `ALWAYS`,
@@ -256,6 +258,20 @@ record component get the same keywords from the same annotations. Swagger's `@Sc
 clew; Jakarta Validation does not: add `jakarta.validation:jakarta.validation-api` (Spring Boot
 manages its version) if you use its annotations.
 
+- A constraint on a type argument applies to the value there, at any depth:
+  `Optional<@Positive BigDecimal>` means the same as `@Positive Optional<BigDecimal>`,
+  `List<@Size(max = 4) String>` limits each element (under `items`), and
+  `Map<@Size(max = 4) String, @Positive Integer>` limits each key (`propertyNames`) and each value
+  (`additionalProperties`). A constraint no keyword can carry, such as one on the type argument of
+  your own generic type, on a wildcard (`List<? extends @Size(max = 4) String>`) or on a map key
+  that is not a `String`, fails startup naming the parameter or component.
+- `@Size` and `@NotEmpty` on a `byte[]` count bytes, but the schema limits its base64 string, whose
+  characters come in fours: `@Size(max = 5) byte[]` is `"maxLength": 8`, which also admits 6 bytes.
+  Use a maximum that is a multiple of three for an exact limit. On a `char[]` they count characters.
+- Some constraints are still not read: one annotation repeated on the same value; `@Size` on a value
+  whose type the schema does not state, such as `Object`; any constraint on the `Object` values of a
+  map; and a constraint composed of others (your own `@Sku` that carries `@Pattern`), except on a
+  component or directly on its elements.
 - `@Pattern` keeps its Jakarta meaning, a match of the whole value: `@Pattern(regexp = "[A-Z]{3}")`
   is written `"pattern": "^(?:[A-Z]{3})$(?![\\s\\S])"`, so `"xxABCxx"` and `"ABC\n"` are rejected.
   `@Email(regexp)` is anchored the same way. The flags `CASE_INSENSITIVE`, `MULTILINE` and
@@ -267,6 +283,8 @@ manages its version) if you use its annotations.
   may fail on it. A pattern without flags uses `(?:`, which every engine reads.
 - The annotations are metadata. No Bean Validation provider runs, and `@NotNull` leaves `required`
   to the Java type.
+- Only tools and elicitation forms are held to these constraints. A prompt has no schema, so a
+  constraint on a prompt argument is not checked.
 - A `URI` argument is `format: uri-reference`, since the mapper reads relative URIs; a `URL` is
   `uri`. A `Map<String, V>` describes `V` under `additionalProperties`.
 - Schemas describe values as the application's `JsonMapper` writes them: an enum by the values it

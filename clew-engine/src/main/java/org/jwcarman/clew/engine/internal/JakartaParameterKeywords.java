@@ -39,8 +39,9 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.lang.annotation.Annotation;
-import java.lang.reflect.AnnotatedElement;
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Set;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -51,16 +52,43 @@ import tools.jackson.databind.node.ObjectNode;
  */
 final class JakartaParameterKeywords {
 
+  /** The constraints {@link #apply} writes a keyword for. */
+  private static final Set<Class<? extends Annotation>> CONSTRAINTS =
+      Set.of(
+          NotBlank.class,
+          NotEmpty.class,
+          Size.class,
+          Min.class,
+          Max.class,
+          DecimalMin.class,
+          DecimalMax.class,
+          Positive.class,
+          PositiveOrZero.class,
+          Negative.class,
+          NegativeOrZero.class,
+          Pattern.class,
+          Email.class);
+
   private JakartaParameterKeywords() {}
 
-  static void apply(AnnotatedElement parameter, ObjectNode schema) {
+  /** Whether {@code annotation} is a constraint that has a keyword. */
+  static boolean hasKeyword(Annotation annotation) {
+    return CONSTRAINTS.contains(annotation.annotationType());
+  }
+
+  /**
+   * Writes the keywords of {@code annotations}, those of one value, into its {@code schema}.
+   *
+   * @param where what carries the annotations, as an error names it
+   */
+  static void apply(List<Annotation> annotations, String where, ObjectNode schema) {
     String type = AnnotationModules.typeOf(schema);
     int minimumSize = 0;
     int maximumSize = Integer.MAX_VALUE;
     boolean notEmpty = false;
     Pattern pattern = null;
     Email email = null;
-    for (Annotation annotation : parameter.getAnnotations()) {
+    for (Annotation annotation : annotations) {
       switch (annotation) {
         case NotBlank _ -> notEmpty = STRING.equals(type);
         case NotEmpty _ -> notEmpty = true;
@@ -89,23 +117,30 @@ final class JakartaParameterKeywords {
       }
     }
     if (STRING.equals(type)) {
-      putPattern(parameter, schema, pattern, email);
+      putPattern(where, schema, pattern, email);
     }
     if (type != null) {
-      int minimum = minimumLength(minimumSize, notEmpty);
-      if (minimum > 0) {
-        schema.put(lengthKeyword(type, "min"), minimum);
-      }
-      if (maximumSize != Integer.MAX_VALUE) {
-        schema.put(lengthKeyword(type, "max"), maximumSize);
-      }
+      putLength(schema, type, minimumLength(minimumSize, notEmpty), maximumSize);
+    }
+  }
+
+  /** Writes the limits on a value's size, those of bytes as limits on their base64 string. */
+  private static void putLength(ObjectNode schema, String type, int minimum, int maximum) {
+    boolean base64 = schema.path("contentEncoding").asString("").equals("base64");
+    int shortest = base64 ? Base64Length.atLeast(minimum) : minimum;
+    int longest = base64 ? Base64Length.atMost(maximum) : maximum;
+    if (shortest > 0) {
+      schema.put(lengthKeyword(type, "min"), shortest);
+    }
+    if (longest != Integer.MAX_VALUE) {
+      schema.put(lengthKeyword(type, "max"), longest);
     }
   }
 
   /**
    * As the victools module: a positive {@code @Size} minimum, else the one non-emptiness implies.
    */
-  private static int minimumLength(int minimumSize, boolean notEmpty) {
+  static int minimumLength(int minimumSize, boolean notEmpty) {
     if (minimumSize > 0) {
       return minimumSize;
     }
@@ -119,9 +154,7 @@ final class JakartaParameterKeywords {
    * As the victools module, for a string: the {@code @Pattern}, else a non-default
    * {@code @Email(regexp)}, anchored to keep Jakarta's whole-value meaning.
    */
-  private static void putPattern(
-      AnnotatedElement parameter, ObjectNode schema, Pattern pattern, Email email) {
-    String where = parameter.toString();
+  private static void putPattern(String where, ObjectNode schema, Pattern pattern, Email email) {
     if (pattern != null) {
       schema.put(PATTERN, JakartaPatterns.anchored(pattern.regexp(), pattern.flags(), where));
     } else if (email != null && !AnchoredJakartaModule.ANY.equals(email.regexp())) {

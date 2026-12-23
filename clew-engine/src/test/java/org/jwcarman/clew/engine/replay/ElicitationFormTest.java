@@ -138,6 +138,12 @@ class ElicitationFormTest {
       @Schema(description = "The email") @Email String email,
       @Schema(description = "The rating") @Min(2) int rating) {}
 
+  /** Limits on the value inside an {@code Optional}. */
+  record InnerLimits(
+      Optional<@Size(max = 4) String> code,
+      Optional<@Min(1) Integer> count,
+      Optional<@Size(max = 2) List<Portion>> sizes) {}
+
   static class Tools {
     @ClewTool(description = "Sized")
     public String sized(@Schema(description = "The value") Sized value) {
@@ -385,6 +391,27 @@ class ElicitationFormTest {
               .read(json("{\"name\":\"Ada\",\"email\":\"ada@example.com\",\"rating\":2}"));
 
       assertThat(read).isEqualTo(new Sized("Ada", "ada@example.com", 2));
+    }
+  }
+
+  @Nested
+  class Limits_inside_an_optional {
+
+    @Test
+    void the_form_shows_them() {
+      assertThat(property(InnerLimits.class, "code"))
+          .isEqualTo(json("{\"type\":\"string\",\"maxLength\":4}"));
+      assertThat(property(InnerLimits.class, "count"))
+          .isEqualTo(json("{\"type\":\"integer\",\"minimum\":1}"));
+      assertThat(property(InnerLimits.class, "sizes").get("maxItems").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void an_answer_is_held_to_them() {
+      assertThat(rejection(InnerLimits.class, "{\"code\":\"abcde\"}")).contains("/code");
+      assertThat(rejection(InnerLimits.class, "{\"count\":0}")).contains("/count");
+      assertThat(shape(InnerLimits.class).read(json("{\"code\":\"abcd\",\"count\":1}")))
+          .isEqualTo(new InnerLimits(Optional.of("abcd"), Optional.of(1), Optional.empty()));
     }
   }
 
