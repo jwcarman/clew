@@ -15,25 +15,36 @@
  */
 package org.jwcarman.clew.stdio.it;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import org.jwcarman.clew.api.Progress;
+import org.jwcarman.clew.api.resource.ClewResource;
+import org.jwcarman.clew.api.resource.ClewResourceTemplate;
 import org.jwcarman.clew.api.tool.ClewTask;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.aot.hint.RuntimeHints;
+import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ImportRuntimeHints;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 
 /**
  * The server {@code StdioProcessIT} launches as a subprocess, on the JVM or as a native image: the
- * stdio starter and a few tools, one of which logs to the console on purpose. It is a main class so
- * Spring AOT can process it; the module is not published.
+ * stdio starter, a few tools, one of which logs to the console on purpose, and a few resources. It
+ * is a main class so Spring AOT can process it; the module is not published.
  */
 @SpringBootApplication
 @RegisterReflectionForBinding(StdioTestApp.Name.class) // elicited only in a handler body
+@ImportRuntimeHints(StdioTestApp.FileHints.class)
 public class StdioTestApp {
 
   /** What {@code ask} asks for. */
@@ -47,6 +58,44 @@ public class StdioTestApp {
   @Bean
   Tools tools() {
     return new Tools();
+  }
+
+  @Bean
+  Files files() {
+    return new Files();
+  }
+
+  /** Puts the files that {@link Files} returns into a native image, as an application must. */
+  static class FileHints implements RuntimeHintsRegistrar {
+
+    @Override
+    public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
+      hints.resources().registerPattern("files/*");
+    }
+  }
+
+  /** The resources the tests read, each returned as a Spring {@link Resource}. */
+  public static class Files {
+
+    @ClewResource(uri = "file:///guide.md", name = "guide", description = "A text file")
+    public Resource guide() {
+      return new ClassPathResource("files/guide.md");
+    }
+
+    @ClewResource(uri = "file:///dot.png", name = "dot", description = "A binary file")
+    public ClassPathResource dot() {
+      return new ClassPathResource("files/dot.png");
+    }
+
+    @ClewResource(uri = "file:///note", name = "note", description = "Text held in memory")
+    public ByteArrayResource note() {
+      return new ByteArrayResource("in memory".getBytes(StandardCharsets.UTF_8));
+    }
+
+    @ClewResourceTemplate(uriTemplate = "file:///any/{name}", name = "any", description = "Any")
+    public Resource any(@Schema(description = "The file's name") String name) {
+      return new ClassPathResource("files/" + name);
+    }
   }
 
   /** The tools the tests call. */

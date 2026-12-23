@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
 ### Breaking changes
 
 - An application that starts today may fail at startup if a Jakarta Validation constraint sits on a
@@ -1179,7 +1181,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stdio subprocess tests, and clew everything over HTTP and stdio, each against a native image,
   run weekly.
 
-[Unreleased]: https://github.com/jwcarman/clew/compare/0.5.0...HEAD
+[Unreleased]: https://github.com/jwcarman/clew/compare/0.6.0...HEAD
+[0.6.0]: https://github.com/jwcarman/clew/releases/tag/0.6.0
 [0.5.0]: https://github.com/jwcarman/clew/releases/tag/0.5.0
 [0.4.0]: https://github.com/jwcarman/clew/releases/tag/0.4.0
 [0.3.0]: https://github.com/jwcarman/clew/releases/tag/0.3.0
