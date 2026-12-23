@@ -435,6 +435,40 @@ class ObservationTest {
     }
 
     @Test
+    void a_kept_open_request_is_observed_until_then_and_once() {
+      TestObservationRegistry registry = TestObservationRegistry.create();
+      ObservedServer server = server(registry);
+      List<Integer> stoppedWhileOpen = new ArrayList<>();
+      List<Observation> current = new ArrayList<>();
+      RecordingSink sink = new RecordingSink();
+      server.methods.register(
+          "test/open",
+          (params, ctx, handlerSink) -> {
+            handlerSink.keepOpen();
+            stoppedWhileOpen.add(server.stopped(ClewRequestObservationContext.class).size());
+            current.add(registry.getCurrentObservation());
+            sink.cancelByTransport();
+            throw new IllegalStateException("the client went away");
+          });
+      JsonRpcRequest request =
+          new JsonRpcRequest(
+              server.json.getNodeFactory().numberNode(7), "test/open", server.json.readTree("{}"));
+      RequestContext client = server.client(ObservedServer.PLAIN);
+
+      assertThatThrownBy(() -> server.engine.handle(request, client, sink))
+          .hasMessage("the client went away");
+
+      assertThat(sink.keptOpen()).isTrue();
+      assertThat(stoppedWhileOpen).containsExactly(1);
+      assertThat(current).containsOnlyNulls();
+      assertThat(server.stopped(ClewRequestObservationContext.class)).hasSize(1);
+      ClewRequestObservationContext context = last(server);
+      assertThat(low(context, "mcp.method.name")).isEqualTo("test/open");
+      assertThat(low(context, "error.type")).isNull();
+      assertThat(context.getError()).isNull();
+    }
+
+    @Test
     void a_timed_out_request_whose_handler_throws_is_still_error_type_timeout() {
       ObservedServer server = server(TestObservationRegistry.create());
       server.methods.register(

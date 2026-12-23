@@ -18,6 +18,9 @@ package org.jwcarman.clew.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -139,6 +142,39 @@ class GuardedSinkTest {
     @Override
     public boolean cancelRequested() {
       return false;
+    }
+  }
+
+  @Nested
+  class Keep_open {
+
+    @Test
+    void keep_open_reaches_the_transport() {
+      sink.keepOpen();
+
+      assertThat(delegate.keptOpen()).isTrue();
+    }
+
+    @Test
+    void keep_open_after_the_response_is_refused() {
+      sink.respond(result);
+
+      assertThatThrownBy(sink::keepOpen)
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("Response already sent");
+      assertThat(delegate.keptOpen()).isFalse();
+    }
+
+    @Test
+    void keep_open_from_another_thread_is_refused() throws Exception {
+      try (ExecutorService other = Executors.newVirtualThreadPerTaskExecutor()) {
+        Future<?> call = other.submit(sink::keepOpen);
+
+        assertThatThrownBy(call::get)
+            .hasCauseInstanceOf(IllegalStateException.class)
+            .hasRootCauseMessage("ResponseSink may only be used from the request thread");
+      }
+      assertThat(delegate.keptOpen()).isFalse();
     }
   }
 

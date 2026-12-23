@@ -53,6 +53,15 @@ public interface ResponseSink {
   void respond(JsonRpcResponse r);
 
   /**
+   * Says that this request stays open until its handler ends it: from now on it has no time limit.
+   * A handler calls it before its first notification. A transport that limits no request does
+   * nothing, which is the default. Any sink that wraps another must forward this call to it.
+   *
+   * @throws IllegalStateException if the response has already been sent
+   */
+  default void keepOpen() {}
+
+  /**
    * Returns whether the transport cancelled this request: its client went away or it ran out of
    * time. The transport also interrupts the request thread, but this stays true even if the handler
    * swallowed that interrupt, so a request that fails after it is treated as cancelled and gets no

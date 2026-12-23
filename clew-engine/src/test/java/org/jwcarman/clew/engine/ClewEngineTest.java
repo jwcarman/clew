@@ -119,6 +119,17 @@ class ClewEngineTest {
     }
 
     @Test
+    void a_handler_sees_the_request_id() {
+      registry.register("id", (p, ctx, s) -> NODES.objectNode().set("id", ctx.requestId()));
+      var id = NODES.stringNode("r-1");
+
+      engine.handle(new JsonRpcRequest(id, "id", null), CTX, sink);
+
+      assertThat(sink.responses())
+          .containsExactly(new JsonRpcResult(id, NODES.objectNode().set("id", id)));
+    }
+
+    @Test
     void notifications_from_handler_precede_the_response() {
       var progress = new JsonRpcNotification("notifications/progress", null);
       registry.register(

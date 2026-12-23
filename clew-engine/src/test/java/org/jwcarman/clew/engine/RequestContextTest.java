@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -165,6 +166,29 @@ class RequestContextTest {
     @Test
     void is_null_without_a_meta() {
       assertThat(RequestContext.of(null).protocolVersion()).isNull();
+    }
+  }
+
+  @Nested
+  class Request_id {
+
+    private final JsonNode id = JsonNodeFactory.instance.stringNode("r-1");
+
+    @Test
+    void a_context_has_no_request_id_unless_given_one() {
+      assertThat(RequestContext.of(META).requestId()).isNull();
+      assertThat(new RequestContext(META, null, null, null, true).requestId()).isNull();
+    }
+
+    @Test
+    void with_request_id_sets_it_and_the_other_withers_keep_it() {
+      RequestContext ctx = RequestContext.of(META).withRequestId(id);
+
+      assertThat(ctx.requestId()).isSameAs(id);
+      assertThat(ctx.withIdentity(ADA).requestId()).isSameAs(id);
+      assertThat(ctx.withParamHeaders(Map.of("r", "us")).requestId()).isSameAs(id);
+      assertThat(ctx.withoutHeaders().requestId()).isSameAs(id);
+      assertThat(ctx.withPeer(null).requestId()).isSameAs(id);
     }
   }
 
