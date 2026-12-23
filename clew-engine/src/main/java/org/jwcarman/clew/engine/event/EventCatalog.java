@@ -56,6 +56,8 @@ public final class EventCatalog {
   private static final String PROPERTIES = "properties";
   private static final String ADDITIONAL_PROPERTIES = "additionalProperties";
 
+  private static final String PROTOCOL_PREFIX = "mcp.";
+
   private final Map<String, EventType> byName;
   private final List<EventType> ordered;
 
@@ -71,13 +73,13 @@ public final class EventCatalog {
    * @param schemas describes the payload and input records
    * @param access gives the gate of each event with an access bean
    * @throws IllegalStateException naming the first problem: a payload or input that is not a
-   *     record, or that has no object schema; a name that is taken or cannot travel in the {@code
-   *     Mcp-Name} header; a retention shorter than two poll intervals, or set on an event with a
-   *     source; an input whose creator leaves a component out or whose schema does, or, with
-   *     neither a predicate nor a source, one that cannot be compared with the payload; a predicate
-   *     beside a source; a bean for another subscription type; an access bean {@code access}
-   *     refuses; a security annotation on a predicate or source that nothing applies; or a bean
-   *     that is a lambda of another interface
+   *     record, or that has no object schema; a name that is taken, starts with {@code mcp.} or
+   *     cannot travel in the {@code Mcp-Name} header; a retention shorter than two poll intervals,
+   *     or set on an event with a source; an input whose creator leaves a component out or whose
+   *     schema does, or, with neither a predicate nor a source, one that cannot be compared with
+   *     the payload; a predicate beside a source; a bean for another subscription type; an access
+   *     bean {@code access} refuses; a security annotation on a predicate or source that nothing
+   *     applies; or a bean that is a lambda of another interface
    */
   public static EventCatalog of(
       List<EventDeclaration> declarations, ToolSchemaGenerator schemas, HandlerAccess access) {
@@ -85,6 +87,7 @@ public final class EventCatalog {
     for (EventDeclaration declaration : declarations) {
       requireRecord(declaration);
       HeaderSafe.requireName("Event " + declaration.payloadType().getName(), declaration.name());
+      requireNotReserved(declaration);
       EventType earlier = byName.get(declaration.name());
       if (earlier != null) {
         throw new IllegalStateException(
@@ -97,6 +100,16 @@ public final class EventCatalog {
       byName.put(declaration.name(), eventType(declaration, schemas, access));
     }
     return new EventCatalog(byName);
+  }
+
+  /** The protocol may name events of its own; one of the application's would clash with them. */
+  private static void requireNotReserved(EventDeclaration declaration) {
+    if (declaration.name().startsWith(PROTOCOL_PREFIX)) {
+      throw new IllegalStateException(
+          ("Event %s has the name '%s'; names that start with '%s' are kept for the"
+                  + " protocol, so choose another")
+              .formatted(declaration.payloadType().getName(), declaration.name(), PROTOCOL_PREFIX));
+    }
   }
 
   /** Returns the event of that name, or empty if there is none. */

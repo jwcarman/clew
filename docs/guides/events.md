@@ -111,7 +111,7 @@ with the change, and clew does the ordering, paging, cursors and retention.
 
 | Attribute of `@ClewEvent` | Meaning |
 |---|---|
-| `name` | Required and unique: printable ASCII, with no space at either end |
+| `name` | Required and unique: printable ASCII, with no space at either end. Names that start with `mcp.` are kept for the protocol, and fail startup |
 | `description` | Required: what the event reports. The model and the user read it to decide whether to subscribe |
 | `title` | A title for people; none by default |
 | `input` | The record of the arguments a client may send; none by default. See [Filtering](#filtering) |

@@ -440,6 +440,21 @@ class EventCatalogTest {
     }
 
     @Test
+    void a_name_must_not_start_as_the_protocols_own_do() {
+      assertRefused(
+          ("Event %s has the name 'mcp.order_shipped'; names that start with 'mcp.' are kept for"
+                  + " the protocol, so choose another")
+              .formatted(OrderShipped.class.getName()),
+          event(OrderShipped.class, "mcp.order_shipped", Void.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"mcp", "mcpx.foo", "my.mcp.foo"})
+    void a_name_that_only_looks_like_the_protocols_is_allowed(String name) {
+      assertThat(catalog(event(OrderShipped.class, name, Void.class)).find(name)).isPresent();
+    }
+
+    @Test
     void an_input_must_be_a_record() {
       assertRefused(
           ("Event 'order_shipped' (%s): input java.lang.String is not a record; use a record, or"
