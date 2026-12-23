@@ -28,6 +28,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javax.sql.DataSource;
+import org.jwcarman.clew.api.ClewBeta;
 import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
@@ -86,6 +87,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * committed, and nothing that the transaction itself has appended. They need a second connection
  * then, as does an append on a thread whose transaction has ended.
  */
+@ClewBeta
 public final class JdbcEventStore implements EventStore {
 
   private static final Logger LOG = LoggerFactory.getLogger(JdbcEventStore.class);

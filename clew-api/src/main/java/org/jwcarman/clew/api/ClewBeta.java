@@ -24,7 +24,7 @@ import java.lang.annotation.Target;
 /**
  * Marks API that is in beta: it may change, incompatibly, between minor releases, so clew's semver
  * contract does not cover it yet. It implements one pinned commit of a specification that is not
- * stable itself, and the marked type's own javadoc names that commit.
+ * stable itself, and the javadoc of the marked types in {@code clew-api} names that commit.
  *
  * <p>On a package, every type in the package is beta; on a type, all its members are.
  */

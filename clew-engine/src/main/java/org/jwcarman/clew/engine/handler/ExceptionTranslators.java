@@ -81,7 +81,7 @@ public final class ExceptionTranslators {
     return find(exception.getClass()).map(translator -> apply(translator, exception));
   }
 
-  private static <E extends Throwable> TranslatedError apply(
+  private static <E extends Exception> TranslatedError apply(
       ClewExceptionTranslator<E> translator, Throwable exception) {
     TranslatedError translated = translator.translate(translator.exceptionType().cast(exception));
     if (translated == null) {

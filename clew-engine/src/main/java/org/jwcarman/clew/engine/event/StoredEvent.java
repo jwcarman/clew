@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.event;
 
 import java.time.Instant;
 import java.util.Objects;
+import org.jwcarman.clew.api.ClewBeta;
 
 /**
  * An event as an {@link EventStore} holds it.
@@ -28,6 +29,7 @@ import java.util.Objects;
  *     next
  * @param json the payload, character for character as it was appended
  */
+@ClewBeta
 public record StoredEvent(
     String position, String eventId, Instant occurredAt, Instant appendedAt, String json) {
 

@@ -23,7 +23,7 @@ import org.jwcarman.clew.api.ClewInteractiveContext;
  * request that created the task.
  *
  * <pre>{@code
- * @ClewTool
+ * @ClewTool(description = "Imports every record")
  * public String importAll(ClewToolContext ctx) {
  *   ctx.progress(Progress.of(50).withTotal(100).withMessage("Halfway"));
  *   ...

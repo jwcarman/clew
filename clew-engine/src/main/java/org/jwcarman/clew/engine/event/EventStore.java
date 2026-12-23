@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.event;
 
 import java.time.Instant;
 import java.util.List;
+import org.jwcarman.clew.api.ClewBeta;
 
 /**
  * Where published events are kept, so that clients can poll for them. Each event name is a log of
@@ -49,6 +50,7 @@ import java.util.List;
  * <p>A store is safe for concurrent use. An operation may throw any {@link RuntimeException} when
  * its backend fails.
  */
+@ClewBeta
 public interface EventStore {
 
   /**
@@ -73,7 +75,9 @@ public interface EventStore {
   /**
    * Reads the events after a position, starting at the later of that position and the first event
    * appended at or after {@code notBefore}. It returns {@code limit} events unless the log ends
-   * first.
+   * first. A store that has to stop sooner, because its backend timed out, returns what it has,
+   * with {@link EventRead#endOfLog endOfLog} false, and a reader reads on from {@link
+   * EventRead#next}.
    *
    * <p>The read is {@linkplain EventRead#truncated truncated} when it missed at least one event
    * after {@code after}, because it was dropped or because {@code notBefore} skipped it. An event

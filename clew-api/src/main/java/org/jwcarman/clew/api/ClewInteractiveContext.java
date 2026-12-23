@@ -33,7 +33,7 @@ import org.jwcarman.specular.TypeRef;
  * context of any of the three.
  *
  * <pre>{@code
- * @ClewTool
+ * @ClewTool(description = "Imports every record")
  * public String importAll(ClewToolContext ctx) {
  *   ctx.progress(Progress.of(50).withTotal(100).withMessage("Halfway"));
  *   ...
@@ -49,7 +49,7 @@ import org.jwcarman.specular.TypeRef;
  * stops the round, and the client is asked.
  *
  * <pre>{@code
- * @ClewTool
+ * @ClewTool(description = "Books a hotel room")
  * public String book(String city, ClewToolContext ctx) {
  *   Quote quote = ctx.step("quote", Quote.class, () -> pricing.quote(city));
  *   ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();

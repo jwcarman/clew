@@ -9,8 +9,8 @@ client asks from time to time what is new since its last poll.
     Events may change between minor releases, incompatibly. clew implements the Events extension
     (`io.modelcontextprotocol/events`, SEP-3415), which is in beta itself, as it is at commit
     [`537c03d`](https://github.com/modelcontextprotocol/ext-events/tree/537c03d0815f422ce2b347651185164d53abbd32)
-    of `modelcontextprotocol/ext-events`. Every type of the API is marked `@ClewBeta`, and events
-    are off until you set `clew.events.enabled=true`.
+    of `modelcontextprotocol/ext-events`. The types you write against, a store of your own
+    included, are marked `@ClewBeta`, and events are off until you set `clew.events.enabled=true`.
 
 ## Your first event
 

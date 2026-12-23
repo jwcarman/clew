@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.jwcarman.clew.api.ClewBeta;
 import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
@@ -61,6 +62,7 @@ import org.springframework.data.redis.core.script.RedisScript;
  * on from the head. Any other client is not told, and neither is that one once a later event has
  * been appended, because the head is then past its position again.
  */
+@ClewBeta
 public final class RedisEventStore implements EventStore {
 
   /** What a position starts with, so that no other store's is taken for one of this store's. */

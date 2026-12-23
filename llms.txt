@@ -9,8 +9,9 @@ not assume a type or annotation exists until the docs describe it. The rules an 
 
 - Target Java 25 and Spring Boot 4. `clew-api` and `clew-model` are the contract (semver).
   Elsewhere only the types the guides name as public are stable (the store classes,
-  `ClewOAuth2Configurer`, `JwtIdentityResolver`, `TaskStore`, `TaskStoreContract`, `EventStore`,
-  `EventStoreContract`, the override beans, `ClewAuditEvents`); the rest of the engine, HTTP, stdio
+  `ClewOAuth2Configurer`, `JwtIdentityResolver`, `TaskStore`, `TaskStoreContract`, the override
+  beans, `ClewAuditEvents`; `EventStore`, `EventStoreContract` and the event store classes are
+  public but beta, marked `@ClewBeta`); the rest of the engine, HTTP, stdio
   and autoconfigure is internal. Model types live in packages by spec area:
   `org.jwcarman.clew.model.{tool,prompt,resource,content,server,completion,elicitation,task,apps,skill,event}`.
 - `clew-api` has a package per feature below `org.jwcarman.clew.api`:
@@ -88,8 +89,9 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   form.choose("city", cities, City::code, City::name).defaultValue("count", 3))`. Titles of enum
   constants come from `@Schema(title)`.
 - Make a long-running tool a task with `@ClewTask` beside `@ClewTool`. It hands off at its first
-  `ctx.step`, then runs in the background with no request context (no `SecurityContext`, no MDC) and
-  is owned by its creator's `ClewIdentity.key()`. `tasks/cancel` is the only way to cancel:
+  `ctx.step`, then runs in the background with no request context (no request attributes, no
+  MDC; with Spring Security, an `Authentication` rebuilt from the creator's `ClewIdentity`) and is
+  owned by its creator's `ClewIdentity.key()`. `tasks/cancel` is the only way to cancel:
   `notifications/cancelled` is ignored. `onTakeover = TakeoverPolicy.FAIL` fails a task whose node
   is lost instead of replaying it.
 - Choose a task store with `clew.tasks.store` (`memory`, `redis`, `jdbc`). Unset: Redis if

@@ -155,7 +155,11 @@ public final class HostedPoll {
     return new Page(List.of(), store.head(name), truncated, false);
   }
 
-  /** Reads batches until {@code maxEvents} match, the log ends or the scan limit is reached. */
+  /**
+   * Reads batches until {@code maxEvents} match, the log ends, the scan limit is reached or a read
+   * finds nothing. The store may find nothing and not know the log has ended, as when its backend
+   * times out: reading on could then go on for ever, so the client is told there may be more.
+   */
   private Page read(String name, Subscription subscriber, String after, PollLimits limits) {
     int batchLimit = Math.max(limits.maxEvents(), LEAST_BATCH);
     int unscanned = settings.scanLimit();
@@ -176,7 +180,7 @@ public final class HostedPoll {
         }
       }
       position = batch.next();
-      if (batch.endOfLog() || unscanned == 0) {
+      if (batch.endOfLog() || batch.events().isEmpty() || unscanned == 0) {
         return new Page(matched, position, truncated, !batch.endOfLog());
       }
     }

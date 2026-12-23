@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A `ClewIdentityResolver` that builds an identity passes `ClewClaims.of(map)` or
   `ClewClaims.NONE`. Change your own SpEL too: `claims()['tier']` still parses and fails only when
   evaluated; write `claims().getString('tier').orElse('')`.
+- `ClewExceptionTranslator<E>` takes only an `Exception` type. A translator for `Throwable` or an
+  `Error` no longer compiles: clew never translates an `Error`, so one for an `Error` never ran.
+  Use `Exception` for a translator that catches everything.
 
 ### Added
 

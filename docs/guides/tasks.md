@@ -51,8 +51,10 @@ and `tasks/cancel` exist, only when at least one task tool is registered.
 
 ### What a task runs as
 
-After the handoff the task runs on a background virtual thread with no request context: no Spring
-`SecurityContext`, no request attributes and no MDC, on every node, the creating node included.
+After the handoff the task runs on a background virtual thread with no request context: no request
+attributes and no MDC, on every node, the creating node included. With Spring Security, its
+`SecurityContext` holds an `Authentication` [rebuilt from the creator's
+identity](security.md#the-authentication-a-handler-sees), so `@PreAuthorize` works in a task.
 The handler starts again from the top there, so even its code before the first step runs without
 that context. Put side effects in steps, and pass `key.value()` downstream as an idempotency key:
 a step can still run twice if the node is lost before its result is recorded.

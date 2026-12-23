@@ -202,6 +202,36 @@ class HostedPollTest {
     }
   }
 
+  /** Finds nothing before its backend times out, so it cannot say that the log has ended. */
+  private static final class TimedOutStore implements EventStore {
+
+    private int reads;
+
+    @Override
+    public void append(List<NewEvent> events) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public String head(String name) {
+      return "slow:0";
+    }
+
+    @Override
+    public EventRead read(String name, String after, Instant notBefore, int limit) {
+      reads++;
+      if (reads > 1) {
+        throw new IllegalStateException("read again within one poll");
+      }
+      return new EventRead(List.of(), after, false, false);
+    }
+
+    @Override
+    public void trim(String name, Instant appendedBefore) {
+      throw new UnsupportedOperationException();
+    }
+  }
+
   private static final String INCIDENT = "incident_opened";
   private static final String ORDER = "order_shipped";
   private static final String PAYMENTS = "{\"team\":\"payments\"}";
@@ -1426,6 +1456,14 @@ class HostedPollTest {
 
       assertFlags(poll(INCIDENT, PAYMENTS, cursor), false, false);
       assertThat(store.limits).containsExactly(100, 100, 50);
+    }
+
+    @Test
+    void a_read_that_finds_nothing_ends_the_poll_with_has_more() {
+      store = new WatchedStore(new TimedOutStore());
+      serveBoth();
+
+      assertFlags(pollOrders(startOrders(), ""), false, true);
     }
 
     @Test

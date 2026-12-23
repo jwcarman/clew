@@ -24,6 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.locks.ReentrantLock;
+import org.jwcarman.clew.api.ClewBeta;
 
 /**
  * An {@link EventStore} in this JVM's memory: each node has its own logs, and a restart empties
@@ -32,6 +33,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * another kind of store is never taken for one of this store's. A log holds a limited number of
  * events: one more evicts the oldest, which readers see as a trim.
  */
+@ClewBeta
 public final class InMemoryEventStore implements EventStore {
 
   private final String prefix = "memory:" + UUID.randomUUID().toString().substring(0, 8) + "-";

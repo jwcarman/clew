@@ -31,9 +31,12 @@ import java.util.function.Function;
  * Translators for the same type are ordered by Spring {@code @Order}, which is the list order the
  * engine is given; the first wins.
  *
+ * <p>An {@link Error}, such as an {@code AssertionError}, is never translated, so no translator can
+ * be declared for one: it ends the request.
+ *
  * @param <E> the exception type handled
  */
-public interface ClewExceptionTranslator<E extends Throwable> {
+public interface ClewExceptionTranslator<E extends Exception> {
 
   /** Returns the exception type this translator handles, including its subclasses. */
   Class<E> exceptionType();
@@ -42,7 +45,7 @@ public interface ClewExceptionTranslator<E extends Throwable> {
   TranslatedError translate(E exception);
 
   /** Creates a translator for {@code type} from a function. */
-  static <E extends Throwable> ClewExceptionTranslator<E> of(
+  static <E extends Exception> ClewExceptionTranslator<E> of(
       Class<E> type, Function<? super E, ? extends TranslatedError> fn) {
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(fn, "fn");

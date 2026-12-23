@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.event;
 
 import java.time.Instant;
 import java.util.Objects;
+import org.jwcarman.clew.api.ClewBeta;
 
 /**
  * An event to append to an {@link EventStore}.
@@ -26,6 +27,7 @@ import java.util.Objects;
  * @param occurredAt when the event happened, which may be long before it is appended
  * @param json the payload, as JSON text
  */
+@ClewBeta
 public record NewEvent(String name, String eventId, Instant occurredAt, String json) {
 
   /** Checks that every value is there. */

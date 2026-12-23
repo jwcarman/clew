@@ -24,4 +24,4 @@ import org.jwcarman.clew.api.error.ClewExceptionTranslator;
  *
  * @param <E> the exception type of a denial
  */
-public interface DenialTranslator<E extends Throwable> extends ClewExceptionTranslator<E> {}
+public interface DenialTranslator<E extends Exception> extends ClewExceptionTranslator<E> {}

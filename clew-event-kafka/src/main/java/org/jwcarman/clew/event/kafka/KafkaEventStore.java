@@ -42,6 +42,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.OffsetOutOfRangeException;
 import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.TopicPartition;
+import org.jwcarman.clew.api.ClewBeta;
 import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
@@ -91,6 +92,7 @@ import org.springframework.kafka.support.SendResult;
  *       broker with a slower clock takes over, and a read by time is then only as exact as that.
  * </ul>
  */
+@ClewBeta
 public final class KafkaEventStore implements EventStore, AutoCloseable {
 
   private static final Logger LOG = LoggerFactory.getLogger(KafkaEventStore.class);

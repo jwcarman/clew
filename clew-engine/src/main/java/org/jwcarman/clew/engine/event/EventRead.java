@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.event;
 
 import java.util.List;
 import java.util.Objects;
+import org.jwcarman.clew.api.ClewBeta;
 
 /**
  * What one {@link EventStore#read} found.
@@ -31,6 +32,7 @@ import java.util.Objects;
  *     dropped from the log or skipped as too old, or the start is not a position of this log
  * @param endOfLog whether the log held nothing after {@code next} when it was read
  */
+@ClewBeta
 public record EventRead(
     List<StoredEvent> events, String next, boolean truncated, boolean endOfLog) {
 

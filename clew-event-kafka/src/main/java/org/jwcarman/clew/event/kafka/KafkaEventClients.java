@@ -23,6 +23,7 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
+import org.jwcarman.clew.api.ClewBeta;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaProducerFactory;
@@ -33,6 +34,7 @@ import org.springframework.kafka.core.KafkaTemplate;
  * store relies on replaces the application's choice: the serializers, how records are acknowledged
  * and kept in order, no transactions, no consumer group, and where a consumer starts.
  */
+@ClewBeta
 public final class KafkaEventClients {
 
   /** Kafka refuses a producer whose last value is less than the sum of the others. */

@@ -24,7 +24,13 @@
  * and the event store SPI, {@link org.jwcarman.clew.engine.event.EventStore}, with an in-memory
  * implementation.
  *
- * <p><strong>Internal.</strong> This package is not part of clew's API: it may change in any minor
- * version, without notice. Write against {@code clew-api} and {@code clew-model} instead.
+ * <p>The store and what it takes and returns ({@link org.jwcarman.clew.engine.event.NewEvent},
+ * {@link org.jwcarman.clew.engine.event.StoredEvent} and {@link
+ * org.jwcarman.clew.engine.event.EventRead}) are public API that other stores implement against,
+ * and so is {@link org.jwcarman.clew.engine.event.InMemoryEventStore}. They are in beta, marked
+ * {@link org.jwcarman.clew.api.ClewBeta}: they may change, incompatibly, between minor releases.
+ *
+ * <p>Everything else here is <strong>Internal</strong>: not part of clew's API, and it may change
+ * in any minor version, without notice.
  */
 package org.jwcarman.clew.engine.event;

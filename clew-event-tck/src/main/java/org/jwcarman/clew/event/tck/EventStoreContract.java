@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.clew.api.ClewBeta;
 import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
@@ -54,6 +55,7 @@ import org.jwcarman.clew.engine.event.StoredEvent;
  * they use must be safe for that: a test clock's time is {@code volatile}, and no transaction or
  * other state is bound to a thread.
  */
+@ClewBeta
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 public abstract class EventStoreContract {
 
