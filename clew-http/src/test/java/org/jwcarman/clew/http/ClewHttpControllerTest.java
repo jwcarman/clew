@@ -38,6 +38,7 @@ import io.micrometer.observation.ObservationRegistry;
 import jakarta.servlet.AsyncEvent;
 import jakarta.servlet.AsyncListener;
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -1103,8 +1104,7 @@ class ClewHttpControllerTest {
       assertThat(text).isEqualTo(new ClewIdentity(null, "alice", ClewClaims.NONE) + " no email");
     }
 
-    @Test
-    void a_resolver_that_returns_null_fails_the_request_rather_than_run_it_anonymously() {
+    private void listTools(ClewIdentityResolver resolver) throws IOException {
       MockHttpServletRequest request = new MockHttpServletRequest("POST", "/mcp");
       HttpHeaders headers = new HttpHeaders();
       headers.set("Accept", "application/json, text/event-stream");
@@ -1113,12 +1113,36 @@ class ClewHttpControllerTest {
       headers.set("Mcp-Method", "tools/list");
       request.setContent(requestBody("tools/list", META).getBytes(StandardCharsets.UTF_8));
       MockHttpServletResponse response = new MockHttpServletResponse();
-      ClewHttpController controller =
-          new ClewHttpController(engine, codec, DEFAULTS, ignored -> null);
+      new ClewHttpController(engine, codec, DEFAULTS, resolver).post(headers, request, response);
+    }
 
-      assertThatThrownBy(() -> controller.post(headers, request, response))
+    @Test
+    void a_resolver_that_returns_null_fails_the_request_rather_than_run_it_anonymously() {
+      ClewIdentityResolver resolver = _ -> null;
+
+      assertThatThrownBy(() -> listTools(resolver))
           .isExactlyInstanceOf(IllegalStateException.class)
           .hasMessage("The ClewIdentityResolver returned null");
+    }
+
+    @Test
+    void a_resolver_that_returns_null_for_the_expiry_fails_the_request_by_name() {
+      ClewIdentityResolver resolver =
+          new ClewIdentityResolver() {
+            @Override
+            public ClewIdentity resolve(HttpServletRequest resolved) {
+              return ClewIdentity.ANONYMOUS;
+            }
+
+            @Override
+            public Optional<Instant> credentialExpiry(HttpServletRequest resolved) {
+              return null;
+            }
+          };
+
+      assertThatThrownBy(() -> listTools(resolver))
+          .isExactlyInstanceOf(IllegalStateException.class)
+          .hasMessage("The ClewIdentityResolver returned null for the credential's expiry");
     }
 
     @Test

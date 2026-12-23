@@ -24,6 +24,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -200,6 +201,16 @@ public class ClewHttpController {
     return identity;
   }
 
+  /** When the caller's credential expires; null if it does not, or if that is not known. */
+  private Instant expiryOf(HttpServletRequest servletRequest) {
+    Optional<Instant> expiry = identities.credentialExpiry(servletRequest);
+    if (expiry == null) {
+      throw new IllegalStateException(
+          "The ClewIdentityResolver returned null for the credential's expiry");
+    }
+    return expiry.orElse(null);
+  }
+
   /** Returns the id of a request, or null for a notification, which has none. */
   private static JsonNode idOf(JsonRpcMessage message) {
     return message instanceof JsonRpcRequest request ? request.id() : null;
@@ -218,7 +229,8 @@ public class ClewHttpController {
   /**
    * Starts a request whose headers passed, once its {@code _meta} is valid and its caller resolved.
    *
-   * @throws IllegalStateException if the identity resolver returned null
+   * @throws IllegalStateException if the identity resolver returned null, for the identity or for
+   *     the credential's expiry
    */
   private DeferredResult<ResponseEntity<ResponseBodyEmitter>> startRequest(
       JsonRpcRequest request,
@@ -231,7 +243,7 @@ public class ClewHttpController {
       context =
           RequestContext.of(RequestMeta.parse(request.params()))
               .withIdentity(identityOf(servletRequest))
-              .withCredentialExpiry(identities.credentialExpiry(servletRequest).orElse(null))
+              .withCredentialExpiry(expiryOf(servletRequest))
               .withParamHeaders(headerValidator.paramHeaders(headers))
               .withPeer(
                   NetworkPeer.http(
