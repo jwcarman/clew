@@ -175,6 +175,7 @@ Kafka and NATS stores are in the next four sections.
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
+| `clew.events.jdbc.read-timeout` | `Duration` | `30s` | How long a read of the event store may take, when clew-event-jdbc keeps the events, before clew asks the database to end it; whole seconds, at least 1s. It does not limit publishing. |
 | `clew.events.jdbc.table-prefix` | `String` | `clew_` | What the names of the two event tables start with, when clew-event-jdbc keeps the events: an identifier, optionally schema-qualified. Create the tables from the schema script for your database; clew never runs DDL. |
 
 ### Kafka event store

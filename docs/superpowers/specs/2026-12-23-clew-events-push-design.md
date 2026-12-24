@@ -241,8 +241,6 @@ so.
 A stream that starts from now asks the store for the log's end, as a poll does, and does not wait for a turn: that is one
 small lookup, and there is nothing to read after it. It listens before it asks, so what is appended meanwhile reaches it.
 
-If a stream waits and no read has been allowed for more than 10 s, clew logs a warning, and a line when one is again.
-
 A client that stops reading blocks only its own thread, inside its own write. Clew notices a client that has gone when a
 write fails. If the client closed its connection, that is within about one heartbeat. A client that vanished without
 closing, as when its machine lost power, fails no write: small heartbeats fit in the send buffer until TCP gives up. The

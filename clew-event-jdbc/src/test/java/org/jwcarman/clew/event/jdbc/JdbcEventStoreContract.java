@@ -365,7 +365,12 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
     private final JpaTransactionManager manager = manager();
     private final TransactionTemplate transaction = new TransactionTemplate(manager);
     private final JdbcEventStore jpaStore =
-        new JdbcEventStore(database().pool(), manager, JdbcEventFixture.PREFIX, clock);
+        new JdbcEventStore(
+            database().pool(),
+            manager,
+            JdbcEventFixture.PREFIX,
+            JdbcEventFixture.READ_TIMEOUT,
+            clock);
 
     private JpaTransactionManager manager() {
       JpaTransactionManager jpa = new JpaTransactionManager(database().jpa());

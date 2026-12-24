@@ -48,6 +48,7 @@ record JdbcEventFixture(
     DataSource pool, DataSource manualCommit, DataSource readOnly, EntityManagerFactory jpa) {
 
   static final String PREFIX = "clew_";
+  static final Duration READ_TIMEOUT = Duration.ofSeconds(30);
 
   /** Returns an in-process H2 database that lives until the JVM exits. */
   static JdbcEventFixture h2(String name) {
@@ -116,7 +117,7 @@ record JdbcEventFixture(
 
   static JdbcEventStore store(DataSource dataSource, Clock clock) {
     PlatformTransactionManager transactions = new JdbcTransactionManager(dataSource);
-    return new JdbcEventStore(dataSource, transactions, PREFIX, clock);
+    return new JdbcEventStore(dataSource, transactions, PREFIX, READ_TIMEOUT, clock);
   }
 
   /** A clock that stands still until a test moves it. */

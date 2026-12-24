@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are under `clew.events.push`, and new meters are `clew.event.streams`,
   `clew.event.pushed` and `clew.event.stream.duration`. See
   [Events](https://jwcarman.org/clew/guides/events/#push).
+- `clew.events.jdbc.read-timeout` limits how long a read of the JDBC event store may take, 30 seconds
+  by default. The constructor of `JdbcEventStore` takes it too.
 - An event name that starts with `mcp.` fails startup: the protocol may name events of its own so.
 - `EventStore.heads` asks a store for the ends of several logs at once, which push does every second.
   It has a default, so a store of your own works as it is.

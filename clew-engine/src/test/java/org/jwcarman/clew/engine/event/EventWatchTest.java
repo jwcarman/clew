@@ -358,7 +358,7 @@ class EventWatchTest {
 
       opened(A);
       assertThat(store.checks).isNotEmpty();
-      assertThat(timer.tasks).as("the next check and the next look").hasSize(2);
+      assertThat(timer.tasks).as("the next check").hasSize(1);
     }
 
     @Test
@@ -370,7 +370,7 @@ class EventWatchTest {
       timer.advance(Duration.ofSeconds(3));
 
       assertThat(store.checks).hasSize(3);
-      assertThat(timer.tasks).as("the next check and the next look").hasSize(2);
+      assertThat(timer.tasks).as("the next check").hasSize(1);
     }
   }
 
@@ -670,40 +670,6 @@ class EventWatchTest {
     }
 
     @Test
-    void a_check_that_hangs_is_logged_once_and_so_is_its_end() {
-      opened(A);
-      List<String> meanwhile = new ArrayList<>();
-      store.beforeCheck =
-          () -> {
-            store.beforeCheck = () -> {};
-            timer.advance(Duration.ofMinutes(5));
-            meanwhile.addAll(logged(Level.WARN));
-            assertThat(logged(Level.INFO)).isEmpty();
-          };
-
-      check();
-      timer.advance(Duration.ofMinutes(5));
-
-      assertThat(meanwhile)
-          .containsExactly(
-              "The check for new events has taken more than 10 seconds; until the store answers, only a"
-                  + " store that tells of new events delivers any on this node");
-      assertThat(logged(Level.WARN)).isEqualTo(meanwhile);
-      assertThat(logged(Level.INFO))
-          .containsExactly("The check for new events that took so long is over");
-    }
-
-    @Test
-    void a_check_that_takes_a_few_intervals_is_not_logged() {
-      opened(A);
-      store.beforeCheck = () -> timer.advance(Duration.ofSeconds(5));
-
-      timer.advance(Duration.ofMinutes(5));
-
-      assertThat(logged(Level.WARN)).isEmpty();
-    }
-
-    @Test
     void a_type_that_fails_from_the_start_begins_at_its_head_once_it_can() {
       publish(A, "1");
       store.broken.add(A);
@@ -879,7 +845,7 @@ class EventWatchTest {
 
       assertThat(reads).containsExactly(0L, 50L);
       assertThat(ids(listener.latest())).containsExactly("1");
-      assertThat(timer.tasks).as("the next check, and the look after the checks").hasSize(2);
+      assertThat(timer.tasks).as("the next check").hasSize(1);
     }
 
     @Test
@@ -1080,13 +1046,11 @@ class EventWatchTest {
             store.beforeCheck = () -> {};
             hinted(A, "1");
             meanwhile.addAll(ids(listener.latest()));
-            timer.advance(Duration.ofMinutes(1));
           };
 
       check();
 
       assertThat(meanwhile).containsExactly("1");
-      assertThat(logged(Level.WARN)).hasSize(1).first().asString().startsWith("The check for new");
     }
 
     @Test

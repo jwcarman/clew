@@ -95,7 +95,7 @@ public final class EventStreams {
     this.subscribers = new EventSubscribers(binding, failures);
     this.time = watch.time();
     this.listener = Objects.requireNonNull(listener, "listener");
-    this.catchUps = new CatchUps(limits.maxCatchUps(), time);
+    this.catchUps = new CatchUps(limits.maxCatchUps());
   }
 
   /**

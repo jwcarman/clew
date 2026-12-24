@@ -61,6 +61,7 @@ class MysqlEventStoreContractIT extends JdbcEventStoreContract {
             database.pool(),
             new JdbcTransactionManager(database.pool()),
             "latin_",
+            JdbcEventFixture.READ_TIMEOUT,
             Clock.systemUTC());
     List<NewEvent> refused = List.of(new NewEvent("a", "id", Instant.EPOCH, "\"\uD83D\uDE80\""));
 

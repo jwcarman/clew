@@ -75,7 +75,11 @@ public class ClewJdbcEventStoreAutoConfiguration {
       String prefix = properties.tablePrefix();
       JdbcEventStore store =
           new JdbcEventStore(
-              dataSource, transactions, prefix, applicationClock.getIfAvailable(Clock::systemUTC));
+              dataSource,
+              transactions,
+              prefix,
+              properties.readTimeout(),
+              applicationClock.getIfAvailable(Clock::systemUTC));
       requireTables(store, prefix);
       return store;
     }

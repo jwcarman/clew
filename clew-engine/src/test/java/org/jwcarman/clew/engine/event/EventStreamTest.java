@@ -250,7 +250,7 @@ class EventStreamTest {
 
   private Runnable access = () -> {};
   private Duration lifetime = LIFETIME;
-  private CatchUps catchUps = new CatchUps(4, time);
+  private CatchUps catchUps = new CatchUps(4);
   private EventStream stream;
 
   @BeforeEach
@@ -851,7 +851,7 @@ class EventStreamTest {
     @BeforeEach
     void let_another_read() {
       lifetime = Duration.ofSeconds(1000);
-      catchUps = new CatchUps(1, time);
+      catchUps = new CatchUps(1);
       others = catchUps.turn(() -> {});
       assertThat(others.request()).isTrue();
       start = cursorNow();
@@ -1848,7 +1848,7 @@ class EventStreamTest {
       Clock clock = Clock.systemUTC();
       EventTime realTime = EventTime.of(clock);
       EventWatch realWatch = new EventWatch(store, Duration.ofMillis(1), BUFFER, clock);
-      catchUps = new CatchUps(2, realTime);
+      catchUps = new CatchUps(2);
       lifetime = Duration.ofMinutes(5);
       String start = cursorNow();
       publish(1, 3);
@@ -1895,7 +1895,7 @@ class EventStreamTest {
       WatchedStore shared = new WatchedStore(new InMemoryEventStore(clock, 100_000));
       EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1), BUFFER, clock);
       EventTime realTime = EventTime.of(clock);
-      catchUps = new CatchUps(2, realTime);
+      catchUps = new CatchUps(2);
       lifetime = Duration.ofMinutes(5);
       String start = cursorAt(shared.head(ORDER));
       Readers readers = new Readers();
@@ -1961,7 +1961,7 @@ class EventStreamTest {
       HintingStore shared = new HintingStore(new InMemoryEventStore(clock, 100_000));
       EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(5), BUFFER, clock);
       EventTime realTime = EventTime.of(clock);
-      catchUps = new CatchUps(2, realTime);
+      catchUps = new CatchUps(2);
       lifetime = Duration.ofMinutes(5);
       String start = cursorAt(shared.head(ORDER));
       Readers readers = new Readers();

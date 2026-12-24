@@ -262,6 +262,7 @@ class ClewConfigurationMetadataTest {
                   entry("push.buffer-size", "4MB"),
                   entry("redis.key-prefix", "clew:events:"),
                   entry("jdbc.table-prefix", "clew_"),
+                  entry("jdbc.read-timeout", "30s"),
                   entry("kafka.topic-prefix", "clew.events."),
                   entry("nats.subject-prefix", "clew.events.")));
     }

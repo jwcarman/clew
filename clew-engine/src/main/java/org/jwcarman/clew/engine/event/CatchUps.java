@@ -15,12 +15,9 @@
  */
 package org.jwcarman.clew.engine.event;
 
-import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Bounds how many streams of this node read the store at the same time. After a restart thousands
@@ -34,36 +31,19 @@ import org.slf4j.LoggerFactory;
  */
 final class CatchUps {
 
-  private static final Logger LOG = LoggerFactory.getLogger(CatchUps.class);
-
-  /** How long the streams wait with no read ending before that is logged. */
-  private static final Duration TOO_LONG = Duration.ofSeconds(10);
-
-  private final int most;
-  private final EventTime time;
-
   /** Guards the fields that follow, and those of the turns. */
   private final ReentrantLock lock = new ReentrantLock();
 
   private final LinkedHashSet<Turn> waiting = new LinkedHashSet<>();
   private int free;
 
-  /** When a read was last allowed. */
-  private long lastAllowed;
-
-  /** Whether it has been logged that no read ends. */
-  private boolean stuck;
-
   /**
    * Allows reads.
    *
    * @param most how many at the same time
-   * @param time the time to go by
    */
-  CatchUps(int most, EventTime time) {
-    this.most = most;
+  CatchUps(int most) {
     this.free = most;
-    this.time = time;
   }
 
   /**
@@ -99,7 +79,6 @@ final class CatchUps {
             allow();
           } else {
             waiting.add(this);
-            logIfStuck();
           }
         }
         return allowed;
@@ -143,10 +122,6 @@ final class CatchUps {
         if (allowed) {
           allowed = false;
           free++;
-          if (stuck) {
-            stuck = false;
-            LOG.info("Streams can read the store again");
-          }
           giveOut();
         }
       } finally {
@@ -170,19 +145,6 @@ final class CatchUps {
       waiting.remove(this);
       free--;
       allowed = true;
-      lastAllowed = time.nanos();
-    }
-
-    private void logIfStuck() {
-      if (!stuck && time.nanos() - lastAllowed > TOO_LONG.toNanos()) {
-        stuck = true;
-        LOG.warn(
-            "Streams that have to read the store have waited more than {} seconds for one of the {}"
-                + " reads that may run at the same time (clew.events.push.max-catch-ups) to end;"
-                + " until one does, only streams that need no read get events",
-            TOO_LONG.toSeconds(),
-            most);
-      }
     }
   }
 }

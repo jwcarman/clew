@@ -459,6 +459,11 @@ prefix `clew_` in the script and set `clew.events.jdbc.table-prefix`, which may 
   pool with auto-commit off: there every event is lost, and nothing says so.
 - **On PostgreSQL, repeatable read and serializable** refuse a transaction that publishes an event
   another one has published since it began. Try it again, as with any serialization failure.
+- **A read ends after 30 seconds** (`clew.events.jdbc.read-timeout`): clew asks the database to end
+  it. That needs a database that answers. For one that does not, set the driver's network timeout, as
+  for any application with a pool: every query would else wait, and keep its connection. For
+  PostgreSQL that is `socketTimeout` in the JDBC URL, in seconds. It must be longer than your longest
+  query.
 - **Do not use read uncommitted**, on any database: clients could miss events.
 - **Never delete a row of `clew_event_counter`** or lower its position: clients would miss events.
 - **After restoring a backup, raise every counter before the application starts**, or clients miss
@@ -714,8 +719,7 @@ public class IntrospectedCaller implements ClewIdentityResolver {
   so at the same time (`clew.events.push.max-catch-ups`), so that they do not take every connection of
   a JDBC pool from your tools. The others are open meanwhile: each gets its `active` and its
   heartbeats, and its events when its turn comes. If it has missed events that the store no longer
-  has, a second `active` with `truncated` true says so then. When no read ends for 10 seconds and
-  others wait, clew logs a warning.
+  has, a second `active` with `truncated` true says so then.
 - **Leave connections for everything else.** Over HTTP/1.1 every stream holds a connection. Tomcat
   accepts 8192 (`server.tomcat.max-connections`), and a node keeps at most 4000 streams
   (`clew.events.push.max-streams`). To allow more streams, raise both. Over HTTP/2

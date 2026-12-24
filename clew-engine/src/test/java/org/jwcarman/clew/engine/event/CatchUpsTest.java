@@ -17,44 +17,18 @@ package org.jwcarman.clew.engine.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.event.CatchUps.Turn;
-import org.slf4j.LoggerFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class CatchUpsTest {
 
-  private final Simulation time = new Simulation();
-  private final CatchUps catchUps = new CatchUps(2, time);
+  private final CatchUps catchUps = new CatchUps(2);
   private final List<String> woken = new ArrayList<>();
-  private final Logger logger = (Logger) LoggerFactory.getLogger(CatchUps.class);
-  private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
-
-  @BeforeEach
-  void attach_log_appender() {
-    logger.setLevel(Level.INFO);
-    logger.setAdditive(false);
-    logs.start();
-    logger.addAppender(logs);
-  }
-
-  @AfterEach
-  void detach_log_appender() {
-    logger.detachAppender(logs);
-    logger.setLevel(null);
-    logger.setAdditive(true);
-  }
 
   private Turn turn(String name) {
     return catchUps.turn(() -> woken.add(name));
@@ -79,10 +53,6 @@ class CatchUpsTest {
     Turn turn = busy(name);
     turn.fallAsleep();
     return turn;
-  }
-
-  private List<String> logged() {
-    return logs.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
   }
 
   @Test
@@ -209,52 +179,5 @@ class CatchUpsTest {
     assertThat(idle.wakeUp()).isFalse();
     reading("b");
     reading("c");
-  }
-
-  @Test
-  void reads_that_do_not_end_are_logged_once_and_so_is_the_end_of_that() {
-    Turn a = reading("a");
-    reading("b");
-    Turn c = waiting("c");
-    time.advance(Duration.ofSeconds(10));
-    c.wakeUp();
-    c.request();
-    assertThat(logged()).isEmpty();
-
-    time.advance(Duration.ofSeconds(1));
-    c.request();
-    c.request();
-
-    assertThat(logged())
-        .containsExactly(
-            "Streams that have to read the store have waited more than 10 seconds for one of the 2"
-                + " reads that may run at the same time (clew.events.push.max-catch-ups) to end;"
-                + " until one does, only streams that need no read get events");
-    a.close();
-    assertThat(logged()).hasSize(2).last().isEqualTo("Streams can read the store again");
-  }
-
-  @Test
-  void reads_that_end_now_and_then_are_not() {
-    Turn a = reading("a");
-    Turn b = reading("b");
-    Turn c = waiting("c");
-    Turn d = waiting("d");
-    time.advance(Duration.ofSeconds(8));
-    a.close();
-    time.advance(Duration.ofSeconds(8));
-    d.wakeUp();
-    d.request();
-    b.close();
-    c.close();
-    d.close();
-
-    // A long read of long ago does not count for who comes now.
-    time.advance(Duration.ofHours(1));
-    reading("e");
-    reading("f");
-    waiting("g");
-
-    assertThat(logged()).isEmpty();
   }
 }

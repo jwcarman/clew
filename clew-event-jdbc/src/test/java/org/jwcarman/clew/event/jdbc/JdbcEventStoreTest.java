@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Stream;
@@ -39,6 +40,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class JdbcEventStoreTest {
 
+  private static final Duration TIMEOUT = JdbcEventFixture.READ_TIMEOUT;
   private static final DataSource H2 = JdbcEventFixture.h2("store").pool();
 
   private final PlatformTransactionManager transactions = new JdbcTransactionManager(H2);
@@ -47,7 +49,7 @@ class JdbcEventStoreTest {
   @Test
   void the_tables_start_with_the_prefix() {
     JdbcEventFixture.applySchema(H2, "h2", "mcp_");
-    JdbcEventStore other = new JdbcEventStore(H2, transactions, "public.mcp_", clock);
+    JdbcEventStore other = new JdbcEventStore(H2, transactions, "public.mcp_", TIMEOUT, clock);
 
     other.append(List.of(new NewEvent("a", "id", Instant.EPOCH, "{}")));
 
@@ -58,9 +60,19 @@ class JdbcEventStoreTest {
   @ParameterizedTest
   @ValueSource(strings = {"", "clew-", "a.b.c_", "clew_; DROP TABLE users; --"})
   void a_prefix_that_is_not_an_identifier_is_refused(String prefix) {
-    assertThatThrownBy(() -> new JdbcEventStore(H2, transactions, prefix, clock))
+    assertThatThrownBy(() -> new JdbcEventStore(H2, transactions, prefix, TIMEOUT, clock))
         .isExactlyInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("'" + prefix + "'");
+  }
+
+  /** A statement's timeout is in whole seconds, and 0 would be none. */
+  @Test
+  void a_read_timeout_of_less_than_a_second_is_refused() {
+    Duration timeout = Duration.ofMillis(999);
+
+    assertThatThrownBy(() -> new JdbcEventStore(H2, transactions, "clew_", timeout, clock))
+        .isExactlyInstanceOf(IllegalArgumentException.class)
+        .hasMessage("readTimeout must be at least 1s, not PT0.999S");
   }
 
   /** Each statement would commit alone, and a reader could go past an event that commits later. */
@@ -69,7 +81,7 @@ class JdbcEventStoreTest {
     PlatformTransactionManager other =
         new JdbcTransactionManager(JdbcEventFixture.h2("other").pool());
 
-    assertThatThrownBy(() -> new JdbcEventStore(H2, other, "clew_", clock))
+    assertThatThrownBy(() -> new JdbcEventStore(H2, other, "clew_", TIMEOUT, clock))
         .isExactlyInstanceOf(IllegalStateException.class)
         .hasMessage(
             "The JDBC event store's transaction manager does not manage its DataSource, so clients"
