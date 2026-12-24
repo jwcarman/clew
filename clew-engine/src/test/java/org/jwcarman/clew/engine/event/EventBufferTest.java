@@ -104,6 +104,7 @@ class EventBufferTest {
     assertThat(allAfter(4)).containsExactly("5", "6", "7", "8", "9");
     assertThat(allAfter(5)).containsExactly("6", "7", "8", "9");
     assertThat(allAfter(8)).containsExactly("9");
+    assertThat(after(8).orElseThrow().endOfLog()).as("nothing is left to read").isTrue();
     assertThat(after(9)).contains(new EventRead(List.of(), "p9", false, true));
     assertThat(after(2)).isEmpty();
     assertThat(after(10)).isEmpty();
@@ -164,6 +165,20 @@ class EventBufferTest {
     assertThat(after(1)).as("the event just dropped").isEmpty();
     assertThat(allAfter(2)).as("the oldest edge").containsExactly("3", "4", "5");
     assertThat(allAfter(4)).containsExactly("5");
+  }
+
+  @Test
+  void what_a_gap_made_it_forget_takes_no_room() {
+    for (int number = 1; number <= 3; number++) {
+      addLarge(number, MEBIBYTE);
+    }
+    buffer.add(new EventBatch("p3", List.of(event(10, 1)), "p10", true));
+    for (int number = 11; number <= 14; number++) {
+      addLarge(number, MEBIBYTE);
+    }
+
+    assertThat(after(10)).as("the first after the gap, just dropped").isEmpty();
+    assertThat(allAfter(11)).containsExactly("12", "13", "14");
   }
 
   @Test
