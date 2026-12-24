@@ -85,10 +85,17 @@ classPath:
   hierarchicalHash: 772c1346}
 - {name: org.jwcarman.clew.model.elicitation.package-info, hash: 3130205955, hierarchicalHash: ba932703}
 - {name: org.jwcarman.clew.model.event.EventDescriptor, hash: 2563266388, hierarchicalHash: 98c85754}
-- {name: org.jwcarman.clew.model.event.EventOccurrence, hash: 3889549718, hierarchicalHash: e7d5d196}
+- {name: org.jwcarman.clew.model.event.EventOccurrence, hash: 3544050904, hierarchicalHash: d33decd8}
+- {name: org.jwcarman.clew.model.event.EventStreamActive, hash: 1989902792, hierarchicalHash: 769b81c8}
+- {name: org.jwcarman.clew.model.event.EventStreamError, hash: 2630270575, hierarchicalHash: 9cc6be6f}
+- {name: org.jwcarman.clew.model.event.EventStreamError$ErrorObject, hash: 3480695245,
+  hierarchicalHash: 16c3df03c}
+- {name: org.jwcarman.clew.model.event.EventStreamHeartbeat, hash: 4025902050, hierarchicalHash: eff663e2}
 - {name: org.jwcarman.clew.model.event.ListEventsResult, hash: 2758992543, hierarchicalHash: a472e29f}
 - {name: org.jwcarman.clew.model.event.PollEventsParams, hash: 4088593792, hierarchicalHash: f3b2fd80}
 - {name: org.jwcarman.clew.model.event.PollEventsResult, hash: 1399856113, hierarchicalHash: 53701bf1}
+- {name: org.jwcarman.clew.model.event.StreamEventsParams, hash: 1157301255, hierarchicalHash: 44fb0407}
+- {name: org.jwcarman.clew.model.event.StreamEventsResult, hash: 1022516711, hierarchicalHash: 3cf25de7}
 - {name: org.jwcarman.clew.model.event.package-info, hash: 1914315914, hierarchicalHash: 721a248a}
 - {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
 - {name: org.jwcarman.clew.model.prompt.GetPromptResult, hash: 320152795, hierarchicalHash: 131524db}
@@ -147,41 +154,44 @@ classPath:
 - {name: org.jwcarman.clew.stdio.LineReaderTest$Lines, hash: 4054865885, hierarchicalHash: f23e8fea}
 - {name: org.jwcarman.clew.stdio.LineReaderTest$MessageValue, hash: 1687868870, hierarchicalHash: 65290dd3}
 - {name: org.jwcarman.clew.stdio.LineWriter, hash: 4091391604, hierarchicalHash: f3ddae74}
+- {name: org.jwcarman.clew.stdio.RunningRequest, hash: 3110073042, hierarchicalHash: b95ff2d2}
 - {name: org.jwcarman.clew.stdio.ScriptedInput, hash: 689827049, hierarchicalHash: 291dece9}
-- {name: org.jwcarman.clew.stdio.StdioResponseSink, hash: 2778872706, hierarchicalHash: a5a23b82}
-- {name: org.jwcarman.clew.stdio.StdioResponseSinkTest, hash: 2129928523, hierarchicalHash: 7ef4214b}
+- {name: org.jwcarman.clew.stdio.StdioResponseSink, hash: 515130599, hierarchicalHash: 1eb444e7}
+- {name: org.jwcarman.clew.stdio.StdioResponseSinkTest, hash: 1605185690, hierarchicalHash: 5fad309a}
 - {name: org.jwcarman.clew.stdio.StdioSettings, hash: 2068568626, hierarchicalHash: 7b4bda32}
 - {name: org.jwcarman.clew.stdio.StdioSettingsTest, hash: 4100877287, hierarchicalHash: f46e6be7}
-- {name: org.jwcarman.clew.stdio.StdioTransport, hash: 1346190800, hierarchicalHash: 503d3dd0}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest, hash: 60816815, hierarchicalHash: 39ffdaf}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$A_failure_after_the_response, hash: 3704785056,
-  hierarchicalHash: e072864f}
+- {name: org.jwcarman.clew.stdio.StdioTransport, hash: 1262567085, hierarchicalHash: 4b413ead}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest, hash: 2189506869, hierarchicalHash: '82813935'}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$A_failure_after_the_response, hash: 4016474920,
+  hierarchicalHash: 171e7c45d}
 - {name: org.jwcarman.clew.stdio.StdioTransportTest$A_failure_after_the_response$1,
-  hash: 4210159424, hierarchicalHash: 1d7c477e0}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Bad_lines, hash: 4223589604, hierarchicalHash: ff5eda93}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Broken, hash: 2808786176, hierarchicalHash: ab0aaaaf}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing, hash: 4063653995, hierarchicalHash: f5d66e1a}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing$1, hash: 580784246, hierarchicalHash: 114d480e1}
+  hash: 1200812179, hierarchicalHash: 136f97bbb}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Bad_lines, hash: 1295178230, hierarchicalHash: cfb4132b}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Broken, hash: 2864819471, hierarchicalHash: 12d42e644}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing, hash: 2479781864, hierarchicalHash: 1164fb11d}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Closing$1, hash: 3811840514, hierarchicalHash: 1770289ea}
 - {name: org.jwcarman.clew.stdio.StdioTransportTest$Errors_that_end_the_request_thread,
-  hash: 2869349316, hierarchicalHash: aea6c973}
+  hash: 3191328587, hierarchicalHash: 140b90880}
 - {name: org.jwcarman.clew.stdio.StdioTransportTest$Errors_that_end_the_request_thread$1,
-  hash: 3038903625, hierarchicalHash: 16028c90d}
+  hash: 831388830, hierarchicalHash: efc5cbe9}
 - {name: org.jwcarman.clew.stdio.StdioTransportTest$Errors_that_end_the_request_thread$2,
-  hash: 3428694717, hierarchicalHash: 19f285b75}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures, hash: 3410303764, hierarchicalHash: cee518c3}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$1, hash: 2357447613, hierarchicalHash: 157c8e6d1}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$2, hash: 753014558, hierarchicalHash: f8273232}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$3, hash: 2687897661, hierarchicalHash: 16b7b2b51}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$4, hash: 2193823321, hierarchicalHash: 14e08316d}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Lines_that_are_not_requests, hash: 1764844682,
-  hierarchicalHash: 6cd16239}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Messages, hash: 3253655157, hierarchicalHash: c58ed424}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Messages$1, hash: 1701980717, hierarchicalHash: 1276100a2}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Shutdown, hash: 698536399, hierarchicalHash: 2d42cf7e}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Shutdown$1, hash: 2407442582, hierarchicalHash: b9217a65}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$StuckInput, hash: 4117494726, hierarchicalHash: f90bf975}
-- {name: org.jwcarman.clew.stdio.StdioTransportTest$Unserializable, hash: 2168693957,
-  hierarchicalHash: 84e3a274}
+  hash: 1705098511, hierarchicalHash: 14b9d614e}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures, hash: 3234995259, hierarchicalHash: '143535570'}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$1, hash: 2543897548, hierarchicalHash: '15872e807'}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$2, hash: 901781293, hierarchicalHash: f6923368}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$3, hash: 2769489991, hierarchicalHash: 165e52c82}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Failures$4, hash: 2289178211, hierarchicalHash: 14944329e}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Kept_open_requests, hash: 2580168512,
+  hierarchicalHash: 11c4b7875}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Lines_that_are_not_requests, hash: 3994508821,
+  hierarchicalHash: 17098974a}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Messages, hash: 517593213, hierarchicalHash: a15b11b2}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Messages$1, hash: 1741302322, hierarchicalHash: 86a402af}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Shutdown, hash: 1782173454, hierarchicalHash: ecbb0843}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Shutdown$1, hash: 3367872732, hierarchicalHash: 132f777ea}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$StuckInput, hash: 4100126318, hierarchicalHash: 176e42fa3}
+- {name: org.jwcarman.clew.stdio.StdioTransportTest$Unserializable, hash: 2225054927,
+  hierarchicalHash: 10720de04}
 - {name: org.jwcarman.clew.stdio.package-info, hash: 1268064837, hierarchicalHash: 4b952245}
 files:
 - name: LineReader.java
@@ -850,11 +860,98 @@ files:
       indexes: [6]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+- name: RunningRequest.java
+  classes:
+  - name: org.jwcarman.clew.stdio.RunningRequest
+    mutants:
+    - line: 43
+      method: hasId
+      methodDesc: (Ltools/jackson/databind/JsonNode;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [7]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 43
+      method: hasId
+      methodDesc: (Ltools/jackson/databind/JsonNode;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [7]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 49
+      method: keepOpen
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [10]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 49
+      method: keepOpen
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [10]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 50
+      method: keepOpen
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [14]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 57
+      method: endIfKeptOpen
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [10]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 57
+      method: endIfKeptOpen
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
+      killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 58
+      method: endIfKeptOpen
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [14]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 65
+      method: cancel
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [10]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 69
+      method: isCancelled
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:a_cancelled_request_writes_nothing()]
+      killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 69
+      method: isCancelled
+      methodDesc: ()Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:each_notification_and_the_response_is_a_line()]
+      killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
 - name: StdioResponseSink.java
   classes:
   - name: org.jwcarman.clew.stdio.StdioResponseSink
     mutants:
-    - line: 48
+    - line: 47
       method: notify
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -863,7 +960,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:each_notification_and_the_response_is_a_line()]
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 48
+    - line: 47
       method: notify
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -872,7 +969,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:a_cancelled_request_writes_nothing()]
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 49
+    - line: 48
       method: notify
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -881,7 +978,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:each_notification_and_the_response_is_a_line()]
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 55
+    - line: 54
       method: respond
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -890,7 +987,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:each_notification_and_the_response_is_a_line()]
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 55
+    - line: 54
       method: respond
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -899,7 +996,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:a_cancelled_request_writes_nothing()]
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 56
+    - line: 55
       method: respond
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -909,6 +1006,13 @@ files:
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
     - line: 63
+      method: keepOpen
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [5]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 68
       method: responded
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -917,7 +1021,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:a_request_is_responded_once_it_has_its_response()]
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 63
+    - line: 68
       method: responded
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -926,7 +1030,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:a_request_is_responded_once_it_has_its_response()]
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 69
+    - line: 74
       method: cancelRequested
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -935,7 +1039,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:a_cancelled_request_writes_nothing()]
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 69
+    - line: 74
       method: cancelRequested
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -944,7 +1048,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_with_an_unsupported_protocol_version_is_refused_with_the_supported_ones()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 73
+    - line: 78
       method: dropped
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -953,7 +1057,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:a_cancelled_request_writes_nothing()]
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 73
+    - line: 78
       method: dropped
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -962,7 +1066,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:each_notification_and_the_response_is_a_line()]
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 75
+    - line: 80
       method: dropped
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -971,7 +1075,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioResponseSinkTest]/[method:a_cancelled_request_writes_nothing()]
       killingTestClass: org.jwcarman.clew.stdio.StdioResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioResponseSinkTest, org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 77
+    - line: 82
       method: dropped
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1042,7 +1146,7 @@ files:
   classes:
   - name: org.jwcarman.clew.stdio.StdioTransport
     mutants:
-    - line: 118
+    - line: 123
       method: run
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1051,46 +1155,53 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Failures]/[method:a_failing_input_ends_the_transport()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 119
+    - line: 124
       method: run
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [10]
       status: KILLED
-      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
+      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_client_capabilities_gets_invalid_params_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 119
+    - line: 124
       method: run
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [10]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 120
+    - line: 125
       method: run
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [14]
+      indexes: [17]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 126
+      method: run
+      methodDesc: ()V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [21]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 122
+    - line: 128
       method: run
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [19]
+      indexes: [26]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 123
+    - line: 129
       method: run
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [24]
+      indexes: [31]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 131
+    - line: 137
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1099,7 +1210,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Closing]/[method:a_second_close_cancels_nothing_again()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 131
+    - line: 137
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1108,21 +1219,21 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Failures]/[method:a_failure_to_close_the_input_is_only_logged()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 134
+    - line: 140
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [15]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 135
+    - line: 141
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [20]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 137
+    - line: 143
       method: close
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1131,7 +1242,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Failures]/[method:a_failure_to_close_the_input_is_only_logged()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 145
+    - line: 151
       method: read
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1140,14 +1251,14 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Failures]/[method:a_failing_input_ends_the_transport()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 145
+    - line: 151
       method: read
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [18]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 150
+    - line: 156
       method: read
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1156,7 +1267,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Failures]/[method:a_failing_input_ends_the_transport()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 150
+    - line: 156
       method: read
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1165,7 +1276,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Closing]/[method:a_read_that_fails_while_closing_is_not_a_warning()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 155
+    - line: 161
       method: read
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
@@ -1174,7 +1285,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:errors_for_lines_carry_the_server_info()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 160
+    - line: 166
       method: read
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1183,7 +1294,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:an_oversized_line_is_rejected_and_the_next_is_served()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 164
+    - line: 170
       method: read
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1192,7 +1303,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:errors_for_lines_carry_the_server_info()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 170
+    - line: 176
       method: accept
       methodDesc: ([B)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1201,7 +1312,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_blank_line_is_ignored()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 170
+    - line: 176
       method: accept
       methodDesc: ([B)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1210,7 +1321,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:errors_for_lines_carry_the_server_info()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 177
+    - line: 183
       method: accept
       methodDesc: ([B)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1219,7 +1330,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:errors_for_lines_carry_the_server_info()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 180
+    - line: 186
       method: accept
       methodDesc: ([B)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1228,7 +1339,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_client_response_is_dropped()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 180
+    - line: 186
       method: accept
       methodDesc: ([B)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1237,7 +1348,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:an_invalid_request_with_a_readable_id_echoes_it()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 189
+    - line: 195
       method: accept
       methodDesc: ([B)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1246,7 +1357,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:an_invalid_request_with_a_readable_id_echoes_it()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 192
+    - line: 198
       method: accept
       methodDesc: ([B)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
@@ -1255,7 +1366,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 193
+    - line: 199
       method: accept
       methodDesc: ([B)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1264,16 +1375,60 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 195
+    - line: 200
       method: accept
       methodDesc: ([B)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [115]
+      indexes: [116]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Messages]/[method:notifications_get_no_response()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 213
+    - line: 215
+      method: accept
+      methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [28]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 222
+      method: cancelledBy
+      methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [7]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 222
+      method: cancelledBy
+      methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [10]
+      status: KILLED
+      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Kept_open_requests]/[method:a_cancel_that_names_no_running_request_is_ignored()]
+      killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 226
+      method: cancelledBy
+      methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [34]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 226
+      method: lambda$cancelledBy$0
+      methodDesc: (Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/stdio/RunningRequest;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
+      indexes: [6]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 226
+      method: lambda$cancelledBy$0
+      methodDesc: (Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/stdio/RunningRequest;)Z
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
+      indexes: [6]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
+    - line: 234
       method: lambda$start$0
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1282,192 +1437,192 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 220
+    - line: 241
       method: start
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [23]
+      indexes: [17]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Messages]/[method:a_request_thread_has_the_readers_context_class_loader()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 221
+    - line: 242
       method: lambda$start$1
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Ljava/lang/Thread;Ljava/lang/Throwable;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [6]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 221
+    - line: 242
       method: start
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [29]
+      indexes: [23]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 223
+    - line: 244
       method: start
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [41]
+      indexes: [40]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 236
+    - line: 258
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [18]
+      indexes: [23]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 238
+    - line: 260
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [61]
+      indexes: [66]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 238
+    - line: 260
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [61]
+      indexes: [66]
       status: KILLED
-      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:A_failure_after_the_response]/[method:is_logged_without_a_second_response()]
+      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Failures]/[method:a_handler_exception_that_leaves_the_engine_gets_one_internal_error_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [23]
+      indexes: [28]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [23]
+      indexes: [28]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Lines_that_are_not_requests]/[method:a_message_with_a_method_is_not_a_response_whatever_else_it_has()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [26]
+      indexes: [31]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [26]
+      indexes: [31]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [91]
+      indexes: [96]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Failures]/[method:a_handler_exception_that_leaves_the_engine_gets_one_internal_error_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [91]
+      indexes: [96]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:A_failure_after_the_response]/[method:is_logged_without_a_second_response()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [94]
+      indexes: [99]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Failures]/[method:a_handler_exception_that_leaves_the_engine_gets_one_internal_error_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [94]
+      indexes: [99]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [128]
+      indexes: [133]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Errors_that_end_the_request_thread]/[method:after_a_notification_the_internal_error_is_the_last_line()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [128]
+      indexes: [133]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Errors_that_end_the_request_thread]/[method:after_the_response_nothing_more_is_sent()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [131]
+      indexes: [136]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Errors_that_end_the_request_thread]/[method:after_a_notification_the_internal_error_is_the_last_line()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 245
+    - line: 267
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [131]
+      indexes: [136]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 248
+    - line: 270
       method: serve
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [51, 119, 156]
+      indexes: [161, 56, 124]
       status: KILLED
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Failures]/[method:a_handler_exception_that_leaves_the_engine_gets_one_internal_error_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 269
+    - line: 291
       method: uncaught
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Ljava/lang/Thread;Ljava/lang/Throwable;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [17, 38]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 269
+    - line: 291
       method: uncaught
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Ljava/lang/Thread;Ljava/lang/Throwable;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [17, 38]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 270
+    - line: 292
       method: uncaught
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Ljava/lang/Thread;Ljava/lang/Throwable;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [23, 44]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 280
+    - line: 302
       method: handle
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/jwcarman/clew/stdio/StdioResponseSink;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1476,23 +1631,14 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 283
+    - line: 305
       method: handle
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/jwcarman/clew/stdio/StdioResponseSink;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [38]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 288
-      method: cancelledFlag
-      methodDesc: ()Ljava/util/concurrent/atomic/AtomicBoolean;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [8]
-      status: KILLED
-      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_meta_gets_invalid_params_with_its_id()]
-      killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
-      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 293
+    - line: 310
       method: awaitInFlight
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -1501,28 +1647,30 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_request_without_client_capabilities_gets_invalid_params_with_its_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 295
+    - line: 312
       method: awaitInFlight
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
       indexes: [32]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 297
+    - line: 314
       method: awaitInFlight
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [41]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 297
+    - line: 314
       method: awaitInFlight
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [41]
-      status: SURVIVED
+      status: KILLED
+      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Messages]/[method:concurrent_responses_never_interleave()]
+      killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 301
+    - line: 318
       method: awaitInFlight
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1531,30 +1679,21 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Closing]/[method:an_interrupted_reader_stays_interrupted()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 309
+    - line: 326
       method: cancelInFlight
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [6]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 310
+    - line: 327
       method: lambda$cancelInFlight$0
-      methodDesc: (Ljava/lang/Thread;Ljava/util/concurrent/atomic/AtomicBoolean;)V
+      methodDesc: (Ljava/lang/Thread;Lorg/jwcarman/clew/stdio/RunningRequest;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [5]
-      status: KILLED
-      killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Shutdown]/[method:close_stops_reading_and_cancels_in_flight_requests()]
-      killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
-      coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 311
-      method: lambda$cancelInFlight$0
-      methodDesc: (Ljava/lang/Thread;Ljava/util/concurrent/atomic/AtomicBoolean;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [9]
+      indexes: [4]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 322
+    - line: 338
       method: writeError
       methodDesc: (Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1563,7 +1702,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:errors_for_lines_carry_the_server_info()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 328
+    - line: 344
       method: readableId
       methodDesc: (Ltools/jackson/databind/JsonNode;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1572,7 +1711,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:an_invalid_request_without_a_readable_id_gets_invalid_request_without_an_id()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 328
+    - line: 344
       method: readableId
       methodDesc: (Ltools/jackson/databind/JsonNode;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1581,7 +1720,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:an_invalid_request_with_a_readable_id_echoes_it()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 332
+    - line: 348
       method: errorOf
       methodDesc: (Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1590,7 +1729,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:errors_for_lines_carry_the_server_info()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 336
+    - line: 352
       method: isResponse
       methodDesc: (Ltools/jackson/databind/JsonNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1599,7 +1738,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_client_response_is_dropped()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 336
+    - line: 352
       method: isResponse
       methodDesc: (Ltools/jackson/databind/JsonNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1608,7 +1747,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Lines_that_are_not_requests]/[method:a_message_with_a_method_is_not_a_response_whatever_else_it_has()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 336
+    - line: 352
       method: isResponse
       methodDesc: (Ltools/jackson/databind/JsonNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1617,7 +1756,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Lines_that_are_not_requests]/[method:an_array_is_not_a_response()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 336
+    - line: 352
       method: isResponse
       methodDesc: (Ltools/jackson/databind/JsonNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1626,7 +1765,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_client_response_is_dropped()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 336
+    - line: 352
       method: isResponse
       methodDesc: (Ltools/jackson/databind/JsonNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1635,7 +1774,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_client_response_is_dropped()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 336
+    - line: 352
       method: isResponse
       methodDesc: (Ltools/jackson/databind/JsonNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1644,7 +1783,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Lines_that_are_not_requests]/[method:an_array_is_not_a_response()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 336
+    - line: 352
       method: isResponse
       methodDesc: (Ltools/jackson/databind/JsonNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1653,7 +1792,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Lines_that_are_not_requests]/[method:an_array_is_not_a_response()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 341
+    - line: 357
       method: isBlank
       methodDesc: ([B)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1662,7 +1801,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:errors_for_lines_carry_the_server_info()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 341
+    - line: 357
       method: isBlank
       methodDesc: ([B)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1671,7 +1810,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_blank_line_is_ignored()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 341
+    - line: 357
       method: isBlank
       methodDesc: ([B)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1680,7 +1819,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:errors_for_lines_carry_the_server_info()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 341
+    - line: 357
       method: isBlank
       methodDesc: ([B)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1689,7 +1828,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:a_blank_line_is_ignored()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 341
+    - line: 357
       method: isBlank
       methodDesc: ([B)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1698,7 +1837,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:errors_for_lines_carry_the_server_info()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 341
+    - line: 357
       method: isBlank
       methodDesc: ([B)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1707,7 +1846,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Lines_that_are_not_requests]/[method:a_line_of_carriage_returns_spaces_and_tabs_is_blank()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 342
+    - line: 358
       method: isBlank
       methodDesc: ([B)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1716,7 +1855,7 @@ files:
       killingTest: org.jwcarman.clew.stdio.StdioTransportTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.stdio.StdioTransportTest]/[nested-class:Bad_lines]/[method:errors_for_lines_carry_the_server_info()]
       killingTestClass: org.jwcarman.clew.stdio.StdioTransportTest
       coveringTestClasses: [org.jwcarman.clew.stdio.StdioTransportTest]
-    - line: 345
+    - line: 361
       method: isBlank
       methodDesc: ([B)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator

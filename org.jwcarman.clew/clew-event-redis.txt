@@ -1,49 +1,49 @@
 classPath:
-- {name: org.jwcarman.clew.event.redis.RedisEventStore, hash: 1690195555, hierarchicalHash: 64be5663}
-- {name: org.jwcarman.clew.event.redis.RedisEventStore$EntryId, hash: 282848976, hierarchicalHash: 759a4533}
-- {name: org.jwcarman.clew.event.redis.RedisEventStore$Page, hash: 3564646065, hierarchicalHash: '139368514'}
-- {name: org.jwcarman.clew.event.redis.RedisEventStoreContract, hash: 2892370788, hierarchicalHash: 15c3fa226}
-- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest, hash: 1074309522, hierarchicalHash: 4008a992}
-- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$A_lost_stream, hash: 1802257528,
-  hierarchicalHash: ab74ee0a}
-- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$Failures, hash: 2017392904,
-  hierarchicalHash: b847a29a}
+- {name: org.jwcarman.clew.event.redis.RedisEventStore, hash: 307866432, hierarchicalHash: 1259ab40}
+- {name: org.jwcarman.clew.event.redis.RedisEventStore$EntryId, hash: 1109651602, hierarchicalHash: 547d9bd2}
+- {name: org.jwcarman.clew.event.redis.RedisEventStore$Page, hash: 4120326009, hierarchicalHash: 107f0dab9}
+- {name: org.jwcarman.clew.event.redis.RedisEventStoreContract, hash: 1281176833, hierarchicalHash: 615d1b24}
+- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest, hash: 3379367229, hierarchicalHash: c96d0d3d}
+- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$A_lost_stream, hash: 2254783658,
+  hierarchicalHash: 14fd251e7}
+- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$Failures, hash: 2090400108,
+  hierarchicalHash: 1460606a9}
 - {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$In_a_transaction_that_uses_redis,
-  hash: 521790279, hierarchicalHash: 5f228cd9}
+  hash: 784720326, hierarchicalHash: f832ef03}
 - {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$In_a_transaction_that_uses_redis$1,
-  hash: 1605563861, hierarchicalHash: 7eccd91c}
-- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$NoResource, hash: 1870941572,
-  hierarchicalHash: 1aa6271c5}
-- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$Streams, hash: 2264978499,
-  hierarchicalHash: c7097dd5}
-- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$Values_no_store_makes, hash: 2841605051,
-  hierarchicalHash: e9681d4d}
-- {name: org.jwcarman.clew.event.redis.RedisFixture, hash: 198494817, hierarchicalHash: bd4ca61}
+  hash: 1735652836, hierarchicalHash: 9639d7aa}
+- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$NoResource, hash: 2243186077,
+  hierarchicalHash: 249f6d589}
+- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$Streams, hash: 3418095548,
+  hierarchicalHash: 195290cf9}
+- {name: org.jwcarman.clew.event.redis.RedisEventStoreTest$Values_no_store_makes, hash: 842363930,
+  hierarchicalHash: fba28157}
+- {name: org.jwcarman.clew.event.redis.RedisFixture, hash: 4011885831, hierarchicalHash: ef208507}
 - {name: org.jwcarman.clew.event.redis.package-info, hash: 1957569680, hierarchicalHash: 74ae2490}
 files:
 - name: RedisEventStore.java
   classes:
   - name: org.jwcarman.clew.event.redis.RedisEventStore
     mutants:
-    - line: 174
+    - line: 202
       method: <init>
-      methodDesc: (Lorg/springframework/data/redis/core/StringRedisTemplate;Ljava/lang/String;)V
+      methodDesc: (Lorg/springframework/data/redis/core/StringRedisTemplate;Lorg/springframework/data/redis/listener/RedisMessageListenerContainer;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [17]
+      indexes: [24]
       status: KILLED
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:a_blank_prefix_is_refused()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 174
+    - line: 202
       method: <init>
-      methodDesc: (Lorg/springframework/data/redis/core/StringRedisTemplate;Ljava/lang/String;)V
+      methodDesc: (Lorg/springframework/data/redis/core/StringRedisTemplate;Lorg/springframework/data/redis/listener/RedisMessageListenerContainer;Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [17]
+      indexes: [24]
       status: KILLED
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:a_blank_prefix_is_refused()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 190
+    - line: 219
       method: append
       methodDesc: (Ljava/util/List;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -52,7 +52,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:append_times_never_decrease_when_the_servers_clock_goes_back()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 197
+    - line: 226
       method: lambda$append$0
       methodDesc: (Lorg/jwcarman/clew/engine/event/NewEvent;)Ljava/util/stream/Stream;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -61,7 +61,91 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:append_times_never_decrease_when_the_servers_clock_goes_back()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 207
+    - line: 241
+      method: lambda$subscribe$0
+      methodDesc: (Ljava/lang/Runnable;Lorg/springframework/data/redis/connection/Message;[B)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [4]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 242
+      method: subscribe
+      methodDesc: (Ljava/lang/String;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/event/EventStore$EventSubscription;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [10]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 244
+      method: subscribe
+      methodDesc: (Ljava/lang/String;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/event/EventStore$EventSubscription;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [21]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 247
+      method: subscribe
+      methodDesc: (Ljava/lang/String;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/event/EventStore$EventSubscription;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [39]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 250
+      method: subscribe
+      methodDesc: (Ljava/lang/String;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/event/EventStore$EventSubscription;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [51, 26]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 252
+      method: lambda$subscribe$1
+      methodDesc: (Lorg/springframework/data/redis/connection/MessageListener;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [5]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 252
+      method: subscribe
+      methodDesc: (Ljava/lang/String;Ljava/lang/Runnable;)Lorg/jwcarman/clew/engine/event/EventStore$EventSubscription;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [62]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 257
+      method: removeAfter
+      methodDesc: (Ljava/lang/RuntimeException;Lorg/springframework/data/redis/connection/MessageListener;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [6]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 259
+      method: removeAfter
+      methodDesc: (Ljava/lang/RuntimeException;Lorg/springframework/data/redis/connection/MessageListener;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [18]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 264
+      method: remove
+      methodDesc: (Lorg/springframework/data/redis/connection/MessageListener;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [5]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 266
+      method: remove
+      methodDesc: (Lorg/springframework/data/redis/connection/MessageListener;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [11]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 268
+      method: remove
+      methodDesc: (Lorg/springframework/data/redis/connection/MessageListener;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [16, 26]
+      status: NO_COVERAGE
+      coveringTestClasses: []
+    - line: 274
       method: head
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -70,14 +154,14 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:append_times_never_decrease_when_the_servers_clock_goes_back()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 212
+    - line: 279
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
       indexes: [5]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 212
+    - line: 279
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -86,7 +170,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 216
+    - line: 283
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -95,7 +179,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 216
+    - line: 283
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -104,7 +188,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[method:the_latest_time_comes_after_every_event()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 218
+    - line: 285
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -113,7 +197,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 218
+    - line: 285
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -122,7 +206,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:times_before_1970_come_before_every_event(long)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 219
+    - line: 286
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -131,7 +215,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:positions_are_compared_by_number_not_as_text()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 219
+    - line: 286
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -140,7 +224,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:times_before_1970_come_before_every_event(long)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 221
+    - line: 288
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -149,7 +233,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 221
+    - line: 288
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -158,7 +242,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[method:the_latest_time_comes_after_every_event()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 223
+    - line: 290
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -167,14 +251,14 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 223
+    - line: 290
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [108]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 224
+    - line: 291
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -183,7 +267,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:times_before_1970_come_before_every_event(long)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 224
+    - line: 291
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -192,7 +276,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 224
+    - line: 291
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -201,7 +285,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:times_before_1970_come_before_every_event(long)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 224
+    - line: 291
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -210,7 +294,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:positions_are_compared_by_number_not_as_text()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 224
+    - line: 291
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -219,7 +303,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[method:the_latest_time_comes_after_every_event()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 224
+    - line: 291
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -228,7 +312,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:times_before_1970_come_before_every_event(long)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 224
+    - line: 291
       method: read
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;I)Lorg/jwcarman/clew/engine/event/EventRead;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -237,7 +321,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 230
+    - line: 297
       method: page
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;JI)Lorg/jwcarman/clew/event/redis/RedisEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -246,7 +330,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[method:the_latest_time_comes_after_every_event()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 230
+    - line: 297
       method: page
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;JI)Lorg/jwcarman/clew/event/redis/RedisEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -255,7 +339,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 234
+    - line: 301
       method: page
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;JI)Lorg/jwcarman/clew/event/redis/RedisEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -264,7 +348,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:In_a_transaction_that_uses_redis]/[method:a_read_in_multi_fails_saying_why()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 234
+    - line: 301
       method: page
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;JI)Lorg/jwcarman/clew/event/redis/RedisEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -273,7 +357,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:append_times_never_decrease_when_the_servers_clock_goes_back()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 241
+    - line: 308
       method: page
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;JI)Lorg/jwcarman/clew/event/redis/RedisEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -282,7 +366,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:times_before_1970_come_before_every_event(long)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 241
+    - line: 308
       method: page
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;JI)Lorg/jwcarman/clew/event/redis/RedisEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -291,7 +375,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:append_times_never_decrease_when_the_servers_clock_goes_back()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 243
+    - line: 310
       method: page
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;JI)Lorg/jwcarman/clew/event/redis/RedisEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -300,7 +384,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:In_a_transaction_that_uses_redis]/[method:an_append_after_the_commit_is_stored_whichever_came_first()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 246
+    - line: 313
       method: page
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;JI)Lorg/jwcarman/clew/event/redis/RedisEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -309,14 +393,14 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:times_before_1970_come_before_every_event(long)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 248
+    - line: 315
       method: page
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;JI)Lorg/jwcarman/clew/event/redis/RedisEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
       indexes: [132]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 251
+    - line: 318
       method: page
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;JI)Lorg/jwcarman/clew/event/redis/RedisEventStore$Page;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -325,7 +409,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:append_times_never_decrease_when_the_servers_clock_goes_back()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 262
+    - line: 329
       method: trim
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -334,7 +418,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:positions_are_compared_by_number_not_as_text()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 262
+    - line: 329
       method: trim
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -343,7 +427,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:times_before_1970_come_before_every_event(long)]/[test-template-invocation:#2]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 263
+    - line: 330
       method: trim
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -352,7 +436,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:positions_are_compared_by_number_not_as_text()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 268
+    - line: 335
       method: keys
       methodDesc: (Ljava/lang/String;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -363,7 +447,7 @@ files:
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
   - name: org.jwcarman.clew.event.redis.RedisEventStore$EntryId
     mutants:
-    - line: 135
+    - line: 160
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -372,7 +456,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 135
+    - line: 160
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -381,14 +465,14 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 135
+    - line: 160
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [14]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 135
+    - line: 160
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -397,7 +481,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 136
+    - line: 161
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -406,7 +490,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 140
+    - line: 165
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -415,7 +499,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 141
+    - line: 166
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -424,14 +508,14 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 141
+    - line: 166
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
       indexes: [44]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 141
+    - line: 166
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -440,7 +524,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#10]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 141
+    - line: 166
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -449,7 +533,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 141
+    - line: 166
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -458,7 +542,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 143
+    - line: 168
       method: parse
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -467,7 +551,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#6]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 150
+    - line: 175
       method: compareTo
       methodDesc: (Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -476,7 +560,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:positions_are_compared_by_number_not_as_text()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 150
+    - line: 175
       method: compareTo
       methodDesc: (Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -485,7 +569,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Streams]/[method:positions_are_compared_by_number_not_as_text()]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 150
+    - line: 175
       method: compareTo
       methodDesc: (Lorg/jwcarman/clew/event/redis/RedisEventStore$EntryId;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -494,7 +578,7 @@ files:
       killingTest: org.jwcarman.clew.event.redis.RedisEventStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.event.redis.RedisEventStoreTest]/[nested-class:Values_no_store_makes]/[test-template:a_position_of_no_log_continues_from_the_head(java.lang.String)]/[test-template-invocation:#8]
       killingTestClass: org.jwcarman.clew.event.redis.RedisEventStoreTest
       coveringTestClasses: [org.jwcarman.clew.event.redis.RedisEventStoreTest]
-    - line: 155
+    - line: 180
       method: toString
       methodDesc: ()Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator

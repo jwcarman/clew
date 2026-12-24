@@ -1,5 +1,5 @@
 classPath:
-- {name: org.jwcarman.clew.event.kafka.BrokerContract, hash: 3774235042, hierarchicalHash: 190cfd064}
+- {name: org.jwcarman.clew.event.kafka.BrokerContract, hash: 3774235042, hierarchicalHash: f5f627c5}
 - {name: org.jwcarman.clew.event.kafka.KafkaEventClients, hash: 3977857756, hierarchicalHash: ed194adc}
 - {name: org.jwcarman.clew.event.kafka.KafkaEventClientsTest, hash: 3323786316, hierarchicalHash: c61cf44c}
 - {name: org.jwcarman.clew.event.kafka.KafkaEventClientsTest$Producer_limits, hash: 3843845168,

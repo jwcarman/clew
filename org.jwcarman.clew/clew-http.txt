@@ -65,7 +65,7 @@ classPath:
   hierarchicalHash: 597ae652}
 - {name: org.jwcarman.clew.http.ClewHttpCancelIT$IgnoredCancels, hash: 4270090459, hierarchicalHash: 174bd6eda}
 - {name: org.jwcarman.clew.http.ClewHttpCancelIT$Probe, hash: 794467625, hierarchicalHash: 7dcfce34}
-- {name: org.jwcarman.clew.http.ClewHttpController, hash: 2369224590, hierarchicalHash: 8d377f8e}
+- {name: org.jwcarman.clew.http.ClewHttpController, hash: 1388448790, hierarchicalHash: 52c20c16}
 - {name: org.jwcarman.clew.http.ClewHttpControllerEdgesTest, hash: 42612266, hierarchicalHash: 28a362a}
 - {name: org.jwcarman.clew.http.ClewHttpControllerEdgesTest$A_failed_request_after_the_response_was_committed,
   hash: 431772515, hierarchicalHash: 1c46898d}
@@ -77,50 +77,54 @@ classPath:
   hierarchicalHash: 89fba529}
 - {name: org.jwcarman.clew.http.ClewHttpControllerEdgesTest$Timeouts, hash: 4071643302,
   hierarchicalHash: f53a8ed0}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest, hash: 3015429763, hierarchicalHash: b3bbce83}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Context_propagation, hash: 2087876584,
-  hierarchicalHash: 1302e466b}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Context_propagation$1, hash: 3377484374,
-  hierarchicalHash: 145c2ca3e}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Context_propagation$2, hash: 1158008656,
-  hierarchicalHash: c1784738}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest, hash: 3732804401, hierarchicalHash: de7e1331}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Context_propagation, hash: 2070051044,
+  hierarchicalHash: 159e08c15}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Context_propagation$1, hash: 3408941658,
+  hierarchicalHash: 14692cb3e}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Context_propagation$2, hash: 1690685292,
+  hierarchicalHash: e0284850}
 - {name: org.jwcarman.clew.http.ClewHttpControllerTest$Error_envelopes_match_the_spec_schema,
-  hash: 3749600660, hierarchicalHash: 1933a2c17}
+  hash: 3919666712, hierarchicalHash: 1c81f7149}
 - {name: org.jwcarman.clew.http.ClewHttpControllerTest$Errors_that_end_the_request_thread,
-  hash: 2402079326, hierarchicalHash: 142e8a0e1}
+  hash: 4265723830, hierarchicalHash: 1dcbfdae7}
 - {name: org.jwcarman.clew.http.ClewHttpControllerTest$Errors_that_end_the_request_thread$1,
-  hash: 2116227040, hierarchicalHash: 10d4fe23e}
+  hash: 2996768139, hierarchicalHash: 1b0e0d541}
 - {name: org.jwcarman.clew.http.ClewHttpControllerTest$Errors_that_end_the_request_thread$2,
-  hash: 3292316476, hierarchicalHash: 17b2d6a8e}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Failures, hash: 2099218278, hierarchicalHash: 130db55e9}
+  hash: 939770852, hierarchicalHash: 15e09608e}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Failures, hash: 1012305062, hierarchicalHash: 11ad49fd7}
 - {name: org.jwcarman.clew.http.ClewHttpControllerTest$Identity_in_the_handler_context,
-  hash: 3591461343, hierarchicalHash: 189cd2862}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Origin_policy, hash: 2083459246,
-  hierarchicalHash: 12feadf31}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Param_headers, hash: 2897856873,
-  hierarchicalHash: 1607597ec}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$PlainController, hash: 1731190912,
-  hierarchicalHash: 11aebaf03}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Principal_in_the_context, hash: 3013585935,
-  hierarchicalHash: 1675b7a92}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Rejections, hash: 251711943,
-  hierarchicalHash: c2bca04a}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Request_limits, hash: 667837639,
-  hierarchicalHash: db8a334a}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Request_limits$1, hash: 612916542,
-  hierarchicalHash: 70a03ef6}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Request_timeout, hash: 3900378713,
-  hierarchicalHash: 19c36dcdc}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Request_timeout$1, hash: 908193063,
-  hierarchicalHash: 11e9cfb80}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Responses, hash: 3764015018,
-  hierarchicalHash: 194161e2d}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$ServerInfo, hash: 1737984736,
-  hierarchicalHash: 11b535963}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Unserializable, hash: 865839557,
-  hierarchicalHash: e7577848}
-- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Wire_body, hash: 4031639571,
-  hierarchicalHash: 1a409be96}
+  hash: 510590994, hierarchicalHash: fced1343}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Identity_in_the_handler_context$1,
+  hash: 2410481474, hierarchicalHash: ae1c0754}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Identity_in_the_handler_context$2,
+  hash: 4024757617, hierarchicalHash: 10e53ed83}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Origin_policy, hash: 2775914414,
+  hierarchicalHash: 183f32adf}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Param_headers, hash: 1513801496,
+  hierarchicalHash: 138b8da49}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$PlainController, hash: 1793056904,
+  hierarchicalHash: 1495df3b9}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Principal_in_the_context, hash: 1339795766,
+  hierarchicalHash: 12e59bc67}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Rejections, hash: 612946214,
+  hierarchicalHash: '10306e457'}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Request_limits, hash: 2385013087,
+  hierarchicalHash: 16ca67c90}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Request_limits$1, hash: 2227723750,
+  hierarchicalHash: 1373a4436}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Request_timeout, hash: 3833271697,
+  hierarchicalHash: 1c2f928c2}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Request_timeout$1, hash: 2996432335,
+  hierarchicalHash: '197150360'}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Responses, hash: 2501332501,
+  hierarchicalHash: '173956146'}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$ServerInfo, hash: 3539241916,
+  hierarchicalHash: 1b1729eed}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Unserializable, hash: 910928333,
+  hierarchicalHash: 114c9bcfe}
+- {name: org.jwcarman.clew.http.ClewHttpControllerTest$Wire_body, hash: 2516643963,
+  hierarchicalHash: 1747f03ac}
 - {name: org.jwcarman.clew.http.ClewHttpDisconnectIT, hash: 2932328246, hierarchicalHash: aec7c736}
 - {name: org.jwcarman.clew.http.ClewHttpDisconnectIT$App, hash: 427841342, hierarchicalHash: c8481e74}
 - {name: org.jwcarman.clew.http.ClewHttpDisconnectIT$Client_disconnect, hash: 1403548437,
@@ -133,15 +137,18 @@ classPath:
 - {name: org.jwcarman.clew.http.ClewHttpSettingsTest$Timeout, hash: 2979765630, hierarchicalHash: 16c27ead2}
 - {name: org.jwcarman.clew.http.ClewHttpSettingsTest$Valid_settings, hash: 3640658780,
   hierarchicalHash: 1938c58b0}
+- {name: org.jwcarman.clew.http.ClewHttpStreamIT, hash: 3580051015, hierarchicalHash: d5633e47}
+- {name: org.jwcarman.clew.http.ClewHttpStreamIT$App, hash: 1776928463, hierarchicalHash: 13f4d0516}
+- {name: org.jwcarman.clew.http.ClewHttpStreamIT$Probe, hash: 3483061838, hierarchicalHash: 1a4fe8c95}
 - {name: org.jwcarman.clew.http.ClewHttpTimeoutIT, hash: 1018513996, hierarchicalHash: 3cb54a4c}
 - {name: org.jwcarman.clew.http.ClewHttpTimeoutIT$App, hash: 2890152023, hierarchicalHash: e8f982a3}
 - {name: org.jwcarman.clew.http.ClewHttpTimeoutIT$Probe, hash: 1435029674, hierarchicalHash: 923e1af6}
 - {name: org.jwcarman.clew.http.ClewHttpTimeoutIT$Request_timeout, hash: 2193288420,
   hierarchicalHash: bf703730}
-- {name: org.jwcarman.clew.http.ClewIdentityResolver, hash: 853403615, hierarchicalHash: 32dde7df}
+- {name: org.jwcarman.clew.http.ClewIdentityResolver, hash: 1221744389, hierarchicalHash: 48d25705}
 - {name: org.jwcarman.clew.http.ClewIdentityResolverTest, hash: 435515165, hierarchicalHash: 19f56f1d}
 - {name: org.jwcarman.clew.http.ClewIdentityResolverTest$From_user_principal_with_a_principal,
-  hash: 3381625937, hierarchicalHash: e384f36e}
+  hash: 766189747, hierarchicalHash: 47a08fd0}
 - {name: org.jwcarman.clew.http.ClewIdentityResolverTest$From_user_principal_without_a_principal,
   hash: 306639088, hierarchicalHash: 2c3c600d}
 - {name: org.jwcarman.clew.http.ErrorStatus, hash: 1518635793, hierarchicalHash: 5a848b11}
@@ -163,21 +170,21 @@ classPath:
   hierarchicalHash: 57939fc7}
 - {name: org.jwcarman.clew.http.HeaderValidatorTest$Task_methods, hash: 3053299420,
   hierarchicalHash: e33576c4}
-- {name: org.jwcarman.clew.http.HttpResponseSink, hash: 4167885574, hierarchicalHash: f86ce306}
-- {name: org.jwcarman.clew.http.HttpResponseSink$Mode, hash: 3131520139, hierarchicalHash: 1b3141791}
+- {name: org.jwcarman.clew.http.HttpResponseSink, hash: 309392407, hierarchicalHash: 1270f417}
+- {name: org.jwcarman.clew.http.HttpResponseSink$Mode, hash: 3378066595, hierarchicalHash: dbca28ba}
 - {name: org.jwcarman.clew.http.HttpResponseSinkTest, hash: 4279784176, hierarchicalHash: ff1852f0}
 - {name: org.jwcarman.clew.http.HttpResponseSinkTest$Body, hash: 3934301880, hierarchicalHash: 1e99901a8}
 - {name: org.jwcarman.clew.http.HttpResponseSinkTest$CountingResult, hash: 1837407454,
   hierarchicalHash: 25099637b}
-- {name: org.jwcarman.clew.http.HttpResponseSinkTest$Emitter_timeout, hash: 2549194780,
-  hierarchicalHash: 19709f30c}
+- {name: org.jwcarman.clew.http.HttpResponseSinkTest$Emitter_timeout, hash: 2722684732,
+  hierarchicalHash: 1a161322c}
 - {name: org.jwcarman.clew.http.HttpResponseSinkTest$Exchange, hash: 2313784879, hierarchicalHash: 18901e11f}
-- {name: org.jwcarman.clew.http.HttpResponseSinkTest$Failures, hash: 1473550682, hierarchicalHash: 156ecec4a}
+- {name: org.jwcarman.clew.http.HttpResponseSinkTest$Failures, hash: 4187855544, hierarchicalHash: 1f8b5eda8}
 - {name: org.jwcarman.clew.http.HttpResponseSinkTest$Hand_over, hash: 4228941627, hierarchicalHash: 1fb28da2b}
-- {name: org.jwcarman.clew.http.HttpResponseSinkTest$Lifecycle, hash: 1217377434, hierarchicalHash: 147a8078a}
+- {name: org.jwcarman.clew.http.HttpResponseSinkTest$Lifecycle, hash: 3514742364, hierarchicalHash: 1d097094c}
 - {name: org.jwcarman.clew.http.HttpResponseSinkTest$Replay, hash: 3794962213, hierarchicalHash: 1e14ada15}
-- {name: org.jwcarman.clew.http.HttpResponseSinkTest$Writes_that_fail, hash: 1877313532,
-  hierarchicalHash: 16efddaec}
+- {name: org.jwcarman.clew.http.HttpResponseSinkTest$Writes_that_fail, hash: 3055650902,
+  hierarchicalHash: 1b539db46}
 - {name: org.jwcarman.clew.http.RequestFailure, hash: 4053308582, hierarchicalHash: f19894a6}
 - {name: org.jwcarman.clew.http.RequestLifecycle, hash: 3825818859, hierarchicalHash: e4095ceb}
 - {name: org.jwcarman.clew.http.RequestLifecycleTest, hash: 331865085, hierarchicalHash: 13c7dbfd}
@@ -199,10 +206,10 @@ classPath:
   hierarchicalHash: 18bcf6e13}
 - {name: org.jwcarman.clew.http.ResponseThreadingIT$Streaming, hash: 3983931877, hierarchicalHash: 1b306ecce}
 - {name: org.jwcarman.clew.http.ResponseThreadingIT$Write, hash: 214747813, hierarchicalHash: d25dbd8e}
-- {name: org.jwcarman.clew.http.TestEngines, hash: 3457035331, hierarchicalHash: ce0e2c43}
-- {name: org.jwcarman.clew.http.TestEngines$Broken, hash: 3645218725, hierarchicalHash: 1a753cbe8}
-- {name: org.jwcarman.clew.http.TestEngines$Name, hash: 1716674530, hierarchicalHash: 134608c25}
-- {name: org.jwcarman.clew.http.TestEngines$Tools, hash: 2596780476, hierarchicalHash: 168d5e5ff}
+- {name: org.jwcarman.clew.http.TestEngines, hash: 3981607422, hierarchicalHash: ed5281fe}
+- {name: org.jwcarman.clew.http.TestEngines$Broken, hash: 3645218725, hierarchicalHash: 1c69821a3}
+- {name: org.jwcarman.clew.http.TestEngines$Name, hash: 1716674530, hierarchicalHash: 153a4e1e0}
+- {name: org.jwcarman.clew.http.TestEngines$Tools, hash: 2596780476, hierarchicalHash: 1881a3bba}
 - {name: org.jwcarman.clew.http.package-info, hash: 444408289, hierarchicalHash: 1a7d21e1}
 - {name: org.jwcarman.clew.model.Annotations, hash: 1147815191, hierarchicalHash: 446a4517}
 - {name: org.jwcarman.clew.model.CacheScope, hash: 1175600900, hierarchicalHash: 46123f04}
@@ -231,10 +238,17 @@ classPath:
   hierarchicalHash: 772c1346}
 - {name: org.jwcarman.clew.model.elicitation.package-info, hash: 3130205955, hierarchicalHash: ba932703}
 - {name: org.jwcarman.clew.model.event.EventDescriptor, hash: 2563266388, hierarchicalHash: 98c85754}
-- {name: org.jwcarman.clew.model.event.EventOccurrence, hash: 3889549718, hierarchicalHash: e7d5d196}
+- {name: org.jwcarman.clew.model.event.EventOccurrence, hash: 3544050904, hierarchicalHash: d33decd8}
+- {name: org.jwcarman.clew.model.event.EventStreamActive, hash: 1989902792, hierarchicalHash: 769b81c8}
+- {name: org.jwcarman.clew.model.event.EventStreamError, hash: 2630270575, hierarchicalHash: 9cc6be6f}
+- {name: org.jwcarman.clew.model.event.EventStreamError$ErrorObject, hash: 3480695245,
+  hierarchicalHash: 16c3df03c}
+- {name: org.jwcarman.clew.model.event.EventStreamHeartbeat, hash: 4025902050, hierarchicalHash: eff663e2}
 - {name: org.jwcarman.clew.model.event.ListEventsResult, hash: 2758992543, hierarchicalHash: a472e29f}
 - {name: org.jwcarman.clew.model.event.PollEventsParams, hash: 4088593792, hierarchicalHash: f3b2fd80}
 - {name: org.jwcarman.clew.model.event.PollEventsResult, hash: 1399856113, hierarchicalHash: 53701bf1}
+- {name: org.jwcarman.clew.model.event.StreamEventsParams, hash: 1157301255, hierarchicalHash: 44fb0407}
+- {name: org.jwcarman.clew.model.event.StreamEventsResult, hash: 1022516711, hierarchicalHash: 3cf25de7}
 - {name: org.jwcarman.clew.model.event.package-info, hash: 1914315914, hierarchicalHash: 721a248a}
 - {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
 - {name: org.jwcarman.clew.model.prompt.GetPromptResult, hash: 320152795, hierarchicalHash: 131524db}
@@ -287,7 +301,7 @@ files:
   classes:
   - name: org.jwcarman.clew.http.ClewHttpController
     mutants:
-    - line: 136
+    - line: 138
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -297,8 +311,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 136
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 138
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -308,15 +323,16 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 137
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 139
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [11]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 139
+    - line: 141
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -326,8 +342,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 139
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 141
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -337,15 +354,16 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 140
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 142
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [25]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 142
+    - line: 144
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -355,8 +373,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 142
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 144
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -366,15 +385,16 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 143
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 145
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [37]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 146
+    - line: 148
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -384,8 +404,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 146
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 148
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -395,22 +416,23 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 147
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 149
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [55]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 153
+    - line: 155
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [84]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 157
+    - line: 159
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -420,8 +442,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 160
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 162
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -431,15 +454,16 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 162
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 164
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [115]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 164
+    - line: 166
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.experimental.SwitchMutator
@@ -449,8 +473,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 164
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 166
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -460,8 +485,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 166
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 168
       method: post
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -471,8 +497,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 185
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 187
       method: acceptNotification
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -481,7 +508,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Request_limits]/[method:a_body_exactly_at_the_limit_is_read()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 196
+    - line: 198
       method: identityOf
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -491,8 +518,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 196
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 198
       method: identityOf
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -502,8 +530,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 199
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 201
       method: identityOf
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -513,8 +542,21 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 204
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 206
+      method: expiryOf
+      methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/time/Instant;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
+      indexes: [21]
+      status: KILLED
+      killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Identity_in_the_handler_context]/[method:the_engine_learns_when_the_credential_expires()]
+      killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
+        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 214
       method: idOf
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -523,7 +565,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Error_envelopes_match_the_spec_schema]/[method:a_header_mismatch_echoes_the_request_id()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 204
+    - line: 214
       method: idOf
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)Ltools/jackson/databind/JsonNode;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -532,7 +574,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Error_envelopes_match_the_spec_schema]/[method:a_header_mismatch_on_a_notification_has_no_id()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 210
+    - line: 220
       method: readBody
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -540,8 +582,9 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 210
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 220
       method: readBody
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -551,8 +594,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 213
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 223
       method: readBody
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -562,8 +606,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 214
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 224
       method: readBody
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -573,8 +618,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 214
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 224
       method: readBody
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -584,8 +630,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 214
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 224
       method: readBody
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -595,53 +642,40 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 240
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 252
       method: startRequest
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [57]
+      indexes: [63]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 245
+    - line: 257
       method: startRequest
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [73]
+      indexes: [79]
       status: KILLED
       killingTest: org.jwcarman.clew.http.ClewHttpControllerEdgesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerEdgesTest]/[nested-class:Timeouts]/[method:no_request_timeout_leaves_the_exchange_without_one()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerEdgesTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 245
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 257
       method: startRequest
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [73]
+      indexes: [79]
       status: KILLED
       killingTest: org.jwcarman.clew.http.ClewHttpControllerEdgesTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerEdgesTest]/[nested-class:Timeouts]/[method:a_request_timeout_is_given_to_the_exchange_in_milliseconds()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerEdgesTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 255
-      method: startRequest
-      methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [109]
-      status: TIMED_OUT
-      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
-        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 256
-      method: lambda$startRequest$0
-      methodDesc: (Lorg/jwcarman/clew/http/RequestLifecycle;Ljava/lang/Throwable;)V
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [4]
-      status: TIMED_OUT
-      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest]
-    - line: 256
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 267
       method: startRequest
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -649,8 +683,26 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 262
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 268
+      method: lambda$startRequest$0
+      methodDesc: (Lorg/jwcarman/clew/http/RequestLifecycle;Ljava/lang/Throwable;)V
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [4]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest]
+    - line: 268
+      method: startRequest
+      methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
+      indexes: [121]
+      status: TIMED_OUT
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
+        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 274
       method: lambda$startRequest$1
       methodDesc: (Lio/micrometer/context/ContextSnapshot;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/http/HttpResponseSink;Lorg/jwcarman/clew/http/RequestLifecycle;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -658,55 +710,60 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 265
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 277
       method: startRequest
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [154]
+      indexes: [160]
       status: KILLED
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Context_propagation]/[method:a_request_thread_has_the_servlet_threads_context_class_loader()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 266
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 278
       method: lambda$startRequest$2
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Ljava/lang/Thread;Ljava/lang/Throwable;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [6]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 266
+    - line: 278
       method: startRequest
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [160]
+      indexes: [166]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 267
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 279
       method: startRequest
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [164]
+      indexes: [170]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 268
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 280
       method: startRequest
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/springframework/http/HttpHeaders;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [168]
+      indexes: [174]
       status: KILLED
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Context_propagation]/[method:a_context_that_fails_to_restore_gets_one_internal_error_with_no_timeout()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 286
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 298
       method: run
       methodDesc: (Lio/micrometer/context/ContextSnapshot;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/http/HttpResponseSink;Lorg/jwcarman/clew/http/RequestLifecycle;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -714,8 +771,9 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 288
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 300
       method: run
       methodDesc: (Lio/micrometer/context/ContextSnapshot;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/http/HttpResponseSink;Lorg/jwcarman/clew/http/RequestLifecycle;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -723,8 +781,9 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 290
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 302
       method: run
       methodDesc: (Lio/micrometer/context/ContextSnapshot;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/http/HttpResponseSink;Lorg/jwcarman/clew/http/RequestLifecycle;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -732,16 +791,18 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 292
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 304
       method: run
       methodDesc: (Lio/micrometer/context/ContextSnapshot;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/http/HttpResponseSink;Lorg/jwcarman/clew/http/RequestLifecycle;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [44]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
-        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 301
+        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 313
       method: run
       methodDesc: (Lio/micrometer/context/ContextSnapshot;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/http/HttpResponseSink;Lorg/jwcarman/clew/http/RequestLifecycle;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -749,8 +810,9 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 301
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 313
       method: run
       methodDesc: (Lio/micrometer/context/ContextSnapshot;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/http/HttpResponseSink;Lorg/jwcarman/clew/http/RequestLifecycle;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -758,44 +820,46 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 302
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 314
       method: run
       methodDesc: (Lio/micrometer/context/ContextSnapshot;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Lorg/jwcarman/clew/engine/RequestContext;Lorg/jwcarman/clew/http/HttpResponseSink;Lorg/jwcarman/clew/http/RequestLifecycle;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [149, 134, 88]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 308
+    - line: 320
       method: internalError
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
       indexes: [18]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 325
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 337
       method: uncaught
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Ljava/lang/Thread;Ljava/lang/Throwable;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [24, 45]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 325
+    - line: 337
       method: uncaught
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Ljava/lang/Thread;Ljava/lang/Throwable;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [24, 45]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 326
+    - line: 338
       method: uncaught
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcRequest;Ljava/lang/Thread;Ljava/lang/Throwable;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [51, 30]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 345
+    - line: 357
       method: requestFailed
       methodDesc: (Lorg/jwcarman/clew/http/RequestFailure;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/http/ResponseEntity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -805,7 +869,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerEdgesTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 345
+    - line: 357
       method: requestFailed
       methodDesc: (Lorg/jwcarman/clew/http/RequestFailure;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/http/ResponseEntity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -815,7 +879,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 350
+    - line: 362
       method: requestFailed
       methodDesc: (Lorg/jwcarman/clew/http/RequestFailure;Ljakarta/servlet/http/HttpServletRequest;Ljakarta/servlet/http/HttpServletResponse;)Lorg/springframework/http/ResponseEntity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -825,7 +889,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 357
+    - line: 369
       method: reject
       methodDesc: (Ljakarta/servlet/http/HttpServletResponse;I)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -834,7 +898,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Request_limits]/[method:an_undeclared_length_over_the_limit_is_413()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 371
+    - line: 383
       method: writeError
       methodDesc: (Ljakarta/servlet/http/HttpServletResponse;ILtools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -843,7 +907,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Rejections]/[method:malformed_json_is_400_parse_error_without_an_id()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 372
+    - line: 384
       method: writeError
       methodDesc: (Ljakarta/servlet/http/HttpServletResponse;ILtools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -852,7 +916,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Rejections]/[method:malformed_json_is_400_parse_error_without_an_id()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 375
+    - line: 387
       method: writeError
       methodDesc: (Ljakarta/servlet/http/HttpServletResponse;ILtools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException;)Lorg/springframework/web/context/request/async/DeferredResult;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -861,7 +925,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Rejections]/[method:malformed_json_is_400_parse_error_without_an_id()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 382
+    - line: 394
       method: acceptsJsonAndEventStream
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -871,8 +935,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 382
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 394
       method: acceptsJsonAndEventStream
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -882,8 +947,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerEdgesTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 382
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 394
       method: acceptsJsonAndEventStream
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -893,8 +959,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 382
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 394
       method: lambda$acceptsJsonAndEventStream$0
       methodDesc: (Lorg/springframework/http/MediaType;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -904,8 +971,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 382
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 394
       method: lambda$acceptsJsonAndEventStream$0
       methodDesc: (Lorg/springframework/http/MediaType;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -915,8 +983,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerEdgesTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 383
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 395
       method: acceptsJsonAndEventStream
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -926,8 +995,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 383
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 395
       method: lambda$acceptsJsonAndEventStream$1
       methodDesc: (Lorg/springframework/http/MediaType;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -937,8 +1007,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 383
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 395
       method: lambda$acceptsJsonAndEventStream$1
       methodDesc: (Lorg/springframework/http/MediaType;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -948,8 +1019,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 385
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 397
       method: acceptsJsonAndEventStream
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -958,7 +1030,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Rejections]/[method:an_unparseable_accept_is_406()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 396
+    - line: 408
       method: isJson
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -968,8 +1040,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 396
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 408
       method: isJson
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -979,8 +1052,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 397
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 409
       method: isJson
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -990,8 +1064,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 397
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 409
       method: isJson
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1001,8 +1076,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerEdgesTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 398
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 410
       method: isJson
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1012,8 +1088,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 398
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 410
       method: isJson
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1023,8 +1100,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 400
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 412
       method: isJson
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1033,7 +1111,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Rejections]/[method:an_unparseable_content_type_is_415()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 405
+    - line: 417
       method: originAllowed
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1043,8 +1121,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 405
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 417
       method: originAllowed
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1054,8 +1133,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 406
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 418
       method: originAllowed
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1065,8 +1145,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 408
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 420
       method: originAllowed
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1075,7 +1156,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Origin_policy]/[method:with_no_allow_list_loopback_origins_are_allowed_on_any_port()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 408
+    - line: 420
       method: originAllowed
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1084,7 +1165,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Origin_policy]/[method:with_an_allow_list_the_requests_own_origin_is_not_special()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 409
+    - line: 421
       method: originAllowed
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1093,7 +1174,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Origin_policy]/[method:with_no_allow_list_loopback_origins_are_allowed_on_any_port()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 409
+    - line: 421
       method: originAllowed
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1102,7 +1183,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Origin_policy]/[method:a_rebound_host_is_rejected_even_when_origin_and_host_agree()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 411
+    - line: 423
       method: originAllowed
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -1111,7 +1192,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Origin_policy]/[method:with_an_allow_list_a_listed_origin_is_allowed()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 411
+    - line: 423
       method: originAllowed
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1120,7 +1201,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Origin_policy]/[method:with_an_allow_list_the_requests_own_origin_is_not_special()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 421
+    - line: 433
       method: isLoopbackOrigin
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1129,7 +1210,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Origin_policy]/[method:with_no_allow_list_loopback_origins_are_allowed_on_any_port()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 421
+    - line: 433
       method: isLoopbackOrigin
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1138,7 +1219,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Origin_policy]/[method:an_unparseable_origin_is_rejected()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 421
+    - line: 433
       method: isLoopbackOrigin
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1147,7 +1228,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Origin_policy]/[method:with_no_allow_list_loopback_origins_are_allowed_on_any_port()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 421
+    - line: 433
       method: isLoopbackOrigin
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1156,7 +1237,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Origin_policy]/[method:a_rebound_host_is_rejected_even_when_origin_and_host_agree()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 421
+    - line: 433
       method: isLoopbackOrigin
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1165,7 +1246,7 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Origin_policy]/[method:a_rebound_host_is_rejected_even_when_origin_and_host_agree()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 423
+    - line: 435
       method: isLoopbackOrigin
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -1189,7 +1270,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpSettingsTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpSettingsTest,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT]
     - line: 61
       method: <init>
       methodDesc: (Ljava/util/List;ILjava/time/Duration;)V
@@ -1200,7 +1281,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpSettingsTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpSettingsTest,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT]
     - line: 61
       method: <init>
       methodDesc: (Ljava/util/List;ILjava/time/Duration;)V
@@ -1211,7 +1292,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpSettingsTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpSettingsTest,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT]
     - line: 64
       method: <init>
       methodDesc: (Ljava/util/List;ILjava/time/Duration;)V
@@ -1222,7 +1303,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpSettingsTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpSettingsTest,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT]
     - line: 64
       method: <init>
       methodDesc: (Ljava/util/List;ILjava/time/Duration;)V
@@ -1233,7 +1314,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpSettingsTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpSettingsTest,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT]
     - line: 70
       method: <init>
       methodDesc: (Ljava/util/List;ILjava/time/Duration;)V
@@ -1244,7 +1325,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpSettingsTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpSettingsTest,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT]
     - line: 70
       method: <init>
       methodDesc: (Ljava/util/List;ILjava/time/Duration;)V
@@ -1255,7 +1336,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpSettingsTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpSettingsTest,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT]
     - line: 83
       method: requireOrigin
       methodDesc: (Ljava/lang/String;)V
@@ -1530,7 +1611,7 @@ files:
   classes:
   - name: org.jwcarman.clew.http.ClewIdentityResolver
     mutants:
-    - line: 56
+    - line: 71
       method: fromUserPrincipal
       methodDesc: ()Lorg/jwcarman/clew/http/ClewIdentityResolver;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1540,9 +1621,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ClewIdentityResolverTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 58
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ClewIdentityResolverTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 73
       method: lambda$fromUserPrincipal$0
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1552,9 +1633,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ClewIdentityResolverTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 58
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ClewIdentityResolverTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 73
       method: lambda$fromUserPrincipal$0
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1564,9 +1645,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ClewIdentityResolverTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 58
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ClewIdentityResolverTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 73
       method: lambda$fromUserPrincipal$0
       methodDesc: (Ljakarta/servlet/http/HttpServletRequest;)Lorg/jwcarman/clew/api/ClewIdentity;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -1576,8 +1657,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewIdentityResolverTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.ClewIdentityResolverTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.ClewIdentityResolverTest, org.jwcarman.clew.http.ResponseThreadingIT]
 - name: ErrorStatus.java
   classes:
   - name: org.jwcarman.clew.http.ErrorStatus
@@ -1618,8 +1699,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 107
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
@@ -1630,8 +1711,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 110
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
@@ -1642,8 +1723,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 110
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
@@ -1654,8 +1735,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 114
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
@@ -1666,8 +1747,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 114
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
@@ -1678,8 +1759,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 115
       method: validate
       methodDesc: (Lorg/springframework/http/HttpHeaders;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcMessage;)V
@@ -1698,8 +1779,8 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 122
       method: validateProtocolVersion
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ltools/jackson/databind/JsonNode;)V
@@ -1710,8 +1791,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 126
       method: validateProtocolVersion
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ltools/jackson/databind/JsonNode;)V
@@ -1722,8 +1803,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 126
       method: validateProtocolVersion
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ltools/jackson/databind/JsonNode;)V
@@ -1734,8 +1815,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 133
       method: validateName
       methodDesc: (Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ljava/lang/String;)V
@@ -1826,8 +1907,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 153
       method: paramHeaders
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Ljava/util/Map;
@@ -1838,8 +1919,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 153
       method: paramHeaders
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Ljava/util/Map;
@@ -1850,8 +1931,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 153
       method: paramHeaders
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Ljava/util/Map;
@@ -1862,8 +1943,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 159
       method: paramHeaders
       methodDesc: (Lorg/springframework/http/HttpHeaders;)Ljava/util/Map;
@@ -1874,8 +1955,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 170
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -1886,8 +1967,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 170
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -1896,8 +1977,8 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 171
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -1906,8 +1987,8 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 173
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -1918,8 +1999,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 173
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -1930,8 +2011,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 176
       method: single
       methodDesc: (Lorg/springframework/http/HttpHeaders;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -1942,8 +2023,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.HeaderValidatorTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HeaderValidatorTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HeaderValidatorTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 180
       method: mismatch
       methodDesc: (Ljava/lang/String;)Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcException$ProtocolError;
@@ -1957,7 +2038,7 @@ files:
   classes:
   - name: org.jwcarman.clew.http.HttpResponseSink
     mutants:
-    - line: 91
+    - line: 95
       method: notify
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -1966,8 +2047,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:writes_after_close_are_dropped_with_a_debug_log()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 91
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 95
       method: notify
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -1976,8 +2058,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Emitter_timeout]/[method:a_timeout_gives_the_time_left_to_the_deadline()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 94
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 98
       method: notify
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1986,8 +2069,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Emitter_timeout]/[method:a_timeout_gives_the_time_left_to_the_deadline()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 95
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 99
       method: notify
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcNotification;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -1996,8 +2080,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Body]/[method:a_response_after_a_notification_is_the_last_event()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 100
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 104
       method: respond
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2006,9 +2091,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:writes_after_close_are_dropped_with_a_debug_log()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
-        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 100
+        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 104
       method: respond
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2017,9 +2102,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Hand_over]/[method:a_result_responds_with_200()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
-        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 105
+        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 109
       method: respond
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2028,8 +2113,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Hand_over]/[method:a_result_responds_with_200()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 105
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 109
       method: respond
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2038,8 +2124,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Hand_over]/[method:only_the_first_call_hands_over()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 107
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 111
       method: respond
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2049,7 +2136,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 109
+    - line: 113
       method: respond
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2059,7 +2146,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 111
+    - line: 115
       method: respond
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2067,9 +2154,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Body]/[method:a_response_after_a_notification_is_the_last_event()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
-      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 118
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 131
       method: cancelRequested
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -2078,9 +2165,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:a_closed_request_is_cancelled()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 118
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 131
       method: cancelRequested
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -2089,23 +2176,23 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:an_open_request_is_not_cancelled()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 124
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 137
       method: timedOut
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
       indexes: [6]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 124
+    - line: 137
       method: timedOut
       methodDesc: ()Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [6]
       status: NO_COVERAGE
       coveringTestClasses: []
-    - line: 132
+    - line: 145
       method: complete
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2114,9 +2201,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:complete_ends_the_emitter_even_after_the_request_closed()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
-        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 132
+        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 145
       method: complete
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2125,9 +2212,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Hand_over]/[method:nothing_is_handed_over_before_the_first_call()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
-        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 133
+        org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 146
       method: complete
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2136,8 +2223,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:complete_ends_the_emitter_even_after_the_request_closed()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 151
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 164
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2146,9 +2234,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Failures]/[method:a_closed_request_drops_the_failure_and_answers_nothing()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 151
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 164
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2157,9 +2245,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Failures]/[method:before_anything_is_handed_over_the_failure_is_the_error_result()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 153
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 166
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -2167,9 +2255,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Failures]/[method:a_closed_request_drops_the_failure_and_answers_nothing()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
-      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest]
-    - line: 155
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest]
+    - line: 168
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2179,7 +2267,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 155
+    - line: 168
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2188,7 +2276,7 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Failures]/[method:on_a_stream_without_a_response_the_answer_is_its_last_event()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest]
-    - line: 156
+    - line: 169
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2197,7 +2285,7 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Failures]/[method:on_a_stream_without_a_response_the_answer_is_its_last_event()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest]
-    - line: 157
+    - line: 170
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2206,7 +2294,7 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Failures]/[method:on_a_stream_without_a_response_the_answer_is_its_last_event()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest]
-    - line: 158
+    - line: 171
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -2215,7 +2303,7 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Failures]/[method:on_a_stream_without_a_response_the_answer_is_its_last_event()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest]
-    - line: 160
+    - line: 173
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2225,7 +2313,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 160
+    - line: 173
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2235,7 +2323,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 161
+    - line: 174
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2244,7 +2332,7 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Failures]/[method:on_a_stream_that_has_its_response_the_emitter_completes_with_the_failure()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.HttpResponseSinkTest]
-    - line: 162
+    - line: 175
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2254,7 +2342,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 162
+    - line: 175
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2262,7 +2350,7 @@ files:
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 165
+    - line: 178
       method: fail
       methodDesc: (Ljava/lang/RuntimeException;Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -2272,14 +2360,14 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.HttpResponseSinkTest,
         org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 173
+    - line: 186
       method: end
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [5]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 173
+    - line: 186
       method: end
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2288,21 +2376,21 @@ files:
       killingTest: org.jwcarman.clew.http.ClewHttpControllerTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.ClewHttpControllerTest]/[nested-class:Errors_that_end_the_request_thread]/[method:after_the_response_nothing_more_is_sent()]
       killingTestClass: org.jwcarman.clew.http.ClewHttpControllerTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 174
+    - line: 187
       method: end
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [10]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 176
+    - line: 189
       method: end
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
       indexes: [15]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest]
-    - line: 180
+    - line: 193
       method: statusOf
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2312,7 +2400,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 180
+    - line: 193
       method: statusOf
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2322,7 +2410,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 180
+    - line: 193
       method: statusOf
       methodDesc: (Lorg/jwcarman/clew/engine/jsonrpc/JsonRpcResponse;)I
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -2332,7 +2420,7 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
         org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 184
+    - line: 197
       method: startStreaming
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2341,8 +2429,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Emitter_timeout]/[method:a_timeout_gives_the_time_left_to_the_deadline()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 184
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 197
       method: startStreaming
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2351,8 +2440,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Hand_over]/[method:only_the_first_call_hands_over()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 186
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 199
       method: startStreaming
       methodDesc: ()V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2361,63 +2451,64 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Emitter_timeout]/[method:a_timeout_gives_the_time_left_to_the_deadline()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 201
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 214
       method: open
       methodDesc: ()Lorg/springframework/web/servlet/mvc/method/annotation/ResponseBodyEmitter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [6]
+      indexes: [5]
+      status: KILLED
+      killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Emitter_timeout]/[method:a_timeout_too_long_to_count_in_milliseconds_is_as_good_as_none()]
+      killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 214
+      method: open
+      methodDesc: ()Lorg/springframework/web/servlet/mvc/method/annotation/ResponseBodyEmitter;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [9]
       status: KILLED
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Emitter_timeout]/[method:no_timeout_means_none_for_the_emitter()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 201
-      method: open
-      methodDesc: ()Lorg/springframework/web/servlet/mvc/method/annotation/ResponseBodyEmitter;
-      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [6]
-      status: KILLED
-      killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Emitter_timeout]/[method:a_timeout_gives_the_time_left_to_the_deadline()]
-      killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
-      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 203
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 216
       method: open
       methodDesc: ()Lorg/springframework/web/servlet/mvc/method/annotation/ResponseBodyEmitter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
-      indexes: [20]
+      indexes: [24]
       status: KILLED
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Emitter_timeout]/[method:a_timeout_gives_the_time_left_to_the_deadline()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 205
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 218
       method: open
       methodDesc: ()Lorg/springframework/web/servlet/mvc/method/annotation/ResponseBodyEmitter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [46]
+      indexes: [50]
       status: KILLED
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:the_emitters_completion_closes_the_request()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 206
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 219
       method: open
       methodDesc: ()Lorg/springframework/web/servlet/mvc/method/annotation/ResponseBodyEmitter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [57]
+      indexes: [61]
       status: KILLED
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:the_emitters_timeout_closes_the_request()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 207
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 220
       method: lambda$open$0
       methodDesc: (Ljava/lang/Throwable;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2425,30 +2516,30 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:the_emitters_error_closes_the_request()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
-      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest]
-    - line: 207
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest]
+    - line: 220
       method: open
       methodDesc: ()Lorg/springframework/web/servlet/mvc/method/annotation/ResponseBodyEmitter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [64]
+      indexes: [68]
       status: KILLED
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:the_emitters_error_closes_the_request()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 208
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 221
       method: open
       methodDesc: ()Lorg/springframework/web/servlet/mvc/method/annotation/ResponseBodyEmitter;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [69]
+      indexes: [73]
       status: KILLED
-      killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Emitter_timeout]/[method:a_timeout_too_long_to_count_in_milliseconds_is_as_good_as_none()]
+      killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Emitter_timeout]/[method:an_emitter_made_after_keep_open_has_no_timeout()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 216
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 229
       method: millisOf
       methodDesc: (Ljava/time/Duration;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -2458,9 +2549,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 216
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 229
       method: millisOf
       methodDesc: (Ljava/time/Duration;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -2470,9 +2561,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 216
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 229
       method: millisOf
       methodDesc: (Ljava/time/Duration;)J
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.PrimitiveReturnsMutator
@@ -2482,9 +2573,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 225
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 238
       method: handOver
       methodDesc: (Lorg/springframework/http/ResponseEntity;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2493,9 +2584,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Hand_over]/[method:a_result_that_already_ended_closes_the_request()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 225
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 238
       method: handOver
       methodDesc: (Lorg/springframework/http/ResponseEntity;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2504,9 +2595,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:the_emitter_stays_open_while_the_exchange_runs()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 227
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 240
       method: handOver
       methodDesc: (Lorg/springframework/http/ResponseEntity;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2515,7 +2606,7 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Hand_over]/[method:a_result_that_already_ended_closes_the_request()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.HttpResponseSinkTest]
-    - line: 232
+    - line: 245
       method: sendEvent
       methodDesc: (Ljava/lang/String;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2524,8 +2615,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Body]/[method:a_response_after_a_notification_is_the_last_event()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 236
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 249
       method: dropped
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -2535,8 +2627,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 236
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 249
       method: dropped
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -2546,8 +2639,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 238
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 251
       method: dropped
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -2556,8 +2650,8 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Lifecycle]/[method:writes_after_close_are_dropped_with_a_debug_log()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.HttpResponseSinkTest]
-    - line: 240
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.HttpResponseSinkTest]
+    - line: 253
       method: dropped
       methodDesc: (Ljava/lang/String;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
@@ -2566,9 +2660,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Hand_over]/[method:a_result_responds_with_200()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 245
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 258
       method: send
       methodDesc: (Ljava/lang/String;Lorg/springframework/http/MediaType;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2577,9 +2671,9 @@ files:
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Body]/[method:a_response_after_a_notification_is_the_last_event()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
-    - line: 249
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.ResponseThreadingIT]
+    - line: 262
       method: send
       methodDesc: (Ljava/lang/String;Lorg/springframework/http/MediaType;)V
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -2587,7 +2681,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.http.HttpResponseSinkTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.HttpResponseSinkTest]/[nested-class:Writes_that_fail]/[method:a_write_to_a_completed_emitter_closes_the_request()]
       killingTestClass: org.jwcarman.clew.http.HttpResponseSinkTest
-      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest]
+      coveringTestClasses: [org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest]
 - name: RequestLifecycle.java
   classes:
   - name: org.jwcarman.clew.http.RequestLifecycle
@@ -2600,8 +2695,8 @@ files:
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.RequestLifecycleTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 40
       method: bind
       methodDesc: ()V
@@ -2612,8 +2707,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.RequestLifecycleTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 40
       method: bind
       methodDesc: ()V
@@ -2624,8 +2719,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.RequestLifecycleTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 41
       method: bind
       methodDesc: ()V
@@ -2645,8 +2740,8 @@ files:
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.RequestLifecycleTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 52
       method: close
       methodDesc: ()V
@@ -2656,8 +2751,9 @@ files:
       killingTest: org.jwcarman.clew.http.RequestLifecycleTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.RequestLifecycleTest]/[nested-class:Timing_out]/[method:a_close_is_not_a_time_out()]
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.RequestLifecycleTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 60
       method: timeOut
       methodDesc: ()V
@@ -2667,8 +2763,8 @@ files:
       killingTest: org.jwcarman.clew.http.RequestLifecycleTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.RequestLifecycleTest]/[nested-class:Timing_out]/[method:a_time_out_closes_and_is_remembered()]
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.RequestLifecycleTest]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.RequestLifecycleTest]
     - line: 64
       method: close
       methodDesc: (Z)V
@@ -2678,9 +2774,9 @@ files:
       killingTest: org.jwcarman.clew.http.RequestLifecycleTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.RequestLifecycleTest]/[nested-class:Timing_out]/[method:a_time_out_after_a_close_is_not_remembered()]
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.RequestLifecycleTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 64
       method: close
       methodDesc: (Z)V
@@ -2690,9 +2786,9 @@ files:
       killingTest: org.jwcarman.clew.http.RequestLifecycleTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.RequestLifecycleTest]/[nested-class:Timing_out]/[method:a_time_out_closes_and_is_remembered()]
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.RequestLifecycleTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 67
       method: close
       methodDesc: (Z)V
@@ -2702,9 +2798,9 @@ files:
       killingTest: org.jwcarman.clew.http.RequestLifecycleTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.http.RequestLifecycleTest]/[nested-class:Timing_out]/[method:a_time_out_closes_and_is_remembered()]
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.RequestLifecycleTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 69
       method: close
       methodDesc: (Z)V
@@ -2712,9 +2808,9 @@ files:
       indexes: [28]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
-        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.RequestLifecycleTest,
-        org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
+        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 69
       method: close
       methodDesc: (Z)V
@@ -2722,8 +2818,9 @@ files:
       indexes: [32]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
-        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.RequestLifecycleTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 70
       method: close
       methodDesc: (Z)V
@@ -2731,8 +2828,8 @@ files:
       indexes: [36]
       status: TIMED_OUT
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpControllerEdgesTest, org.jwcarman.clew.http.ClewHttpControllerTest,
-        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
-        org.jwcarman.clew.http.RequestLifecycleTest]
+        org.jwcarman.clew.http.ClewHttpDisconnectIT, org.jwcarman.clew.http.ClewHttpStreamIT,
+        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.RequestLifecycleTest]
     - line: 76
       method: isClosed
       methodDesc: ()Z
@@ -2743,8 +2840,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.RequestLifecycleTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 76
       method: isClosed
       methodDesc: ()Z
@@ -2755,8 +2853,9 @@ files:
       killingTestClass: org.jwcarman.clew.http.RequestLifecycleTest
       coveringTestClasses: [org.jwcarman.clew.http.ClewHttpCancelIT, org.jwcarman.clew.http.ClewHttpControllerEdgesTest,
         org.jwcarman.clew.http.ClewHttpControllerTest, org.jwcarman.clew.http.ClewHttpDisconnectIT,
-        org.jwcarman.clew.http.ClewHttpTimeoutIT, org.jwcarman.clew.http.HttpResponseSinkTest,
-        org.jwcarman.clew.http.RequestLifecycleTest, org.jwcarman.clew.http.ResponseThreadingIT]
+        org.jwcarman.clew.http.ClewHttpStreamIT, org.jwcarman.clew.http.ClewHttpTimeoutIT,
+        org.jwcarman.clew.http.HttpResponseSinkTest, org.jwcarman.clew.http.RequestLifecycleTest,
+        org.jwcarman.clew.http.ResponseThreadingIT]
     - line: 81
       method: isTimedOut
       methodDesc: ()Z

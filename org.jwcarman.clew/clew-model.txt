@@ -58,15 +58,23 @@ classPath:
   hierarchicalHash: 772c1346}
 - {name: org.jwcarman.clew.model.elicitation.package-info, hash: 3130205955, hierarchicalHash: ba932703}
 - {name: org.jwcarman.clew.model.event.EventDescriptor, hash: 2563266388, hierarchicalHash: 98c85754}
-- {name: org.jwcarman.clew.model.event.EventOccurrence, hash: 3889549718, hierarchicalHash: e7d5d196}
-- {name: org.jwcarman.clew.model.event.EventWireTest, hash: 2675094054, hierarchicalHash: 9f72b226}
-- {name: org.jwcarman.clew.model.event.EventWireTest$Deserialization, hash: 3473003692,
-  hierarchicalHash: 16e7486d2}
-- {name: org.jwcarman.clew.model.event.EventWireTest$Serialization, hash: 73414409,
-  hierarchicalHash: a3d2e92f}
+- {name: org.jwcarman.clew.model.event.EventOccurrence, hash: 3544050904, hierarchicalHash: d33decd8}
+- {name: org.jwcarman.clew.model.event.EventStreamActive, hash: 1989902792, hierarchicalHash: 769b81c8}
+- {name: org.jwcarman.clew.model.event.EventStreamError, hash: 2630270575, hierarchicalHash: 9cc6be6f}
+- {name: org.jwcarman.clew.model.event.EventStreamError$ErrorObject, hash: 3480695245,
+  hierarchicalHash: 16c3df03c}
+- {name: org.jwcarman.clew.model.event.EventStreamHeartbeat, hash: 4025902050, hierarchicalHash: eff663e2}
+- {name: org.jwcarman.clew.model.event.EventWireTest, hash: 1120848375, hierarchicalHash: 42cec9f7}
+- {name: org.jwcarman.clew.model.event.EventWireTest$Deserialization, hash: 4071675952,
+  hierarchicalHash: 1357fa227}
+- {name: org.jwcarman.clew.model.event.EventWireTest$Serialization, hash: 1664038411,
+  hierarchicalHash: a5fe0002}
+- {name: org.jwcarman.clew.model.event.EventWireTest$Streams, hash: 1064981253, hierarchicalHash: 82491cfc}
 - {name: org.jwcarman.clew.model.event.ListEventsResult, hash: 2758992543, hierarchicalHash: a472e29f}
 - {name: org.jwcarman.clew.model.event.PollEventsParams, hash: 4088593792, hierarchicalHash: f3b2fd80}
 - {name: org.jwcarman.clew.model.event.PollEventsResult, hash: 1399856113, hierarchicalHash: 53701bf1}
+- {name: org.jwcarman.clew.model.event.StreamEventsParams, hash: 1157301255, hierarchicalHash: 44fb0407}
+- {name: org.jwcarman.clew.model.event.StreamEventsResult, hash: 1022516711, hierarchicalHash: 3cf25de7}
 - {name: org.jwcarman.clew.model.event.package-info, hash: 1914315914, hierarchicalHash: 721a248a}
 - {name: org.jwcarman.clew.model.package-info, hash: 1154359859, hierarchicalHash: 44ce2233}
 - {name: org.jwcarman.clew.model.prompt.GetPromptResult, hash: 320152795, hierarchicalHash: 131524db}
