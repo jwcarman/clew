@@ -162,7 +162,7 @@ class ClewPropertiesTest {
               "clew.events.trim-interval=3m",
               "clew.events.memory.capacity=1",
               "clew.events.push.enabled=false",
-              "clew.events.push.interval=250ms",
+              "clew.events.push.read-interval=250ms",
               "clew.events.push.heartbeat=5s",
               "clew.events.push.max-duration=10m",
               "clew.events.push.max-streams=3",
@@ -202,7 +202,7 @@ class ClewPropertiesTest {
       "max-events, 0, 0",
       "scan-limit, -1, -1",
       "memory.capacity, 0, 0",
-      "push.interval, 0s, PT0S",
+      "push.read-interval, 0s, PT0S",
       "push.max-duration, -1s, PT-1S",
       "push.max-streams, 0, 0",
       "push.max-streams-per-caller, 0, 0",
@@ -240,7 +240,7 @@ class ClewPropertiesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"push.interval", "push.heartbeat", "push.max-duration"})
+    @ValueSource(strings = {"push.read-interval", "push.heartbeat", "push.max-duration"})
     void a_time_too_long_to_count_in_nanoseconds_fails_startup(String property) {
       runner
           .withPropertyValues("clew.events." + property + "=200000d")

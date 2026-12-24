@@ -217,7 +217,7 @@ public class ClewEventsAutoConfiguration {
         EventStore store, ClewProperties properties, ObjectProvider<Clock> applicationClock) {
       ClewProperties.Events.Push push = properties.events().push();
       return new EventWatch(
-          store, push.interval(), push.bufferSize().toBytes(), clock(applicationClock));
+          store, push.readInterval(), push.bufferSize().toBytes(), clock(applicationClock));
     }
 
     /** The streams tell clew's own meters, by name: the listener's type is not for applications. */

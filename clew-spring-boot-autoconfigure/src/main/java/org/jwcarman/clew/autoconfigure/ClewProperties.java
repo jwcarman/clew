@@ -173,8 +173,8 @@ public record ClewProperties(
      *
      * @param enabled whether events are pushed; {@code true} by default. Without it {@code
      *     events/stream} is answered as unsupported, and clients poll
-     * @param interval how often each node reads the store for new events of each event name that it
-     *     has a stream of, one second by default; however many streams there are
+     * @param readInterval how often each node reads the store for new events of each event name
+     *     that it has a stream of, one second by default; however many streams there are
      * @param heartbeat how long a stream is quiet before it sends a heartbeat, 30 seconds by
      *     default; keep it below the time after which a proxy or load balancer closes a quiet
      *     connection. A client may ask for a shorter one, down to 5 seconds, but not for a longer
@@ -197,7 +197,7 @@ public record ClewProperties(
      */
     public record Push(
         @DefaultValue("true") boolean enabled,
-        @DefaultValue("1s") Duration interval,
+        @DefaultValue("1s") Duration readInterval,
         @DefaultValue("30s") Duration heartbeat,
         @DefaultValue("1h") Duration maxDuration,
         @DefaultValue("4000") int maxStreams,
@@ -215,8 +215,8 @@ public record ClewProperties(
        * @throws IllegalArgumentException naming the property
        */
       public Push {
-        requirePositive("push.interval", interval);
-        requireCountable("push.interval", interval);
+        requirePositive("push.read-interval", readInterval);
+        requireCountable("push.read-interval", readInterval);
         if (heartbeat.compareTo(StreamLimits.LEAST_HEARTBEAT) < 0) {
           throw new IllegalArgumentException(
               "clew.events.push.heartbeat is %s; set it to at least %d seconds"

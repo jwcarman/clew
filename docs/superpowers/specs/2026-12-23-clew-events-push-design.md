@@ -98,7 +98,7 @@ cannot disagree about who gets what.
 ### 5.2 The reader and the buffer
 
 Each event type with an open stream has one `EventReader` on the node, with one thread. The thread waits on a semaphore
-for `clew.events.push.interval` (1 s) at most, and then reads the store, whether it got a permit or the time ran out. A
+for `clew.events.push.read-interval` (1 s) at most, and then reads the store, whether it got a permit or the time ran out. A
 hint from the store adds a permit, and so only makes the read come early. No other query looks for news: a read that finds
 nothing is one small query, or two offset lookups in Kafka. So a node makes one such read a second for each event type it
 has a stream of, and a type whose log is slow or fails holds up no other.
@@ -225,7 +225,7 @@ A stream that starts from now asks the store for the log's end, as a poll does, 
 small lookup, and there is nothing to read after it. It listens before it asks, so what is appended meanwhile reaches it.
 
 A client that stops reading blocks only its own thread, inside its own write. Clew notices a client that has gone when a
-write fails. If the client closed its connection, that is within about one heartbeat. A client that vanished without
+write fails. If the client closed its connection, that is within about two heartbeats. A client that vanished without
 closing, as when its machine lost power, fails no write: small heartbeats fit in the send buffer until TCP gives up. The
 bound for such a stream is `max-duration`, and until then it keeps its place.
 
