@@ -30,6 +30,7 @@ public final class RecordingSink implements ResponseSink {
   private final List<JsonRpcResponse> responses = new ArrayList<>();
   private volatile boolean cancelRequested;
   private volatile boolean timedOut;
+  private boolean keptOpen;
 
   @Override
   public void notify(JsonRpcNotification n) {
@@ -40,6 +41,16 @@ public final class RecordingSink implements ResponseSink {
   public void respond(JsonRpcResponse r) {
     events.add(r);
     responses.add(r);
+  }
+
+  @Override
+  public void keepOpen() {
+    keptOpen = true;
+  }
+
+  /** Returns whether the handler asked to keep the request open. */
+  public boolean keptOpen() {
+    return keptOpen;
   }
 
   @Override

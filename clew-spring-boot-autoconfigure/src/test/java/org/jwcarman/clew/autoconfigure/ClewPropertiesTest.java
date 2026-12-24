@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.apps.AppListing;
 import org.jwcarman.clew.model.apps.AppPermission;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -135,7 +136,16 @@ class ClewPropertiesTest {
                       1000,
                       10_000,
                       Duration.ofMinutes(1),
-                      new ClewProperties.Events.Memory(10_000))));
+                      new ClewProperties.Events.Memory(10_000),
+                      new ClewProperties.Events.Push(
+                          true,
+                          Duration.ofSeconds(1),
+                          Duration.ofSeconds(30),
+                          Duration.ofHours(1),
+                          4000,
+                          100,
+                          4,
+                          DataSize.ofMegabytes(4)))));
     }
 
     @Test
@@ -150,7 +160,15 @@ class ClewPropertiesTest {
               "clew.events.max-events=7",
               "clew.events.scan-limit=9",
               "clew.events.trim-interval=3m",
-              "clew.events.memory.capacity=1")
+              "clew.events.memory.capacity=1",
+              "clew.events.push.enabled=false",
+              "clew.events.push.interval=250ms",
+              "clew.events.push.heartbeat=5s",
+              "clew.events.push.max-duration=10m",
+              "clew.events.push.max-streams=3",
+              "clew.events.push.max-streams-per-caller=2",
+              "clew.events.push.max-catch-ups=1",
+              "clew.events.push.buffer-size=0")
           .run(context ->
               assertThat(context.getBean(ClewProperties.class).events())
                   .isEqualTo(
@@ -163,7 +181,16 @@ class ClewPropertiesTest {
                           7,
                           9,
                           Duration.ofMinutes(3),
-                          new ClewProperties.Events.Memory(1))));
+                          new ClewProperties.Events.Memory(1),
+                          new ClewProperties.Events.Push(
+                              false,
+                              Duration.ofMillis(250),
+                              Duration.ofSeconds(5),
+                              Duration.ofMinutes(10),
+                              3,
+                              2,
+                              1,
+                              DataSize.ofBytes(0)))));
     }
 
     @ParameterizedTest
@@ -174,7 +201,12 @@ class ClewPropertiesTest {
       "default-max-events, 0, 0",
       "max-events, 0, 0",
       "scan-limit, -1, -1",
-      "memory.capacity, 0, 0"
+      "memory.capacity, 0, 0",
+      "push.interval, 0s, PT0S",
+      "push.max-duration, -1s, PT-1S",
+      "push.max-streams, 0, 0",
+      "push.max-streams-per-caller, 0, 0",
+      "push.max-catch-ups, 0, 0"
     })
     void an_events_bound_that_is_not_positive_fails_startup(
         String property, String value, String shown) {
@@ -184,6 +216,39 @@ class ClewPropertiesTest {
               assertThat(rootCause(context.getStartupFailure()))
                   .isExactlyInstanceOf(IllegalArgumentException.class)
                   .hasMessage("clew.events.%s is %s; set it to more than 0", property, shown));
+    }
+
+    @Test
+    void a_heartbeat_under_5_seconds_fails_startup() {
+      runner
+          .withPropertyValues("clew.events.push.heartbeat=4999ms")
+          .run(context ->
+              assertThat(rootCause(context.getStartupFailure()))
+                  .isExactlyInstanceOf(IllegalArgumentException.class)
+                  .hasMessage(
+                      "clew.events.push.heartbeat is PT4.999S; set it to at least 5 seconds"));
+    }
+
+    @Test
+    void a_negative_buffer_size_fails_startup() {
+      runner
+          .withPropertyValues("clew.events.push.buffer-size=-1KB")
+          .run(context ->
+              assertThat(rootCause(context.getStartupFailure()))
+                  .isExactlyInstanceOf(IllegalArgumentException.class)
+                  .hasMessage("clew.events.push.buffer-size is -1024B; set it to 0 or more"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"push.interval", "push.heartbeat", "push.max-duration"})
+    void a_time_too_long_to_count_in_nanoseconds_fails_startup(String property) {
+      runner
+          .withPropertyValues("clew.events." + property + "=200000d")
+          .run(context ->
+              assertThat(rootCause(context.getStartupFailure()))
+                  .isExactlyInstanceOf(IllegalArgumentException.class)
+                  .hasMessage(
+                      "clew.events.%s is PT4800000H; set it to at most 100000 days", property));
     }
 
     @Test

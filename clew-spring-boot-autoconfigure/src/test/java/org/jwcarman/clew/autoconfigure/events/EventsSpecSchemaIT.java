@@ -16,6 +16,7 @@
 package org.jwcarman.clew.autoconfigure.events;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import com.networknt.schema.InputFormat;
 import com.networknt.schema.Schema;
@@ -30,18 +31,31 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Instant;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.jwcarman.clew.api.event.ClewEventOccurrence;
 import org.jwcarman.clew.autoconfigure.events.wire.WireApp;
 import org.jwcarman.clew.autoconfigure.events.wire.WireApp.Heartbeat;
 import org.jwcarman.clew.autoconfigure.events.wire.WireApp.ParcelDelayed;
+import org.jwcarman.clew.model.ResultType;
+import org.jwcarman.clew.model.event.EventOccurrence;
+import org.jwcarman.clew.model.event.EventStreamActive;
+import org.jwcarman.clew.model.event.EventStreamError;
+import org.jwcarman.clew.model.event.EventStreamError.ErrorObject;
+import org.jwcarman.clew.model.event.EventStreamHeartbeat;
+import org.jwcarman.clew.model.event.StreamEventsResult;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -136,8 +150,23 @@ class EventsSpecSchemaIT {
 
   // ---------------------------------------------------------------- requests
 
-  /** One JSON-RPC request over HTTP, with its routing headers; returns the response body. */
+  /** Sends one JSON-RPC request over HTTP and returns the response body. */
   private JsonNode send(String method, ObjectNode params) {
+    try {
+      JsonNode response =
+          JSON.readTree(http.send(request(method, params), BodyHandlers.ofString()).body());
+      assertThat(response.required("id").intValue()).isEqualTo(1);
+      return response;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** One JSON-RPC request with its routing headers. */
+  private HttpRequest request(String method, ObjectNode params) {
     ObjectNode meta = params.putObject("_meta");
     meta.put("io.modelcontextprotocol/protocolVersion", ProtocolVersion.CURRENT);
     meta.putObject("io.modelcontextprotocol/clientCapabilities")
@@ -158,16 +187,7 @@ class EventsSpecSchemaIT {
     if (params.has("name")) {
       request.header("Mcp-Name", params.required("name").stringValue());
     }
-    try {
-      JsonNode response = JSON.readTree(http.send(request.build(), BodyHandlers.ofString()).body());
-      assertThat(response.required("id").intValue()).isEqualTo(1);
-      return response;
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException(e);
-    }
+    return request.build();
   }
 
   private static ObjectNode params(String json) {
@@ -230,7 +250,12 @@ class EventsSpecSchemaIT {
     assertMatches("ListEventsResult", result);
     assertThat(result.required("resultType").stringValue()).isEqualTo("complete");
     assertThat(result.required("events").valueStream())
-        .allSatisfy(event -> assertThat(event.required("delivery")).hasToString("[\"poll\"]"));
+        .allSatisfy(event ->
+            assertThat(event.required("delivery"))
+                .hasToString(
+                    event.required("name").stringValue().equals("stock_low")
+                        ? "[\"poll\"]"
+                        : "[\"poll\",\"push\"]"));
     assertThat(result.required("events").valueStream())
         .extracting(event -> event.required("name").stringValue())
         .containsExactly("heartbeat", "parcel_delayed", "stock_low", "vault_opened");
@@ -300,7 +325,8 @@ class EventsSpecSchemaIT {
     JsonNode forbidden = error("events/poll", "{\"name\":\"vault_opened\"}");
     assertMatches("ForbiddenError", forbidden);
 
-    JsonNode unsupported = error("events/stream", "{\"name\":\"heartbeat\"}");
+    JsonNode unsupported =
+        error("events/stream", "{\"name\":\"stock_low\",\"arguments\":{\"warehouse\":\"north\"}}");
     assertMatches("UnsupportedError", unsupported);
 
     // The schema has no definition of its own for invalid params; this is JSON-RPC's error.
@@ -308,6 +334,58 @@ class EventsSpecSchemaIT {
         error("events/poll", "{\"name\":\"parcel_delayed\",\"arguments\":{\"carrier\":5}}");
     assertMatches("Error", invalid);
     assertThat(invalid.required("code").intValue()).isEqualTo(-32602);
+  }
+
+  @Test
+  void a_stream_sends_what_the_schema_says() throws Exception {
+    HttpRequest open = request("events/stream", pollParams("parcel_delayed", null));
+    try (Stream<String> lines = http.send(open, BodyHandlers.ofLines()).body()) {
+      Iterator<JsonNode> messages =
+          lines
+              .filter(line -> line.startsWith("data: "))
+              .map(line -> JSON.readTree(line.substring(6)))
+              .iterator();
+
+      JsonNode active = messages.next();
+      assertMatches("EventsActiveNotification", active);
+      publisher.publishEvent(new ParcelDelayed("p-1", "acme", Optional.of("snow")));
+
+      JsonNode event = messages.next();
+      assertMatches("EventNotification", event);
+      assertValid(
+          payloadSchema("parcel_delayed"),
+          event.required("params").required("data"),
+          "parcel_delayed's payloadSchema");
+    }
+  }
+
+  /** The messages of a stream, as clew's wire types write them. */
+  @ParameterizedTest
+  @MethodSource
+  void each_message_of_a_stream_matches_its_type(String type, Record message) {
+    assertMatches(type, JSON.valueToTree(message));
+  }
+
+  static Stream<Arguments> each_message_of_a_stream_matches_its_type() {
+    Map<String, Object> number = streamMeta(JSON.getNodeFactory().numberNode(7));
+    Map<String, Object> string = streamMeta(JSON.getNodeFactory().stringNode("sub-7"));
+    ObjectNode data = JSON.createObjectNode().put("parcel", "p-1");
+    ErrorObject internal = new ErrorObject(-32603, "Internal error", null);
+    ErrorObject withData = new ErrorObject(-32024, "Forbidden", data);
+    return Stream.of(
+        arguments("EventsActiveNotificationParams", new EventStreamActive("c", true, 5000, number)),
+        arguments("EventsActiveNotificationParams", new EventStreamActive("c", false, 1, string)),
+        arguments(
+            "EventNotificationParams",
+            new EventOccurrence("e", "parcel_delayed", "2026-12-22T10:15:30Z", data, "c", number)),
+        arguments("EventsHeartbeatNotificationParams", new EventStreamHeartbeat("c", number)),
+        arguments("EventsErrorNotificationParams", new EventStreamError(internal, number)),
+        arguments("EventsErrorNotificationParams", new EventStreamError(withData, string)),
+        arguments("StreamEventsResult", new StreamEventsResult(number, ResultType.COMPLETE)));
+  }
+
+  private static Map<String, Object> streamMeta(JsonNode requestId) {
+    return Map.of("io.modelcontextprotocol/subscriptionId", requestId);
   }
 
   @Test

@@ -16,6 +16,7 @@
 package org.jwcarman.clew.event.nats;
 
 import io.nats.client.Connection;
+import io.nats.client.Dispatcher;
 import io.nats.client.JetStream;
 import io.nats.client.JetStreamApiException;
 import io.nats.client.JetStreamManagement;
@@ -69,6 +70,12 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>An event is stored at once and never joins the caller's transaction.
  *
+ * <p>An append then publishes one empty message for each event name, on the subject {@code
+ * _clew.appended.<prefix><name>}, and a store with a {@linkplain #subscribe subscription} listens
+ * there. That needs the right to publish and to subscribe to {@code _clew.appended.>}. Without it
+ * events are stored and read as ever and nobody is told, and the NATS client reports each append to
+ * its {@code ErrorListener}, which logs it.
+ *
  * <p>In a cluster, any server that holds a copy of the stream may answer a read, and its copy may
  * be a moment behind. Where an answer stops short or leaves a sequence out, the store asks the
  * stream's leader before it takes an event for dropped.
@@ -111,6 +118,12 @@ public final class NatsEventStore implements EventStore {
       Pattern.compile(
           "\\{\"id\":(\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"),\"occurredAt\":\"([^\"]+)\",\"data\":(.+)}",
           Pattern.DOTALL);
+
+  /**
+   * What the subject of a hint starts with; the stream's subject follows. It is not the stream's
+   * own, whose subscribers get a message before the replicas have stored it, and whole.
+   */
+  private static final String APPENDED = "_clew.appended.";
 
   private static final int END_OF_BATCH = 204;
   private static final int NOT_FOUND = 404;
@@ -179,6 +192,35 @@ public final class NatsEventStore implements EventStore {
         throw failed(name, reason(e.getCause()));
       }
     }
+    events.stream().map(NewEvent::name).distinct().forEach(this::tellOfAppend);
+  }
+
+  private void tellOfAppend(String name) {
+    try {
+      connection.publish(APPENDED + streams.subject(name), new byte[0]);
+    } catch (RuntimeException e) {
+      // As when the connection is closed, or reconnecting with a full buffer. The events are
+      // stored, and who published them must not be told otherwise.
+      LOG.debug("Event '{}': the append could not be told to other nodes", name, e);
+    }
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>After the connection was lost, the NATS client subscribes again by itself. A user without
+   * the right to subscribe is not told of anything, and this does not fail.
+   */
+  @Override
+  public EventSubscription subscribe(String name, Runnable onAppend) {
+    Dispatcher dispatcher = connection.createDispatcher(_ -> onAppend.run());
+    dispatcher.subscribe(APPENDED + streams.subject(name));
+    return () -> {
+      // The dispatcher also ends with its connection.
+      if (dispatcher.isActive()) {
+        connection.closeDispatcher(dispatcher);
+      }
+    };
   }
 
   /** What went wrong with a publish: jnats wraps it, and a timeout has no message. */

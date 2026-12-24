@@ -17,13 +17,20 @@
 package org.jwcarman.clew.event.multinode;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.redis.testcontainers.RedisContainer;
 import io.nats.client.Connection;
 import io.nats.client.JetStreamApiException;
 import io.nats.client.Nats;
 import io.nats.client.api.StreamConfiguration;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -33,7 +40,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse.BodyHandler;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -51,8 +60,12 @@ import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.admin.RecordsToDelete;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.Producer;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -60,11 +73,13 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.model.server.ProtocolVersion;
+import org.slf4j.LoggerFactory;
 import org.slf4j.bridge.SLF4JBridgeHandler;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -83,10 +98,11 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Two clew nodes in one JVM, on random ports, sharing one event store: PostgreSQL, Redis, Kafka or
- * NATS. Events are published and polled over HTTP, and each scenario starts its own nodes. All
- * scenarios share one log per store, so each client starts from the log's head.
+ * NATS. Events are published, polled and streamed over HTTP, and each scenario starts its own
+ * nodes. All scenarios share one log per store, so each client starts from the log's head.
  */
 @Testcontainers
+@Timeout(120)
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class EventMultiNodeIT {
 
@@ -104,6 +120,10 @@ class EventMultiNodeIT {
 
   /** The most a request may take, which only a failing one does. */
   private static final Duration DEADLINE = Duration.ofSeconds(30);
+
+  /** Warns of the JDK's own timer thread, which the NATS store's timeouts start and which stays. */
+  private static final String TOMCATS_LEAK_CHECK =
+      "org.apache.catalina.loader.WebappClassLoaderBase";
 
   private static final String BOB = "bob";
   private static final String ERROR = "error";
@@ -196,6 +216,83 @@ class EventMultiNodeIT {
     }
   }
 
+  /** Alice's open {@code events/stream} for the payments team's incidents, on one node. */
+  private static final class Push implements AutoCloseable {
+
+    private final BufferedReader lines;
+
+    /** The cursor of the last message, where a poll or another stream goes on. */
+    private String cursor;
+
+    /** Opens a stream that must go on from the cursor without a gap; null means from now. */
+    Push(Node node, String cursor) {
+      InputStream body =
+          exchange(
+              node,
+              EventMultiNodeApp.ALICE,
+              "events/stream",
+              incidents(cursor),
+              BodyHandlers.ofInputStream());
+      lines = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
+      boolean truncated = next("active").required("truncated").booleanValue();
+      if (truncated) {
+        // Nobody else can, and the HTTP client would wait for the open answer when it closes.
+        close();
+      }
+      assertThat(truncated).as("truncated").isFalse();
+    }
+
+    /** Waits for the next incident and returns its ID. */
+    String next() {
+      return next("event").required("data").required("id").stringValue();
+    }
+
+    List<String> next(int count) {
+      return IntStream.range(0, count).mapToObj(_ -> next()).toList();
+    }
+
+    /**
+     * Returns the next message's params, which must be of this kind; heartbeats are passed over.
+     */
+    private JsonNode next(String kind) {
+      JsonNode message = read();
+      while (method(message).equals("heartbeat")) {
+        message = read();
+      }
+      assertThat(method(message)).as(message.toString()).isEqualTo(kind);
+      JsonNode params = message.required("params");
+      cursor = params.required("cursor").stringValue();
+      return params;
+    }
+
+    private static String method(JsonNode message) {
+      return message.path("method").asString("").replace("notifications/events/", "");
+    }
+
+    private JsonNode read() {
+      try {
+        String line = lines.readLine();
+        while (line != null && !line.startsWith("data:") && !line.startsWith("{")) {
+          line = lines.readLine();
+        }
+        assertThat(line).as("a message before the end of the stream").isNotNull();
+        return JSON.readTree(line.startsWith("data:") ? line.substring(5) : line);
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+
+    /** Leaves, as a client does that loses its connection. */
+    @Override
+    public void close() {
+      try {
+        lines.close();
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+  }
+
   @BeforeAll
   static void prepare() {
     // Tomcat logs through java.util.logging; route it to logback, where the test config mutes it.
@@ -260,10 +357,11 @@ class EventMultiNodeIT {
   }
 
   /**
-   * Starts a node that keeps its events in {@code store}, with the given encryption keys. Every
-   * node can reach the other backends too, so this checks that it did get the store it was to have.
+   * Starts a node that keeps its events in {@code store}, with the given encryption keys and other
+   * properties. Every node can reach the other backends too, so this checks that it did get the
+   * store it was to have.
    */
-  private Node start(String store, String... keys) {
+  private Node start(String store, String... more) {
     List<String> properties =
         new ArrayList<>(
             List.of(
@@ -272,6 +370,7 @@ class EventMultiNodeIT {
                 "server.address=" + HOST,
                 "server.port=0",
                 "clew.events.enabled=true",
+                "clew.events.push.interval=50ms",
                 "clew.events.store=" + store,
                 "spring.data.redis.host=" + HOST,
                 "spring.data.redis.port=" + REDIS_SERVER.getMappedPort(6379),
@@ -279,7 +378,7 @@ class EventMultiNodeIT {
                 "spring.datasource.username=" + POSTGRES.getUsername(),
                 "spring.datasource.password=" + POSTGRES.getPassword(),
                 "spring.kafka.bootstrap-servers=" + KAFKA_BROKER.getBootstrapServers()));
-    properties.addAll(List.of(keys));
+    properties.addAll(List.of(more));
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(sources(store))
             .web(WebApplicationType.SERVLET)
@@ -325,6 +424,11 @@ class EventMultiNodeIT {
    * {@code Mcp-Name} header is the params' {@code name}, if there is one.
    */
   private static JsonNode send(Node node, String user, String method, ObjectNode params) {
+    return JSON.readTree(exchange(node, user, method, params, BodyHandlers.ofString()));
+  }
+
+  private static <T> T exchange(
+      Node node, String user, String method, ObjectNode params, BodyHandler<T> handler) {
     ObjectNode meta = params.putObject("_meta");
     meta.put("io.modelcontextprotocol/protocolVersion", ProtocolVersion.CURRENT);
     meta.putObject("io.modelcontextprotocol/clientCapabilities");
@@ -346,7 +450,7 @@ class EventMultiNodeIT {
       request.header("Mcp-Name", params.required(NAME).stringValue());
     }
     try {
-      return JSON.readTree(HTTP.send(request.build(), BodyHandlers.ofString()).body());
+      return HTTP.send(request.build(), handler).body();
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (InterruptedException e) {
@@ -371,11 +475,15 @@ class EventMultiNodeIT {
 
   /** One {@code events/poll} for the payments team's incidents; a null cursor means from now. */
   private static JsonNode poll(Node node, String user, String cursor) {
+    return send(node, user, "events/poll", incidents(cursor));
+  }
+
+  private static ObjectNode incidents(String cursor) {
     ObjectNode params = JSON.createObjectNode();
     params.put(NAME, EventMultiNodeApp.INCIDENT_OPENED);
     params.putObject("arguments").put("team", EventMultiNodeApp.PAYMENTS);
     params.put("cursor", cursor);
-    return send(node, user, "events/poll", params);
+    return params;
   }
 
   /** Drops every event through one node; for Kafka, as the topic's own retention would. */
@@ -509,6 +617,191 @@ class EventMultiNodeIT {
                 .isEqualTo(EventMultiNodeApp.INCIDENT_OPENED);
             assertThat(refused.at("/error/code").intValue()).isEqualTo(ErrorCodes.EVENT_FORBIDDEN);
           });
+    }
+  }
+
+  @Nested
+  class Streams {
+
+    @OverEachStore
+    void an_event_published_on_one_node_reaches_a_stream_on_the_other(String store) {
+      Node a = start(store, SHARED_KEY);
+      Node b = start(store, SHARED_KEY);
+      try (Push onA = new Push(a, null);
+          Push onB = new Push(b, null)) {
+
+        publish(a, "INC-1");
+        assertThat(onB.next()).isEqualTo("INC-1");
+        assertThat(onA.next()).isEqualTo("INC-1");
+
+        publish(b, "INC-2");
+        assertThat(onA.next()).isEqualTo("INC-2");
+        assertThat(onB.next()).isEqualTo("INC-2");
+      }
+    }
+
+    /** These stores tell of an append themselves: the next check comes after the test's timeout. */
+    @ParameterizedTest(name = "over {0}")
+    @ValueSource(strings = {REDIS, NATS})
+    void an_event_does_not_wait_for_the_next_check(String store) {
+      String rarely = "clew.events.push.interval=10m";
+      Node a = start(store, SHARED_KEY, rarely);
+      Node b = start(store, SHARED_KEY, rarely);
+      try (Push onA = new Push(a, null)) {
+        publishUntilTold(b, onA);
+
+        publish(b, "at once");
+        assertThat(onA.next()).isEqualTo("at once");
+      }
+    }
+
+    /**
+     * Publishes until the stream gets an event, and reads all of them. Its node subscribes once the
+     * stream is open, and is not told of what came before that.
+     */
+    private static void publishUntilTold(Node node, Push stream) {
+      CompletableFuture<String> first =
+          CompletableFuture.supplyAsync(stream::next, task -> Thread.ofVirtual().start(task));
+      int published = 0;
+      while (!first.isDone()) {
+        publish(node, "INC-" + published);
+        published++;
+      }
+      assertThat(first.join()).isEqualTo("INC-0");
+      assertThat(stream.next(published - 1)).hasSize(published - 1);
+    }
+
+    /** The streams end before the store, and the store before its client. */
+    @ParameterizedTest(name = "over {0}")
+    @ValueSource(strings = {REDIS, NATS})
+    void a_node_that_is_told_of_events_stops_cleanly_with_an_open_stream(String store) {
+      Node node = start(store, SHARED_KEY, "clew.events.push.interval=10m");
+      Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+      ListAppender<ILoggingEvent> logs = new ListAppender<>();
+      try (Push stream = new Push(node, null)) {
+        publishUntilTold(node, stream);
+        logs.start();
+        root.addAppender(logs);
+        long start = System.nanoTime();
+
+        node.close();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(10));
+      } finally {
+        root.detachAppender(logs);
+      }
+      assertThat(logs.list)
+          .extracting(ILoggingEvent::getLoggerName, ILoggingEvent::getFormattedMessage)
+          .filteredOn(line -> !line.toList().getFirst().equals(TOMCATS_LEAK_CHECK))
+          .isEmpty();
+      assertThat(Thread.getAllStackTraces().keySet())
+          .extracting(Thread::getName)
+          .noneMatch(name -> name.startsWith("lettuce-") || name.startsWith("nats"));
+    }
+
+    @OverEachStore
+    void a_stream_resumes_on_the_other_node_and_misses_nothing(String store) {
+      Node a = start(store, SHARED_KEY);
+      Node b = start(store, SHARED_KEY);
+      String cursor;
+      try (Push first = new Push(a, null)) {
+        publish(b, "seen");
+        assertThat(first.next()).isEqualTo("seen");
+        cursor = first.cursor;
+      }
+      publish(a, "missed-1");
+      publish(b, "missed-2");
+
+      try (Push resumed = new Push(b, cursor)) {
+        assertThat(resumed.next(2)).containsExactly("missed-1", "missed-2");
+        publish(a, "new");
+        assertThat(resumed.next()).isEqualTo("new");
+      }
+    }
+
+    /**
+     * The topic ends with a record that is no event when the node reads it. The node's memory goes
+     * on after it: the client that comes back gets both events, which the topic no longer has.
+     */
+    @Test
+    void a_record_in_kafka_that_is_no_event_does_not_break_the_nodes_memory() {
+      Node node = start(KAFKA, SHARED_KEY);
+      Logger kafka = (Logger) LoggerFactory.getLogger(STORE_CLASSES.get(KAFKA));
+      ListAppender<ILoggingEvent> logs = new ListAppender<>();
+      logs.start();
+      kafka.addAppender(logs);
+      try (Push staying = new Push(node, null)) {
+        String start = staying.cursor;
+        publish(node, "before");
+        assertThat(staying.next()).isEqualTo("before");
+
+        appendNoEvent();
+        await()
+            .atMost(DEADLINE)
+            .until(() ->
+                List.copyOf(logs.list).stream()
+                    .anyMatch(line -> line.getFormattedMessage().contains("skipped records")));
+        publish(node, "after");
+        assertThat(staying.next()).isEqualTo("after");
+        trimAll(KAFKA, node);
+
+        // Opening it fails if it is told of a gap, as it would be by the store.
+        try (Push back = new Push(node, start)) {
+          assertThat(back.next(2)).containsExactly("before", "after");
+        }
+      } finally {
+        kafka.detachAppender(logs);
+      }
+    }
+
+    private static void appendNoEvent() {
+      Map<String, Object> settings =
+          Map.of(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG, KAFKA_BROKER.getBootstrapServers());
+      try (Producer<String, String> producer =
+          new KafkaProducer<>(settings, new StringSerializer(), new StringSerializer())) {
+        producer.send(new ProducerRecord<>(TOPIC, "x", "no event"));
+        producer.flush();
+      }
+    }
+
+    @OverEachStore
+    void a_client_switches_between_poll_and_push(String store) {
+      Node a = start(store, SHARED_KEY);
+      Node b = start(store, SHARED_KEY);
+      Client client = Client.startingOn(a);
+      publish(a, "INC-1");
+
+      try (Push push = new Push(b, client.cursor)) {
+        assertThat(push.next()).isEqualTo("INC-1");
+        client.cursor = push.cursor;
+      }
+      publish(b, "INC-2");
+      assertThat(client.poll(a)).containsExactly("INC-2");
+      assertThat(client.gaps).isZero();
+
+      try (Push push = new Push(a, client.cursor)) {
+        publish(b, "INC-3");
+        assertThat(push.next()).isEqualTo("INC-3");
+      }
+    }
+
+    /** Both nodes publish at once while a stream is open on each. */
+    @OverEachStore
+    void streams_on_both_nodes_get_every_event_once_and_in_the_order_of_a_poll(String store) {
+      int rounds = 40;
+      Node a = start(store, SHARED_KEY);
+      Node b = start(store, SHARED_KEY);
+      Client client = Client.startingOn(a);
+      try (Push onA = new Push(a, null);
+          Push onB = new Push(b, null)) {
+
+        inStep(rounds, round -> publish(a, "a-" + round), round -> publish(b, "b-" + round));
+
+        List<String> polled = client.poll(a);
+        assertThat(polled).hasSize(2 * rounds).doesNotHaveDuplicates();
+        assertThat(onA.next(2 * rounds)).isEqualTo(polled);
+        assertThat(onB.next(2 * rounds)).isEqualTo(polled);
+      }
     }
   }
 

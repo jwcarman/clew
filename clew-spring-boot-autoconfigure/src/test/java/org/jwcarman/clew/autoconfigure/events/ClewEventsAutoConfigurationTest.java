@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.net.URL;
 import java.time.Clock;
@@ -31,6 +33,12 @@ import java.util.Base64;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -58,6 +66,7 @@ import org.jwcarman.clew.autoconfigure.events.configured.Configured;
 import org.jwcarman.clew.autoconfigure.events.nameless.Nameless;
 import org.jwcarman.clew.autoconfigure.events.secured.Guarded;
 import org.jwcarman.clew.autoconfigure.events.undescribed.Undescribed;
+import org.jwcarman.clew.autoconfigure.observation.ClewMetricsAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.security.ClewMethodSecurityAutoConfiguration;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.ResponseSink;
@@ -71,9 +80,13 @@ import org.jwcarman.clew.engine.event.EventDeclaration;
 import org.jwcarman.clew.engine.event.EventHandlers;
 import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
+import org.jwcarman.clew.engine.event.EventStreams;
+import org.jwcarman.clew.engine.event.EventWatch;
 import org.jwcarman.clew.engine.event.EventsExtension;
 import org.jwcarman.clew.engine.event.InMemoryEventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
+import org.jwcarman.clew.engine.event.StreamEnd;
+import org.jwcarman.clew.engine.event.StreamListener;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
@@ -85,6 +98,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.web.server.context.WebServerGracefulShutdownLifecycle;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -317,7 +331,9 @@ class ClewEventsAutoConfigurationTest {
                         .doesNotHaveBean(EventCatalog.class)
                         .doesNotHaveBean(EventCursors.class)
                         .doesNotHaveBean(EventAppender.class)
-                        .doesNotHaveBean(EventHandlers.class);
+                        .doesNotHaveBean(EventHandlers.class)
+                        .doesNotHaveBean(EventWatch.class)
+                        .doesNotHaveBean(EventStreams.class);
                     assertThat(context.getBean(MethodRegistry.class).find("events/list")).isEmpty();
                     assertThat(extensions(context).has(EventsExtension.ID)).isFalse();
                   }));
@@ -436,6 +452,186 @@ class ClewEventsAutoConfigurationTest {
                 .singleElement()
                 .satisfies(
                     event -> assertThat(event.required("data")).hasToString("{\"id\":\"i-1\"}"));
+          });
+    }
+  }
+
+  @Nested
+  class Push {
+
+    /** Takes a stream's messages, and says when it is open. */
+    private static final class Client implements ResponseSink {
+      private final CountDownLatch active = new CountDownLatch(1);
+      private final CountDownLatch heard = new CountDownLatch(2);
+
+      @Override
+      public void notify(JsonRpcNotification notification) {
+        active.countDown();
+        heard.countDown();
+      }
+
+      @Override
+      public void respond(JsonRpcResponse response) {
+        // the handler returns its result
+      }
+    }
+
+    private static final String STREAM = "{\"name\":\"by_role\"}";
+
+    private ApplicationContextRunner pushing(String... properties) {
+      return serving(Guarded.class).withPropertyValues(ENABLED).withPropertyValues(properties);
+    }
+
+    private JsonNode stream(ApplicationContext context, Client client) {
+      return context
+          .getBean(MethodRegistry.class)
+          .find("events/stream")
+          .orElseThrow()
+          .handle(
+              wire.readTree(STREAM),
+              new RequestContext(null, ALICE, null, null)
+                  .withRequestId(JsonNodeFactory.instance.numberNode(7)),
+              client);
+    }
+
+    private Stream<JsonNode> delivery(ApplicationContext context) {
+      return send(context, "events/list", "{}")
+          .required("events")
+          .valueStream()
+          .map(event -> event.required("delivery"));
+    }
+
+    private static void awaitOpen(CountDownLatch latch) throws InterruptedException {
+      assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    void events_are_pushed_by_default_from_one_watch() {
+      pushing()
+          .run(context -> {
+            assertThat(context)
+                .hasNotFailed()
+                .hasSingleBean(EventWatch.class)
+                .hasSingleBean(EventStreams.class)
+                .hasSingleBean(EventStreamsLifecycle.class);
+            assertThat(delivery(context))
+                .hasSize(4)
+                .allSatisfy(modes -> assertThat(modes).hasToString("[\"poll\",\"push\"]"));
+          });
+    }
+
+    @Test
+    void push_off_leaves_streams_unsupported_and_makes_no_watch() {
+      pushing("clew.events.push.enabled=false")
+          .run(context -> {
+            assertThat(context)
+                .hasNotFailed()
+                .doesNotHaveBean(EventWatch.class)
+                .doesNotHaveBean(EventStreams.class)
+                .doesNotHaveBean(EventStreamsLifecycle.class);
+            assertThat(delivery(context))
+                .hasSize(4)
+                .allSatisfy(modes -> assertThat(modes).hasToString("[\"poll\"]"));
+            Client client = new Client();
+            JsonRpcException refusal =
+                catchThrowableOfType(JsonRpcException.class, () -> stream(context, client));
+            assertThat(refusal.code()).isEqualTo(-32026);
+          });
+    }
+
+    /** The type is internal, and clew's own bean of it is the only one that is asked for. */
+    @Test
+    void an_applications_stream_listener_is_left_alone() {
+      SimpleMeterRegistry meters = new SimpleMeterRegistry();
+      List<String> heard = new CopyOnWriteArrayList<>();
+      pushing()
+          .withConfiguration(AutoConfigurations.of(ClewMetricsAutoConfiguration.class))
+          .withBean(MeterRegistry.class, () -> meters)
+          .withBean("applications", StreamListener.class, () -> new Hearing(heard))
+          .run(context -> {
+            assertThat(context).hasNotFailed();
+            try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+              Client client = new Client();
+              Future<JsonNode> open = threads.submit(() -> stream(context, client));
+              awaitOpen(client.active);
+              context.getSourceApplicationContext().stop();
+              assertThat(open.get(10, TimeUnit.SECONDS).isObject()).isTrue();
+            }
+            assertThat(meters.get("clew.event.stream.duration").timer().count()).isEqualTo(1);
+            assertThat(heard).isEmpty();
+          });
+    }
+
+    private record Hearing(List<String> heard) implements StreamListener {
+      @Override
+      public void opened(String event) {
+        heard.add(event);
+      }
+
+      @Override
+      public void pushed(String event) {
+        heard.add(event);
+      }
+
+      @Override
+      public void ended(String event, StreamEnd end, Duration lasted) {
+        heard.add(event);
+      }
+    }
+
+    @Test
+    void a_stop_ends_the_streams_and_a_start_keeps_new_ones_open() {
+      pushing()
+          .run(context -> {
+            try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+              Client before = new Client();
+              Future<JsonNode> ended = threads.submit(() -> stream(context, before));
+              awaitOpen(before.active);
+
+              context.getSourceApplicationContext().stop();
+
+              assertThat(ended.get(10, TimeUnit.SECONDS).required("resultType").stringValue())
+                  .isEqualTo("complete");
+
+              context.getSourceApplicationContext().start();
+              Client after = new Client();
+              Future<JsonNode> open = threads.submit(() -> stream(context, after));
+              awaitOpen(after.active);
+              publish(context, new Guarded.ByRole("i-1"));
+              awaitOpen(after.heard);
+              assertThat(open.isDone()).isFalse();
+              context.getSourceApplicationContext().stop();
+              assertThat(open.get(10, TimeUnit.SECONDS).isObject()).isTrue();
+            }
+          });
+    }
+
+    @Test
+    void the_streams_end_before_the_web_server_waits_for_its_requests() {
+      pushing()
+          .run(context ->
+              assertThat(context.getBean(EventStreamsLifecycle.class).getPhase())
+                  .isGreaterThan(new WebServerGracefulShutdownLifecycle(null).getPhase()));
+    }
+
+    @Test
+    void the_limits_come_from_the_properties() {
+      pushing("clew.events.push.max-streams=1")
+          .run(context -> {
+            try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+              Client first = new Client();
+              Future<JsonNode> open = threads.submit(() -> stream(context, first));
+              awaitOpen(first.active);
+
+              Client second = new Client();
+              JsonRpcException refusal =
+                  catchThrowableOfType(JsonRpcException.class, () -> stream(context, second));
+
+              assertThat(refusal.code()).isEqualTo(-32025);
+              assertThat(refusal.data()).hasToString("{\"limit\":\"streams\",\"max\":1}");
+              context.getSourceApplicationContext().stop();
+              assertThat(open.get(10, TimeUnit.SECONDS).isObject()).isTrue();
+            }
           });
     }
   }

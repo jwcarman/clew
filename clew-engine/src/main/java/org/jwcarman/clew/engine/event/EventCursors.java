@@ -21,13 +21,16 @@ import java.util.Objects;
 import java.util.Optional;
 import org.jwcarman.clew.engine.encryption.Sealer;
 import org.jwcarman.clew.engine.replay.ExactJson;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Seals and opens the cursors of {@code events/poll}.
+ * Seals and opens the cursors of {@code events/poll} and {@code events/stream}.
  *
  * <p>A cursor is a {@link Sealer} token whose plaintext is {@code {"b":digest, "p":position}}: the
  * {@linkplain CursorBinding#digest() digest} of the subscription it belongs to, and the position to
@@ -52,6 +55,8 @@ public final class EventCursors {
   private static final String BINDING = "b";
   private static final String POSITION = "p";
   private static final byte[] PURPOSE_BYTES = utf8(PURPOSE);
+
+  private static final Logger LOG = LoggerFactory.getLogger(EventCursors.class);
 
   private final Sealer sealer;
   private final ObjectMapper wire;
@@ -123,6 +128,27 @@ public final class EventCursors {
         .map(exact::read)
         .filter(node -> isFor(binding, node))
         .map(node -> node.required(POSITION));
+  }
+
+  /** Seals a position in the log of an event that clew stores. */
+  String sealStored(CursorBinding binding, String position) {
+    return seal(binding, JsonNodeFactory.instance.stringNode(position));
+  }
+
+  /**
+   * Opens a cursor of an event that clew stores, and gives its position, or empty if the
+   * subscription has to start from now, with events missed.
+   */
+  Optional<String> openStored(CursorBinding binding, String cursor) {
+    // A position that is not a string is a source's: the event had one when the cursor was sealed.
+    Optional<String> position =
+        open(binding, cursor).filter(JsonNode::isString).map(JsonNode::stringValue);
+    if (position.isEmpty()) {
+      LOG.debug(
+          "Event '{}': the cursor does not open; its client starts from now, truncated",
+          binding.event());
+    }
+    return position;
   }
 
   private static boolean isFor(CursorBinding binding, JsonNode node) {

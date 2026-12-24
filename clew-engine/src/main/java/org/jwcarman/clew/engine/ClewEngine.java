@@ -15,7 +15,6 @@
  */
 package org.jwcarman.clew.engine;
 
-import io.micrometer.observation.Observation;
 import java.util.Objects;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
@@ -85,6 +84,10 @@ import tools.jackson.databind.node.ObjectNode;
  * request runs, its method and ID are in the MDC under the {@link ClewMdc} keys; the handler may
  * add the tool and execution ID, and every clew key gets back its earlier value however the request
  * ends. Over stdio the request thread is the transport's, and gets the same keys.
+ *
+ * <p>The observation of a request that its handler {@linkplain ResponseSink#keepOpen() keeps open}
+ * ends at that moment, so that it says how long the request took to open and not how long it was
+ * open. Nothing that happens to the request later is recorded on it.
  */
 public final class ClewEngine {
 
@@ -148,7 +151,9 @@ public final class ClewEngine {
    * that escapes, from setting up or ending either, from dispatch or from the sink, leaves for the
    * transport to answer; the observation records it first.
    */
-  private void handleRequest(JsonRpcRequest request, RequestContext ctx, ResponseSink transport) {
+  private void handleRequest(
+      JsonRpcRequest request, RequestContext received, ResponseSink transport) {
+    RequestContext ctx = received.withRequestId(request.id());
     MethodHandler handler = registry.find(request.method()).orElse(null);
     String method =
         handler == null ? DefaultClewRequestObservationConvention.OTHER : request.method();
@@ -159,11 +164,13 @@ public final class ClewEngine {
         respond(request, ctx, handler, new GuardedSink(transport, this::withServerInfo));
       } else {
         ClewRequestObservationContext context = observedRequest(request, ctx, handler, requestId);
-        Observation observation = observations.request(context);
+        RequestObservation observation =
+            new RequestObservation(observations.request(context), observations.registry());
         GuardedSink sink =
             new GuardedSink(
                 transport,
-                response -> withServerInfo(recordResponse(observation, context, response)));
+                response -> withServerInfo(recordResponse(observation, context, response)),
+                observation::leave);
         observation.observe(() -> {
           try {
             respond(request, ctx, handler, sink);
@@ -212,7 +219,7 @@ public final class ClewEngine {
    * observation, as the response does, so nothing is recorded after it stops.
    */
   private static void recordCancel(
-      Observation observation, ClewRequestObservationContext context, GuardedSink sink) {
+      RequestObservation observation, ClewRequestObservationContext context, GuardedSink sink) {
     if (!sink.responded() && sink.cancelRequested()) {
       context.setCancelled(sink.timedOut());
       observation.error(new OperationFailed(null));
@@ -269,7 +276,9 @@ public final class ClewEngine {
    * whose text is the tool's output. A caller error, such as an unknown tool, leaves it unset.
    */
   private static JsonRpcResponse recordResponse(
-      Observation observation, ClewRequestObservationContext context, JsonRpcResponse response) {
+      RequestObservation observation,
+      ClewRequestObservationContext context,
+      JsonRpcResponse response) {
     context.setResponded(true);
     switch (response) {
       case JsonRpcError error -> {

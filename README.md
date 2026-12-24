@@ -29,7 +29,7 @@ replay safely, elicitation, and durable long-running tasks that survive a lost n
 MCP 2026-07-28, Java 25 and Spring Boot 4.
 
 **Beta:** [MCP events](https://jwcarman.org/clew/guides/events/), which your application publishes
-with Spring's `publishEvent` and clients poll.
+with Spring's `publishEvent` and clients poll or have pushed.
 
 **Status:** 0.x and under active development, on Maven Central; the API may still change before
 1.0.

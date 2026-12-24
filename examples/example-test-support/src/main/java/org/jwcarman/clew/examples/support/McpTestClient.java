@@ -25,12 +25,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandler;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -52,6 +54,7 @@ public final class McpTestClient {
   private static final String APPS = "io.modelcontextprotocol/ui";
   private static final String APP_MIME_TYPE = "text/html;profile=mcp-app";
   private static final String META_PREFIX = "io.modelcontextprotocol/";
+  private static final String DATA = "data:";
   private static final Set<String> TERMINAL = Set.of("completed", "failed", "cancelled");
   private static final Duration TASK_DEADLINE = Duration.ofSeconds(30);
   private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(30);
@@ -113,6 +116,21 @@ public final class McpTestClient {
    * to any {@code _meta} already in {@code params}.
    */
   public McpResponse send(String method, String name, ObjectNode params) {
+    return read(execute(request(method, name, params), BodyHandlers.ofString()));
+  }
+
+  /**
+   * Sends one request, as {@link #send} does, and returns the messages of its event stream as they
+   * come. Reading waits for the next message; closing the stream closes the response.
+   */
+  public Stream<JsonNode> stream(String method, String name, ObjectNode params) {
+    return execute(request(method, name, params), BodyHandlers.ofLines())
+        .body()
+        .filter(line -> line.startsWith(DATA))
+        .map(line -> parse(line.substring(DATA.length())));
+  }
+
+  private HttpRequest request(String method, String name, ObjectNode params) {
     ObjectNode capabilities = JSON.createObjectNode();
     capabilities.putObject("elicitation");
     ObjectNode extensions = capabilities.putObject("extensions");
@@ -149,7 +167,7 @@ public final class McpTestClient {
     if (origin != null) {
       request.header("Origin", origin);
     }
-    return read(execute(request.build()));
+    return request.build();
   }
 
   /** Sends {@code server/discover}. */
@@ -241,9 +259,9 @@ public final class McpTestClient {
     return send("tasks/get", taskId, params).result();
   }
 
-  private HttpResponse<String> execute(HttpRequest request) {
+  private <T> HttpResponse<T> execute(HttpRequest request, BodyHandler<T> handler) {
     try {
-      return http.send(request, BodyHandlers.ofString());
+      return http.send(request, handler);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (InterruptedException e) {
@@ -263,8 +281,8 @@ public final class McpTestClient {
   private static String lastEvent(String stream) {
     String data = "";
     for (String line : stream.split("\n")) {
-      if (line.startsWith("data:")) {
-        data = line.substring("data:".length()).strip();
+      if (line.startsWith(DATA)) {
+        data = line.substring(DATA.length()).strip();
       }
     }
     return data;

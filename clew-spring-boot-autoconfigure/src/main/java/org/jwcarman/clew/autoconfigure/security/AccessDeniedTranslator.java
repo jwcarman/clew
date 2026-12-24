@@ -27,8 +27,8 @@ import org.springframework.security.access.AccessDeniedException;
  * Turns an {@link AccessDeniedException} thrown during a call, by the method-security proxy around
  * the handler (which checks the call's arguments and result) or by a downstream secured bean, into
  * the JSON-RPC error -32001 {@code Forbidden}, with no data. The exception's message never reaches
- * the client; it is logged at DEBUG by class only. An event poll does not use it: see {@link
- * DenialTranslator}.
+ * the client; it is logged at DEBUG by class only. Polls and streams of events do not use it: see
+ * {@link DenialTranslator}.
  */
 final class AccessDeniedTranslator implements DenialTranslator<AccessDeniedException> {
 

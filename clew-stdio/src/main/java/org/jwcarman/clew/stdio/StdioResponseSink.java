@@ -15,7 +15,6 @@
  */
 package org.jwcarman.clew.stdio;
 
-import java.util.concurrent.atomic.AtomicBoolean;
 import org.jwcarman.clew.engine.ResponseSink;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcNotification;
@@ -33,14 +32,14 @@ final class StdioResponseSink implements ResponseSink {
 
   private final LineWriter writer;
   private final JsonRpcCodec codec;
-  private final AtomicBoolean cancelled;
+  private final RunningRequest request;
   private boolean responded;
 
-  /** Creates a sink that writes through {@code writer} until {@code cancelled} is set. */
-  StdioResponseSink(LineWriter writer, JsonRpcCodec codec, AtomicBoolean cancelled) {
+  /** Creates a sink that writes through {@code writer} until {@code request} is cancelled. */
+  StdioResponseSink(LineWriter writer, JsonRpcCodec codec, RunningRequest request) {
     this.writer = writer;
     this.codec = codec;
-    this.cancelled = cancelled;
+    this.request = request;
   }
 
   @Override
@@ -58,6 +57,12 @@ final class StdioResponseSink implements ResponseSink {
     }
   }
 
+  /** From now on the client may cancel this request, and the end of the input ends it. */
+  @Override
+  public void keepOpen() {
+    request.keepOpen();
+  }
+
   /** Returns whether a response was written; only the request thread calls it. */
   boolean responded() {
     return responded;
@@ -66,11 +71,11 @@ final class StdioResponseSink implements ResponseSink {
   /** Returns whether the transport cancelled this request; callable from any thread. */
   @Override
   public boolean cancelRequested() {
-    return cancelled.get();
+    return request.isCancelled();
   }
 
   private boolean dropped() {
-    if (cancelled.get()) {
+    if (request.isCancelled()) {
       LOG.debug("Request cancelled; output dropped");
       return true;
     }

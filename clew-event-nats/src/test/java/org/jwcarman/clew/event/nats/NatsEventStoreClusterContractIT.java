@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -53,6 +54,11 @@ class NatsEventStoreClusterContractIT extends EventStoreContract {
   private static Connection connection;
   private static NatsEventStore store;
 
+  /** On a connection of its own, as on another node. */
+  private static Connection otherConnection;
+
+  private static NatsEventStore otherNode;
+
   private static GenericContainer<?> server(String name) {
     return NatsFixture.container("2.15.4")
         .withNetwork(NETWORK)
@@ -69,16 +75,23 @@ class NatsEventStoreClusterContractIT extends EventStoreContract {
             "nats://n1:6222,nats://n2:6222,nats://n3:6222");
   }
 
+  private static Connection connect(GenericContainer<?>... servers)
+      throws IOException, InterruptedException {
+    return Nats.connect(
+        new Options.Builder()
+            .servers(Stream.of(servers).map(NatsFixture::url).toArray(String[]::new))
+            .noRandomize()
+            .ignoreDiscoveredServers()
+            .build());
+  }
+
   @BeforeAll
   static void connect() throws IOException, InterruptedException {
-    connection =
-        Nats.connect(
-            new Options.Builder()
-                .servers(
-                    Stream.of(FIRST, SECOND, THIRD).map(NatsFixture::url).toArray(String[]::new))
-                .ignoreDiscoveredServers()
-                .build());
+    connection = connect(FIRST, SECOND, THIRD);
     store = new NatsEventStore(connection, JetStreamOptions.defaultOptions(), NatsFixture.PREFIX);
+    otherConnection = connect(THIRD);
+    otherNode =
+        new NatsEventStore(otherConnection, JetStreamOptions.defaultOptions(), NatsFixture.PREFIX);
     // JetStream is there once the servers have found each other and chosen a leader.
     create(NatsFixture.stream("first").replicas(3).build());
   }
@@ -86,6 +99,7 @@ class NatsEventStoreClusterContractIT extends EventStoreContract {
   @AfterAll
   static void disconnect() throws InterruptedException {
     connection.close();
+    otherConnection.close();
     NETWORK.close();
   }
 
@@ -106,6 +120,11 @@ class NatsEventStoreClusterContractIT extends EventStoreContract {
   @Override
   protected EventStore store() {
     return store;
+  }
+
+  @Override
+  protected Optional<EventStore> otherNode() {
+    return Optional.of(otherNode);
   }
 
   @Override

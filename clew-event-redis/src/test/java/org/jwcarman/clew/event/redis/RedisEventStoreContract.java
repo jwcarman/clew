@@ -19,6 +19,7 @@ import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -27,6 +28,7 @@ import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.event.tck.EventStoreContract;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 
 /** The contract on one Redis server, whose own clock gives the append times. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -34,7 +36,10 @@ abstract class RedisEventStoreContract extends EventStoreContract {
 
   private LettuceConnectionFactory factory;
   private StringRedisTemplate redis;
-  private EventStore store;
+  private RedisMessageListenerContainer channels;
+  private RedisMessageListenerContainer otherChannels;
+  private RedisEventStore store;
+  private RedisEventStore otherNode;
 
   /** Returns a connection to the class's container, which has started. */
   abstract LettuceConnectionFactory connection();
@@ -43,17 +48,27 @@ abstract class RedisEventStoreContract extends EventStoreContract {
   void connect() {
     factory = connection();
     redis = new StringRedisTemplate(factory);
-    store = new RedisEventStore(redis, "clew:events:");
+    channels = RedisFixture.channels(factory);
+    otherChannels = RedisFixture.channels(factory);
+    store = new RedisEventStore(redis, channels, "clew:events:");
+    otherNode = new RedisEventStore(redis, otherChannels, "clew:events:");
   }
 
   @AfterAll
   void disconnect() {
+    channels.stop();
+    otherChannels.stop();
     factory.destroy();
   }
 
   @Override
   protected EventStore store() {
     return store;
+  }
+
+  @Override
+  protected Optional<EventStore> otherNode() {
+    return Optional.of(otherNode);
   }
 
   @Override

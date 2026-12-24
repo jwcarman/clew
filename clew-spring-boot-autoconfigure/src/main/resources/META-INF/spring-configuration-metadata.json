@@ -101,6 +101,11 @@
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events"
     },
     {
+      "name": "clew.events.push",
+      "type": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events"
+    },
+    {
       "name": "clew.oauth2",
       "type": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties",
       "sourceType": "org.jwcarman.clew.autoconfigure.security.ClewOAuth2Properties"
@@ -473,7 +478,7 @@
     {
       "name": "clew.events.enabled",
       "type": "boolean",
-      "description": "Beta: whether clew serves the application's @ClewEvent records to clients that poll. Off by default, because the extension it implements is itself a beta.",
+      "description": "Beta: whether clew serves the application's @ClewEvent records to clients, which poll for them or have them pushed. Off by default, because the extension it implements is itself a beta.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events",
       "defaultValue": false
     },
@@ -533,11 +538,74 @@
       "defaultValue": 10000
     },
     {
+      "name": "clew.events.push.enabled",
+      "type": "boolean",
+      "description": "Whether published events are also pushed, to the clients that keep an events/stream request open. Without it, clients poll.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "defaultValue": true
+    },
+    {
+      "name": "clew.events.push.interval",
+      "type": "java.time.Duration",
+      "description": "How often each node reads the store for new events of each event name that it has a stream of, whatever the number of streams; must be positive.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "defaultValue": "1s"
+    },
+    {
+      "name": "clew.events.push.heartbeat",
+      "type": "java.time.Duration",
+      "description": "How long a stream is quiet before it sends a heartbeat; at least 5s. Keep it below the time after which a proxy or load balancer closes a quiet connection. A client may ask for a shorter one, down to 5 seconds, but not for a longer one. The access bean is asked again as often.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "defaultValue": "30s"
+    },
+    {
+      "name": "clew.events.push.max-duration",
+      "type": "java.time.Duration",
+      "description": "The longest a stream stays open, after which its client opens the next one; must be positive. Each stream ends up to a tenth earlier, at random, so that not all clients come back at once, and no later than the caller's access token expires, if that time is known.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "defaultValue": "1h"
+    },
+    {
+      "name": "clew.events.push.max-streams",
+      "type": "int",
+      "description": "The most streams each node keeps open; at least 1. A stream may hold a connection of its own, so keep this well below what the web server accepts.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "defaultValue": 4000
+    },
+    {
+      "name": "clew.events.push.max-streams-per-caller",
+      "type": "int",
+      "description": "The most streams one caller has open on each node; at least 1. Anonymous callers cannot be told apart, so only clew.events.push.max-streams applies to them.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "defaultValue": 100
+    },
+    {
+      "name": "clew.events.push.max-catch-ups",
+      "type": "int",
+      "description": "The most streams on each node that read the store for themselves at the same time, because they open with an old cursor or have fallen far behind; at least 1. The others wait their turn. With JDBC each read takes a connection of the pool, so keep this well below its size.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "defaultValue": 4
+    },
+    {
+      "name": "clew.events.push.buffer-size",
+      "type": "org.springframework.util.unit.DataSize",
+      "description": "About how much of the newest events each node keeps in memory for each event name that has a stream open; 0 keeps only what was read last. A client that comes back soon is served from it. At worst a node keeps this size times the number of event names with an open stream, and about twice that for text outside Latin-1: lower it for many event names on a small heap.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "defaultValue": "4MB"
+    },
+    {
       "name": "clew.events.redis.key-prefix",
       "type": "java.lang.String",
       "description": "What every Redis key of the event store starts with, when clew-event-redis keeps the events: each event name has one stream, at <prefix><name>. Redis must be 7.0 or later.",
       "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewRedisEventStoreProperties",
       "defaultValue": "clew:events:"
+    },
+    {
+      "name": "clew.events.jdbc.read-timeout",
+      "type": "java.time.Duration",
+      "description": "How long a read of the event store may take, when clew-event-jdbc keeps the events, before clew asks the database to end it; whole seconds, at least 1s. It does not limit publishing.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.events.ClewJdbcEventStoreProperties",
+      "defaultValue": "30s"
     },
     {
       "name": "clew.events.jdbc.table-prefix",

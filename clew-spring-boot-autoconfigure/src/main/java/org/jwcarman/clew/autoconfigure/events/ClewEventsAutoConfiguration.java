@@ -19,6 +19,7 @@ import java.time.Clock;
 import java.util.Locale;
 import org.jwcarman.clew.autoconfigure.ClewEngineAutoConfiguration;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
+import org.jwcarman.clew.autoconfigure.observation.ClewMetricsAutoConfiguration;
 import org.jwcarman.clew.engine.access.HandlerAccess;
 import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.encryption.Sealer;
@@ -28,9 +29,13 @@ import org.jwcarman.clew.engine.event.EventCursors;
 import org.jwcarman.clew.engine.event.EventHandlers;
 import org.jwcarman.clew.engine.event.EventSettings;
 import org.jwcarman.clew.engine.event.EventStore;
+import org.jwcarman.clew.engine.event.EventStreams;
+import org.jwcarman.clew.engine.event.EventWatch;
 import org.jwcarman.clew.engine.event.HostedPoll;
 import org.jwcarman.clew.engine.event.InMemoryEventStore;
 import org.jwcarman.clew.engine.event.SourcedPoll;
+import org.jwcarman.clew.engine.event.StreamLimits;
+import org.jwcarman.clew.engine.event.StreamListener;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.observe.ClewObservations;
@@ -38,6 +43,7 @@ import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
@@ -45,6 +51,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingClass;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
 import tools.jackson.databind.json.JsonMapper;
@@ -66,6 +73,8 @@ public class ClewEventsAutoConfiguration {
 
   /** The property that turns events on. */
   public static final String ENABLED = "clew.events.enabled";
+
+  private static final String PUSH_ENABLED = "clew.events.push.enabled";
 
   private static final Logger LOG = LoggerFactory.getLogger(ClewEventsAutoConfiguration.class);
 
@@ -162,7 +171,7 @@ public class ClewEventsAutoConfiguration {
         catalog, store, clock(applicationClock), properties.events().trimInterval(), observations);
   }
 
-  /** The {@code events/list} and {@code events/poll} methods; asked for only with an event. */
+  /** The {@code events/*} methods; asked for only with an event. */
   @Bean
   @Lazy
   EventHandlers clewEventHandlers(
@@ -174,7 +183,8 @@ public class ClewEventsAutoConfiguration {
       HandlerFailures failures,
       ClewObservations observations,
       ObjectProvider<JsonMapper> applicationMapper,
-      ObjectProvider<Clock> applicationClock) {
+      ObjectProvider<Clock> applicationClock,
+      ObjectProvider<EventStreams> streams) {
     if (keys.isEphemeral() && !(store instanceof InMemoryEventStore)) {
       LOG.warn(
           "Event cursors are sealed with a per-process key: a restart turns every cursor into a"
@@ -189,10 +199,57 @@ public class ClewEventsAutoConfiguration {
         catalog,
         new HostedPoll(store, cursors, settings, binding, clock, failures, observations),
         new SourcedPoll(cursors, settings, binding, clock, failures, observations),
-        JsonRpcCodec.wireMapper(),
         binding,
         failures,
-        observations);
+        observations,
+        streams.getIfAvailable());
+  }
+
+  /** Push delivery, on unless {@code clew.events.push.enabled} is false. */
+  @Configuration(proxyBeanMethods = false)
+  @ConditionalOnBooleanProperty(name = PUSH_ENABLED, matchIfMissing = true)
+  static class Push {
+
+    /** The node's one watch of the store, which all its streams share. */
+    @Bean
+    @Lazy
+    EventWatch clewEventWatch(
+        EventStore store, ClewProperties properties, ObjectProvider<Clock> applicationClock) {
+      ClewProperties.Events.Push push = properties.events().push();
+      return new EventWatch(
+          store, push.interval(), push.bufferSize().toBytes(), clock(applicationClock));
+    }
+
+    /** The streams tell clew's own meters, by name: the listener's type is not for applications. */
+    @Bean
+    @Lazy
+    EventStreams clewEventStreams(
+        EventWatch watch,
+        EventCursors cursors,
+        ClewProperties properties,
+        HandlerFailures failures,
+        ObjectProvider<JsonMapper> applicationMapper,
+        @Qualifier(ClewMetricsAutoConfiguration.STREAM_METERS)
+            ObjectProvider<StreamListener> meters) {
+      ClewProperties.Events.Push push = properties.events().push();
+      return new EventStreams(
+          watch,
+          cursors,
+          new StreamLimits(
+              push.heartbeat(),
+              push.maxDuration(),
+              push.maxStreams(),
+              push.maxStreamsPerCaller(),
+              push.maxCatchUps()),
+          binding(applicationMapper),
+          failures,
+          meters.getIfAvailable(() -> StreamListener.NONE));
+    }
+
+    @Bean
+    EventStreamsLifecycle clewEventStreamsLifecycle(ObjectProvider<EventStreams> streams) {
+      return new EventStreamsLifecycle(streams);
+    }
   }
 
   /** The application's mapper and clock, chosen as the engine's auto-configuration does. */

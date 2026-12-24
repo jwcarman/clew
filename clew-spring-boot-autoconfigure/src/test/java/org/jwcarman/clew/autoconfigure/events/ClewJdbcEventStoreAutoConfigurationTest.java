@@ -121,6 +121,17 @@ class ClewJdbcEventStoreAutoConfigurationTest {
     }
 
     @Test
+    void the_read_timeout_binds_from_the_property() {
+      withTables
+          .withPropertyValues("clew.events.jdbc.read-timeout=500ms")
+          .run(context ->
+              assertThat(context)
+                  .getFailure()
+                  .rootCause()
+                  .hasMessage("readTimeout must be at least 1s, not PT0.5S"));
+    }
+
+    @Test
     void memory_can_be_named() {
       withoutDataSource
           .withPropertyValues(STORE + "memory")

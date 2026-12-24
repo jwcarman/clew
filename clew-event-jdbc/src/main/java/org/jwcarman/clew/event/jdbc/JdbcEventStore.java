@@ -19,6 +19,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -85,7 +86,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Reads and trims never take part in the caller's transaction: a read inside one sees what is
  * committed, and nothing that the transaction itself has appended. They need a second connection
- * then, as does an append on a thread whose transaction has ended.
+ * then, as does an append on a thread whose transaction has ended. The database is asked to end a
+ * read that takes longer than the store's read timeout, and the read then fails; when the database
+ * itself does not answer, only a timeout of the driver's connections ends it.
  */
 @ClewBeta
 public final class JdbcEventStore implements EventStore {
@@ -100,6 +103,7 @@ public final class JdbcEventStore implements EventStore {
 
   private final JdbcEventStatements sql;
   private final JdbcTemplate jdbc;
+  private final JdbcTemplate reads;
   private final JdbcTemplate inserts;
   private final TransactionTemplate joined;
   private final TransactionTemplate separate;
@@ -119,8 +123,10 @@ public final class JdbcEventStore implements EventStore {
    * @param transactions the manager of the application's transactions on {@code dataSource}. An
    *     event published in a transaction of another manager is committed on its own, before it
    * @param tablePrefix what the table names start with, as {@code prefix} or {@code schema.prefix}
+   * @param readTimeout how long a read may take, in whole seconds: a fraction is dropped
    * @param clock gives the append times
-   * @throws IllegalArgumentException if the prefix is not a plain or schema-qualified identifier
+   * @throws IllegalArgumentException if the prefix is not a plain or schema-qualified identifier,
+   *     or the timeout is less than a second
    * @throws IllegalStateException if the store does not support the database, or the manager does
    *     not manage {@code dataSource}, which cannot be seen on a pool with auto-commit off
    */
@@ -128,8 +134,14 @@ public final class JdbcEventStore implements EventStore {
       DataSource dataSource,
       PlatformTransactionManager transactions,
       String tablePrefix,
+      Duration readTimeout,
       Clock clock) {
+    if (readTimeout.toSeconds() < 1) {
+      throw new IllegalArgumentException("readTimeout must be at least 1s, not " + readTimeout);
+    }
     this.jdbc = new JdbcTemplate(dataSource);
+    this.reads = new JdbcTemplate(dataSource);
+    this.reads.setQueryTimeout(Math.toIntExact(readTimeout.toSeconds()));
     this.inserts = new JdbcTemplate(dataSource);
     this.inserts.setExceptionTranslator(withoutValues());
     this.joined = template(transactions, TransactionDefinition.PROPAGATION_REQUIRED);
@@ -228,7 +240,7 @@ public final class JdbcEventStore implements EventStore {
     jdbc.update(sql.create, name);
     jdbc.update(sql.advance, count, now, name);
     // The row is this transaction's until it ends, so this reads what the update wrote.
-    Counter counter = counter(name);
+    Counter counter = counter(jdbc, name);
     long before = counter.position() - count;
     inserts.batchUpdate(
         sql.insert,
@@ -250,14 +262,14 @@ public final class JdbcEventStore implements EventStore {
 
   @Override
   public String head(String name) {
-    Counter counter = Objects.requireNonNull(outside.execute(_ -> counter(name)));
+    Counter counter = Objects.requireNonNull(outside.execute(_ -> counter(reads, name)));
     return format(counter.position());
   }
 
   /** Returns a name's counter, at 0 if it has no row yet. */
-  private Counter counter(String name) {
+  private Counter counter(JdbcTemplate template, String name) {
     List<Counter> found =
-        jdbc.query(sql.counter, (row, _) -> new Counter(row.getLong(1), row.getLong(2)), name);
+        template.query(sql.counter, (row, _) -> new Counter(row.getLong(1), row.getLong(2)), name);
     return found.isEmpty() ? new Counter(0, 0) : found.getFirst();
   }
 
@@ -280,7 +292,7 @@ public final class JdbcEventStore implements EventStore {
   private Page page(String name, long from, long earliest, int limit) {
     ResultSetExtractor<Page> page = JdbcEventStore::page;
     return Objects.requireNonNull(
-        outside.execute(_ -> jdbc.query(sql.read, page, name, from, earliest, limit, name)));
+        outside.execute(_ -> reads.query(sql.read, page, name, from, earliest, limit, name)));
   }
 
   private static Page page(ResultSet rows) throws SQLException {
@@ -340,7 +352,7 @@ public final class JdbcEventStore implements EventStore {
   /** Returns the position a query finds outside the caller's transaction, or 0 if it finds none. */
   private long committed(String query, Object... values) {
     List<Long> found =
-        Objects.requireNonNull(outside.execute(_ -> jdbc.queryForList(query, Long.class, values)));
+        Objects.requireNonNull(outside.execute(_ -> reads.queryForList(query, Long.class, values)));
     return found.isEmpty() ? 0 : found.getFirst();
   }
 

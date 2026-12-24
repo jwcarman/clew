@@ -38,6 +38,7 @@ final class GuardedSink implements ResponseSink {
 
   private final ResponseSink delegate;
   private final UnaryOperator<JsonRpcResponse> finish;
+  private final Runnable onKeepOpen;
   private final Thread owner = Thread.currentThread();
   private final AtomicBoolean responded = new AtomicBoolean();
 
@@ -46,8 +47,14 @@ final class GuardedSink implements ResponseSink {
    * it; must be created on the request thread.
    */
   GuardedSink(ResponseSink delegate, UnaryOperator<JsonRpcResponse> finish) {
+    this(delegate, finish, () -> {});
+  }
+
+  /** Does the same, and runs {@code onKeepOpen} when the handler keeps the request open. */
+  GuardedSink(ResponseSink delegate, UnaryOperator<JsonRpcResponse> finish, Runnable onKeepOpen) {
     this.delegate = delegate;
     this.finish = finish;
+    this.onKeepOpen = onKeepOpen;
   }
 
   @Override
@@ -94,6 +101,16 @@ final class GuardedSink implements ResponseSink {
       return;
     }
     delegate.respond(finish.apply(r));
+  }
+
+  @Override
+  public void keepOpen() {
+    requireOwner();
+    if (responded.get()) {
+      throw ended();
+    }
+    delegate.keepOpen();
+    onKeepOpen.run();
   }
 
   /** Returns whether the request's one response has been sent. */

@@ -42,8 +42,8 @@ import org.jwcarman.clew.api.ClewBeta;
  *
  * <p>A caller refused by an annotation that reads no argument (such as
  * {@code @PreAuthorize("hasRole('ONCALL')")}) does not see the event in {@code events/list}, and a
- * poll of it is answered as if the event did not exist. Any other check needs the arguments, so the
- * event is listed and the poll is refused.
+ * request for it is answered as if the event did not exist. Any other check needs the arguments, so
+ * the event is listed and the request is refused.
  *
  * <p>To decide per occurrence, such as only the incidents of teams the caller can see, use a {@link
  * ClewEventPredicate}, or the query of a {@link ClewEventSource}.
@@ -64,11 +64,13 @@ public interface ClewEventAccess<E, S> {
 
   /**
    * Returns whether the caller may subscribe with these arguments. It runs once per poll, after the
-   * arguments are read and before any occurrence is.
+   * arguments are read and before any occurrence is. For a stream it runs when the stream opens,
+   * and again at each heartbeat interval, 30 seconds by default, while it is open; a refusal then
+   * ends the stream. The caller stays the one of the request that opened it.
    *
    * @param subscription the subscriber's arguments; null when the event takes none
-   * @param ctx the poll, with the caller's identity
-   * @return false to refuse the poll; the client gets the JSON-RPC error -32024 (forbidden)
+   * @param ctx the poll or stream, with the caller's identity
+   * @return false to refuse the caller; the client gets the JSON-RPC error -32024 (forbidden)
    */
   boolean allows(S subscription, ClewEventContext ctx);
 }

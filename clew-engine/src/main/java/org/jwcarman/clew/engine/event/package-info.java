@@ -20,7 +20,9 @@
  * application publishes; {@link org.jwcarman.clew.engine.event.EventHandlers} answers {@code
  * events/list} and {@code events/poll}, reading stored events with {@link
  * org.jwcarman.clew.engine.event.HostedPoll} and an application's own feed with {@link
- * org.jwcarman.clew.engine.event.SourcedPoll}. The rest is the sealed cursors a client polls with,
+ * org.jwcarman.clew.engine.event.SourcedPoll}. {@link org.jwcarman.clew.engine.event.EventStreams}
+ * serves {@code events/stream}: one {@link org.jwcarman.clew.engine.event.EventWatch} finds what is
+ * new for all streams of the node. The rest is the sealed cursors that say where a client goes on,
  * and the event store SPI, {@link org.jwcarman.clew.engine.event.EventStore}, with an in-memory
  * implementation.
  *

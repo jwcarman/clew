@@ -16,18 +16,26 @@
 package org.jwcarman.clew.event.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.fail;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Queue;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -39,6 +47,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.ClewBeta;
 import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
+import org.jwcarman.clew.engine.event.EventStore.EventSubscription;
 import org.jwcarman.clew.engine.event.NewEvent;
 import org.jwcarman.clew.engine.event.StoredEvent;
 
@@ -97,6 +106,15 @@ public abstract class EventStoreContract {
   }
 
   /**
+   * Returns another instance of the store over the same backend, as another node has it, if an
+   * append there is told to who has {@linkplain EventStore#subscribe subscribed} here. By default
+   * it is empty, for a store that tells nobody, and the tests that need to be told are skipped.
+   */
+  protected Optional<EventStore> otherNode() {
+    return Optional.empty();
+  }
+
+  /**
    * How long each test that runs several threads may take: 60 seconds by default. The longest
    * appends 4 000 events one by one, so a slow backend may need more.
    */
@@ -147,6 +165,107 @@ public abstract class EventStoreContract {
   private void assertGapToHead(String name, EventRead read) {
     assertThat(read).isEqualTo(new EventRead(List.of(), store().head(name), true, true));
     assertNothingNew(readAll(name, read.next()), read.next());
+  }
+
+  /** Being told of appends, which a store may do or leave. */
+  @Nested
+  class Subscribing {
+
+    private static final int MOST_TRIES = 50;
+
+    /** Longer than a store takes to tell of an append. */
+    private static final Duration QUIET = Duration.ofMillis(500);
+
+    private final Semaphore told = new Semaphore(0);
+
+    private EventStore signalling() {
+      Optional<EventStore> other = otherNode();
+      assumeTrue(other.isPresent(), "the store does not tell of appends");
+      return other.orElseThrow();
+    }
+
+    /**
+     * Appends until this node is told, since a hint may be lost: more than once if the subscription
+     * has yet to reach the backend.
+     */
+    private void assertTold(EventStore other, String name) throws InterruptedException {
+      told.drainPermits();
+      for (int i = 0; i < MOST_TRIES; i++) {
+        other.append(List.of(event(name, "told-" + i)));
+        if (told.tryAcquire(QUIET.toMillis(), TimeUnit.MILLISECONDS)) {
+          return;
+        }
+      }
+      fail("Not told of any of " + MOST_TRIES + " appends");
+    }
+
+    @Test
+    void a_subscription_may_be_closed_twice() {
+      EventSubscription subscription = store().subscribe(eventLog(), told::release);
+
+      subscription.close();
+
+      assertThatCode(subscription::close).doesNotThrowAnyException();
+    }
+
+    @Test
+    void a_closed_subscription_is_not_told_for_ever() throws InterruptedException {
+      String name = eventLog();
+      EventStore other = otherNode().orElseGet(EventStoreContract.this::store);
+      store().subscribe(name, told::release).close();
+
+      boolean quiet = false;
+      for (int i = 0; i < MOST_TRIES && !quiet; i++) {
+        other.append(List.of(event(name, "closed-" + i)));
+        quiet = !told.tryAcquire(QUIET.toMillis(), TimeUnit.MILLISECONDS);
+      }
+
+      assertThat(quiet).as("no longer told").isTrue();
+    }
+
+    @Test
+    void an_append_on_another_node_is_told_when_it_can_be_read() throws InterruptedException {
+      EventStore other = signalling();
+      String name = eventLog();
+      String start = store().head(name);
+      Queue<EventRead> reads = new ConcurrentLinkedQueue<>();
+
+      try (var _ = subscribeReading(name, start, reads)) {
+        assertTold(other, name);
+      }
+
+      assertThat(reads).isNotEmpty().allSatisfy(read -> assertThat(read.events()).isNotEmpty());
+    }
+
+    private EventSubscription subscribeReading(String name, String start, Queue<EventRead> reads) {
+      return store()
+          .subscribe(
+              name,
+              // On another thread: the one that tells may be the backend's client's.
+              () ->
+                  Thread.startVirtualThread(() -> {
+                    reads.add(readAll(name, start));
+                    told.release();
+                  }));
+    }
+
+    @Test
+    void subscriptions_end_one_by_one() throws InterruptedException {
+      EventStore other = signalling();
+      String name = eventLog();
+      EventSubscription first = store().subscribe(name, () -> {});
+      EventSubscription second = store().subscribe(name, told::release);
+      EventSubscription ofAnother = store().subscribe(eventLog(), () -> {});
+
+      first.close();
+      ofAnother.close();
+      assertTold(other, name);
+      second.close();
+
+      try (var _ = store().subscribe(name, told::release)) {
+        assertTold(other, name);
+      }
+    }
   }
 
   /** Reading forward from a position. */

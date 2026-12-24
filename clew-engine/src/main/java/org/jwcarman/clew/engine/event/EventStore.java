@@ -20,9 +20,9 @@ import java.util.List;
 import org.jwcarman.clew.api.ClewBeta;
 
 /**
- * Where published events are kept, so that clients can poll for them. Each event name is a log of
- * its own: an append adds to its end, a read goes forward from a position, and a trim drops its
- * oldest events.
+ * Where published events are kept, so that clients can poll for them or have them pushed. Each
+ * event name is a log of its own: an append adds to its end, a read goes forward from a position,
+ * and a trim drops its oldest events.
  *
  * <p><strong>Positions.</strong> A position is a string that the store encodes as it likes. Only
  * the store that made it can compare it: a caller keeps it and hands it back. It starts with the
@@ -71,6 +71,35 @@ public interface EventStore {
    * @return the position to start from now
    */
   String head(String name);
+
+  /**
+   * Runs {@code onAppend} soon after events are appended to a log, on whichever node, until the
+   * subscription is closed. This is a hint and carries no event: it may come late, more often than
+   * events do, or not at all, since clew also looks for new events by itself at every interval. A
+   * store whose backend can tell its clients of an append should do so, and events then reach open
+   * streams at once; the default never runs it.
+   *
+   * <p>When a hint comes, the events it is about must be there for {@link #read}. clew has one
+   * subscription for each event that a node has streams of. It subscribes and closes on threads of
+   * their own, so both may wait for the backend. If this throws, clew tries again later. A
+   * subscription that is lost with its connection is the store's to restore.
+   *
+   * @param name the event name
+   * @param onAppend safe to call from any thread; returns at once and does not throw
+   * @return the subscription, which clew closes when it no longer follows the log
+   */
+  default EventSubscription subscribe(String name, Runnable onAppend) {
+    return () -> {};
+  }
+
+  /** What {@link #subscribe} started. */
+  @FunctionalInterface
+  interface EventSubscription extends AutoCloseable {
+
+    /** Ends it; a hint on its way may still come. Closing it again does nothing. */
+    @Override
+    void close();
+  }
 
   /**
    * Reads the events after a position, starting at the later of that position and the first event

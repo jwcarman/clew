@@ -89,7 +89,7 @@ annotation on an interface method alone is not seen, and the scanner warns about
 | A question for the user, mid-call | `ctx.elicit(...)` | [Elicitation](elicitation.md) |
 | A long-running call a client polls | `@ClewTask` | [Tasks and Task Stores](tasks.md) |
 | Instructions an agent loads when a task calls for them | a `skills/<name>/SKILL.md` folder, no annotation | [Skills](skills.md) |
-| Events a client polls (beta) | `@ClewEvent` on a record | [Events](events.md) |
+| Events a client polls or has pushed (beta) | `@ClewEvent` on a record | [Events](events.md) |
 
 ### Handler contexts
 

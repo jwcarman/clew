@@ -15,7 +15,8 @@ engine is answered by the transport with one internal error (-32603) that carrie
 id, and logged at ERROR. An `Error` is never caught: it ends the request's thread, but the client
 gets the same internal error, and the `Error` is logged at ERROR and passed to the JVM's default
 uncaught exception handler if you set one. `notifications/cancelled` is accepted and ignored on
-both: cancel a task with `tasks/cancel` (see [Tasks and Task Stores](tasks.md)).
+both, except that over stdio it ends an open [event stream](events.md#push). Cancel a task with
+`tasks/cancel` (see [Tasks and Task Stores](tasks.md)).
 
 ## Streamable HTTP
 
@@ -75,11 +76,14 @@ with is logged at DEBUG only.
 `spring.mvc.async.request-timeout`, which does not apply to it. The time is counted from the
 start of the request, and when the response switches to a stream, the stream gets the time that is
 left, not a fresh timeout. Set `0` for none: a request is then held until it is answered or the
-client disconnects.
+client disconnects. An [event stream](events.md#push) must open within the timeout, and has none once
+it is open.
 
 **Identity.** The caller is what the `ClewIdentityResolver` makes of the servlet request: by
 default its user principal, or the validated token under [`clew-oauth2`](security.md). Declare a
-`ClewIdentityResolver` bean to replace it; never put a credential in the identity it returns.
+`ClewIdentityResolver` bean to replace it; never put a credential in the identity it returns. Override
+its `credentialExpiry` too if callers may keep event streams open: see [When a stream
+ends](events.md#when-a-stream-ends).
 
 ### Browser hosts
 
@@ -176,8 +180,11 @@ A client's configuration names the command and its arguments, for example:
   is not checked against one; the same handler still serves HTTP, where it is.
 - **Shutdown.** The client shuts the server down by closing its standard input. Requests still
   running then have `clew.stdio.shutdown-grace` to answer, so `echo '<request>' | java -jar app`
-  gets its response. Any request left after that is cancelled (its thread is interrupted and it
+  gets its response. An open event stream is cancelled at once. Any request left after that is cancelled (its thread is interrupted and it
   writes nothing more), the application context closes, and the JVM exits on its own.
+- **Ending an event stream.** The client sends `notifications/cancelled` with the id of its
+  `events/stream` request. There is no answer to that request then. Over HTTP a client closes the
+  response instead.
 - **Errors.** A line that is not JSON gets -32700 without an id. One that is not a valid request
   gets -32600, with its id when the line has a readable one (a string or an integer), since over
   stdio the id is the client's only link to the error; without one the error has no id. A blank

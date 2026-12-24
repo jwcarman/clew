@@ -75,6 +75,42 @@ class JwtIdentityResolverTest {
   }
 
   @Nested
+  class Credential_expiry {
+
+    private final Instant expiry = Instant.parse("2026-01-01T00:05:00Z");
+    private final JwtIdentityResolver resolver = new JwtIdentityResolver(List.of());
+
+    @Test
+    void is_that_of_the_token() {
+      assertThat(resolver.credentialExpiry(requestWith(jwt -> jwt.expiresAt(expiry))))
+          .contains(expiry);
+    }
+
+    @Test
+    void is_found_through_the_security_context_too() {
+      Jwt jwt = Jwt.withTokenValue("token").header("alg", "RS256").expiresAt(expiry).build();
+      SecurityContextHolder.getContext()
+          .setAuthentication(new JwtAuthenticationToken(jwt, AuthorityUtils.NO_AUTHORITIES));
+
+      assertThat(resolver.credentialExpiry(new MockHttpServletRequest())).contains(expiry);
+    }
+
+    @Test
+    void is_empty_for_a_token_without_one() {
+      assertThat(resolver.credentialExpiry(requestWith(_ -> {}))).isEmpty();
+    }
+
+    @Test
+    void is_empty_without_a_token() {
+      MockHttpServletRequest request = new MockHttpServletRequest();
+      assertThat(resolver.credentialExpiry(request)).isEmpty();
+
+      request.setUserPrincipal(() -> "bob");
+      assertThat(resolver.credentialExpiry(request)).isEmpty();
+    }
+  }
+
+  @Nested
   class Without_a_token {
 
     @Test

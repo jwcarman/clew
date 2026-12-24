@@ -37,6 +37,7 @@ import org.jwcarman.clew.engine.event.StoredEvent;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
 import org.springframework.transaction.support.DefaultTransactionStatus;
@@ -62,7 +63,11 @@ class RedisEventStoreTest {
   private static LettuceConnectionFactory factory;
 
   private final StringRedisTemplate redis = RedisFixture.emptyTemplate(factory);
-  private final RedisEventStore store = new RedisEventStore(redis, "clew:events:");
+
+  /** Not started: nothing here subscribes. */
+  private final RedisMessageListenerContainer channels = new RedisMessageListenerContainer();
+
+  private final RedisEventStore store = new RedisEventStore(redis, channels, "clew:events:");
 
   @BeforeAll
   static void connect() {
@@ -117,7 +122,7 @@ class RedisEventStoreTest {
 
     @Test
     void a_blank_prefix_is_refused() {
-      assertThatThrownBy(() -> new RedisEventStore(redis, " "))
+      assertThatThrownBy(() -> new RedisEventStore(redis, channels, " "))
           .isInstanceOf(IllegalArgumentException.class)
           .hasMessage("The key prefix must not be blank");
     }

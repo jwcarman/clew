@@ -19,8 +19,8 @@ import org.jwcarman.clew.api.error.ClewExceptionTranslator;
 
 /**
  * An integration's own translator of access denials, registered among the application's. Its error
- * is the one tools, prompts and resources send. An event poll passes over it and sends the Events
- * extension's error, but still uses a translator the application registered.
+ * is the one tools, prompts and resources send. Polls and streams of events pass over it and send
+ * the Events extension's error, but still use a translator the application registered.
  *
  * @param <E> the exception type of a denial
  */

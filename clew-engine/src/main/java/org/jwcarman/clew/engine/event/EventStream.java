@@ -1,0 +1,492 @@
+/*
+ * Copyright © 2026 James Carman
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jwcarman.clew.engine.event;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import org.jwcarman.clew.engine.event.EventBuffer.Tailer;
+import org.jwcarman.clew.engine.event.EventSubscribers.Subscriber;
+import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.model.event.EventOccurrence;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * One open {@code events/stream}: sends the subscriber each event after its position, in order. It
+ * runs on the request's own thread, and only {@link #end} may be called from another.
+ *
+ * <p>The stream goes on from its position with what the {@link EventReader} has read for all
+ * streams and still holds. If the position is not there, or events after it have become too old, it
+ * reads the store, as one of the few that {@link CatchUps} allows at the same time. So a mismatch
+ * costs a read, and never loses or repeats an event.
+ *
+ * <p>What fails is tried again, after 1 second at first and 30 at most, and the client is told once
+ * for each run of failures. The position does not move past an event whose predicate or payload
+ * fails, as it does not in a poll.
+ */
+final class EventStream implements AutoCloseable {
+
+  /** The most events the stream reads at once. */
+  private static final int BATCH = 100;
+
+  private static final Logger LOG = LoggerFactory.getLogger(EventStream.class);
+
+  /**
+   * What a stream sends, and to whom.
+   *
+   * @param binding what the stream's cursors are bound to
+   * @param subscriber decides which events the caller gets
+   * @param access asks again whether the caller may subscribe, and throws if not; {@link
+   *     ErrorCodes#EVENT_FORBIDDEN} is a refusal, and any other error a failure to find out
+   * @param cursor where to start, as the client sent it; null for now
+   * @param notBefore the earliest append time of an event that is sent; null for no limit
+   * @param retention how long the store keeps an event
+   */
+  record Subscription(
+      CursorBinding binding,
+      Subscriber subscriber,
+      Runnable access,
+      String cursor,
+      Instant notBefore,
+      Duration retention) {}
+
+  /**
+   * The times a stream keeps.
+   *
+   * @param heartbeat the longest silence, and the time from one access check to the next
+   * @param lifetime how long the stream may be open
+   * @param expiry the time of day by which it ends in any case; null for none
+   * @param time the time to go by
+   */
+  record Timing(Duration heartbeat, Duration lifetime, Instant expiry, EventTime time) {
+
+    /** The time to the expiry, by the clock as it is now; null without one. */
+    private Duration untilExpiry() {
+      return expiry == null ? null : Duration.between(time.now(), expiry);
+    }
+
+    private boolean isExpired() {
+      return expiry != null && !time.now().isBefore(expiry);
+    }
+  }
+
+  private final EventStore store;
+  private final CatchUps.Turn turn;
+  private final EventCursors cursors;
+  private final Subscription subscription;
+  private final StreamChannel channel;
+  private final Timing timing;
+  private final Runnable pushed;
+  private final String name;
+
+  private final Alarm silence;
+  private final Alarm accessCheck;
+  private final Alarm lifetime;
+
+  /** When the stream may read or send events again after a failure. */
+  private final Alarm retry;
+
+  /** The client is told of each once. */
+  private final Outage access = new Outage();
+
+  private final Outage reading = new Outage();
+  private final Outage sending = new Outage();
+
+  private final AtomicReference<Tailer> tailer = new AtomicReference<>();
+  private volatile boolean ending;
+
+  /** The last event sent or passed over. */
+  private String position;
+
+  /** What has been read and not yet sent: the events of {@code pending} from {@code sent} on. */
+  private List<StoredEvent> pending = List.of();
+
+  private int sent;
+
+  /** Whether the log may have events that are neither pending nor still to come from the tailer. */
+  private boolean behind;
+
+  /**
+   * Creates a stream that is not open yet.
+   *
+   * @param store holds the events
+   * @param catchUps says when the stream may read them
+   * @param cursors seals and opens the cursors
+   * @param subscription what to send
+   * @param channel takes the messages
+   * @param timing the times to keep
+   * @param pushed runs after each event that was sent
+   */
+  EventStream(
+      EventStore store,
+      CatchUps catchUps,
+      EventCursors cursors,
+      Subscription subscription,
+      StreamChannel channel,
+      Timing timing,
+      Runnable pushed) {
+    this.store = store;
+    this.turn = catchUps.turn(this::wake);
+    this.cursors = cursors;
+    this.subscription = subscription;
+    this.channel = channel;
+    this.timing = timing;
+    this.pushed = pushed;
+    this.name = subscription.binding().event();
+    this.silence = new Alarm();
+    this.accessCheck = new Alarm();
+    this.lifetime = new Alarm();
+    this.retry = new Alarm();
+  }
+
+  /**
+   * Finds the start and confirms the subscription. If the store fails, nothing has been sent, and
+   * the request fails as a poll would.
+   *
+   * <p>A stream that starts from now asks the store for the log's end and has nothing to read, so
+   * it needs no turn. One that starts at a cursor does, if memory does not have the events. If too
+   * many others read the store, its client does not wait for the confirmation, which could take
+   * longer than the request may: it is told that nothing was missed, and if the first read finds
+   * otherwise, a second {@code active} says so.
+   *
+   * @param tailer the stream's place at the event's buffer; opened before this call, and so before
+   *     the store is asked for anything: a batch that comes later may have what it leaves out
+   */
+  void open(Tailer tailer) {
+    this.tailer.set(tailer);
+    Optional<String> start = start();
+    boolean truncated;
+    if (start.isPresent()) {
+      position = start.get();
+      Optional<EventRead> first = fromMemory().or(this::fromStoreIfFree);
+      first.ifPresentOrElse(this::take, () -> behind = true);
+      truncated = first.map(EventRead::truncated).orElse(false);
+    } else {
+      position = store.head(name);
+      truncated = subscription.cursor() != null;
+    }
+    channel.keepOpen();
+    lifetime.in(timing.lifetime());
+    accessCheck.in(timing.heartbeat());
+    active(truncated);
+  }
+
+  /** The position to start from; empty for now, also when the cursor does not open. */
+  private Optional<String> start() {
+    return subscription.cursor() == null
+        ? Optional.empty()
+        : cursors.openStored(subscription.binding(), subscription.cursor());
+  }
+
+  /**
+   * Sends events until the stream has to end.
+   *
+   * @return why it ended; what the client is told before the result has been sent
+   * @throws JsonRpcException if the thread was interrupted although the client did not cancel
+   */
+  StreamEnd follow() {
+    try {
+      while (true) {
+        Optional<StreamEnd> end = keepUp();
+        if (end.isPresent()) {
+          return end.get();
+        }
+        advance();
+      }
+    } catch (InterruptedException _) {
+      Thread.currentThread().interrupt();
+      if (channel.closed()) {
+        return StreamEnd.CLIENT;
+      }
+      throw new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+    }
+  }
+
+  /** Ends the stream soon; callable from any thread, also before the stream is open. */
+  void end() {
+    ending = true;
+    wake();
+  }
+
+  /** Lets others read the store; the stream is over. */
+  @Override
+  public void close() {
+    turn.close();
+  }
+
+  private void wake() {
+    Tailer waiting = tailer.get();
+    if (waiting != null) {
+      waiting.wake();
+    }
+  }
+
+  /** Does what is due by the clock, and returns why the stream has to end, if it has to. */
+  private Optional<StreamEnd> keepUp() {
+    Optional<StreamEnd> over = over();
+    if (over.isPresent()) {
+      return over;
+    }
+    if (accessCheck.isDue() && isRevoked()) {
+      return Optional.of(StreamEnd.REVOKED);
+    }
+    if (silence.isDue()) {
+      channel.heartbeat(cursor());
+      silence.in(timing.heartbeat());
+    }
+    return Optional.empty();
+  }
+
+  private Optional<StreamEnd> over() {
+    if (channel.closed()) {
+      return Optional.of(StreamEnd.CLIENT);
+    }
+    if (ending) {
+      return Optional.of(StreamEnd.SHUTDOWN);
+    }
+    if (lifetime.isDue()) {
+      return Optional.of(StreamEnd.LIFETIME);
+    }
+    if (timing.isExpired()) {
+      return Optional.of(StreamEnd.EXPIRED);
+    }
+    return Optional.empty();
+  }
+
+  /** Checks the caller's access; a failure to find out is not a refusal. */
+  private boolean isRevoked() {
+    try {
+      subscription.access().run();
+    } catch (JsonRpcException e) {
+      if (e.code() == ErrorCodes.EVENT_FORBIDDEN) {
+        channel.terminated(e);
+        return true;
+      }
+      tell(access, e);
+      accessCheck.in(access.delay());
+      return false;
+    }
+    access.isOver();
+    accessCheck.in(timing.heartbeat());
+    return false;
+  }
+
+  /** Does the next piece of work, or waits until there is one or something is due. */
+  private void advance() throws InterruptedException {
+    if (access.lasts()) {
+      turn.close();
+      pause();
+    } else if (!retry.isDue()) {
+      pause();
+    } else if (sent < pending.size()) {
+      send(pending.get(sent));
+    } else if (behind) {
+      catchUp();
+    } else {
+      tailer
+          .get()
+          .read(position, this::earliest, untilNextDue())
+          .ifPresentOrElse(this::goOn, () -> behind = true);
+    }
+  }
+
+  private void send(StoredEvent stored) {
+    Optional<EventOccurrence> occurrence;
+    try {
+      occurrence = subscription.subscriber().occurrence(stored);
+    } catch (JsonRpcException e) {
+      tell(sending, e);
+      retry.in(sending.delay());
+      return;
+    }
+    sending.isOver();
+    sent++;
+    position = stored.position();
+    if (occurrence.isPresent()) {
+      channel.event(occurrence.get(), cursor());
+      silence.in(timing.heartbeat());
+      pushed.run();
+    }
+  }
+
+  /** Reads on from memory if it can, and otherwise from the store once it is this stream's turn. */
+  private void catchUp() throws InterruptedException {
+    Optional<EventRead> recent = fromMemory();
+    if (recent.isPresent()) {
+      goOn(recent.get());
+    } else if (turn.request()) {
+      readStore();
+    } else if (awaitTurn()) {
+      if (over().isPresent()) {
+        turn.close();
+      } else {
+        // Before all else that is due: writing and checking access may take long.
+        catchUp();
+      }
+    }
+  }
+
+  private void goOn(EventRead read) {
+    reading.isOver();
+    take(read);
+    if (read.truncated()) {
+      active(true);
+    }
+  }
+
+  private void readStore() {
+    EventRead read;
+    try {
+      read = fromStore();
+    } catch (RuntimeException e) {
+      if (channel.closed()) {
+        // The transport interrupts the read of a client that has gone.
+        return;
+      }
+      LOG.debug("Event '{}': a stream could not read the store", name, e);
+      if (tell(reading, internalError())) {
+        LOG.warn(
+            "Event '{}': a stream could not read the store ({}); it tries again until it succeeds",
+            name,
+            e.getClass().getName());
+      }
+      retry.in(reading.delay());
+      return;
+    }
+    goOn(read);
+  }
+
+  /** What memory holds after the position, if that is there and not too old. */
+  private Optional<EventRead> fromMemory() {
+    Optional<EventRead> recent = tailer.get().readNow(position, earliest());
+    recent.ifPresent(_ -> turn.close());
+    return recent;
+  }
+
+  /**
+   * The earliest append time of an event that may be read from memory: the store would withhold one
+   * before {@code notBefore}, and has deleted, or soon will, one past its retention.
+   */
+  private Instant earliest() {
+    Instant kept = timing.time().now().minus(subscription.retention());
+    Instant notBefore = subscription.notBefore();
+    return notBefore == null || notBefore.isBefore(kept) ? kept : notBefore;
+  }
+
+  private Optional<EventRead> fromStoreIfFree() {
+    return turn.request() ? Optional.of(fromStore()) : Optional.empty();
+  }
+
+  /** Reads the store, in this stream's turn, which is then over. */
+  private EventRead fromStore() {
+    try {
+      return store.read(name, position, subscription.notBefore(), BATCH);
+    } finally {
+      turn.close();
+    }
+  }
+
+  private void take(EventRead read) {
+    behind = !read.endOfLog();
+    pending = read.events();
+    sent = 0;
+    if (pending.isEmpty()) {
+      if (behind && position.equals(read.next())) {
+        // The store's backend timed out: reading on at once could go on for ever.
+        retry.in(Outage.FIRST_DELAY);
+      }
+      position = read.next();
+    }
+  }
+
+  private void active(boolean truncated) {
+    channel.active(cursor(), truncated, timing.heartbeat());
+    silence.in(timing.heartbeat());
+  }
+
+  private String cursor() {
+    return cursors.sealStored(subscription.binding(), position);
+  }
+
+  /** The time until something has to be done although nothing is new; not negative. */
+  private Duration untilNextDue() {
+    long nanos =
+        Math.min(Math.min(silence.nanosLeft(), accessCheck.nanosLeft()), lifetime.nanosLeft());
+    if (!retry.isDue()) {
+      nanos = Math.min(nanos, retry.nanosLeft());
+    }
+    Duration wait = Duration.ofNanos(nanos);
+    // Compared as durations: an expiry may be too far for a count of nanoseconds.
+    Duration untilExpiry = timing.untilExpiry();
+    if (untilExpiry != null && untilExpiry.compareTo(wait) < 0) {
+      wait = untilExpiry;
+    }
+    return wait.isNegative() ? Duration.ZERO : wait;
+  }
+
+  /** Waits until something is due, or until the stream is woken. */
+  private void pause() throws InterruptedException {
+    timing.time().await(tailer.get(), untilNextDue());
+  }
+
+  /** Waits as {@link #pause} does, and returns whether it is the stream's turn to read. */
+  private boolean awaitTurn() throws InterruptedException {
+    turn.fallAsleep();
+    try {
+      pause();
+    } catch (InterruptedException e) {
+      turn.close();
+      throw e;
+    }
+    return turn.wakeUp();
+  }
+
+  /** Tells the client that something fails, unless it knows; returns whether it did. */
+  private boolean tell(Outage outage, JsonRpcException error) {
+    if (!outage.begins()) {
+      return false;
+    }
+    channel.error(error);
+    silence.in(timing.heartbeat());
+    return true;
+  }
+
+  private static JsonRpcException internalError() {
+    return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
+  }
+
+  /** A time to come; due from the start until it is set. */
+  private final class Alarm {
+
+    private long at = timing.time().nanos();
+
+    void in(Duration delay) {
+      at = timing.time().nanos() + delay.toNanos();
+    }
+
+    long nanosLeft() {
+      return at - timing.time().nanos();
+    }
+
+    boolean isDue() {
+      return nanosLeft() <= 0;
+    }
+  }
+}

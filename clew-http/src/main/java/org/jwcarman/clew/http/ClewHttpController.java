@@ -24,6 +24,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -83,10 +84,11 @@ import tools.jackson.databind.JsonNode;
  * handler logs it at ERROR.
  *
  * <p>A plain call is cancelled only by its own exchange ending early: the client disconnects, the
- * exchange fails, or {@code clew.http.request-timeout} passes. A notification whose headers pass is
- * answered with 202 on the servlet thread and logged at DEBUG; a {@code notifications/cancelled}
- * does not touch the running call. The caller's identity is what the {@link ClewIdentityResolver}
- * makes of the servlet request.
+ * exchange fails, or {@code clew.http.request-timeout} passes. That timeout does not end an event
+ * stream whose handler keeps it open, such as {@code events/stream}. A notification whose headers
+ * pass is answered with 202 on the servlet thread and logged at DEBUG; a {@code
+ * notifications/cancelled} does not touch the running call. The caller's identity is what the
+ * {@link ClewIdentityResolver} makes of the servlet request.
  */
 @Controller
 @RequestMapping("${clew.http.path:/mcp}")
@@ -199,6 +201,14 @@ public class ClewHttpController {
     return identity;
   }
 
+  /** When the caller's credential expires; null if it does not, or if that is not known. */
+  private Instant expiryOf(HttpServletRequest servletRequest) {
+    return Objects.requireNonNull(
+            identities.credentialExpiry(servletRequest),
+            "The ClewIdentityResolver returned null for the credential's expiry")
+        .orElse(null);
+  }
+
   /** Returns the id of a request, or null for a notification, which has none. */
   private static JsonNode idOf(JsonRpcMessage message) {
     return message instanceof JsonRpcRequest request ? request.id() : null;
@@ -217,7 +227,8 @@ public class ClewHttpController {
   /**
    * Starts a request whose headers passed, once its {@code _meta} is valid and its caller resolved.
    *
-   * @throws IllegalStateException if the identity resolver returned null
+   * @throws IllegalStateException if the identity resolver returned null, for the identity or for
+   *     the credential's expiry
    */
   private DeferredResult<ResponseEntity<ResponseBodyEmitter>> startRequest(
       JsonRpcRequest request,
@@ -230,6 +241,7 @@ public class ClewHttpController {
       context =
           RequestContext.of(RequestMeta.parse(request.params()))
               .withIdentity(identityOf(servletRequest))
+              .withCredentialExpiry(expiryOf(servletRequest))
               .withParamHeaders(headerValidator.paramHeaders(headers))
               .withPeer(
                   NetworkPeer.http(

@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jwcarman.clew.api.ClewBeta;
@@ -27,8 +28,11 @@ import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
 import org.jwcarman.clew.engine.event.StoredEvent;
+import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.data.redis.listener.ChannelTopic;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 
 /**
  * An {@link EventStore} in Redis 7.0 or later, standalone, replicated or clustered. The events of
@@ -40,6 +44,13 @@ import org.springframework.data.redis.core.script.RedisScript;
  * <p>A position is {@code redis:} and a stream entry's ID, {@code <milliseconds>-<sequence>}, and
  * the milliseconds are the append time. Redis assigns both, by the clock of the server, and never
  * lets them decrease, even if that clock goes back.
+ *
+ * <p>An append publishes one empty message on the channel that has the name of the stream's key,
+ * and a store with a {@linkplain #subscribe subscription} listens there, on one connection for all
+ * of them. That needs the right to use the channels {@code <prefix>*}, which Redis gives no user
+ * but the default one by itself. Without it events are stored and read as ever, and nobody is told.
+ * The connection is the {@link RedisMessageListenerContainer}'s, which the store is given and does
+ * not stop. It has to stop before the Redis client does.
  *
  * <p>An event is stored at once and never joins the caller's transaction. clew's bridge appends
  * after the transaction has committed, so an event is lost, and logged, if Redis fails just then.
@@ -68,7 +79,11 @@ public final class RedisEventStore implements EventStore {
   /** What a position starts with, so that no other store's is taken for one of this store's. */
   private static final String PREFIX = "redis:";
 
-  /** Takes the stream, then the ID, time and payload of each event. */
+  /**
+   * Takes the stream, then the ID, time and payload of each event. The events are stored once the
+   * script gets to {@code PUBLISH}, so {@code pcall} ignores its failure, as for a user without the
+   * right to.
+   */
   private static final RedisScript<Void> APPEND =
       RedisScript.of(
           """
@@ -76,6 +91,7 @@ public final class RedisEventStore implements EventStore {
             redis.call('XADD', KEYS[1], '*',
               'id', ARGV[i], 'occurredAt', ARGV[i + 1], 'data', ARGV[i + 2])
           end
+          redis.pcall('PUBLISH', KEYS[1], '')
           """);
 
   /**
@@ -124,6 +140,15 @@ public final class RedisEventStore implements EventStore {
   private final StringRedisTemplate redis;
   private final String keyPrefix;
 
+  /** Holds the connection for all subscriptions, from the first to the last. */
+  private final RedisMessageListenerContainer channels;
+
+  /**
+   * Held while a subscription is added or removed. The container does not allow for both at once: a
+   * listener that is added while the last one goes may wait for ever.
+   */
+  private final ReentrantLock changing = new ReentrantLock();
+
   /** An entry's ID, which Redis orders by its two numbers. */
   private record EntryId(long millis, long sequence) implements Comparable<EntryId> {
 
@@ -166,15 +191,19 @@ public final class RedisEventStore implements EventStore {
    * Creates a store over the given template.
    *
    * @param redis the template whose connection holds the events, without transaction support
+   * @param channels tells of new events while it runs. What the store has it run returns at once,
+   *     so it may do so on the Redis client's own thread
    * @param keyPrefix what the key of every stream starts with; not blank
    * @throws IllegalArgumentException if {@code keyPrefix} is blank
    */
-  public RedisEventStore(StringRedisTemplate redis, String keyPrefix) {
+  public RedisEventStore(
+      StringRedisTemplate redis, RedisMessageListenerContainer channels, String keyPrefix) {
     this.redis = Objects.requireNonNull(redis, "redis");
     if (keyPrefix.isBlank()) {
       throw new IllegalArgumentException("The key prefix must not be blank");
     }
     this.keyPrefix = keyPrefix;
+    this.channels = Objects.requireNonNull(channels, "channels");
   }
 
   /**
@@ -200,6 +229,44 @@ public final class RedisEventStore implements EventStore {
                     event.json()))
             .toArray();
     redis.execute(APPEND, keys(name), values);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>After the connection was lost, the Redis client subscribes again by itself.
+   */
+  @Override
+  public EventSubscription subscribe(String name, Runnable onAppend) {
+    MessageListener listener = (_, _) -> onAppend.run();
+    changing.lock();
+    try {
+      channels.addMessageListener(listener, ChannelTopic.of(keyPrefix + name));
+    } catch (RuntimeException e) {
+      // The container keeps a listener that it could not subscribe.
+      removeAfter(e, listener);
+      throw e;
+    } finally {
+      changing.unlock();
+    }
+    return () -> remove(listener);
+  }
+
+  private void removeAfter(RuntimeException failure, MessageListener listener) {
+    try {
+      channels.removeMessageListener(listener);
+    } catch (RuntimeException e) {
+      failure.addSuppressed(e);
+    }
+  }
+
+  private void remove(MessageListener listener) {
+    changing.lock();
+    try {
+      channels.removeMessageListener(listener);
+    } finally {
+      changing.unlock();
+    }
   }
 
   @Override

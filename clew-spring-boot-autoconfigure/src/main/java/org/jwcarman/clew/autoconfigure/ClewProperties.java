@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import org.jwcarman.clew.api.Theme;
 import org.jwcarman.clew.engine.apps.AppListing;
+import org.jwcarman.clew.engine.event.StreamLimits;
 import org.jwcarman.clew.model.apps.AppPermission;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -93,8 +94,8 @@ public record ClewProperties(
   }
 
   /**
-   * Events (beta): the records with {@code @ClewEvent}, which clients list and poll. A bound that
-   * is not positive fails startup.
+   * Events (beta): the records with {@code @ClewEvent}, which clients list, poll and get pushed. A
+   * bound that is not positive fails startup.
    *
    * @param enabled whether clew serves events; {@code false} by default, because the extension it
    *     implements is itself a beta
@@ -116,6 +117,7 @@ public record ClewProperties(
    * @param trimInterval how often events older than their retention are removed, one minute by
    *     default
    * @param memory the in-memory store
+   * @param push how events are pushed to the clients that keep a stream open
    */
   public record Events(
       @DefaultValue("false") boolean enabled,
@@ -126,7 +128,8 @@ public record ClewProperties(
       @DefaultValue("1000") int maxEvents,
       @DefaultValue("10000") int scanLimit,
       @DefaultValue("1m") Duration trimInterval,
-      @DefaultValue Memory memory) {
+      @DefaultValue Memory memory,
+      @DefaultValue Push push) {
 
     /**
      * Rejects a bound that is not positive, and a default above the maximum.
@@ -161,6 +164,82 @@ public record ClewProperties(
        */
       public Memory {
         requirePositive("memory.capacity", capacity);
+      }
+    }
+
+    /**
+     * Push delivery: a client keeps an {@code events/stream} request open, and gets each event as
+     * it comes. Only the events clew stores are pushed; one that a source supplies is polled.
+     *
+     * @param enabled whether events are pushed; {@code true} by default. Without it {@code
+     *     events/stream} is answered as unsupported, and clients poll
+     * @param interval how often each node reads the store for new events of each event name that it
+     *     has a stream of, one second by default; however many streams there are
+     * @param heartbeat how long a stream is quiet before it sends a heartbeat, 30 seconds by
+     *     default; keep it below the time after which a proxy or load balancer closes a quiet
+     *     connection. A client may ask for a shorter one, down to 5 seconds, but not for a longer
+     *     one. The access bean is asked again as often
+     * @param maxDuration the longest a stream stays open, one hour by default, after which its
+     *     client opens the next one; each ends up to a tenth earlier, at random. A stream ends
+     *     before that when the caller's access token expires. If that time is not known, as for an
+     *     opaque token, this is what bounds how long an expired one keeps working
+     * @param maxStreams the most streams each node keeps open, 4000 by default; keep it below what
+     *     the web server allows in connections
+     * @param maxStreamsPerCaller the most streams one caller has open on each node, 100 by default;
+     *     anonymous callers cannot be told apart, so only {@code maxStreams} applies to them
+     * @param maxCatchUps the most streams on each node that read the store for themselves at the
+     *     same time, 4 by default: those that open with an old cursor, or have fallen far behind.
+     *     Each read may take a connection that the application's own work needs too
+     * @param bufferSize about how much of the newest events each node keeps in memory for each
+     *     event name that has a stream open, 4 MB by default. A client that comes back soon is
+     *     served from it. Text outside Latin-1 takes up to twice as much. With 0 only what was read
+     *     last is kept
+     */
+    public record Push(
+        @DefaultValue("true") boolean enabled,
+        @DefaultValue("1s") Duration interval,
+        @DefaultValue("30s") Duration heartbeat,
+        @DefaultValue("1h") Duration maxDuration,
+        @DefaultValue("4000") int maxStreams,
+        @DefaultValue("100") int maxStreamsPerCaller,
+        @DefaultValue("4") int maxCatchUps,
+        @DefaultValue("4MB") DataSize bufferSize) {
+
+      /** The longest time; a little more no longer fits in a count of nanoseconds. */
+      private static final int MOST_DAYS = 100_000;
+
+      /**
+       * Rejects a bound that is not positive, a time too long to be counted, a heartbeat under 5
+       * seconds, and a negative size.
+       *
+       * @throws IllegalArgumentException naming the property
+       */
+      public Push {
+        requirePositive("push.interval", interval);
+        requireCountable("push.interval", interval);
+        if (heartbeat.compareTo(StreamLimits.LEAST_HEARTBEAT) < 0) {
+          throw new IllegalArgumentException(
+              "clew.events.push.heartbeat is %s; set it to at least %d seconds"
+                  .formatted(heartbeat, StreamLimits.LEAST_HEARTBEAT.toSeconds()));
+        }
+        requireCountable("push.heartbeat", heartbeat);
+        requirePositive("push.max-duration", maxDuration);
+        requireCountable("push.max-duration", maxDuration);
+        requirePositive("push.max-streams", maxStreams);
+        requirePositive("push.max-streams-per-caller", maxStreamsPerCaller);
+        requirePositive("push.max-catch-ups", maxCatchUps);
+        if (bufferSize.isNegative()) {
+          throw new IllegalArgumentException(
+              "clew.events.push.buffer-size is %s; set it to 0 or more".formatted(bufferSize));
+        }
+      }
+
+      private static void requireCountable(String property, Duration value) {
+        if (value.compareTo(Duration.ofDays(MOST_DAYS)) > 0) {
+          throw new IllegalArgumentException(
+              "clew.events.%s is %s; set it to at most %d days"
+                  .formatted(property, value, MOST_DAYS));
+        }
       }
     }
 

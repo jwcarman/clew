@@ -26,6 +26,7 @@ import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.containers.output.WaitingConsumer;
 import org.testcontainers.utility.DockerImageName;
@@ -104,6 +105,16 @@ final class RedisFixture {
             new RedisStandaloneConfiguration(HOST, container.getMappedPort(PORT)), client);
     factory.afterPropertiesSet();
     return factory;
+  }
+
+  /** Returns what tells stores of new events, running; the test stops it before the factory. */
+  static RedisMessageListenerContainer channels(LettuceConnectionFactory factory) {
+    RedisMessageListenerContainer channels = new RedisMessageListenerContainer();
+    channels.setConnectionFactory(factory);
+    channels.setTaskExecutor(Runnable::run);
+    channels.afterPropertiesSet();
+    channels.start();
+    return channels;
   }
 
   /** Returns an empty Redis, as seen through a template over the given factory. */

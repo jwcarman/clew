@@ -23,7 +23,7 @@ has no error key. Low-cardinality keys become metric tags:
 |---|---|
 | `mcp.method.name` | The method, when registered; else `_OTHER` |
 | `gen_ai.tool.name`, `gen_ai.prompt.name` | The registered tool or prompt (a prompt also on `completion/complete` with a prompt reference); a name the client made up is never a value |
-| `clew.event.name` | The registered event, on `events/poll`, `clew.event.append.duration` and `clew.event.trim.duration` |
+| `clew.event.name` | The registered event, on `events/poll`, `events/stream`, the [event streams](#event-streams), `clew.event.append.duration` and `clew.event.trim.duration` |
 | `gen_ai.operation.name` | `execute_tool` on `tools/call` |
 | `error.type` | Only for a failure; see [Errors and span status](#errors-and-span-status) |
 | `rpc.status_code` | The JSON-RPC error code, whenever the response has one, a caller error's included |
@@ -73,6 +73,28 @@ another thread.
   transaction then rolls back.
 
 A trim runs on a thread of its own, so its span is a root.
+
+## Event streams
+
+A request for a [stream](events.md#push) is observed until the stream is open, so
+`mcp.server.operation.duration` and its span say how long the opening took. What the open stream does
+is in three meters of its own, for each node:
+
+| Meter | Type | Tags |
+|---|---|---|
+| `clew.event.streams` | gauge: the streams that are open | `clew.event.name` |
+| `clew.event.pushed` | counter: the events sent on streams | `clew.event.name` |
+| `clew.event.stream.duration` | timer: how long a stream was open | `clew.event.name`, `clew.event.stream.end` |
+
+`clew.event.stream.end` says why a stream ended: `client` (it went away or cancelled), `lifetime`
+(`clew.events.push.max-duration`), `expired` (the caller's credential), `revoked` (the access bean
+refused), `shutdown` or `error`. Only `error` is a fault of the server.
+
+These are meters, not observations, so `management.metrics.enable.*` turns them off.
+
+**Boot's `http.server.requests` counts a stream when it ends, with all the time it was open**, as a
+`POST` to `/mcp` like any other. An average or a maximum over that URI is then of no use; take
+`mcp.server.operation.duration`.
 
 ## Errors and span status
 
@@ -154,8 +176,9 @@ The keys of a meter vary by operation, so write queries for that. In Prometheus 
 matches the empty string, so failures are `error_type!=""` and successes `error_type=""`; do not
 look for a placeholder value such as `none`. The series are
 `mcp_server_operation_duration_seconds_*`, `clew_task_round_duration_seconds_*`,
-`clew_step_duration_seconds_*`, `clew_event_append_duration_seconds_*` and
-`clew_event_trim_duration_seconds_*`.
+`clew_step_duration_seconds_*`, `clew_event_append_duration_seconds_*`,
+`clew_event_trim_duration_seconds_*` and `clew_event_stream_duration_seconds_*`, with
+`clew_event_streams` and `clew_event_pushed_total`.
 
 ```promql
 sum by (gen_ai_tool_name) (rate(mcp_server_operation_duration_seconds_count{error_type!=""}[5m]))

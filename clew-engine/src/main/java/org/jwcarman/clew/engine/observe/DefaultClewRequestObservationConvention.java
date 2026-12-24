@@ -104,7 +104,10 @@ public class DefaultClewRequestObservationConvention
   /** {@code clew.task.id}: the short ID of a task the request changed, high cardinality. */
   public static final String TASK_ID = "clew.task.id";
 
-  /** {@code clew.event.name}: the registered event of an {@code events/poll}, else absent. */
+  /**
+   * {@code clew.event.name}: the registered event of an {@code events/poll} or {@code
+   * events/stream}, else absent.
+   */
   public static final String EVENT_NAME = "clew.event.name";
 
   /** {@code clew.event.served}: how many events a poll gave its client, high cardinality. */
@@ -125,6 +128,7 @@ public class DefaultClewRequestObservationConvention
   static final String TOOLS_CALL = "tools/call";
   static final String PROMPTS_GET = "prompts/get";
   static final String EVENTS_POLL = "events/poll";
+  static final String EVENTS_STREAM = "events/stream";
   static final String COMPLETION_COMPLETE = "completion/complete";
 
   /**
@@ -242,7 +246,7 @@ public class DefaultClewRequestObservationConvention
     return switch (method) {
       case TOOLS_CALL -> KeyValues.of(KeyValue.of(TOOL_NAME, target), EXECUTE);
       case PROMPTS_GET, COMPLETION_COMPLETE -> KeyValues.of(PROMPT_NAME, target);
-      case EVENTS_POLL -> KeyValues.of(EVENT_NAME, target);
+      case EVENTS_POLL, EVENTS_STREAM -> KeyValues.of(EVENT_NAME, target);
       default -> KeyValues.empty();
     };
   }

@@ -514,9 +514,9 @@ class ClewStartupBannerTest {
 
       assertThat(only(bannerLogs(serving)))
           .contains(
-              "\n  events      2 events · in-memory (per node) store · beta (ext-events 537c03d)\n");
+              "\n  events      2 events · in-memory (per node) store · poll and push · beta (ext-events 537c03d)\n");
       assertThat(only(bannerLogs(serving.withBean("own", EventStore.class, OwnEventStore::new))))
-          .contains("2 events · OwnEventStore store · beta");
+          .contains("2 events · OwnEventStore store · poll and push · beta");
       assertThat(
               only(
                   bannerLogs(
@@ -532,7 +532,7 @@ class ClewStartupBannerTest {
                               "spring.sql.init.schema-locations="
                                   + "classpath:org/jwcarman/clew/event/jdbc/schema-h2.sql"))))
           .contains(
-              "\n  events      2 events · JdbcEventStore store · beta (ext-events 537c03d)\n");
+              "\n  events      2 events · JdbcEventStore store · poll and push · beta (ext-events 537c03d)\n");
       assertThat(
               only(
                   bannerLogs(
@@ -543,7 +543,9 @@ class ClewStartupBannerTest {
                                   ClewRedisEventStoreAutoConfiguration.class))
                           .withPropertyValues("clew.events.store=redis"))))
           .contains(
-              "\n  events      2 events · RedisEventStore store · beta (ext-events 537c03d)\n");
+              "\n  events      2 events · RedisEventStore store · poll and push · beta (ext-events 537c03d)\n");
+      assertThat(only(bannerLogs(serving.withPropertyValues("clew.events.push.enabled=false"))))
+          .contains("(per node) store · poll · beta");
       assertThat(only(bannerLogs(events))).doesNotContain("events");
     }
 

@@ -58,5 +58,13 @@ class ClewIdentityResolverTest {
 
       assertThat(resolver.resolve(request).key()).isEqualTo("[null,\"bob\"]");
     }
+
+    @Test
+    void when_its_credential_expires_is_not_known() {
+      MockHttpServletRequest request = new MockHttpServletRequest();
+      request.setUserPrincipal(() -> "bob");
+
+      assertThat(resolver.credentialExpiry(request)).isEmpty();
+    }
   }
 }

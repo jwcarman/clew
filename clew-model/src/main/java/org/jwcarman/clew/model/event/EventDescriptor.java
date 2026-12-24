@@ -34,7 +34,7 @@ import tools.jackson.databind.node.ObjectNode;
  * @param title the name to display; null when there is none
  * @param description what the event is and when it fires
  * @param delivery the delivery modes the event type supports, never empty; clew sends {@code
- *     ["poll"]}
+ *     ["poll", "push"]}, or {@code ["poll"]} for an event it does not push
  * @param inputSchema the JSON Schema of the subscription arguments
  * @param payloadSchema the JSON Schema of an occurrence's {@code data}
  * @param meta the {@code _meta} member

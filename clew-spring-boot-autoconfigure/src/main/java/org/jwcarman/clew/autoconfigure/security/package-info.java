@@ -19,9 +19,9 @@
  * {@code @EnableMethodSecurity} proxy enforces {@code @PreAuthorize}, {@code @PostAuthorize},
  * {@code @PreFilter}, {@code @PostFilter}, {@code @Secured}, JSR-250 and
  * {@code @HandleAuthorizationDenied} around each call and each task run, and its refusal during a
- * call becomes -32001, or -32024 on {@code events/poll}. Before the call, clew asks Spring's own
- * authorization managers, with the application's method-security beans, the argument-free question
- * of who may see a handler in a list and start a call.
+ * call becomes -32001, or -32024 when it subscribes to an event. Before the call, clew asks
+ * Spring's own authorization managers, with the application's method-security beans, the
+ * argument-free question of who may see a handler in a list and start a call.
  *
  * <p>{@link org.jwcarman.clew.autoconfigure.security.IdentityAuthentications} is the one type here
  * an application may implement, to rebuild a stored caller as an {@code Authentication}. The rest

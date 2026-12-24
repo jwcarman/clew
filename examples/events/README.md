@@ -1,9 +1,9 @@
 # Example: events
 
-Trailhead operations: two MCP events that a client polls. The
-application publishes `incident_opened` with Spring's `ApplicationEventPublisher`, and clew keeps
-it until it is polled. `order_shipped` is already kept by the application, in an outbox table, so a
-`ClewEventSource` reads it from there. Events are **beta** and off until
+Trailhead operations: two MCP events that a client follows. The application publishes
+`incident_opened` with Spring's `ApplicationEventPublisher`, and clew keeps it, so a client can poll
+it or have it pushed. `order_shipped` is already kept by the application, in an outbox table, so a
+`ClewEventSource` reads it from there, and a client polls it. Events are **beta** and off until
 `clew.events.enabled=true`.
 
 ## Run it
@@ -51,7 +51,7 @@ mcp alice events/list "" "" | jq -c '.events[] | {name, delivery}'
 ```
 
 ```text
-{"name":"incident_opened","delivery":["poll"]}
+{"name":"incident_opened","delivery":["poll","push"]}
 {"name":"order_shipped","delivery":["poll"]}
 ```
 
@@ -124,13 +124,52 @@ mcp bob events/poll order_shipped "$orders"'"cursor":null,'
 {"code":-32024,"message":"Forbidden"}
 ```
 
+### Keep a stream open
+
+Instead of polling, a client can keep one request open and get each incident as it comes. `curl -N`
+prints the messages as they arrive. Run it in a second terminal:
+
+```shell
+curl -sN http://localhost:8101/mcp -u alice:local-only \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -H 'MCP-Protocol-Version: 2026-07-28' \
+  -H 'Mcp-Method: events/stream' -H 'Mcp-Name: incident_opened' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"events/stream","params":{
+        "name":"incident_opened","arguments":{"team":"payments"},"cursor":null,
+        "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                 "io.modelcontextprotocol/clientCapabilities":{}}}}'
+```
+
+Then open an incident in the first:
+
+```shell
+mcp alice tools/call open_incident '"name":"open_incident","arguments":{
+  "incidentId":"INC-43","team":"payments","severity":"HIGH","summary":"Queue stuck"},'
+```
+
+The stream says that it is open, gives the incident about a second later, and sends a heartbeat
+when it has been quiet for 30 seconds (cursors shortened):
+
+```text
+event: message
+data: {"jsonrpc":"2.0","method":"notifications/events/active","params":{"cursor":"ApcHiEoHciIT…","truncated":false,"heartbeatMs":30000,"_meta":{"io.modelcontextprotocol/subscriptionId":2}}}
+
+event: message
+data: {"jsonrpc":"2.0","method":"notifications/events/event","params":{"eventId":"01a2a478-94a1-7297-9d6a-74da78ed0ce1","name":"incident_opened","timestamp":"2026-12-23T19:54:55.521Z","data":{"incidentId":"INC-43","team":"payments","severity":"HIGH","summary":"Queue stuck"},"cursor":"ApcHiEoHciIT…","_meta":{"io.modelcontextprotocol/subscriptionId":2}}}
+
+event: message
+data: {"jsonrpc":"2.0","method":"notifications/events/heartbeat","params":{"cursor":"ApcHiEoHciIT…","_meta":{"io.modelcontextprotocol/subscriptionId":2}}}
+```
+
+Ctrl+C closes it. To miss nothing, poll or open the next stream from the last cursor.
+
 ## What is where
 
 | File | What it shows |
 |------|---------------|
 | `IncidentOpened`, `IncidentSubscription` | A published event and its arguments. `team` is required, `severity` is optional. |
 | `AtLeastAsSevere` | A filter of your own: a `ClewEventPredicate` that reads `severity` as "this or worse". Without one, clew compares each argument by equality with the event's component of the same name. |
-| `IncidentOpenedAccess`, `Teams` | Who may subscribe: `@PreAuthorize` on `ClewEventAccess.allows`, which reads the arguments. So the event is still listed to everyone, and a poll is refused with -32024. |
+| `IncidentOpenedAccess`, `Teams` | Who may subscribe: `@PreAuthorize` on `ClewEventAccess.allows`, which reads the arguments. So the event is still listed to everyone, and a poll or a stream is refused with -32024. |
 | `IncidentTools` | Publishing with `ApplicationEventPublisher`. |
 | `OrderShipped`, `OrderShippedSource` | An event the application keeps: the source gives its end (`head`) and reads after a position. |
 | `OrderOutbox`, `schema.sql` | The outbox. A position must follow commit order, or a poller can miss a row committed late, so each writer locks one counter row. |

@@ -17,6 +17,8 @@ package org.jwcarman.clew.http;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
+import java.time.Instant;
+import java.util.Optional;
 import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
 
@@ -45,6 +47,19 @@ public interface ClewIdentityResolver {
    * @return the caller's identity, {@link ClewIdentity#ANONYMOUS} when unauthenticated; never null
    */
   ClewIdentity resolve(HttpServletRequest request);
+
+  /**
+   * Returns when the credential of {@code request} expires, such as its access token. The transport
+   * asks once per request, right after {@link #resolve}, and an event stream ends by then, so that
+   * its client comes back with a new one. The default is empty, and a stream then ends only after
+   * {@code clew.events.push.max-duration}; a resolver that knows the time overrides this.
+   *
+   * @param request the servlet request
+   * @return the time, empty if the credential does not expire or the time is not known; never null
+   */
+  default Optional<Instant> credentialExpiry(HttpServletRequest request) {
+    return Optional.empty();
+  }
 
   /**
    * Returns the default resolver: anonymous without a user principal, otherwise the principal's

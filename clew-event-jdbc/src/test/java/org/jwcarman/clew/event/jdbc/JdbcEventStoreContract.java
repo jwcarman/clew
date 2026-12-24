@@ -316,6 +316,7 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
             store.append(List.of(event(name, "uncommitted")));
             assertThat(stored(name)).containsExactly("a", "b");
             assertThat(store.head(name)).isEqualTo("jdbc:2");
+            assertThat(store.head(name)).isEqualTo("jdbc:2");
           });
     }
 
@@ -363,7 +364,12 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
     private final JpaTransactionManager manager = manager();
     private final TransactionTemplate transaction = new TransactionTemplate(manager);
     private final JdbcEventStore jpaStore =
-        new JdbcEventStore(database().pool(), manager, JdbcEventFixture.PREFIX, clock);
+        new JdbcEventStore(
+            database().pool(),
+            manager,
+            JdbcEventFixture.PREFIX,
+            JdbcEventFixture.READ_TIMEOUT,
+            clock);
 
     private JpaTransactionManager manager() {
       JpaTransactionManager jpa = new JpaTransactionManager(database().jpa());
@@ -506,7 +512,8 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
       names.forEach(each -> store.append(List.of(event(each, "<" + each + ">"))));
 
       assertThat(names)
-          .allSatisfy(each -> assertThat(stored(each)).containsExactly("<" + each + ">"));
+          .allSatisfy(each -> assertThat(stored(each)).containsExactly("<" + each + ">"))
+          .allSatisfy(each -> assertThat(store.head(each)).isEqualTo("jdbc:1"));
     }
 
     /**

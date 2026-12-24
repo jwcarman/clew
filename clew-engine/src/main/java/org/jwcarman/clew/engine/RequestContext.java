@@ -15,8 +15,10 @@
  */
 package org.jwcarman.clew.engine;
 
+import java.time.Instant;
 import java.util.Map;
 import org.jwcarman.clew.api.ClewIdentity;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Per-request facts the transport hands to the engine: the request's {@code _meta}, the caller's
@@ -36,6 +38,10 @@ import org.jwcarman.clew.api.ClewIdentity;
  *     #withoutHeaders()}
  * @param peer the network peer the request came from; null if the transport has none, as stdio has
  *     not
+ * @param requestId the JSON-RPC id of the request, as the client sent it; the engine sets it before
+ *     it calls a handler, and it is null until then
+ * @param credentialExpiry when the credential that the caller was authenticated with expires; null
+ *     if it does not, or if that is not known. An event stream ends by then
  */
 public record RequestContext(
     RequestMeta meta,
@@ -43,7 +49,9 @@ public record RequestContext(
     Map<String, String> paramHeaders,
     Map<String, Object> attributes,
     boolean carriesHeaders,
-    NetworkPeer peer) {
+    NetworkPeer peer,
+    JsonNode requestId,
+    Instant credentialExpiry) {
 
   /** Defensively copies the maps, and reads a null identity as anonymous. */
   public RequestContext {
@@ -58,7 +66,7 @@ public record RequestContext(
       ClewIdentity identity,
       Map<String, String> paramHeaders,
       Map<String, Object> attributes) {
-    this(meta, identity, paramHeaders, attributes, true, null);
+    this(meta, identity, paramHeaders, attributes, true, null, null, null);
   }
 
   /**
@@ -76,7 +84,7 @@ public record RequestContext(
       Map<String, String> paramHeaders,
       Map<String, Object> attributes,
       boolean carriesHeaders) {
-    this(meta, identity, paramHeaders, attributes, carriesHeaders, null);
+    this(meta, identity, paramHeaders, attributes, carriesHeaders, null, null, null);
   }
 
   /** Returns an unauthenticated context with no headers or attributes. */
@@ -94,7 +102,15 @@ public record RequestContext(
 
   /** Returns a copy with the given identity; null means anonymous. */
   public RequestContext withIdentity(ClewIdentity identity) {
-    return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders, peer);
+    return new RequestContext(
+        meta,
+        identity,
+        paramHeaders,
+        attributes,
+        carriesHeaders,
+        peer,
+        requestId,
+        credentialExpiry);
   }
 
   /**
@@ -103,7 +119,15 @@ public record RequestContext(
    * checked.
    */
   public RequestContext withParamHeaders(Map<String, String> paramHeaders) {
-    return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders, peer);
+    return new RequestContext(
+        meta,
+        identity,
+        paramHeaders,
+        attributes,
+        carriesHeaders,
+        peer,
+        requestId,
+        credentialExpiry);
   }
 
   /**
@@ -111,7 +135,8 @@ public record RequestContext(
    * Mcp-Param-*} values, and header requirements are not enforced for it.
    */
   public RequestContext withoutHeaders() {
-    return new RequestContext(meta, identity, Map.of(), attributes, false, peer);
+    return new RequestContext(
+        meta, identity, Map.of(), attributes, false, peer, requestId, credentialExpiry);
   }
 
   /**
@@ -121,7 +146,46 @@ public record RequestContext(
    * @return the copy
    */
   public RequestContext withPeer(NetworkPeer peer) {
-    return new RequestContext(meta, identity, paramHeaders, attributes, carriesHeaders, peer);
+    return new RequestContext(
+        meta,
+        identity,
+        paramHeaders,
+        attributes,
+        carriesHeaders,
+        peer,
+        requestId,
+        credentialExpiry);
+  }
+
+  /** Returns a copy with the JSON-RPC id of the request. */
+  public RequestContext withRequestId(JsonNode requestId) {
+    return new RequestContext(
+        meta,
+        identity,
+        paramHeaders,
+        attributes,
+        carriesHeaders,
+        peer,
+        requestId,
+        credentialExpiry);
+  }
+
+  /**
+   * Returns a copy with the time the caller's credential expires.
+   *
+   * @param credentialExpiry the time; null for none, or none that is known
+   * @return the copy
+   */
+  public RequestContext withCredentialExpiry(Instant credentialExpiry) {
+    return new RequestContext(
+        meta,
+        identity,
+        paramHeaders,
+        attributes,
+        carriesHeaders,
+        peer,
+        requestId,
+        credentialExpiry);
   }
 
   /** Returns the protocol version declared for this request, or null if there is no meta. */

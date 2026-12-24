@@ -107,7 +107,15 @@ not assume a type or annotation exists until the docs describe it. The rules an 
 - Events (beta, `@ClewBeta`; may change in any minor version): set `clew.events.enabled=true`,
   annotate a record with `@ClewEvent(name = "...", description = "...")` in the application's own
   packages, and publish it with `ApplicationEventPublisher.publishEvent`. The record is the payload,
-  not a bean. Clients poll (`events/list`, `events/poll`); push and webhooks are not supported yet.
+  not a bean. Clients poll (`events/list`, `events/poll`) or keep an `events/stream` request
+  open and have events pushed; webhooks are not supported yet.
+  - Push is on with events and needs no code. It covers stored events only: one with a
+    `ClewEventSource` is polled. Properties: `clew.events.push.enabled`, `.interval` (1s),
+    `.max-duration` (1h), `.max-streams` (4000), `.max-streams-per-caller` (100) and
+    `.max-catch-ups` (4), which protects the JDBC pool when many clients reconnect, and
+    `.buffer-size` (4MB for each event name with a stream; lower it for many names on a small heap).
+    A stream also ends when the caller's JWT expires; for other credentials override
+    `ClewIdentityResolver.credentialExpiry`. A proxy's idle timeout must be longer than 60 seconds.
   - Publish by default, inside the `@Transactional` method that makes the change, never from an
     after-commit listener. Every store but JDBC writes after the commit, and a failure there is only
     logged: the event is lost.

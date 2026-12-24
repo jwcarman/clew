@@ -399,10 +399,10 @@ class EventAccessSecurityTest {
             new HostedPoll(
                 store, cursors, settings, binding, clock, failures, ClewObservations.NOOP),
             new SourcedPoll(cursors, settings, binding, clock, failures, ClewObservations.NOOP),
-            wire,
             binding,
             failures,
-            ClewObservations.NOOP)
+            ClewObservations.NOOP,
+            null)
         .registerWith(methods);
   }
 

@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.jwcarman.clew.api.event.ClewEventContext;
-import org.jwcarman.clew.engine.LogSafe;
+import org.jwcarman.clew.engine.event.EventSubscribers.Subscriber;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.observe.ClewObservations;
@@ -31,10 +31,7 @@ import org.jwcarman.clew.model.event.PollEventsParams;
 import org.jwcarman.clew.model.event.PollEventsResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.ObjectReader;
-import tools.jackson.databind.node.JsonNodeFactory;
 
 /**
  * Serves a poll of an event clew stores: reads the store from the cursor's position, filters, and
@@ -57,10 +54,8 @@ public final class HostedPoll {
   private final EventStore store;
   private final EventCursors cursors;
   private final EventSettings settings;
-  private final ObjectMapper binding;
-  private final EventData data;
   private final Clock clock;
-  private final HandlerFailures failures;
+  private final EventSubscribers subscribers;
   private final ClewObservations observations;
 
   /** Where a poll stopped, and what it found until then. */
@@ -89,12 +84,9 @@ public final class HostedPoll {
     this.store = Objects.requireNonNull(store, "store");
     this.cursors = Objects.requireNonNull(cursors, "cursors");
     this.settings = Objects.requireNonNull(settings, "settings");
-    this.binding = Objects.requireNonNull(binding, "binding");
     this.clock = Objects.requireNonNull(clock, "clock");
-    this.failures =
-        Objects.requireNonNull(failures, "failures").forEvents().withoutExceptionMessages();
+    this.subscribers = new EventSubscribers(binding, failures);
     this.observations = Objects.requireNonNull(observations, "observations");
-    this.data = new EventData(binding, this.failures);
   }
 
   /**
@@ -110,41 +102,33 @@ public final class HostedPoll {
       EventType event, PollEventsParams params, Object input, ClewEventContext context) {
     String name = event.declaration().name();
     CursorBinding subscription = CursorBinding.of(name, params.arguments(), context.identity());
-    Subscription subscriber = new Subscription(event, input, context);
+    Subscriber subscriber = subscribers.subscriber(event, input, context);
     Page page = page(subscriber, subscription, params);
-    if (subscriber.skipped > 1) {
+    if (subscriber.skipped() > 1) {
       LOG.warn(
           "Event '{}': skipped {} stored events in one poll, which no longer read as {}; DEBUG"
               + " names each",
           name,
-          subscriber.skipped,
+          subscriber.skipped(),
           event.declaration().payloadType().getName());
     }
-    observations.eventsPolled(page.events().size(), subscriber.skipped);
+    observations.eventsPolled(page.events().size(), subscriber.skipped());
     return new PollEventsResult(
         null,
         ResultType.COMPLETE,
         page.events(),
-        cursors.seal(subscription, JsonNodeFactory.instance.stringNode(page.position())),
+        cursors.sealStored(subscription, page.position()),
         page.truncated(),
         page.hasMore(),
         event.declaration().pollInterval().toMillis());
   }
 
-  private Page page(Subscription subscriber, CursorBinding subscription, PollEventsParams params) {
+  private Page page(Subscriber subscriber, CursorBinding subscription, PollEventsParams params) {
     if (params.cursor() == null) {
       return head(subscription.event(), false);
     }
-    // A position that is not a string is a source's: the event had one when the cursor was sealed.
-    Optional<String> position =
-        cursors
-            .open(subscription, params.cursor())
-            .filter(JsonNode::isString)
-            .map(JsonNode::stringValue);
+    Optional<String> position = cursors.openStored(subscription, params.cursor());
     if (position.isEmpty()) {
-      LOG.debug(
-          "Event '{}': the cursor does not open; the poll starts from now, truncated",
-          subscription.event());
       return head(subscription.event(), true);
     }
     return read(
@@ -160,7 +144,7 @@ public final class HostedPoll {
    * finds nothing. The store may find nothing and not know the log has ended, as when its backend
    * times out: reading on could then go on for ever, so the client is told there may be more.
    */
-  private Page read(String name, Subscription subscriber, String after, PollLimits limits) {
+  private Page read(String name, Subscriber subscriber, String after, PollLimits limits) {
     int batchLimit = Math.max(limits.maxEvents(), LEAST_BATCH);
     int unscanned = settings.scanLimit();
     List<EventOccurrence> matched = new ArrayList<>();
@@ -182,93 +166,6 @@ public final class HostedPoll {
       position = batch.next();
       if (batch.endOfLog() || batch.events().isEmpty() || unscanned == 0) {
         return new Page(matched, position, truncated, !batch.endOfLog());
-      }
-    }
-  }
-
-  /** One poll's view of the event: which stored events the subscriber gets, and how they look. */
-  private final class Subscription {
-
-    private final EventType event;
-    private final Object input;
-    private final ClewEventContext context;
-    private final String name;
-    private final String label;
-    private final ObjectReader payloads;
-
-    /** How many stored events did not read. */
-    private int skipped;
-
-    Subscription(EventType event, Object input, ClewEventContext context) {
-      this.event = event;
-      this.input = input;
-      this.context = context;
-      this.name = event.declaration().name();
-      this.label = "event '" + name + "'";
-      this.payloads = EventData.reader(binding, event.declaration().payloadType());
-    }
-
-    /** The event as the subscriber gets it, or empty if it does not. */
-    Optional<EventOccurrence> occurrence(StoredEvent stored) {
-      return payload(stored)
-          .filter(this::matches)
-          .map(payload ->
-              new EventOccurrence(
-                  stored.eventId(),
-                  name,
-                  stored.occurredAt().toString(),
-                  data.write(
-                      name,
-                      payload,
-                      () -> "stored event '" + LogSafe.clientString(stored.eventId()) + "'"),
-                  null));
-    }
-
-    /**
-     * The payload read back into its record; empty if it no longer reads, because the record
-     * changed since it was stored. Failing the poll instead would stop the subscriber at this event
-     * until it is trimmed.
-     */
-    private Optional<Object> payload(StoredEvent stored) {
-      RuntimeException failure = null;
-      try {
-        Object payload = payloads.readValue(stored.json());
-        if (payload != null) {
-          return Optional.of(payload);
-        }
-      } catch (RuntimeException e) {
-        // Not only Jackson's: a mapper may be set not to wrap what the record's constructor throws.
-        failure = e;
-      }
-      String eventId = LogSafe.clientString(stored.eventId());
-      skipped++;
-      // Only the first: a changed record may lose the whole log, for every subscriber.
-      if (skipped == 1) {
-        LOG.warn(
-            "Event '{}': skipped stored event '{}', which no longer reads as {}",
-            name,
-            eventId,
-            event.declaration().payloadType().getName());
-      }
-      // The message may quote the payload, so it stays out of the warning.
-      LOG.debug(
-          "Event '{}': stored event '{}' {}",
-          name,
-          eventId,
-          failure == null ? "reads as null" : "does not read",
-          failure);
-      return Optional.empty();
-    }
-
-    private boolean matches(Object payload) {
-      try {
-        if (event.declaration().predicate() != null) {
-          return BeanCalls.accepts(event.declaration().predicate().bean(), payload, input, context);
-        }
-        // With no predicate and no source, an event has no filter only when it takes no input.
-        return event.autoFilter() == null || event.autoFilter().matches(payload, input);
-      } catch (RuntimeException e) {
-        throw failures.toProtocolFailure(label, e);
       }
     }
   }

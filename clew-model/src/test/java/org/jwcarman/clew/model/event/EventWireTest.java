@@ -25,7 +25,9 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.model.ResultType;
+import org.jwcarman.clew.model.event.EventStreamError.ErrorObject;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -51,13 +53,14 @@ class EventWireTest {
     }
 
     @Test
-    void poll_result_writes_its_occurrences_cursor_and_meta() {
+    void a_poll_occurrence_has_no_cursor() {
       var occurrence =
           new EventOccurrence(
               "PD-7781",
               "incident.opened",
               "2026-12-22T10:15:30Z",
               json("{\"severity\":\"high\"}"),
+              null,
               Map.of("k", "v"));
       var result =
           new PollEventsResult(
@@ -76,7 +79,7 @@ class EventWireTest {
       var amount = new BigDecimal("12345678901234567890.123456789");
       var data = WIRE.createObjectNode().put("amount", amount);
       var occurrence =
-          new EventOccurrence("e1", "payment.settled", "2026-12-22T10:15:30Z", data, null);
+          new EventOccurrence("e1", "payment.settled", "2026-12-22T10:15:30Z", data, null, null);
       assertThat(WIRE.writeValueAsString(occurrence))
           .isEqualTo(
               "{\"eventId\":\"e1\",\"name\":\"payment.settled\",\"timestamp\":"
@@ -120,6 +123,90 @@ class EventWireTest {
       var result = new ListEventsResult(null, ResultType.COMPLETE, List.of(), "next");
       assertThat(WIRE.writeValueAsString(result))
           .isEqualTo("{\"resultType\":\"complete\",\"events\":[],\"nextCursor\":\"next\"}");
+    }
+  }
+
+  /** The messages of a stream, as the specification's examples have them. */
+  @Nested
+  class Streams {
+
+    private static final String SUBSCRIPTION = "io.modelcontextprotocol/subscriptionId";
+    private static final Map<String, Object> META =
+        Map.of(SUBSCRIPTION, JsonNodeFactory.instance.numberNode(1));
+
+    @Test
+    void active() {
+      assertThat(WIRE.writeValueAsString(new EventStreamActive("c1", false, 15_000, META)))
+          .isEqualTo(
+              "{\"cursor\":\"c1\",\"truncated\":false,\"heartbeatMs\":15000,"
+                  + "\"_meta\":{\"io.modelcontextprotocol/subscriptionId\":1}}");
+    }
+
+    @Test
+    void event() {
+      var event =
+          new EventOccurrence(
+              "evt_001",
+              "email.received",
+              "2026-02-19T15:30:00Z",
+              json("{\"messageId\":\"msg_xyz\"}"),
+              "c2",
+              META);
+      assertThat(WIRE.writeValueAsString(event))
+          .isEqualTo(
+              "{\"eventId\":\"evt_001\",\"name\":\"email.received\","
+                  + "\"timestamp\":\"2026-02-19T15:30:00Z\",\"data\":{\"messageId\":\"msg_xyz\"},"
+                  + "\"cursor\":\"c2\",\"_meta\":{\"io.modelcontextprotocol/subscriptionId\":1}}");
+    }
+
+    @Test
+    void heartbeat() {
+      assertThat(WIRE.writeValueAsString(new EventStreamHeartbeat("c3", META)))
+          .isEqualTo(
+              "{\"cursor\":\"c3\"," + "\"_meta\":{\"io.modelcontextprotocol/subscriptionId\":1}}");
+    }
+
+    @Test
+    void error_or_terminated() {
+      var error = new ErrorObject(-32024, "Forbidden", json("{\"reason\":\"Access revoked\"}"));
+      assertThat(WIRE.writeValueAsString(new EventStreamError(error, META)))
+          .isEqualTo(
+              "{\"error\":{\"code\":-32024,\"message\":\"Forbidden\","
+                  + "\"data\":{\"reason\":\"Access revoked\"}},"
+                  + "\"_meta\":{\"io.modelcontextprotocol/subscriptionId\":1}}");
+    }
+
+    @Test
+    void an_error_without_data_has_no_such_member() {
+      assertThat(WIRE.writeValueAsString(new ErrorObject(-32024, "Forbidden", null)))
+          .isEqualTo("{\"code\":-32024,\"message\":\"Forbidden\"}");
+    }
+
+    @Test
+    void result_with_an_id_that_is_a_string() {
+      Map<String, Object> meta = Map.of(SUBSCRIPTION, JsonNodeFactory.instance.stringNode("sub-1"));
+      assertThat(WIRE.writeValueAsString(new StreamEventsResult(meta, ResultType.COMPLETE)))
+          .isEqualTo(
+              "{\"_meta\":{\"io.modelcontextprotocol/subscriptionId\":\"sub-1\"},"
+                  + "\"resultType\":\"complete\"}");
+    }
+
+    @Test
+    void params_read_every_member() {
+      var params =
+          WIRE.readValue(
+              "{\"name\":\"email.received\",\"arguments\":{\"from\":\"a\"},\"cursor\":\"c1\","
+                  + "\"maxAgeMs\":300000,\"heartbeatMs\":15000,\"_meta\":{\"k\":\"v\"}}",
+              StreamEventsParams.class);
+      assertThat(params)
+          .isEqualTo(
+              new StreamEventsParams(
+                  "email.received",
+                  json("{\"from\":\"a\"}"),
+                  "c1",
+                  300_000L,
+                  15_000L,
+                  Map.of("k", "v")));
     }
   }
 

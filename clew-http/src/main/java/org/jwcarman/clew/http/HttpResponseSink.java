@@ -46,6 +46,9 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter
  * handler's thread only sends body text through the emitter, which is Spring's supported
  * cross-thread path. The emitter's completion, timeout and error callbacks close the request. Once
  * the request is closed every write is dropped.
+ *
+ * <p>The request timeout covers the event stream too, unless the handler called {@link #keepOpen()}
+ * before its first notification: then the stream has no time limit.
  */
 final class HttpResponseSink implements ResponseSink {
 
@@ -68,6 +71,7 @@ final class HttpResponseSink implements ResponseSink {
   private ResponseBodyEmitter emitter;
   private Mode mode = Mode.UNDECIDED;
   private boolean responded;
+  private boolean keptOpen;
 
   /**
    * Creates a sink that hands its response to {@code result}. The request may run for {@code
@@ -110,6 +114,15 @@ final class HttpResponseSink implements ResponseSink {
     } else {
       sendEvent(json);
     }
+  }
+
+  /**
+   * Lifts the request timeout from the event stream the first notification starts. Until then the
+   * request still times out.
+   */
+  @Override
+  public void keepOpen() {
+    keptOpen = true;
   }
 
   /** Returns whether the request has been closed; callable from any thread. */
@@ -194,11 +207,11 @@ final class HttpResponseSink implements ResponseSink {
 
   /**
    * Creates the emitter with the time left of the request timeout, at least 1 ms because Spring
-   * reads 0 as no timeout, or with no timeout when the request has none.
+   * reads 0 as no timeout, or with no timeout when the request has none or is kept open.
    */
   private ResponseBodyEmitter open() {
     long timeoutMillis =
-        timeout.isZero()
+        keptOpen || timeout.isZero()
             ? 0L
             : Math.max(1L, millisOf(timeout.minusNanos(System.nanoTime() - startNanos)));
     emitter = new ResponseBodyEmitter(timeoutMillis);

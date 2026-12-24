@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayNameGeneration;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.ClewClaims;
 import org.jwcarman.clew.api.ClewIdentity;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -169,6 +171,29 @@ class RequestContextTest {
   }
 
   @Nested
+  class Request_id {
+
+    private final JsonNode id = JsonNodeFactory.instance.stringNode("r-1");
+
+    @Test
+    void a_context_has_no_request_id_unless_given_one() {
+      assertThat(RequestContext.of(META).requestId()).isNull();
+      assertThat(new RequestContext(META, null, null, null, true).requestId()).isNull();
+    }
+
+    @Test
+    void with_request_id_sets_it_and_the_other_withers_keep_it() {
+      RequestContext ctx = RequestContext.of(META).withRequestId(id);
+
+      assertThat(ctx.requestId()).isSameAs(id);
+      assertThat(ctx.withIdentity(ADA).requestId()).isSameAs(id);
+      assertThat(ctx.withParamHeaders(Map.of("r", "us")).requestId()).isSameAs(id);
+      assertThat(ctx.withoutHeaders().requestId()).isSameAs(id);
+      assertThat(ctx.withPeer(null).requestId()).isSameAs(id);
+    }
+  }
+
+  @Nested
   class Peer {
 
     private final NetworkPeer peer = NetworkPeer.http("HTTP/1.1", "10.0.0.7", 51234);
@@ -188,6 +213,30 @@ class RequestContextTest {
       assertThat(ctx.withIdentity(ADA).peer()).isSameAs(peer);
       assertThat(ctx.withParamHeaders(Map.of("r", "us")).peer()).isSameAs(peer);
       assertThat(ctx.withoutHeaders().peer()).isSameAs(peer);
+    }
+  }
+
+  @Nested
+  class Credential_expiry {
+
+    private final Instant expiry = Instant.parse("2026-01-01T00:00:00Z");
+
+    @Test
+    void a_context_has_none_unless_given_one() {
+      assertThat(RequestContext.of(META).credentialExpiry()).isNull();
+      assertThat(new RequestContext(META, null, null, null, true).credentialExpiry()).isNull();
+    }
+
+    @Test
+    void with_credential_expiry_sets_it_and_the_other_withers_keep_it() {
+      RequestContext ctx = RequestContext.of(META).withCredentialExpiry(expiry);
+
+      assertThat(ctx.credentialExpiry()).isEqualTo(expiry);
+      assertThat(ctx.withIdentity(ADA).credentialExpiry()).isEqualTo(expiry);
+      assertThat(ctx.withParamHeaders(Map.of("r", "us")).credentialExpiry()).isEqualTo(expiry);
+      assertThat(ctx.withoutHeaders().credentialExpiry()).isEqualTo(expiry);
+      assertThat(ctx.withPeer(null).credentialExpiry()).isEqualTo(expiry);
+      assertThat(ctx.withRequestId(null).credentialExpiry()).isEqualTo(expiry);
     }
   }
 }

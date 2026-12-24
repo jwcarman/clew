@@ -88,7 +88,7 @@ plugins:
         MCP 2026-07-28. Annotate a public bean method (`@ClewTool`, `@ClewPrompt`, `@ClewResource`,
         `@ClewResourceTemplate`, `@ClewCompletion`), add a starter, and get a stateless MCP server
         with journaled replay, elicitation, durable long-running tasks and, as a beta, events that
-        clients poll. Maven coordinates: `org.jwcarman.clew` (import `clew-bom`). Clew is pre-1.0.
+        clients poll or have pushed. Maven coordinates: `org.jwcarman.clew` (import `clew-bom`). Clew is pre-1.0.
         The changelog says what each version has: https://github.com/jwcarman/clew/blob/main/CHANGELOG.md.
       sections:
         Setup:
@@ -105,13 +105,13 @@ plugins:
           - guides/skills.md: "MCP Skills: `skills/` folders, nested skills, frontmatter rules and quoting, limits, `clew.skills.*` locations and the jar rule, caching, the dev loop, instructions, hosts, native"
           - guides/completion.md: "`@ClewCompletion` targets, parameters, results"
           - guides/elicitation.md: "`ctx.elicit`, `ElicitResult`, journaled steps and replay rules, `ElicitForm` choices and defaults"
-          - guides/events.md: "MCP Events (beta): `@ClewEvent` records, `publishEvent` and transactions, filtering, access, sources, the memory, JDBC, Redis, Kafka and NATS stores, cursors, retention, limits, changing a record"
+          - guides/events.md: "MCP Events (beta): `@ClewEvent` records, `publishEvent` and transactions, filtering, access, sources, the memory, JDBC, Redis, Kafka and NATS stores, cursors, retention, push, limits, changing a record"
         Tasks and operations:
           - guides/tasks.md: "`@ClewTask`, the task protocol, store selection, Redis, JDBC, limits, identity, several nodes, writing a `TaskStore`"
           - guides/security.md: "OAuth2 resource server, own filter chain, the caller, Keycloak, method security and what startup refuses"
           - guides/transports.md: "Streamable HTTP (headers, origin, timeout, CORS for browser hosts) and stdio (stdout guard, shutdown)"
           - guides/native-image.md: "building, hints, what is fixed at build time, `native-acceptance.sh`"
-          - guides/observability.md: "observations, conventions, MDC, audit events"
+          - guides/observability.md: "observations, meters of event streams, conventions, MDC, audit events"
 
 extra_css:
   - stylesheets/jwcarman.css

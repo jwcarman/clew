@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -42,5 +43,12 @@ class ResponseSinkTest {
   @Test
   void a_transport_that_never_cancels_reports_no_cancel_by_default() {
     assertThat(new Minimal().cancelRequested()).isFalse();
+  }
+
+  @Test
+  void a_transport_that_limits_no_request_need_not_implement_keep_open() {
+    Minimal sink = new Minimal();
+
+    assertThatCode(sink::keepOpen).doesNotThrowAnyException();
   }
 }

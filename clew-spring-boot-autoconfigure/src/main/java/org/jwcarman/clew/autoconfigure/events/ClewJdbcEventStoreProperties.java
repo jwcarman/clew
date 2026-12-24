@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.autoconfigure.events;
 
+import java.time.Duration;
 import org.jwcarman.clew.autoconfigure.ClewProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -28,6 +29,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     schema.prefix}; {@code clew_} by default, for {@code clew_event} and {@code
  *     clew_event_counter}. It is put into the store's SQL as it is, so it must be a plain
  *     identifier, which the store checks.
+ * @param readTimeout how long a read of the store may take before the database is asked to end it,
+ *     in whole seconds and at least one
  */
 @ConfigurationProperties("clew.events.jdbc")
-public record ClewJdbcEventStoreProperties(@DefaultValue("clew_") String tablePrefix) {}
+public record ClewJdbcEventStoreProperties(
+    @DefaultValue("clew_") String tablePrefix, @DefaultValue("30s") Duration readTimeout) {}

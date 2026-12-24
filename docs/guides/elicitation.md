@@ -72,7 +72,7 @@ downstream idempotency keys need a [task](tasks.md). The journal is capped by
 ## The encryption key
 
 `clew.encryption.active-key` is the key that seals what clew hands to clients: `requestState`
-tokens and, with events on, the cursors of `events/poll`. It is a secret: whoever has it can read
+tokens and, with events on, the cursors of `events/poll` and `events/stream`. It is a secret: whoever has it can read
 those tokens and forge them. Keep it in a secret manager or an environment variable
 (`CLEW_ENCRYPTION_ACTIVEKEY`), never in version control. It is standard base64 of exactly 32 bytes;
 make one with `openssl rand -base64 32`.
@@ -99,12 +99,12 @@ As environment variables, write `CLEW_ENCRYPTION_PREVIOUSKEYS_0`, `_1` and so on
 
 A very busy deployment rotates before a key has sealed about 4 billion tokens, the safe limit of
 AES-GCM with random nonces. The limit is per key, so count every server that shares it; every
-`events/poll` seals a cursor.
+`events/poll` seals a cursor, and so does every event and heartbeat of a stream.
 
 **After a leak,** put a new key in place and remove the old one at once, and do not roll it out
 slowly: a server accepts the old key until it restarts without it. Do not move the old key to
 `previous-keys`: whoever has it could go on forging tokens. Requests waiting for input fail, and at
-its next poll a client's event cursor starts again from now, truncated, so it misses the events in
+its next poll or stream a client's event cursor starts again from now, truncated, so it misses the events in
 between.
 
 **Supplying it as a bean.** An `EncryptionKeys` bean replaces clew's, and then neither property is

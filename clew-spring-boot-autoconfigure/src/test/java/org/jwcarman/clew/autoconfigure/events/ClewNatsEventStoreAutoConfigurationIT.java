@@ -253,7 +253,7 @@ class ClewNatsEventStoreAutoConfigurationIT {
 
     assertThat(logs)
         .extracting(ILoggingEvent::getFormattedMessage)
-        .anyMatch(m -> m.contains("1 event · NatsEventStore store · beta"))
+        .anyMatch(m -> m.contains("1 event · NatsEventStore store · poll and push · beta"))
         .anyMatch(m -> m.startsWith("Event cursors are sealed with a per-process key"));
   }
 
