@@ -46,10 +46,12 @@ more than one.
 |---|---|---|
 | **A. Every stream reads the store on a timer** | Simplest | Store reads grow with streams: 5,000 streams are 5,000 reads a second |
 | **B. A timer per node asks for the head and wakes the streams, which read for themselves** | Idle streams cost nothing | One event still makes every stream read the store at once |
-| **C. One check per node for all event types, then one shared read of each type that changed** (recommended) | Store load does not depend on streams, busy or idle, and hardly on event types | A stream has to join the shared batches at the right place (5.3) |
+| **C. One shared read a second per node and event type, into a buffer that all its streams read** (chosen) | Store load does not depend on streams, busy or idle; one thread and one loop per event type | Load grows with event types, and a stream has to join the shared batches at the right place (5.3) |
 | **D. Native signals from each store** | Lowest delay | An implementation for each store, and signals that can be lost |
 
-C is B plus sharing. D is added to C for Redis and NATS (5.2): a signal only makes a read come sooner, so C still
+C is B plus sharing. A first version of C asked for the heads of all event types in one query, and read only the types that
+had changed. That saved a query for each quiet type, and cost a method of `EventStore`, a second loop and its failure
+handling, so it was dropped. D is added to C for Redis and NATS (5.2): a signal only makes a read come sooner, so C still
 delivers when one is lost.
 
 ## 4. What the client sees
@@ -82,8 +84,10 @@ delivers when one is lost.
 
 | Part | Module | Does |
 |---|---|---|
-| `EventWatch` | engine | one per node: asks the store for all heads and finds the event types that changed |
-| `EventTail` | engine | one per event type with an open stream: reads what is new and shares it as a batch |
+| `EventWatch` | engine | one per node: has a reader for each event type with an open stream |
+| `EventReader` | engine | one per event type with an open stream: one thread that reads what is new into the buffer |
+| `EventBuffer` | engine | holds the newest events, and wakes its tailers when some are added |
+| `EventBuffer.Tailer` | engine | one stream's place at the buffer: a read with a timeout |
 | `EventStream` | engine | one per request: position, filter, heartbeat, access, writing |
 | `EventStreams` | engine | opens and counts streams, applies the limits, ends them all at shutdown |
 | `ResponseSink.keepOpen()` | engine | tells the transport that this request has no time limit |
@@ -91,57 +95,36 @@ delivers when one is lost.
 The filter and the conversion to an occurrence come out of `HostedPoll` into a class both use, so a poll and a stream
 cannot disagree about who gets what.
 
-### 5.2 The check and the reader
+### 5.2 The reader and the buffer
 
-Every `clew.events.push.interval` (1 s), while the node has an open stream, `EventWatch` asks the store one question: what
-is the newest position of each event type that has a stream here? This is a new method of `EventStore`, with a default, so
-that a store written against 0.6.0 still works:
+Each event type with an open stream has one `EventReader` on the node, with one thread. The thread waits on a semaphore
+for `clew.events.push.interval` (1 s) at most, and then reads the store, whether it got a permit or the time ran out. A
+hint from the store adds a permit, and so only makes the read come early. No other query looks for news: a read that finds
+nothing is one small query, or two offset lookups in Kafka. So a node makes one such read a second for each event type it
+has a stream of, and a type whose log is slow or fails holds up no other.
 
-```java
-/** The {@link #head} of each of these logs, by name. */
-default Map<String, String> heads(Collection<String> names) {
-  return names.stream().collect(Collectors.toMap(Function.identity(), this::head));
-}
-```
+A read takes up to 500 events after the reader's position, and goes on at once while the log has not ended. Each batch is
+an immutable value `(from, events, next, truncated)`, which the reader adds to the `EventBuffer`. The buffer wakes every
+tailer. The wake carries no data, so a stream may miss any number of them and still gets every event.
 
-| Store | One round trip for all types? |
-|---|---|
-| JDBC | yes: one query of `clew_event_counter`, a table with one row per event type |
-| Kafka | yes: `listOffsets` takes many topics at once (one request per broker) |
-| memory | nothing to save |
-| Redis, NATS | the default at first, one cheap call per type. In a Redis cluster the types' keys live on different nodes, and NATS lists streams in pages, so gather them only if the benchmark says so |
-
-For each type whose head differs from the one seen last time, its `EventTail` reads up to 500 events after its position,
-and again at once while the log has not ended. It publishes each batch as an immutable value `(from, events, next,
-truncated)`, keeps the newest ones (below), and wakes its streams. Heads are compared only for equality, since they are opaque.
-Tails read on virtual threads of their own, so that one slow log does not hold up the others.
-
-A read that found nothing is not published, unless it is truncated or moved the position: a stream left at the old one
-would miss what is published next too. A tail starts at the first head it learns, with an empty batch there. A stream that
-has read as far has nothing to do, and any other reads the store, so an event published between a stream's catch-up and
-the tail's first check is not late.
+A read that found nothing is not added, unless it is truncated or moved the position: a stream left at the old one would
+miss what is published next too. A reader starts at the log's head, with an empty batch there. A stream that has read as
+far has nothing to do, and any other reads the store, so an event published between a stream's catch-up and the reader's
+start is not late.
 
 **The batches kept** are an unbroken run up to the newest: each batch's `from` is the `next` of the one before. A truncated
-batch, or one that does not fit, empties the run and starts it again. A map finds the place of a position in one lookup.
+batch empties the run and starts it again. A map finds the place of a position in one lookup.
 The run takes about `clew.events.push.buffer-size` (4 MB) for each event type, counted as a byte for each character of the
 payload and 400 bytes for each event and each batch (text outside Latin-1 takes twice as much). The oldest batches go
 first, and the newest stays whatever its size, so with 0 it is the only one. The run goes with the type's last stream. A
 read that finds no event but moves the position, as at the end of a Kafka topic whose last record is none, is a batch too:
 without it the next would not fit.
 
-This costs one more round trip when there is something new, and saves one for every type when there is not, which is
-nearly always.
+When the store fails, the reader logs it once, and tries again after 1 s, doubling to 30 s. The streams are not told: a
+client could do nothing about it, and gets its heartbeats and then the events. A stream whose own read fails, as when it
+catches up, does tell its client.
 
-`heads` is one question, so it fails for all event types if it fails for one, such as one whose Kafka topic was deleted.
-Each tail then asks and reads for itself. One that succeeds is part of the next check again. One that fails logs it once,
-wakes its streams to tell their clients, and tries again after 1 s, doubling to 30 s; until it succeeds, the check leaves
-it out. So a type that fails does not hold up the others. A type that the answer has no head for asks for itself too.
-
-Only one check runs at a time, so a store call that never returns stops the checks on the node; only hints from the store
-then deliver. Clew logs a warning when a check has run for more than ten intervals, and at least 10 s, and a line when it
-is over.
-
-**Hints.** A second method with a default lets a store say at once that something was appended, on any node:
+**Hints.** A method with a default lets a store say at once that something was appended, on any node:
 
 ```java
 default EventSubscription subscribe(String name, Runnable onAppend) {
@@ -149,20 +132,19 @@ default EventSubscription subscribe(String name, Runnable onAppend) {
 }
 ```
 
-A hint carries no event, and may come late, repeated or never. The checks go on beside it, for every store. A node has one
-subscription for each event type with a stream, made and closed on threads of its own. A hint makes the tail read at once
-if its last read of the log began 50 ms ago or longer, whether a hint or a check had caused it. Otherwise the tail reads
-when the 50 ms are over, once for all hints that came meanwhile. So a lone event does not wait, and hints that never stop
-cost 20 reads a second and do not put a read off. The checks go on while a hint waits, and one that finds news reads at
-once, also for that hint. All hints that come during a read are answered by one more read, and one that comes while a tail
-waits after a failure does not shorten the wait. A subscription that cannot be made is tried again after 1 s, doubling to 5 minutes, with one warning,
-and one line when it works.
+A hint carries no event, and may come late, repeated or never. The reads at each interval go on
+beside it, for every store. A node has one subscription for each event type with a stream, made and closed on threads of
+its own. The reads of a log start at least 50 ms apart, or the interval if that is shorter: a lone hint has the log read at
+once, and all that come too soon after a read or during it are answered by one more. So a lone event does not wait, and
+hints that never stop cost 20 reads a second and do not put a read off. One that comes while a reader waits after a failure
+does not shorten the wait. A subscription that cannot be made is tried again after 1 s, doubling to 5 minutes, with one
+warning, and one line when it works.
 
 | Store | Hint |
 |---|---|
 | Redis | the append's script ends with `PUBLISH` on the channel named like the stream's key, with `pcall`, so that it cannot fail the append. One listener container for each store holds the one connection |
 | NATS | once every event is confirmed, one empty message for each event name on `_clew.appended.<subject>`. Not the event's own subject: its subscribers get a message before the replicas have stored it, and each node would get every payload twice |
-| JDBC, Kafka, memory | none: an event waits for the next check |
+| JDBC, Kafka, memory | none: an event waits for the next read |
 
 Both need rights that a restricted user may lack; it then works as without hints. Redis refuses the subscription, so clew
 warns. NATS accepts it and reports the refusal to the connection's `ErrorListener`, also for each append.
@@ -172,10 +154,10 @@ warns. NATS accepts it and reports the refusal to the connection's `ErrorListene
 A stream runs on its request's own virtual thread, as the caller. It is a loop with one deadline, so no separate
 heartbeat thread is needed:
 
-1. **Read on from memory**, if the stream's position is in the run of batches that the tail keeps: send what comes after
-   it, to the end of the run. A stream at the `from` of a truncated batch sends an `active` that says so first.
+1. **Read on from memory**, if the stream's position is in the run of batches that the buffer keeps: send what comes after
+   it, a batch at a time. A stream at the `from` of a truncated batch sends an `active` that says so first.
 2. **Otherwise read the store** from its own position, 100 events, when it is its turn (5.5). Go to 1 until the log ends.
-3. **Wait** on a semaphore that the tail releases, until the next heartbeat or access check is due.
+3. **Wait** at the buffer for the next batch, until the next heartbeat or access check is due at the latest.
 
 Step 1 needs no order between positions, which are opaque strings, only equality. A stream that was too slow, or comes
 with an older cursor, does not match and reads the store. The worst a mismatch can do is an extra read, never a lost or
@@ -226,7 +208,7 @@ it.
 Past one of the first two, `events/stream` answers `ResourceExhausted` (-32025) with `data.limit` and `data.max`.
 
 **Turns to read.** A stream past the third limit waits in a queue, in order, for each single read. It does not block: it
-sends its heartbeats, checks access and ends like any other. The check, the tails and polls do not wait for a turn.
+sends its heartbeats, checks access and ends like any other. The readers and polls do not wait for a turn.
 
 A stream is given a turn only while it sleeps, and one that wakes with a turn reads before it does anything else, or gives
 the turn back if memory has the events by now or the stream is over. So no turn is held by a stream that writes to a client
@@ -290,14 +272,14 @@ server's for the HTTP request either, or a trace would collect an hour of spans.
 
 ## 6. Is it efficient?
 
-**The store, when quiet:** one check a second per node. Ten event types on four nodes are 4 small queries a second on
-PostgreSQL, for ten streams or ten thousand, or 40 calls a second on Redis, which has the default. For comparison, on hodor
+**The store, when quiet:** one read a second per node and event type with a stream. Ten event types on four nodes are 40
+small queries a second, or 80 offset lookups on Kafka, for ten streams or ten thousand. For comparison, on hodor
 clew served about 8,470 empty polls a second from PostgreSQL and 23,600 from Redis, each with at least one read.
 
-**The store, when busy:** one read more per node for each type that changed, whatever the number of its streams.
+**The store, when busy:** the same reads, which now find something, and with hints up to 20 a second for each type.
 
-**Delay:** with Redis and NATS, that of a hint and a read. For the other stores the check does not make events arrive
-sooner, since the delay is the interval, half of it on average. But it is cheap enough that an application may set the
+**Delay:** with Redis and NATS, that of a hint and a read. For the other stores the delay is the
+interval, half of it on average. A read is cheap enough that an application may set the
 interval to 250 ms. Hints cost at most 20 reads a second for each type and node,
 however many they are; of steady events, each then arrives up to 50 ms later.
 
@@ -309,7 +291,7 @@ its type: 50 events a second to 1,000 streams are 50,000 filter runs a second. T
 for each stream, for simplicity. If the benchmark shows that to matter, decode once per batch.
 
 **Compared with polling:** 1,000 clients that poll every 30 s make 33 requests a second and learn of an event 15 s late on
-average. As streams they make as many heartbeats, one store check a second, and learn of it after about half a second.
+average. As streams they make as many heartbeats, one store read a second, and learn of it after about half a second.
 
 None of this is measured yet. The benchmark in section 9 decides whether the defaults stand.
 
@@ -318,7 +300,7 @@ None of this is measured yet. The benchmark in section 9 decides whether the def
 - **A nudge from this node.** After an append, the node can read at once, which removes the delay on a single node for the
   stores without hints.
 - **Hints from more stores**, such as PostgreSQL `LISTEN`.
-- **Webhooks** can take their events from the same tails.
+- **Webhooks** can take their events from the same readers.
 
 ## 8. Decisions
 
@@ -339,9 +321,9 @@ James, 2026-12-23:
 - **Unit, on the in-memory store:** the join in 5.3 for every case (batch start, middle, end, missed batch, trimmed log);
   no event lost or repeated while publishing races with opening a stream; a filtered-out event moves the heartbeat's
   cursor; revoked access on a busy stream; each limit; each reason to end.
-- **Each store, in containers:** `heads` agrees with `head` for every name, one never published included; publish on one node, receive on another; resume on the other node.
+- **Each store, in containers:** publish on one node, receive on another; resume on the other node.
 - **Hints:** with a long interval, an event over Redis and NATS still comes at once; without rights, and after a cut
-  connection, events still come with the checks.
+  connection, events still come with the reads at each interval.
 - **HTTP:** a stream outlives `request-timeout`; a graceful stop with open streams whose clients read takes seconds, not 30; a client that
   vanishes is released; a client that stops reading does not delay another.
 - **stdio:** cancel by id stops only that stream; end of input ends the process at once.

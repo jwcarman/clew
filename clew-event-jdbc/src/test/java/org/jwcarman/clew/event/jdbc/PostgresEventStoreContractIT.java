@@ -62,7 +62,6 @@ class PostgresEventStoreContractIT extends JdbcEventStoreContract {
   private static List<Consumer<JdbcEventStore>> reads() {
     return List.of(
         store -> store.head("a"),
-        store -> store.heads(List.of("a")),
         store -> store.read("a", "jdbc:0", null, 1),
         store -> store.trim("a", Instant.EPOCH));
   }

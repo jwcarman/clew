@@ -18,12 +18,13 @@ package org.jwcarman.clew.engine.event;
 import java.util.List;
 
 /**
- * What an {@link EventTail} read last, for every stream of its event. Positions are compared only
- * for equality: a stream that is at {@code from}, or at the position of one of the events, goes on
- * from there in this batch; one that is at {@code next} has seen it; and any other reads the store.
+ * What an {@link EventReader} read at once, for every stream of its event. Positions are compared
+ * only for equality: a stream that is at {@code from}, or at the position of one of the events,
+ * goes on from there in this batch; one that is at {@code next} has seen it; and any other reads
+ * the store.
  *
- * @param from the position the tail read after
- * @param events the events after it, in order; none for the batch a tail starts with, and when
+ * @param from the position it was read after
+ * @param events the events after it, in order; none for the batch a reader starts with, and when
  *     everything that was new is gone from the store
  * @param next the position to continue from, that of the last event if there is one
  * @param truncated whether events between {@code from} and the first event were missed

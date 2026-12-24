@@ -19,7 +19,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
@@ -33,10 +32,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.ListOffsetsOptions;
-import org.apache.kafka.clients.admin.ListOffsetsResult;
 import org.apache.kafka.clients.admin.OffsetSpec;
 import org.apache.kafka.clients.consumer.CloseOptions;
 import org.apache.kafka.clients.consumer.Consumer;
@@ -203,37 +200,8 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
     return format(new Log(name).offset(OffsetSpec.latest()));
   }
 
-  /**
-   * {@inheritDoc}
-   *
-   * <p>This is one call, which fails if it takes longer than 30 seconds, as it does if one of the
-   * topics is missing.
-   */
-  @Override
-  public Map<String, String> heads(Collection<String> names) {
-    Map<TopicPartition, OffsetSpec> latest =
-        names.stream().collect(Collectors.toMap(this::partition, _ -> OffsetSpec.latest()));
-    ListOffsetsResult found = offsets(latest, readLimit);
-    return names.stream()
-        .collect(
-            Collectors.toMap(Function.identity(), name -> format(offset(found, partition(name)))));
-  }
-
   private TopicPartition partition(String name) {
     return new TopicPartition(topicPrefix + name, PARTITION);
-  }
-
-  private ListOffsetsResult offsets(Map<TopicPartition, OffsetSpec> specs, Duration limit) {
-    return admin.listOffsets(specs, new ListOffsetsOptions().timeoutMs((int) limit.toMillis()));
-  }
-
-  private static long offset(ListOffsetsResult found, TopicPartition partition) {
-    return found
-        .partitionResult(partition)
-        .toCompletionStage()
-        .toCompletableFuture()
-        .join()
-        .offset();
   }
 
   /**
@@ -330,7 +298,14 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
 
     /** The offset {@code spec} asks for; -1 if it asks for a time later than every record. */
     long offset(OffsetSpec spec) {
-      return KafkaEventStore.offset(offsets(Map.of(partition, spec), left()), partition);
+      return admin
+          .listOffsets(
+              Map.of(partition, spec), new ListOffsetsOptions().timeoutMs((int) left().toMillis()))
+          .partitionResult(partition)
+          .toCompletionStage()
+          .toCompletableFuture()
+          .join()
+          .offset();
     }
 
     /**

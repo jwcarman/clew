@@ -352,7 +352,7 @@ class EventStreamHttpIT {
 
   /**
    * Has a client come back that has missed two events, which the store has lost, while another
-   * stream keeps the node's memory. The tail has read each event by itself.
+   * stream keeps the node's memory. The reader has read each event by itself.
    *
    * @return whether the client is told of a gap
    */

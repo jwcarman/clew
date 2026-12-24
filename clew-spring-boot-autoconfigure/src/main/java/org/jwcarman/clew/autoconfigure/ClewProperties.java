@@ -172,8 +172,8 @@ public record ClewProperties(
      *
      * @param enabled whether events are pushed; {@code true} by default. Without it {@code
      *     events/stream} is answered as unsupported, and clients poll
-     * @param interval how often each node looks for new events while it has a stream open, one
-     *     second by default; one small query, however many streams there are
+     * @param interval how often each node reads the store for new events of each event name that it
+     *     has a stream of, one second by default; however many streams there are
      * @param maxDuration the longest a stream stays open, one hour by default, after which its
      *     client opens the next one; each ends up to a tenth earlier, at random. A stream ends
      *     before that when the caller's access token expires. If that time is not known, as for an

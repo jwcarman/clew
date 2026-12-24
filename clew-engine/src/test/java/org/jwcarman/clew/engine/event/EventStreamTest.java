@@ -59,9 +59,9 @@ import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.encryption.EncryptionKeys;
 import org.jwcarman.clew.engine.encryption.Sealer;
 import org.jwcarman.clew.engine.event.CatchUps.Turn;
+import org.jwcarman.clew.engine.event.EventBuffer.Tailer;
 import org.jwcarman.clew.engine.event.EventStream.Subscription;
 import org.jwcarman.clew.engine.event.EventStream.Timing;
-import org.jwcarman.clew.engine.event.EventTail.Listener;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
@@ -89,7 +89,7 @@ class EventStreamTest {
 
   private record Caller(ClewIdentity identity) implements ClewEventContext {}
 
-  /** One read of the store; a stream's asks for 100 events, a tail's for 500. */
+  /** One read of the store; a stream's asks for 100 events, a reader's for 500. */
   private record Read(String after, Instant notBefore, int limit) {}
 
   /** Passes every call on, and notes each read; fails while it is broken. */
@@ -339,8 +339,8 @@ class EventStreamTest {
   private StreamEnd run(String cursor, Instant notBefore) {
     stream = stream(store, sink, cursor, notBefore, time);
     try (EventStream opened = stream;
-        Listener listener = watch.open(ORDER)) {
-      opened.open(listener);
+        Tailer tailer = watch.open(ORDER)) {
+      opened.open(tailer);
       return opened.follow();
     }
   }
@@ -485,12 +485,13 @@ class EventStreamTest {
 
     @Test
     void at_an_event_of_a_batch_the_rest_is_taken() {
-      // The tail starts at the head before event 1, and the cursor is older. The stream reads 0 to
+      // The reader starts at the head before event 1, and the cursor is older. The stream reads 0
+      // to
       // 2
-      // itself, and the tail's first batch has 1 to 4.
+      // itself, and the reader's first batch has 1 to 4.
       String start = cursorNow();
       publish(0, 0);
-      try (Listener first = watch.open(ORDER)) {
+      try (Tailer first = watch.open(ORDER)) {
         time.advance(Duration.ofMillis(500));
         assertThat(first.latest()).isNotNull();
         publish(1, 2);
@@ -510,7 +511,7 @@ class EventStreamTest {
     void at_the_last_event_of_a_batch_nothing_is_left_to_do() {
       String start = cursorNow();
       publish(0, 0);
-      try (Listener first = watch.open(ORDER)) {
+      try (Tailer first = watch.open(ORDER)) {
         time.advance(Duration.ofMillis(500));
         assertThat(first.latest()).isNotNull();
         publish(1, 2);
@@ -520,7 +521,7 @@ class EventStreamTest {
       }
 
       assertThat(sink.sent).containsExactly("0 active", "0 event 0", "0 event 1", "0 event 2");
-      assertThat(store.reads).extracting(Read::limit).containsExactlyInAnyOrder(100, 500);
+      assertThat(store.readsByStreams()).isEqualTo(1);
     }
 
     @Test
@@ -592,7 +593,7 @@ class EventStreamTest {
       sink.onMessage =
           message -> {
             if (message.equals("event 1")) {
-              // The tail reads across the gap too, and this batch is not in its memory with event
+              // The reader reads across the gap too, and this batch is not in its memory with event
               // 1.
               publish(2, 3);
               time.block(Duration.ofSeconds(1));
@@ -614,8 +615,8 @@ class EventStreamTest {
     }
 
     @Test
-    void an_event_published_before_the_tails_first_check_is_not_late() {
-      // After the stream has read the log to its end, and before the tail learns the head.
+    void an_event_published_before_the_readers_first_read_is_not_late() {
+      // After the stream has read the log to its end, and before the reader learns the head.
       sink.onMessage =
           message -> {
             if (message.equals("active")) {
@@ -659,13 +660,13 @@ class EventStreamTest {
     }
   }
 
-  /** What the tail still holds, for as long as another stream keeps it. */
+  /** What the reader still holds, for as long as another stream keeps it. */
   @Nested
   class From_memory {
 
-    private Listener other;
+    private Tailer other;
 
-    /** Lets the tail start, and read what the test then publishes. */
+    /** Lets the reader start, and read what the test then publishes. */
     @BeforeEach
     void open_another() {
       other = watch.open(ORDER);
@@ -732,7 +733,7 @@ class EventStreamTest {
     }
 
     @Test
-    void a_gap_that_the_tail_has_read_is_told_from_memory() {
+    void a_gap_that_the_reader_has_read_is_told_from_memory() {
       String start = cursorNow();
       publish(1, 3);
       store.trim(ORDER, time.instant().plusSeconds(1));
@@ -745,7 +746,7 @@ class EventStreamTest {
       assertThat(store.readsByStreams()).isZero();
     }
 
-    /** The tail read events 1 to 3 ten seconds before 4, and the client wants the last five. */
+    /** The reader read events 1 to 3 ten seconds before 4, and the client wants the last five. */
     @Test
     void an_event_that_is_older_than_the_client_wants_is_left_to_the_store() {
       String start = cursorNow();
@@ -761,7 +762,7 @@ class EventStreamTest {
     }
 
     /**
-     * Nothing new has come for longer than the retention, so the tail still has what is deleted.
+     * Nothing new has come for longer than the retention, so the reader still has what is deleted.
      */
     @Test
     void an_event_past_its_retention_is_left_to_the_store() {
@@ -792,7 +793,7 @@ class EventStreamTest {
       assertThat(store.readsByStreams()).isEqualTo(1);
     }
 
-    /** Record 4 is no event, and the last one when the tail reads. */
+    /** Record 4 is no event, and the last one when the reader reads. */
     @Test
     void records_that_are_no_events_do_not_break_it() {
       store.noEvents = Set.of("4", "7");
@@ -913,15 +914,15 @@ class EventStreamTest {
       assertThat(sink.sent).containsExactly("0 active truncated");
     }
 
-    /** The tail reads them when it can again, but they are older than the stream. */
+    /** The reader reads them when it can again, but they are older than the stream. */
     @Test
-    void one_that_starts_from_now_does_not_get_what_the_tail_has_yet_to_read() {
-      try (Listener other = watch.open(ORDER)) {
+    void one_that_starts_from_now_does_not_get_what_the_reader_has_yet_to_read() {
+      try (Tailer other = watch.open(ORDER)) {
         time.advance(Duration.ofMillis(500));
         store.broken = true;
         publish(4, 4);
         time.advance(Duration.ofSeconds(2));
-        assertThat(other.failing()).isTrue();
+        assertThat(other.latest().events()).as("the reader fails").isEmpty();
         publish(5, 6);
         store.broken = false;
         time.at(4.2, () -> publish(7, 7));
@@ -934,10 +935,10 @@ class EventStreamTest {
       assertThat(sink.events()).containsExactly("7");
     }
 
-    /** The tail reads the event while the stream still waits for the store to answer. */
+    /** The reader reads the event while the stream still waits for the store to answer. */
     @Test
     void one_that_starts_from_now_gets_what_comes_while_it_asks_where_that_is() {
-      try (Listener other = watch.open(ORDER)) {
+      try (Tailer other = watch.open(ORDER)) {
         time.advance(Duration.ofMillis(500));
         assertThat(other.latest()).isNotNull();
         store.afterHead =
@@ -964,10 +965,10 @@ class EventStreamTest {
       assertThat(sink.sent).isEmpty();
     }
 
-    /** The cursor is past where the tail has come, which then reads as far. */
+    /** The cursor is past where the reader has come, which then reads as far. */
     @Test
-    void what_the_tail_reads_meanwhile_needs_no_turn() {
-      try (Listener other = watch.open(ORDER)) {
+    void what_the_reader_reads_meanwhile_needs_no_turn() {
+      try (Tailer other = watch.open(ORDER)) {
         time.advance(Duration.ofMillis(500));
         assertThat(other.latest()).isNotNull();
         publish(4, 5);
@@ -1015,11 +1016,12 @@ class EventStreamTest {
 
     @Test
     void it_leaves_at_once_when_the_client_goes() {
+      Thread waiting = Thread.currentThread();
       time.at(
           3,
           () -> {
             sink.cancelled = true;
-            Thread.currentThread().interrupt();
+            waiting.interrupt();
           });
 
       assertThat(run(start)).isEqualTo(StreamEnd.CLIENT);
@@ -1408,25 +1410,24 @@ class EventStreamTest {
               "0 active", "1 error -32603", "2 event 1", "2 error -32603", "3 event 2");
     }
 
+    /** The shared reader logs it and tries again; a client could do nothing about it. */
     @Test
-    void an_outage_is_told_once_and_nothing_is_lost() {
+    void a_stream_that_is_up_to_date_sits_out_an_outage_and_nothing_is_lost() {
       time.at(3.5, () -> store.broken = true);
       time.at(4.2, () -> publish(1, 2));
-      time.at(6.5, () -> store.broken = false);
-      time.at(20.5, () -> publish(3, 3));
-      time.at(22.5, () -> store.broken = true);
-      endAt(25);
+      time.at(40.5, () -> store.broken = false);
+      endAt(99);
 
       run(null);
 
       assertThat(sink.sent)
           .containsExactly(
               "0 active",
-              "4 error -32603",
-              "7 event 1",
-              "7 event 2",
-              "21 event 3",
-              "23 error -32603");
+              "30 heartbeat",
+              "60 heartbeat",
+              "65 event 1",
+              "65 event 2",
+              "95 heartbeat");
     }
 
     @Test
@@ -1498,8 +1499,8 @@ class EventStreamTest {
       stream = stream(store, sink, start, null, time);
       stream.end();
 
-      try (Listener listener = watch.open(ORDER)) {
-        stream.open(listener);
+      try (Tailer tailer = watch.open(ORDER)) {
+        stream.open(tailer);
         assertThat(stream.follow()).isEqualTo(StreamEnd.SHUTDOWN);
       }
 
@@ -1519,11 +1520,12 @@ class EventStreamTest {
 
     @Test
     void when_the_transport_interrupts_the_wait_of_a_client_that_has_gone() {
+      Thread waiting = Thread.currentThread();
       time.at(
           3,
           () -> {
             sink.cancelled = true;
-            Thread.currentThread().interrupt();
+            waiting.interrupt();
           });
 
       assertThat(run(null)).isEqualTo(StreamEnd.CLIENT);
@@ -1552,7 +1554,7 @@ class EventStreamTest {
 
     @Test
     void with_an_internal_error_when_an_interrupt_is_not_the_clients() {
-      time.at(3, () -> Thread.currentThread().interrupt());
+      time.at(3, Thread.currentThread()::interrupt);
 
       assertThatThrownBy(() -> run(null))
           .isInstanceOf(JsonRpcException.InternalError.class)
@@ -1947,8 +1949,8 @@ class EventStreamTest {
       while (!client.finished()) {
         client.begin();
         try (EventStream opened = stream(from, client, client.cursor, null, realTime);
-            Listener listener = on.open(ORDER)) {
-          opened.open(listener);
+            Tailer tailer = on.open(ORDER)) {
+          opened.open(tailer);
           opened.follow();
         }
       }
@@ -2044,13 +2046,15 @@ class EventStreamTest {
               .map(each -> stream(shared, each, null, null, EventTime.of(clock)))
               .toList();
       try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
-          Listener tail = realWatch.open(ORDER)) {
+          Tailer tail = realWatch.open(ORDER)) {
         List<Future<StreamEnd>> ends =
             streams.stream().map(each -> threads.submit(() -> follow(realWatch, each))).toList();
         for (CountingSink each : sinks) {
           assertThat(each.active.await(10, TimeUnit.SECONDS)).isTrue();
         }
-        assertThat(tail.await(Duration.ofSeconds(10))).as("the tail knows the head").isTrue();
+        while (tail.latest() == null) {
+          assertThat(tail.await(Duration.ofSeconds(10))).as("the reader has started").isTrue();
+        }
         shared.reads.clear();
 
         for (int id = 1; id <= events; id++) {
@@ -2063,13 +2067,13 @@ class EventStreamTest {
         endAll(streams, ends);
       }
 
-      assertThat(shared.reads).hasSize(events).allMatch(read -> read.limit() == 500);
+      assertThat(shared.reads).as("only by the reader").allMatch(read -> read.limit() == 500);
     }
 
     private static StreamEnd follow(EventWatch watch, EventStream stream) {
       try (stream;
-          Listener listener = watch.open(ORDER)) {
-        stream.open(listener);
+          Tailer tailer = watch.open(ORDER)) {
+        stream.open(tailer);
         return stream.follow();
       }
     }

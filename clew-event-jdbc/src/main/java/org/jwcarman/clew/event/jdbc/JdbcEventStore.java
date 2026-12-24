@@ -22,12 +22,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -44,7 +41,6 @@ import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ResultSetExtractor;
-import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.support.SQLExceptionTranslator;
 import org.springframework.jdbc.support.SQLStateSQLExceptionTranslator;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -268,19 +264,6 @@ public final class JdbcEventStore implements EventStore {
   public String head(String name) {
     Counter counter = Objects.requireNonNull(outside.execute(_ -> counter(reads, name)));
     return format(counter.position());
-  }
-
-  /** {@inheritDoc} This is one query. */
-  @Override
-  public Map<String, String> heads(Collection<String> names) {
-    Map<String, String> heads = new HashMap<>();
-    names.forEach(name -> heads.put(name, format(0)));
-    if (!heads.isEmpty()) {
-      RowCallbackHandler counters = row -> heads.put(row.getString(1), format(row.getLong(2)));
-      outside.executeWithoutResult(
-          _ -> reads.query(sql.heads(heads.size()), counters, heads.keySet().toArray()));
-    }
-    return heads;
   }
 
   /** Returns a name's counter, at 0 if it has no row yet. */

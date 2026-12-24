@@ -23,8 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clew.events.jdbc.read-timeout` limits how long a read of the JDBC event store may take, 30 seconds
   by default. The constructor of `JdbcEventStore` takes it too.
 - An event name that starts with `mcp.` fails startup: the protocol may name events of its own so.
-- `EventStore.heads` asks a store for the ends of several logs at once, which push does every second.
-  It has a default, so a store of your own works as it is.
 - `EventStore.subscribe` lets a store tell a node at once that an event was appended on any node. Its
   default does nothing. Redis does it with an empty message on the channel `clew:events:<name>`, and
   NATS on the subject `_clew.appended.clew.events.<name>`; a user with restricted rights needs the

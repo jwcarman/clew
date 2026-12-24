@@ -158,7 +158,7 @@ Kafka and NATS stores are in the next four sections.
 | `clew.events.trim-interval` | `Duration` | `1m` | How often events older than their retention are removed from the store; must be positive. |
 | `clew.events.memory.capacity` | `int` | `10000` | The most events the in-memory store keeps of each name; at least 1. The oldest go first. |
 | `clew.events.push.enabled` | `boolean` | `true` | Whether published events are also pushed, to the clients that keep an events/stream request open. Without it, clients poll. |
-| `clew.events.push.interval` | `Duration` | `1s` | How often each node looks for new events in the store while it has a stream open, whatever the number of streams; must be positive. |
+| `clew.events.push.interval` | `Duration` | `1s` | How often each node reads the store for new events of each event name that it has a stream of, whatever the number of streams; must be positive. |
 | `clew.events.push.max-duration` | `Duration` | `1h` | The longest a stream stays open, after which its client opens the next one; must be positive. Each stream ends up to a tenth earlier, at random, so that not all clients come back at once, and no later than the caller's access token expires, if that time is known. |
 | `clew.events.push.max-streams` | `int` | `4000` | The most streams each node keeps open; at least 1. A stream may hold a connection of its own, so keep this well below what the web server accepts. |
 | `clew.events.push.max-streams-per-caller` | `int` | `100` | The most streams one caller has open on each node; at least 1. Anonymous callers cannot be told apart, so only clew.events.push.max-streams applies to them. |

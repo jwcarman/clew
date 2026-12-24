@@ -18,7 +18,9 @@ package org.jwcarman.clew.engine.event;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import org.jwcarman.clew.engine.event.EventTail.Listener;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import org.jwcarman.clew.engine.event.EventBuffer.Tailer;
 
 /** The time as push delivery sees it. Tests move it by hand. */
 interface EventTime {
@@ -29,14 +31,22 @@ interface EventTime {
   /** Returns a time in nanoseconds that only its differences give a meaning. */
   long nanos();
 
-  /** Waits until the listener is woken, or for {@code atMost}. */
-  void await(Listener listener, Duration atMost) throws InterruptedException;
+  /** Waits until the tailer is woken, or for {@code atMost}. */
+  void await(Tailer tailer, Duration atMost) throws InterruptedException;
+
+  /** Waits until there is a permit, and takes it, or for {@code atMost}. */
+  void tryAcquire(Semaphore permits, Duration atMost) throws InterruptedException;
+
+  /** Waits this long, or not at all if it is not positive. */
+  void sleep(Duration duration) throws InterruptedException;
 
   /**
    * Runs a task once, on a thread of its own, when this much time has passed; at once for a delay
    * of zero.
+   *
+   * @param thread the thread's name
    */
-  void after(Duration delay, Runnable task);
+  void after(String thread, Duration delay, Runnable task);
 
   /**
    * Returns the real time, with the time of day from {@code clock}. It runs each task on a new
@@ -60,14 +70,23 @@ interface EventTime {
       }
 
       @Override
-      public void await(Listener listener, Duration atMost) throws InterruptedException {
-        listener.await(atMost);
+      public void await(Tailer tailer, Duration atMost) throws InterruptedException {
+        tailer.await(atMost);
       }
 
       @Override
-      public void after(Duration delay, Runnable task) {
-        Thread thread =
-            Thread.ofVirtual().name("clew-event-watch").unstarted(() -> runAfter(delay, task));
+      public void tryAcquire(Semaphore permits, Duration atMost) throws InterruptedException {
+        permits.tryAcquire(atMost.toNanos(), TimeUnit.NANOSECONDS);
+      }
+
+      @Override
+      public void sleep(Duration duration) throws InterruptedException {
+        Thread.sleep(duration);
+      }
+
+      @Override
+      public void after(String name, Duration delay, Runnable task) {
+        Thread thread = Thread.ofVirtual().name(name).unstarted(() -> runAfter(delay, task));
         thread.setContextClassLoader(application);
         thread.start();
       }

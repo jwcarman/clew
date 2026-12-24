@@ -20,8 +20,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jwcarman.clew.engine.event.EventBuffer.Tailer;
 import org.jwcarman.clew.engine.event.EventSubscribers.Subscriber;
-import org.jwcarman.clew.engine.event.EventTail.Listener;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.model.event.EventOccurrence;
@@ -32,10 +32,10 @@ import org.slf4j.LoggerFactory;
  * One open {@code events/stream}: sends the subscriber each event after its position, in order. It
  * runs on the request's own thread, and only {@link #end} may be called from another.
  *
- * <p>The stream goes on from its position with what the {@link EventTail} has read for all streams
- * and still holds. If the position is not there, or events after it have become too old, it reads
- * the store, as one of the few that {@link CatchUps} allows at the same time. So a mismatch costs a
- * read, and never loses or repeats an event.
+ * <p>The stream goes on from its position with what the {@link EventReader} has read for all
+ * streams and still holds. If the position is not there, or events after it have become too old, it
+ * reads the store, as one of the few that {@link CatchUps} allows at the same time. So a mismatch
+ * costs a read, and never loses or repeats an event.
  *
  * <p>What fails is tried again, after 1 second at first and 30 at most, and the client is told once
  * for each run of failures. The position does not move past an event whose predicate or payload
@@ -109,7 +109,7 @@ final class EventStream implements AutoCloseable {
   private final Outage reading = new Outage();
   private final Outage sending = new Outage();
 
-  private final AtomicReference<Listener> listener = new AtomicReference<>();
+  private final AtomicReference<Tailer> tailer = new AtomicReference<>();
   private volatile boolean ending;
 
   /** The last event sent or passed over. */
@@ -120,11 +120,8 @@ final class EventStream implements AutoCloseable {
 
   private int sent;
 
-  /** Whether the log may have events that are neither pending nor still to come from the tail. */
+  /** Whether the log may have events that are neither pending nor still to come from the tailer. */
   private boolean behind;
-
-  /** The tail's newest batch when this stream last read on. */
-  private EventBatch seen;
 
   /**
    * Creates a stream that is not open yet.
@@ -169,13 +166,11 @@ final class EventStream implements AutoCloseable {
    * longer than the request may: it is told that nothing was missed, and if the first read finds
    * otherwise, a second {@code active} says so.
    *
-   * @param listener hears of the event's news; opened before this call, so that the stream hears of
-   *     everything it does not read itself
+   * @param tailer the stream's place at the event's buffer; opened before this call, and so before
+   *     the store is asked for anything: a batch that comes later may have what it leaves out
    */
-  void open(Listener listener) {
-    this.listener.set(listener);
-    // Before the store is asked for anything: a batch that comes later may have what it leaves out.
-    seen = listener.latest();
+  void open(Tailer tailer) {
+    this.tailer.set(tailer);
     Optional<String> start = start();
     boolean truncated;
     if (start.isPresent()) {
@@ -213,9 +208,7 @@ final class EventStream implements AutoCloseable {
         if (end.isPresent()) {
           return end.get();
         }
-        if (!advance()) {
-          sleep();
-        }
+        advance();
       }
     } catch (InterruptedException _) {
       Thread.currentThread().interrupt();
@@ -239,7 +232,7 @@ final class EventStream implements AutoCloseable {
   }
 
   private void wake() {
-    Listener waiting = listener.get();
+    Tailer waiting = tailer.get();
     if (waiting != null) {
       waiting.wake();
     }
@@ -295,28 +288,23 @@ final class EventStream implements AutoCloseable {
     return false;
   }
 
-  /** Does the next piece of work; returns false if there is none that may be done now. */
-  private boolean advance() {
+  /** Does the next piece of work, or waits until there is one or something is due. */
+  private void advance() throws InterruptedException {
     if (access.lasts()) {
       turn.close();
-      return false;
-    }
-    if (!retry.isDue()) {
-      return false;
-    }
-    if (sent < pending.size()) {
+      pause();
+    } else if (!retry.isDue()) {
+      pause();
+    } else if (sent < pending.size()) {
       send(pending.get(sent));
-      return true;
-    }
-    if (behind || listener.get().latest() != seen) {
-      return readOn();
-    }
-    if (listener.get().failing()) {
-      tell(reading, internalError());
+    } else if (behind) {
+      catchUp();
     } else {
-      reading.isOver();
+      tailer
+          .get()
+          .read(position, this::earliest, untilNextDue())
+          .ifPresentOrElse(this::goOn, () -> behind = true);
     }
-    return false;
   }
 
   private void send(StoredEvent stored) {
@@ -338,30 +326,32 @@ final class EventStream implements AutoCloseable {
     }
   }
 
-  /** Reads on from the position; returns false if the stream has to wait for its turn. */
-  private boolean readOn() {
-    seen = listener.get().latest();
+  /** Reads on from memory if it can, and otherwise from the store once it is this stream's turn. */
+  private void catchUp() throws InterruptedException {
     Optional<EventRead> recent = fromMemory();
     if (recent.isPresent()) {
       goOn(recent.get());
-      return true;
+    } else if (turn.request()) {
+      readStore();
+    } else if (awaitTurn()) {
+      if (over().isPresent()) {
+        turn.close();
+      } else {
+        // Before all else that is due: writing and checking access may take long.
+        catchUp();
+      }
     }
-    behind = true;
-    if (!turn.request()) {
-      return false;
-    }
-    catchUp();
-    return true;
   }
 
   private void goOn(EventRead read) {
+    reading.isOver();
     take(read);
     if (read.truncated()) {
       active(true);
     }
   }
 
-  private void catchUp() {
+  private void readStore() {
     EventRead read;
     try {
       read = fromStore();
@@ -380,25 +370,24 @@ final class EventStream implements AutoCloseable {
       retry.in(reading.delay());
       return;
     }
-    if (!listener.get().failing()) {
-      reading.isOver();
-    }
     goOn(read);
   }
 
-  /**
-   * What the tail still holds after the position, unless it is too old: the store would withhold an
-   * event before {@code notBefore}, and has deleted, or soon will, one past its retention.
-   */
+  /** What memory holds after the position, if that is there and not too old. */
   private Optional<EventRead> fromMemory() {
-    Instant kept = timing.time().now().minus(subscription.retention());
-    Instant notBefore = subscription.notBefore();
-    Optional<EventRead> recent =
-        listener
-            .get()
-            .readOn(position, notBefore == null || notBefore.isBefore(kept) ? kept : notBefore);
+    Optional<EventRead> recent = tailer.get().readNow(position, earliest());
     recent.ifPresent(_ -> turn.close());
     return recent;
+  }
+
+  /**
+   * The earliest append time of an event that may be read from memory: the store would withhold one
+   * before {@code notBefore}, and has deleted, or soon will, one past its retention.
+   */
+  private Instant earliest() {
+    Instant kept = timing.time().now().minus(subscription.retention());
+    Instant notBefore = subscription.notBefore();
+    return notBefore == null || notBefore.isBefore(kept) ? kept : notBefore;
   }
 
   private Optional<EventRead> fromStoreIfFree() {
@@ -436,8 +425,8 @@ final class EventStream implements AutoCloseable {
     return cursors.sealStored(subscription.binding(), position);
   }
 
-  /** Waits until there is news, or until the next thing is due. */
-  private void sleep() throws InterruptedException {
+  /** The time until something has to be done although nothing is new; not negative. */
+  private Duration untilNextDue() {
     long nanos =
         Math.min(Math.min(silence.nanosLeft(), accessCheck.nanosLeft()), lifetime.nanosLeft());
     if (!retry.isDue()) {
@@ -449,22 +438,19 @@ final class EventStream implements AutoCloseable {
     if (untilExpiry != null && untilExpiry.compareTo(wait) < 0) {
       wait = untilExpiry;
     }
-    if (!await(wait.isNegative() ? Duration.ZERO : wait)) {
-      return;
-    }
-    if (over().isPresent()) {
-      turn.close();
-    } else {
-      // Before all else that is due: writing and checking access may take long.
-      readOn();
-    }
+    return wait.isNegative() ? Duration.ZERO : wait;
   }
 
-  /** Waits for news, and returns whether the stream has been given its turn to read meanwhile. */
-  private boolean await(Duration atMost) throws InterruptedException {
+  /** Waits until something is due, or until the stream is woken. */
+  private void pause() throws InterruptedException {
+    timing.time().await(tailer.get(), untilNextDue());
+  }
+
+  /** Waits as {@link #pause} does, and returns whether it is the stream's turn to read. */
+  private boolean awaitTurn() throws InterruptedException {
     turn.fallAsleep();
     try {
-      timing.time().await(listener.get(), atMost);
+      pause();
     } catch (InterruptedException e) {
       turn.close();
       throw e;

@@ -15,25 +15,31 @@
  */
 package org.jwcarman.clew.engine.event;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
- * The newest events of one log, as its {@link EventTail} has read them: a run of batches of which
+ * The newest events of one log, as its {@link EventReader} has read them: a run of batches of which
  * each starts where the one before ends. A stream whose position is in it reads on from here and
- * not from the store. A batch that does not fit the run, or that tells of missed events, starts a
- * new one, so nobody can read across a gap without being told.
+ * not from the store. A batch that tells of missed events starts a new one, so nobody can read
+ * across a gap without being told.
  *
  * <p>It drops the oldest batches when all take too much. The newest stays, whatever its size.
  *
- * <p>One thread at a time adds; any may read meanwhile, without waiting.
+ * <p>One thread at a time adds, and that wakes every {@link Tailer}. Each of them reads on at its
+ * own pace from its own position, and holds up neither the thread that adds nor another tailer.
  */
 final class EventBuffer {
 
@@ -52,7 +58,9 @@ final class EventBuffer {
    */
   private record Place(EventBatch batch, int index, boolean truncated) {}
 
+  private final EventTime time;
   private final long mostBytes;
+  private final Set<Tailer> tailers = ConcurrentHashMap.newKeySet();
   private final Map<String, Place> places = new ConcurrentHashMap<>();
   private final AtomicReference<EventBatch> latest = new AtomicReference<>();
 
@@ -64,21 +72,40 @@ final class EventBuffer {
   /**
    * Creates an empty one.
    *
+   * @param time the time that tailers wait by
    * @param mostBytes about what the batches held may take
    */
-  EventBuffer(long mostBytes) {
+  EventBuffer(EventTime time, long mostBytes) {
+    this.time = time;
     this.mostBytes = mostBytes;
   }
 
-  /** Returns the newest batch; null until there is one. */
-  EventBatch latest() {
-    return latest.get();
+  /**
+   * Adds a tailer, which is woken by what is added from now on.
+   *
+   * @param closed runs when it is closed, and is no longer a tailer
+   */
+  Tailer tailer(Runnable closed) {
+    Tailer tailer = new Tailer(closed);
+    tailers.add(tailer);
+    // Only now: what is added in between either counts as seen or wakes it.
+    tailer.seen = latest.get();
+    return tailer;
   }
 
-  /** Adds what comes next, and forgets what is there if it does not. */
+  /** Whether anybody reads this. */
+  boolean hasTailers() {
+    return !tailers.isEmpty();
+  }
+
+  /**
+   * Adds what comes next, and wakes every tailer.
+   *
+   * @param batch starts where the newest one ends; if events were missed before it, all that is
+   *     there is forgotten
+   */
   void add(EventBatch batch) {
-    EventBatch before = latest.get();
-    if (before == null || batch.truncated() || !batch.from().equals(before.next())) {
+    if (batch.truncated()) {
       places.clear();
       batches.clear();
       bytes = 0;
@@ -96,6 +123,7 @@ final class EventBuffer {
       drop(batches.remove());
     }
     latest.set(batch);
+    tailers.forEach(Tailer::wake);
   }
 
   /** Forgets the oldest batch, all but its end, which is the start of the next. */
@@ -113,14 +141,7 @@ final class EventBuffer {
             .sum();
   }
 
-  /**
-   * Reads on after a position, as {@link EventStore#read} does: at most to the end of a batch.
-   *
-   * @param earliest the earliest append time of an event that may be read here
-   * @return what comes next; empty if the position is not here, or an event of the batch that comes
-   *     next is too old
-   */
-  Optional<EventRead> readOn(String after, Instant earliest) {
+  private Optional<EventRead> readOn(String after, Instant earliest) {
     EventBatch newest = latest.get();
     Place place = places.get(after);
     if (place == null) {
@@ -135,5 +156,83 @@ final class EventBuffer {
     // With a batch after this one, the place at its end would be in that one.
     boolean end = batch == newest || after.equals(batch.next());
     return Optional.of(new EventRead(events, batch.next(), place.truncated(), end));
+  }
+
+  /**
+   * One stream's place at the buffer. The stream keeps its position itself; the tailer knows only
+   * whether something has been added since it last read. Its stream alone reads and waits.
+   */
+  final class Tailer implements AutoCloseable {
+
+    private final Semaphore woken = new Semaphore(0);
+    private final Runnable closed;
+
+    /** The newest batch when it last read. */
+    private EventBatch seen;
+
+    private Tailer(Runnable closed) {
+      this.closed = closed;
+    }
+
+    /**
+     * Reads on after a position that is at the log's end as far as the stream knows. If nothing has
+     * been added since the last read, it first waits until something is, or until it is woken.
+     *
+     * @param earliest gives the earliest append time of an event that may be read here
+     * @param atMost the longest wait
+     * @return what comes next, which is nothing if nothing was added; empty if the store has to be
+     *     asked
+     */
+    Optional<EventRead> read(String after, Supplier<Instant> earliest, Duration atMost)
+        throws InterruptedException {
+      if (latest() == seen) {
+        time.await(this, atMost);
+      }
+      return latest() == seen
+          ? Optional.of(new EventRead(List.of(), after, false, true))
+          : readNow(after, earliest.get());
+    }
+
+    /**
+     * Reads on after a position without waiting, as {@link EventStore#read} does: at most to the
+     * end of a batch.
+     *
+     * @param earliest the earliest append time of an event that may be read here
+     * @return what comes next; empty if the position is not here, or an event of the batch that
+     *     comes next is too old
+     */
+    Optional<EventRead> readNow(String after, Instant earliest) {
+      // Before it reads, so that what is added meanwhile is news.
+      seen = latest();
+      return readOn(after, earliest);
+    }
+
+    /**
+     * Waits until it is woken. All wakes since the last wait count as one.
+     *
+     * @param atMost the longest wait
+     * @return false if the time passed first
+     */
+    boolean await(Duration atMost) throws InterruptedException {
+      boolean called = woken.tryAcquire(atMost.toNanos(), TimeUnit.NANOSECONDS);
+      woken.drainPermits();
+      return called;
+    }
+
+    /** Wakes it, also with nothing new; callable from any thread. */
+    void wake() {
+      woken.release();
+    }
+
+    /** Returns the newest batch; null until there is one. */
+    EventBatch latest() {
+      return latest.get();
+    }
+
+    @Override
+    public void close() {
+      tailers.remove(this);
+      closed.run();
+    }
   }
 }

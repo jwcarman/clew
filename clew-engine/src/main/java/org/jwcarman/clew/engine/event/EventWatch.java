@@ -18,50 +18,38 @@ package org.jwcarman.clew.engine.event;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.locks.ReentrantLock;
-import org.jwcarman.clew.engine.event.EventTail.Listener;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.jwcarman.clew.engine.event.EventBuffer.Tailer;
 
 /**
- * Finds out for a node which of its events have something new. While a stream is open, it asks the
- * store at every interval for the heads of all the events that have one, in one call, and has the
- * {@link EventTail} of each event whose head has moved read on. So the store's load does not depend
- * on how many streams there are. A store that tells of new events has a tail read at once, without
- * a check; the checks go on, since a store may fail to tell.
- *
- * <p>The call fails for all events if it fails for one. Each tail then reads for itself, and one
- * that fails is not asked for again until it has succeeded, so that it does not hold up the others.
+ * Follows for a node the events that it has open streams of, with one {@link EventReader} for each
+ * event name. So the store's load depends on how many events are streamed, not on how many streams
+ * there are.
  */
 public final class EventWatch {
 
-  private static final Logger LOG = LoggerFactory.getLogger(EventWatch.class);
+  /** How far apart the reads of one log start at least, unless the interval is shorter. */
+  private static final Duration READS_APART = Duration.ofMillis(50);
 
   private final EventStore store;
   private final Duration interval;
+  private final Duration readsApart;
   private final long bufferBytes;
   private final EventTime time;
 
-  /** Guards the two fields that follow. */
+  /** Guards the field that follows. */
   private final ReentrantLock lock = new ReentrantLock();
 
-  private final Map<String, EventTail> tails = new HashMap<>();
-
-  /** Whether a check runs or is due. */
-  private boolean checking;
-
-  /** Only the check uses it, which does not wait longer when it fails. */
-  private final Outage outage = new Outage();
+  private final Map<String, EventReader> readers = new HashMap<>();
 
   /**
    * Creates a watch, which does nothing until a stream opens. The store is called on threads that
    * have the context class loader of the calling one.
    *
    * @param store holds the events
-   * @param interval the time from the end of one check to the next
+   * @param interval the longest wait from one read of an event's log to the next
    * @param bufferBytes about how much of each event's log is kept in memory while a stream is open;
    *     with 0 only what was read last
    * @param clock gives the time of day
@@ -73,6 +61,7 @@ public final class EventWatch {
   EventWatch(EventStore store, Duration interval, long bufferBytes, EventTime time) {
     this.store = Objects.requireNonNull(store, "store");
     this.interval = Objects.requireNonNull(interval, "interval");
+    this.readsApart = interval.compareTo(READS_APART) < 0 ? interval : READS_APART;
     this.bufferBytes = bufferBytes;
     this.time = Objects.requireNonNull(time, "time");
   }
@@ -92,92 +81,35 @@ public final class EventWatch {
    * the store from its own position until the log ends.
    *
    * @param name the event name
-   * @return the listener, which the stream closes when it ends
+   * @return the tailer, which the stream closes when it ends
    */
-  Listener open(String name) {
+  Tailer open(String name) {
     lock.lock();
     try {
-      EventTail tail = tails.get(name);
-      boolean first = tail == null;
-      if (first) {
-        tail = new EventTail(name, store, time, new EventBuffer(bufferBytes), this::close);
-        tails.put(name, tail);
+      EventReader reader = readers.get(name);
+      if (reader == null) {
+        reader =
+            new EventReader(
+                name, store, time, readsApart, interval, new EventBuffer(time, bufferBytes));
+        reader.open();
+        readers.put(name, reader);
       }
-      Listener listener = tail.listen();
-      if (first) {
-        tail.open();
-      }
-      if (!checking) {
-        checking = true;
-        time.after(Duration.ZERO, this::check);
-      }
-      return listener;
+      EventReader opened = reader;
+      return opened.buffer().tailer(() -> closeIfUnused(opened));
     } finally {
       lock.unlock();
     }
   }
 
-  private void close(Listener listener) {
+  private void closeIfUnused(EventReader reader) {
     lock.lock();
     try {
-      EventTail tail = listener.tail();
-      // Not the tail that a later stream has opened, if this listener is closed twice.
-      if (tail.remove(listener) && tails.remove(tail.name(), tail)) {
-        tail.close();
+      // Not the reader that a later stream has opened, if a tailer is closed twice.
+      if (!reader.buffer().hasTailers() && readers.remove(reader.name(), reader)) {
+        reader.close();
       }
     } finally {
       lock.unlock();
-    }
-  }
-
-  private void check() {
-    List<EventTail> watched = watched();
-    if (watched.isEmpty()) {
-      return;
-    }
-    try {
-      check(watched.stream().filter(tail -> !tail.isBusy()).toList());
-    } finally {
-      time.after(interval, this::check);
-    }
-  }
-
-  /** The tails that have a listener; without one, the checks end. */
-  private List<EventTail> watched() {
-    lock.lock();
-    try {
-      checking = !tails.isEmpty();
-      return List.copyOf(tails.values());
-    } finally {
-      lock.unlock();
-    }
-  }
-
-  private void check(List<EventTail> idle) {
-    if (idle.isEmpty()) {
-      return;
-    }
-    Map<String, String> heads;
-    try {
-      // Copied, so that whatever is wrong with the store's map comes to light here.
-      heads = new HashMap<>(store.heads(idle.stream().map(EventTail::name).toList()));
-    } catch (RuntimeException e) {
-      failed(e);
-      idle.forEach(tail -> tail.check(null));
-      return;
-    }
-    if (outage.isOver()) {
-      LOG.info("Checking for new events works again");
-    }
-    idle.forEach(tail -> tail.check(heads.get(tail.name())));
-  }
-
-  private void failed(RuntimeException e) {
-    LOG.debug("Checking for new events failed", e);
-    if (outage.begins()) {
-      LOG.warn(
-          "Checking for new events failed ({}); each event is checked by itself",
-          e.getClass().getName());
     }
   }
 }

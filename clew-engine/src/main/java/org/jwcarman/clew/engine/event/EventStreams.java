@@ -26,9 +26,9 @@ import java.util.Set;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 import org.jwcarman.clew.api.event.ClewEventContext;
+import org.jwcarman.clew.engine.event.EventBuffer.Tailer;
 import org.jwcarman.clew.engine.event.EventStream.Subscription;
 import org.jwcarman.clew.engine.event.EventStream.Timing;
-import org.jwcarman.clew.engine.event.EventTail.Listener;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -141,8 +141,8 @@ public final class EventStreams {
     String caller = context.identity().key();
     admit(stream, caller);
     try (stream;
-        Listener news = watch.open(name)) {
-      stream.open(news);
+        Tailer tailer = watch.open(name)) {
+      stream.open(tailer);
       follow(name, stream, channel);
     } finally {
       release(stream, caller);

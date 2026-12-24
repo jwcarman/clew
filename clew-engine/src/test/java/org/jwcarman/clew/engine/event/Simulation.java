@@ -23,36 +23,100 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import org.jwcarman.clew.engine.event.EventTail.Listener;
+import java.util.concurrent.Semaphore;
+import org.jwcarman.clew.engine.event.EventBuffer.Tailer;
 
 /**
- * A time that passes only while a stream waits, or when a test moves it. What is due runs on the
- * test's thread, in order, so that a watch and a stream take turns.
+ * A time that passes only while a stream waits, or when a test moves it. What is due runs in order
+ * and one at a time, on threads of its own: whoever moves the time waits until such a thread has
+ * ended or waits itself. So a watch and a stream take turns, and real time does not matter.
  */
 final class Simulation extends Clock implements EventTime {
 
   static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
 
-  private record Task(Duration due, Runnable work) {}
+  /** The worker whose thread this is. */
+  private static final ThreadLocal<Worker> CURRENT = new ThreadLocal<>();
 
-  private final List<Task> tasks = new ArrayList<>();
+  /** A thread that goes on at a time, or before that once there is a permit. */
+  private static final class Worker {
+
+    private final Semaphore turn = new Semaphore(0);
+    private final Semaphore paused = new Semaphore(0);
+    private final Thread thread;
+    private Throwable failure;
+    private Duration due;
+
+    /** When it began to wait. */
+    private Duration since = Duration.ZERO;
+
+    /** What it waits for; null if only for the time. */
+    private Semaphore permits;
+
+    private Worker(Duration due, Runnable work) {
+      this.due = due;
+      this.thread =
+          Thread.ofVirtual()
+              .uncaughtExceptionHandler(this::failed)
+              .unstarted(() -> {
+                CURRENT.set(this);
+                work.run();
+                paused.release();
+              });
+    }
+
+    private void failed(Thread ended, Throwable thrown) {
+      failure = thrown;
+      paused.release();
+    }
+
+    /** When it goes on, as things are. */
+    private Duration next() {
+      return permits != null && permits.availablePermits() > 0 ? since : due;
+    }
+
+    /** Lets it go on, and returns when it waits again or has ended. */
+    private void goOn() {
+      if (thread.getState() == Thread.State.NEW) {
+        thread.start();
+      } else {
+        turn.release();
+      }
+      paused.acquireUninterruptibly();
+      switch (failure) {
+        case null -> {
+          // It has not failed.
+        }
+        case Error error -> throw error;
+        case RuntimeException exception -> throw exception;
+        default -> throw new IllegalStateException(failure);
+      }
+    }
+  }
+
+  private final List<Worker> waiting = new ArrayList<>();
   private Duration elapsed = Duration.ZERO;
   private Duration clockAhead = Duration.ZERO;
 
   /** Runs {@code work} once this many seconds have passed since the start. */
   void at(double seconds, Runnable work) {
-    tasks.add(new Task(Duration.ofMillis((long) (seconds * 1000)), work));
+    waiting.add(new Worker(Duration.ofMillis((long) (seconds * 1000)), work));
   }
 
   Duration elapsed() {
     return elapsed;
   }
 
+  /** Whether no thread waits, for whatever it is. */
+  boolean isOver() {
+    return waiting.isEmpty();
+  }
+
   /** Lets time pass, and what is due meanwhile happen. */
   void advance(Duration by) {
     Duration until = elapsed.plus(by);
     while (runNext(until)) {
-      // Each round runs one task.
+      // Each round lets one thread go on.
     }
   }
 
@@ -66,30 +130,66 @@ final class Simulation extends Clock implements EventTime {
     clockAhead = clockAhead.plus(by);
   }
 
-  /** Runs the next task, or moves the time to {@code until} if none is due by then. */
+  /** Lets the next thread go on, or moves the time to {@code until} if none is due by then. */
   private boolean runNext(Duration until) {
-    Task next = tasks.stream().min(Comparator.comparing(Task::due)).orElse(null);
-    if (next == null || next.due().compareTo(until) > 0) {
-      elapsed = until;
+    Worker next = waiting.stream().min(Comparator.comparing(Worker::next)).orElse(null);
+    if (next == null || next.next().compareTo(until) > 0) {
+      passUntil(until);
       return false;
     }
-    tasks.remove(next);
-    elapsed = elapsed.compareTo(next.due()) > 0 ? elapsed : next.due();
-    next.work().run();
+    waiting.remove(next);
+    passUntil(next.next());
+    next.goOn();
     return true;
   }
 
-  @Override
-  public void after(Duration delay, Runnable task) {
-    tasks.add(new Task(elapsed.plus(delay), task));
+  /** What has run may have moved the time further. */
+  private void passUntil(Duration until) {
+    elapsed = elapsed.compareTo(until) > 0 ? elapsed : until;
+  }
+
+  /** Runs a test's own work when this much time has passed. */
+  void after(Duration delay, Runnable task) {
+    after("test", delay, task);
   }
 
   @Override
-  public void await(Listener listener, Duration atMost) throws InterruptedException {
+  public void after(String thread, Duration delay, Runnable task) {
+    waiting.add(new Worker(elapsed.plus(delay), task));
+  }
+
+  @Override
+  public void sleep(Duration duration) {
+    if (duration.isPositive()) {
+      pause(elapsed.plus(duration), null);
+    }
+  }
+
+  @Override
+  public void tryAcquire(Semaphore permits, Duration atMost) {
+    if (!permits.tryAcquire()) {
+      pause(elapsed.plus(atMost), permits);
+      permits.tryAcquire();
+    }
+  }
+
+  /** Has the calling worker wait. */
+  private void pause(Duration due, Semaphore permits) {
+    Worker self = CURRENT.get();
+    self.due = due;
+    self.since = elapsed;
+    self.permits = permits;
+    waiting.add(self);
+    self.paused.release();
+    self.turn.acquireUninterruptibly();
+  }
+
+  @Override
+  public void await(Tailer tailer, Duration atMost) throws InterruptedException {
     Duration until = elapsed.plus(atMost);
-    boolean waiting = true;
-    while (waiting) {
-      waiting = !listener.await(Duration.ZERO) && runNext(until);
+    boolean waits = true;
+    while (waits) {
+      waits = !tailer.await(Duration.ZERO) && runNext(until);
     }
   }
 

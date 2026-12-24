@@ -644,7 +644,7 @@ gets:
 | `notifications/events/active` | First, when the stream is open. Again, with `truncated` true, if the client may have missed events |
 | `notifications/events/event` | For each event, with the id, time and data a poll would give |
 | `notifications/events/heartbeat` | When nothing else was sent for `heartbeatMs`: 30 seconds, or what the client asked for, from 5 to 60 seconds |
-| `notifications/events/error` | When the store, or a bean of yours, fails. The stream stays open and clew tries again, after 1 second at first and every 30 at most |
+| `notifications/events/error` | When a bean of yours fails, or the store while the client catches up. The stream stays open and clew tries again, after 1 second at first and every 30 at most |
 | `notifications/events/terminated` | When the caller may no longer subscribe. The result follows |
 | The result | When the stream ends |
 
@@ -658,10 +658,14 @@ stream of it. When many come one after the other, a node reads them together, ev
 most, so each may arrive that much later. It needs [a right on Redis](#redis) and [on NATS](#nats)
 that a restricted user may not have.
 
-**With every other store it arrives within a second.** While a node has a stream open, it looks for
-new events every `clew.events.push.interval`, one second by default. That is one small query, or
-with Redis and NATS one for each event name, whatever the number of streams. These two are checked as
-well, because a message to a node can get lost: the event then comes with the next check.
+**With every other store it arrives within a second.** While a node has a stream of an event, it reads
+that event's log every `clew.events.push.interval`, one second by default. That is one small query
+for each event name, or two with Kafka, whatever the number of streams. A node with Redis or NATS
+does the same, because a message to it can get lost: the event then comes with the next read.
+
+**When the store is down, an open stream goes quiet.** It still gets its heartbeats. clew logs a
+warning and tries again, after 1 second at first and every 30 at most, and what was published
+meanwhile then arrives.
 
 **A client that comes back soon costs the store nothing.** While a node has a stream of an event, it
 keeps the newest events in memory, about `clew.events.push.buffer-size` (4 MB) for each event name. A

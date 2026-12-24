@@ -22,13 +22,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The store's hints of new events for one {@link EventTail}. The store may have to wait for its
+ * The store's hints of new events for one {@link EventReader}. The store may have to wait for its
  * backend, so it is asked on a thread of its own. When it fails, it is asked again after 1 second,
- * doubling to 5 minutes: without hints, events wait for the next check and no longer.
+ * doubling to 5 minutes: without hints, events wait for the next read at the interval and no
+ * longer.
  */
-final class TailSubscription {
+final class HintSubscription {
 
-  private static final Logger LOG = LoggerFactory.getLogger(TailSubscription.class);
+  private static final Logger LOG = LoggerFactory.getLogger(HintSubscription.class);
 
   /**
    * Nothing waits for a subscription; and a store whose user may not subscribe fails for ever, and
@@ -39,6 +40,7 @@ final class TailSubscription {
   private static final EventSubscription CLOSED = () -> {};
 
   private final String name;
+  private final String thread;
   private final EventStore store;
   private final EventTime time;
   private final Runnable onAppend;
@@ -57,8 +59,9 @@ final class TailSubscription {
    * @param time runs the calls to the store
    * @param onAppend runs at each hint
    */
-  TailSubscription(String name, EventStore store, EventTime time, Runnable onAppend) {
+  HintSubscription(String name, EventStore store, EventTime time, Runnable onAppend) {
     this.name = name;
+    this.thread = "clew-event-hints-" + name;
     this.store = store;
     this.time = time;
     this.onAppend = onAppend;
@@ -66,14 +69,14 @@ final class TailSubscription {
 
   /** Subscribes soon; called once. */
   void open() {
-    time.after(Duration.ZERO, this::subscribe);
+    time.after(thread, Duration.ZERO, this::subscribe);
   }
 
   /** Ends the subscription soon, also one that is still being made. */
   void close() {
     EventSubscription open = started.getAndSet(CLOSED);
     if (open != null) {
-      time.after(Duration.ZERO, () -> end(open));
+      time.after(thread, Duration.ZERO, () -> end(open));
     }
   }
 
@@ -101,11 +104,11 @@ final class TailSubscription {
     if (outage.begins()) {
       LOG.warn(
           "Event '{}': the store cannot tell of new events ({}); until it can, they wait for the"
-              + " next check",
+              + " next read",
           name,
           e.getClass().getName());
     }
-    time.after(outage.delay(), this::subscribe);
+    time.after(thread, outage.delay(), this::subscribe);
   }
 
   private void end(EventSubscription open) {

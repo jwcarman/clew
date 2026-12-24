@@ -547,7 +547,7 @@
     {
       "name": "clew.events.push.interval",
       "type": "java.time.Duration",
-      "description": "How often each node looks for new events in the store while it has a stream open, whatever the number of streams; must be positive.",
+      "description": "How often each node reads the store for new events of each event name that it has a stream of, whatever the number of streams; must be positive.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
       "defaultValue": "1s"
     },

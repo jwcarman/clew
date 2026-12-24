@@ -17,14 +17,18 @@ package org.jwcarman.clew.engine.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.jwcarman.clew.engine.event.EventBuffer.Tailer;
 
 /** Batches of events whose position is {@code "p"} and their number, and whose time it is too. */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -34,7 +38,9 @@ class EventBufferTest {
 
   private static final int MOST = 4 * MEBIBYTE;
 
-  private EventBuffer buffer = new EventBuffer(MOST);
+  private final Simulation time = new Simulation();
+
+  private EventBuffer buffer = new EventBuffer(time, MOST);
 
   private static StoredEvent event(int number, int bytes) {
     return new StoredEvent(
@@ -55,8 +61,14 @@ class EventBufferTest {
         new EventBatch("p" + (number - 1), List.of(event(number, bytes)), "p" + number, false));
   }
 
+  private Optional<EventRead> readNow(String after, Instant earliest) {
+    try (Tailer tailer = buffer.tailer(() -> {})) {
+      return tailer.readNow(after, earliest);
+    }
+  }
+
   private Optional<EventRead> after(int number) {
-    return buffer.readOn("p" + number, Instant.EPOCH);
+    return readNow("p" + number, Instant.EPOCH);
   }
 
   /** Reads on until the newest event, and returns the numbers, with "gap" where one was told. */
@@ -71,14 +83,14 @@ class EventBufferTest {
       if (read.endOfLog()) {
         return found;
       }
-      read = buffer.readOn(read.next(), Instant.EPOCH).orElseThrow();
+      read = readNow(read.next(), Instant.EPOCH).orElseThrow();
     }
   }
 
   @Test
   void an_empty_one_knows_no_position() {
     assertThat(after(0)).isEmpty();
-    assertThat(buffer.latest()).isNull();
+    assertThat(buffer.tailer(() -> {}).latest()).isNull();
   }
 
   @Test
@@ -141,16 +153,6 @@ class EventBufferTest {
   }
 
   @Test
-  void a_batch_that_does_not_go_on_from_the_newest_starts_again() {
-    buffer.add(batch(0, 2, false));
-    buffer.add(batch(4, 6, false));
-
-    assertThat(after(0)).isEmpty();
-    assertThat(after(2)).isEmpty();
-    assertThat(allAfter(4)).containsExactly("5", "6");
-  }
-
-  @Test
   void the_oldest_batches_go_when_there_is_no_room() {
     buffer.add(batch(0, 0, false));
     for (int number = 1; number <= 5; number++) {
@@ -191,7 +193,7 @@ class EventBufferTest {
 
   @Test
   void with_no_room_only_the_newest_batch_stays() {
-    buffer = new EventBuffer(0);
+    buffer = new EventBuffer(time, 0);
     buffer.add(batch(0, 0, false));
     buffer.add(batch(0, 2, false));
     buffer.add(batch(2, 3, false));
@@ -217,10 +219,105 @@ class EventBufferTest {
     buffer.add(batch(0, 3, false));
     buffer.add(batch(3, 5, false));
 
-    assertThat(buffer.readOn("p1", Instant.ofEpochSecond(3))).isEmpty();
-    assertThat(buffer.readOn("p2", Instant.ofEpochSecond(3)).orElseThrow().events())
+    assertThat(readNow("p1", Instant.ofEpochSecond(3))).isEmpty();
+    assertThat(readNow("p2", Instant.ofEpochSecond(3)).orElseThrow().events())
         .extracting(StoredEvent::eventId)
         .containsExactly("3");
-    assertThat(buffer.readOn("p5", Instant.MAX)).as("nothing is left to be too old").isPresent();
+    assertThat(readNow("p5", Instant.MAX)).as("nothing is left to be too old").isPresent();
+  }
+
+  @Nested
+  class Tailing {
+
+    private static final Duration LONG = Duration.ofSeconds(10);
+
+    private Tailer tailer() {
+      return buffer.tailer(() -> {});
+    }
+
+    /** Reads on, and notes the numbers and when that was. */
+    private String read(Tailer tailer, String after) {
+      try {
+        List<String> found =
+            tailer.read(after, () -> Instant.EPOCH, LONG).orElseThrow().events().stream()
+                .map(StoredEvent::eventId)
+                .toList();
+        return found + " at " + time.elapsed().toSeconds();
+      } catch (InterruptedException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+
+    @Test
+    void a_read_waits_for_what_is_added() {
+      buffer.add(batch(0, 0, false));
+      Tailer tailer = tailer();
+      time.at(3, () -> buffer.add(batch(0, 2, false)));
+
+      assertThat(read(tailer, "p0")).isEqualTo("[1, 2] at 3");
+    }
+
+    @Test
+    void a_read_finds_nothing_when_its_time_is_over() {
+      buffer.add(batch(0, 0, false));
+
+      assertThat(read(tailer(), "p0")).isEqualTo("[] at 10");
+    }
+
+    @Test
+    void a_read_finds_nothing_when_it_is_only_woken() {
+      buffer.add(batch(0, 0, false));
+      Tailer tailer = tailer();
+      time.at(4, tailer::wake);
+
+      assertThat(read(tailer, "p0")).isEqualTo("[] at 4");
+    }
+
+    @Test
+    void what_was_added_since_the_last_read_is_read_at_once() {
+      buffer.add(batch(0, 0, false));
+      Tailer tailer = tailer();
+      buffer.add(batch(0, 1, false));
+
+      assertThat(read(tailer, "p0")).isEqualTo("[1] at 0");
+    }
+
+    @Test
+    void every_tailer_gets_everything_at_its_own_pace() {
+      buffer.add(batch(0, 0, false));
+      Tailer quick = tailer();
+      Tailer slow = tailer();
+
+      buffer.add(batch(0, 1, false));
+      assertThat(read(quick, "p0")).isEqualTo("[1] at 0");
+      buffer.add(batch(1, 2, false));
+      assertThat(read(quick, "p1")).isEqualTo("[2] at 0");
+
+      assertThat(read(slow, "p0")).isEqualTo("[1] at 0");
+      assertThat(slow.readNow("p1", Instant.EPOCH).orElseThrow().next()).isEqualTo("p2");
+    }
+
+    @Test
+    void one_that_has_fallen_behind_has_to_ask_the_store() throws Exception {
+      buffer = new EventBuffer(time, 0);
+      buffer.add(batch(0, 0, false));
+      Tailer tailer = tailer();
+      buffer.add(batch(0, 1, false));
+      buffer.add(batch(1, 2, false));
+
+      assertThat(tailer.read("p0", () -> Instant.EPOCH, LONG)).isEmpty();
+    }
+
+    @Test
+    void a_closed_one_is_a_tailer_no_longer() {
+      AtomicInteger closed = new AtomicInteger();
+      Tailer tailer = buffer.tailer(closed::incrementAndGet);
+      assertThat(buffer.hasTailers()).isTrue();
+
+      tailer.close();
+
+      assertThat(buffer.hasTailers()).isFalse();
+      assertThat(closed).hasValue(1);
+    }
   }
 }
