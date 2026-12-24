@@ -370,7 +370,7 @@ class EventMultiNodeIT {
                 "server.address=" + HOST,
                 "server.port=0",
                 "clew.events.enabled=true",
-                "clew.events.push.interval=50ms",
+                "clew.events.push.read-interval=50ms",
                 "clew.events.store=" + store,
                 "spring.data.redis.host=" + HOST,
                 "spring.data.redis.port=" + REDIS_SERVER.getMappedPort(6379),
@@ -644,7 +644,7 @@ class EventMultiNodeIT {
     @ParameterizedTest(name = "over {0}")
     @ValueSource(strings = {REDIS, NATS})
     void an_event_does_not_wait_for_the_next_check(String store) {
-      String rarely = "clew.events.push.interval=10m";
+      String rarely = "clew.events.push.read-interval=10m";
       Node a = start(store, SHARED_KEY, rarely);
       Node b = start(store, SHARED_KEY, rarely);
       try (Push onA = new Push(a, null)) {
@@ -675,7 +675,7 @@ class EventMultiNodeIT {
     @ParameterizedTest(name = "over {0}")
     @ValueSource(strings = {REDIS, NATS})
     void a_node_that_is_told_of_events_stops_cleanly_with_an_open_stream(String store) {
-      Node node = start(store, SHARED_KEY, "clew.events.push.interval=10m");
+      Node node = start(store, SHARED_KEY, "clew.events.push.read-interval=10m");
       Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
       ListAppender<ILoggingEvent> logs = new ListAppender<>();
       try (Push stream = new Push(node, null)) {

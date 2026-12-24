@@ -545,7 +545,7 @@
       "defaultValue": true
     },
     {
-      "name": "clew.events.push.interval",
+      "name": "clew.events.push.read-interval",
       "type": "java.time.Duration",
       "description": "How often each node reads the store for new events of each event name that it has a stream of, whatever the number of streams; must be positive.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",

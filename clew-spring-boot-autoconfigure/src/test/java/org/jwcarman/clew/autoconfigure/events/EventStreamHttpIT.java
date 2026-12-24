@@ -190,7 +190,7 @@ class EventStreamHttpIT {
                 "clew.tasks.store=memory",
                 "clew.events.store=memory",
                 "clew.events.enabled=true",
-                "clew.events.push.interval=20ms")
+                "clew.events.push.read-interval=20ms")
             .properties(properties)
             .run();
   }

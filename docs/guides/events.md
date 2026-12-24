@@ -496,13 +496,13 @@ spring.data.redis.timeout=2s
 Do not trim the streams yourself (`XTRIM`, or `XADD` with `MAXLEN`): clients would not be told of
 the gap.
 
-**For push without delay, the Redis user needs the channels.** Each publish sends an empty message on
-the channel `clew:events:<name>`, named like the stream, and a node with an open stream listens there
-on one more connection. A user made with `ACL SETUSER` has no channels unless you add them, here with
-`&clew:events:*`. Without them events are stored, polled and pushed all the same, up to
-`clew.events.push.interval` later. A node that may not listen logs a warning, and Spring's
-`RedisMessageListenerContainer` an error at each new try, after 1 second at first and every 5 minutes
-at most.
+**For push without delay, the Redis user needs the channels.** Each publish sends an empty message
+on the channel `clew:events:<name>`, named like the stream, and a node with an open stream listens
+there on one more connection. A user made with `ACL SETUSER` has no channels unless you add them,
+here with `&clew:events:*`. Without them events are stored, polled and pushed all the same, up to
+`clew.events.push.read-interval` later. A node that may not listen logs a warning, and Spring's
+`RedisMessageListenerContainer` an error at each new try, after 1 second at first and every 5
+minutes at most.
 
 ### Kafka
 
@@ -588,16 +588,16 @@ Connection nats() throws IOException, InterruptedException, JetStreamApiExceptio
   the gap.
 - **Only clew may write to the stream.** Messages in another format are skipped with a warning. To
   serve a stream of your own, write a [source](#events-you-already-keep).
-- **An event must fit in a message**, 1 MB unless the server's `max_payload` says otherwise. A larger
-  one is not stored, and the failure is logged.
+- **An event must fit in a message**, 1 MB unless the server's `max_payload` says otherwise. A
+  larger one is not stored, and the failure is logged.
 - **When NATS does not answer, a publisher waits about two seconds** after its commit, the client's
   connection timeout, and keeps its database connection meanwhile. A `JetStreamOptions` bean with a
   `requestTimeout` changes that; it can also name a JetStream domain or prefix.
 - **For push without delay, the NATS user needs one more subject**, to publish and to subscribe:
-  `_clew.appended.>`. Each publish sends an empty message to `_clew.appended.clew.events.<name>`, and
-  a node with an open stream listens there. Give the subject to no stream. Without the right, events
-  are stored, polled and pushed all the same, up to `clew.events.push.interval` later, but the NATS
-  client logs an error for every event you publish.
+  `_clew.appended.>`. Each publish sends an empty message to `_clew.appended.clew.events.<name>`,
+  and a node with an open stream listens there. Give the subject to no stream. Without the right,
+  events are stored, polled and pushed all the same, up to `clew.events.push.read-interval` later,
+  but the NATS client logs an error for every event you publish.
 
 ## Cursors and keys
 
@@ -658,10 +658,11 @@ stream of it. When many come one after the other, a node reads them together, ev
 most, so each may arrive that much later. It needs [a right on Redis](#redis) and [on NATS](#nats)
 that a restricted user may not have.
 
-**With every other store it arrives within a second.** While a node has a stream of an event, it reads
-that event's log every `clew.events.push.interval`, one second by default. That is one small query
-for each event name, or two with Kafka, whatever the number of streams. A node with Redis or NATS
-does the same, because a message to it can get lost: the event then comes with the next read.
+**With every other store it arrives within a second.** While a node has a stream of an event, it
+reads that event's log every `clew.events.push.read-interval`, one second by default. That is one
+small query for each event name, or two with Kafka, whatever the number of streams. A node with
+Redis or NATS does the same, because a message to it can get lost: the event then comes with the
+next read.
 
 **When the store is down, an open stream goes quiet.** It still gets its heartbeats. clew logs a
 warning and tries again, after 1 second at first and every 30 at most, and what was published
@@ -688,9 +689,15 @@ to 500 events of each name; it keeps those whatever the size is.
   the identity provider goes unseen until the stream ends. If an hour is too long for that, lower
   `max-duration`.
 - **When the server stops.**
-- **When the client has gone**, once a write to it fails. That takes at most about one heartbeat if
-  the client closed its connection. One that vanished without closing it, as when its machine lost
-  power, can keep its place until `max-duration`.
+- **When the client has gone**, once a write to it fails. That takes at most about two heartbeats if
+  the client closed its connection, since the first write after that still succeeds. One that
+  vanished without closing it, as when its machine lost power, can keep its place until
+  `max-duration`.
+
+When a client drops its connection, Spring may now and then log a warning from
+`DefaultHandlerExceptionResolver`: `HttpMessageNotWritableException`, with `text/event-stream` as the
+content type. It is harmless. The web server tries to write an error page into a stream that has
+already ended, and clew has released everything the stream held.
 
 clew knows when a token expires if it is a JWT and you use [`clew-oauth2`](security.md). For any
 other credential, only `max-duration` ends the stream, unless a `ClewIdentityResolver` bean of yours

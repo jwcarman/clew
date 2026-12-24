@@ -325,7 +325,7 @@ class StdioProcessIT {
 
     @Test
     void a_cancel_ends_only_the_stream_it_names() {
-      Server server = start("--clew.events.push.interval=20ms");
+      Server server = start("--clew.events.push.read-interval=20ms");
       open(server, 1);
       open(server, 2);
 
@@ -339,7 +339,7 @@ class StdioProcessIT {
 
     @Test
     void a_cancel_right_behind_its_stream_ends_it() {
-      Server server = start("--clew.events.push.interval=20ms");
+      Server server = start("--clew.events.push.read-interval=20ms");
       open(server, 1);
 
       server.send(subscribe(2, "events/stream", null));
@@ -368,7 +368,7 @@ class StdioProcessIT {
 
     @Test
     void a_client_goes_from_poll_to_stream_and_back() {
-      Server server = start("--clew.events.push.interval=20ms");
+      Server server = start("--clew.events.push.read-interval=20ms");
       server.send(subscribe(1, "events/poll", null));
       String start = server.result(1).path("cursor").asString();
       ring(server, 2, 0);
