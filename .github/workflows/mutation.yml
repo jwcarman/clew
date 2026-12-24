@@ -16,33 +16,9 @@
 
 name: Mutation testing
 
-# Not for a change to nothing but docs. The last pattern takes Markdown under src back in: it is
-# served or tested. maven.yml skips the same files, as jwcarman/.github's maven-ci.yml lists them.
+# Weekly, and by hand before a release or after a large change: too slow to run on every change.
+# Each run mutates everything, incrementally: history is kept on the pitest-history branch.
 on:
-  # mutates only the lines the pull request changed, and reports surviving mutants on it
-  pull_request:
-    branches:
-      - "main"
-    paths:
-      - "**"
-      - "!docs/**"
-      - "!**/*.md"
-      - "!mkdocs.yml"
-      - "!llms.txt"
-      - "!context7.json"
-      - "**/src/**"
-  # a full, incremental run: history is kept on the pitest-history branch
-  push:
-    branches:
-      - "main"
-    paths:
-      - "**"
-      - "!docs/**"
-      - "!**/*.md"
-      - "!mkdocs.yml"
-      - "!llms.txt"
-      - "!context7.json"
-      - "**/src/**"
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
@@ -57,7 +33,7 @@ jobs:
     permissions:
       # pushes the pitest-history branch
       contents: write
-      # the pull request's check run, summary comment and annotations
+      # for the shared workflow's pull request job, which these triggers never start
       checks: write
       pull-requests: write
       issues: write
