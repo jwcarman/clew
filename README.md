@@ -158,9 +158,9 @@ the word came to mean anything that leads you to the answer, and in time it took
 
 ## Acknowledgements
 
-Mutation testing runs on [PIT](https://pitest.org) with [Arcmutate](https://www.arcmutate.com),
-which reports surviving mutants on every pull request. Arcmutate provides clew's licence free of
-charge. Thank you.
+Mutation testing runs every week on [PIT](https://pitest.org) with
+[Arcmutate](https://www.arcmutate.com). Arcmutate provides clew's licence free of charge. Thank
+you.
 
 ## License
 
