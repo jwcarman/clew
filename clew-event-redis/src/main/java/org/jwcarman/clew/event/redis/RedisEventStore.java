@@ -29,6 +29,7 @@ import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
 import org.jwcarman.clew.engine.event.StoredEvent;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.context.SmartLifecycle;
 import org.springframework.core.task.VirtualThreadTaskExecutor;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -76,10 +77,13 @@ import org.springframework.data.redis.listener.RedisMessageListenerContainer;
  * been appended, because the head is then past its position again.
  */
 @ClewBeta
-public final class RedisEventStore implements EventStore, DisposableBean {
+public final class RedisEventStore implements EventStore, SmartLifecycle, DisposableBean {
 
   /** What a position starts with, so that no other store's is taken for one of this store's. */
   private static final String PREFIX = "redis:";
+
+  /** Below the web server, which stops at {@code DEFAULT_PHASE - 2048}. */
+  private static final int PHASE = DEFAULT_PHASE - 4096;
 
   /**
    * Takes the stream, then the ID, time and payload of each event. The events are stored once the
@@ -276,10 +280,42 @@ public final class RedisEventStore implements EventStore, DisposableBean {
     }
   }
 
-  /** Ends the subscriptions and their connection. The store can still append and read. */
+  /** Lets the store tell of events; needed only after a {@link #stop}. */
+  @Override
+  public void start() {
+    channels.start();
+  }
+
+  /**
+   * Ends the connection that tells of events; until the next {@link #start} nobody is told. The
+   * store can still append and read.
+   */
+  @Override
+  public void stop() {
+    channels.stop();
+  }
+
+  @Override
+  public boolean isRunning() {
+    return channels.isRunning();
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>After the web server has stopped, and before the Redis client does, whose phase is 0. A
+   * connection that is being made when its client stops may never come about or fail, and to stop
+   * would then wait for it for ever.
+   */
+  @Override
+  public int getPhase() {
+    return PHASE;
+  }
+
+  /** Does what {@link #stop} does. */
   @Override
   public void destroy() {
-    channels.stop();
+    stop();
   }
 
   @Override
