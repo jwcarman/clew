@@ -224,7 +224,9 @@ class EventStreamsTest {
   private static final ClewIdentity ALICE = new ClewIdentity(null, "alice", ClewClaims.NONE);
   private static final ClewIdentity BOB = new ClewIdentity(null, "bob", ClewClaims.NONE);
   private static final JsonNode ID = JsonNodeFactory.instance.numberNode(7);
-  private static final StreamLimits LIMITS = new StreamLimits(Duration.ofSeconds(100), 10, 10, 4);
+  private static final Duration HEARTBEAT = Duration.ofSeconds(30);
+  private static final StreamLimits LIMITS =
+      new StreamLimits(HEARTBEAT, Duration.ofSeconds(100), 10, 10, 4);
 
   private final JsonMapper wire = JsonRpcCodec.wireMapper();
   private final JsonMapper binding = JsonMapper.builder().build();
@@ -363,7 +365,7 @@ class EventStreamsTest {
 
     @Test
     void one_more_than_the_node_may_have_is_refused_until_a_place_is_free() {
-      serve(new StreamLimits(Duration.ofSeconds(100), 1, 10, 4));
+      serve(new StreamLimits(HEARTBEAT, Duration.ofSeconds(100), 1, 10, 4));
 
       whileOpen(ALICE, () -> assertExhausted(refused(BOB), "streams", 1));
       Client later = new Client();
@@ -374,7 +376,7 @@ class EventStreamsTest {
 
     @Test
     void one_more_than_a_caller_may_have_is_refused_and_takes_no_place() {
-      serve(new StreamLimits(Duration.ofSeconds(100), 2, 1, 4));
+      serve(new StreamLimits(HEARTBEAT, Duration.ofSeconds(100), 2, 1, 4));
       Client bob = new Client();
 
       whileOpen(
@@ -392,7 +394,7 @@ class EventStreamsTest {
 
     @Test
     void a_caller_with_two_streams_gives_back_one_place_at_a_time() {
-      serve(new StreamLimits(Duration.ofSeconds(100), 10, 2, 4));
+      serve(new StreamLimits(HEARTBEAT, Duration.ofSeconds(100), 10, 2, 4));
 
       whileOpen(
           ALICE,
@@ -404,7 +406,7 @@ class EventStreamsTest {
 
     @Test
     void anonymous_callers_share_only_the_nodes_limit() {
-      serve(new StreamLimits(Duration.ofSeconds(100), 2, 1, 4));
+      serve(new StreamLimits(HEARTBEAT, Duration.ofSeconds(100), 2, 1, 4));
       ClewIdentity anonymous = ClewIdentity.ANONYMOUS;
 
       whileOpen(
@@ -442,7 +444,7 @@ class EventStreamsTest {
             }
           };
       EventWatch watch = new EventWatch(failsOnce, Duration.ofSeconds(1), BUFFER, simulated);
-      StreamLimits one = new StreamLimits(Duration.ofSeconds(100), 1, 1, 4);
+      StreamLimits one = new StreamLimits(HEARTBEAT, Duration.ofSeconds(100), 1, 1, 4);
       serve(new EventStreams(watch, cursors, one, binding, failures, counting));
       Client client = new Client();
 
@@ -516,7 +518,7 @@ class EventStreamsTest {
     void never_read_the_store_more_at_once_than_they_may_and_do_not_hold_up_the_others()
         throws Exception {
       SlowStore slow = new SlowStore();
-      StreamLimits limits = new StreamLimits(Duration.ofMinutes(5), 1000, 1000, 3);
+      StreamLimits limits = new StreamLimits(HEARTBEAT, Duration.ofMinutes(5), 1000, 1000, 3);
       serve(
           new EventStreams(
               new EventWatch(slow, Duration.ofMillis(1), BUFFER, EventTime.of(time)),
@@ -604,11 +606,22 @@ class EventStreamsTest {
       "null, 30000",
       "1, 5000",
       "15000, 15000",
-      "60001, 60000",
-      "99999999999999999999, 60000"
+      "30001, 30000",
+      "99999999999999999999, 30000"
     })
-    void a_heartbeat_is_granted_within_5_to_60_seconds(String suggested, long granted) {
+    void a_heartbeat_is_granted_from_5_seconds_to_the_one_set(String suggested, long granted) {
       serve(LIMITS);
+
+      Client client = stream(null, ",\"heartbeatMs\":" + suggested);
+
+      assertThat(client.sent.getFirst().params().required("heartbeatMs").longValue())
+          .isEqualTo(granted);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"null, 20000", "30000, 20000", "10000, 10000"})
+    void the_heartbeat_set_is_what_a_client_gets_at_most(String suggested, long granted) {
+      serve(new StreamLimits(Duration.ofSeconds(20), Duration.ofSeconds(100), 10, 10, 4));
 
       Client client = stream(null, ",\"heartbeatMs\":" + suggested);
 

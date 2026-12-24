@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import org.jwcarman.clew.api.Theme;
 import org.jwcarman.clew.engine.apps.AppListing;
+import org.jwcarman.clew.engine.event.StreamLimits;
 import org.jwcarman.clew.model.apps.AppPermission;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -174,6 +175,10 @@ public record ClewProperties(
      *     events/stream} is answered as unsupported, and clients poll
      * @param interval how often each node reads the store for new events of each event name that it
      *     has a stream of, one second by default; however many streams there are
+     * @param heartbeat how long a stream is quiet before it sends a heartbeat, 30 seconds by
+     *     default; keep it below the time after which a proxy or load balancer closes a quiet
+     *     connection. A client may ask for a shorter one, down to 5 seconds, but not for a longer
+     *     one. The access bean is asked again as often
      * @param maxDuration the longest a stream stays open, one hour by default, after which its
      *     client opens the next one; each ends up to a tenth earlier, at random. A stream ends
      *     before that when the caller's access token expires. If that time is not known, as for an
@@ -193,6 +198,7 @@ public record ClewProperties(
     public record Push(
         @DefaultValue("true") boolean enabled,
         @DefaultValue("1s") Duration interval,
+        @DefaultValue("30s") Duration heartbeat,
         @DefaultValue("1h") Duration maxDuration,
         @DefaultValue("4000") int maxStreams,
         @DefaultValue("100") int maxStreamsPerCaller,
@@ -203,13 +209,20 @@ public record ClewProperties(
       private static final int MOST_DAYS = 100_000;
 
       /**
-       * Rejects a bound that is not positive, a time too long to be counted, and a negative size.
+       * Rejects a bound that is not positive, a time too long to be counted, a heartbeat under 5
+       * seconds, and a negative size.
        *
        * @throws IllegalArgumentException naming the property
        */
       public Push {
         requirePositive("push.interval", interval);
         requireCountable("push.interval", interval);
+        if (heartbeat.compareTo(StreamLimits.LEAST_HEARTBEAT) < 0) {
+          throw new IllegalArgumentException(
+              "clew.events.push.heartbeat is %s; set it to at least %d seconds"
+                  .formatted(heartbeat, StreamLimits.LEAST_HEARTBEAT.toSeconds()));
+        }
+        requireCountable("push.heartbeat", heartbeat);
         requirePositive("push.max-duration", maxDuration);
         requireCountable("push.max-duration", maxDuration);
         requirePositive("push.max-streams", maxStreams);

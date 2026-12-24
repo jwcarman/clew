@@ -236,6 +236,7 @@ public class ClewEventsAutoConfiguration {
           watch,
           cursors,
           new StreamLimits(
+              push.heartbeat(),
               push.maxDuration(),
               push.maxStreams(),
               push.maxStreamsPerCaller(),

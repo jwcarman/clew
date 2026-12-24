@@ -552,6 +552,13 @@
       "defaultValue": "1s"
     },
     {
+      "name": "clew.events.push.heartbeat",
+      "type": "java.time.Duration",
+      "description": "How long a stream is quiet before it sends a heartbeat; at least 5s. Keep it below the time after which a proxy or load balancer closes a quiet connection. A client may ask for a shorter one, down to 5 seconds, but not for a longer one. The access bean is asked again as often.",
+      "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Events$Push",
+      "defaultValue": "30s"
+    },
+    {
       "name": "clew.events.push.max-duration",
       "type": "java.time.Duration",
       "description": "The longest a stream stays open, after which its client opens the next one; must be positive. Each stream ends up to a tenth earlier, at random, so that not all clients come back at once, and no later than the caller's access token expires, if that time is known.",

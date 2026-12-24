@@ -168,7 +168,8 @@ The memory serves nothing that the store would have withheld. If an event after 
 retention in memory until the next batch pushes them out or its last stream leaves, but does not send them.
 
 A heartbeat goes out whenever `heartbeatMs` passes with nothing sent, also in the middle of a long catch-up. The client
-may suggest `heartbeatMs`; clew grants it within 5 s to 60 s, and 30 s if it says nothing.
+may suggest `heartbeatMs`; clew grants it from 5 s to `clew.events.push.heartbeat` (30 s), and that if it says nothing. The application sets it,
+as only it knows after how long its load balancer closes a quiet connection.
 
 A predicate or payload that throws sends `error` and the stream tries the same event again after the delays of 5.2. This
 is what a poll does: the client is told, and the event is not skipped. Exception messages stay in the log.
@@ -252,10 +253,9 @@ bound for such a stream is `max-duration`, and until then it keeps its place.
 
 ### 5.8 Settings
 
-All under `clew.events.push`: `enabled` (true when events are on), `interval` (1s), `max-duration` (1h), `max-streams`
-(4000), `max-streams-per-caller` (100), `max-catch-ups` (4), `buffer-size` (4MB). The heartbeat's bounds are constants until someone needs
-them. Startup refuses
-values that are not positive, and times over 100,000 days, naming the property.
+All under `clew.events.push`: `enabled` (true when events are on), `interval` (1s), `heartbeat` (30s), `max-duration` (1h), `max-streams`
+(4000), `max-streams-per-caller` (100), `max-catch-ups` (4), `buffer-size` (4MB). Startup refuses values that are not positive,
+a heartbeat under 5 seconds, and times over 100,000 days, naming the property.
 
 ### 5.9 Metrics
 

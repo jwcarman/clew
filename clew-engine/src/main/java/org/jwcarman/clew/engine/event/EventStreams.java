@@ -43,10 +43,6 @@ import tools.jackson.databind.node.JsonNodeFactory;
  */
 public final class EventStreams {
 
-  private static final long LEAST_HEARTBEAT_MS = 5_000;
-  private static final long MOST_HEARTBEAT_MS = 60_000;
-  private static final long DEFAULT_HEARTBEAT_MS = 30_000;
-
   /** How much of its lifetime a stream may lose, so that not all come back at once. */
   private static final double JITTER = 0.1;
 
@@ -166,11 +162,12 @@ public final class EventStreams {
   }
 
   /** The heartbeat granted to a client that suggests this one, or none. */
-  private static Duration heartbeat(Long suggestedMs) {
-    return Duration.ofMillis(
-        suggestedMs == null
-            ? DEFAULT_HEARTBEAT_MS
-            : Math.clamp(suggestedMs, LEAST_HEARTBEAT_MS, MOST_HEARTBEAT_MS));
+  private Duration heartbeat(Long suggestedMs) {
+    Duration longest = limits.heartbeat();
+    return suggestedMs == null
+        ? longest
+        : Duration.ofMillis(
+            Math.clamp(suggestedMs, StreamLimits.LEAST_HEARTBEAT.toMillis(), longest.toMillis()));
   }
 
   private Duration lifetime() {

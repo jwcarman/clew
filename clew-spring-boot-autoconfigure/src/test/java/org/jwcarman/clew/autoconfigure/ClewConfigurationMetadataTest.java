@@ -255,6 +255,7 @@ class ClewConfigurationMetadataTest {
                   entry("memory.capacity", "10000"),
                   entry("push.enabled", "true"),
                   entry("push.interval", "1s"),
+                  entry("push.heartbeat", "30s"),
                   entry("push.max-duration", "1h"),
                   entry("push.max-streams", "4000"),
                   entry("push.max-streams-per-caller", "100"),

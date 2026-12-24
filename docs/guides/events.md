@@ -643,7 +643,7 @@ gets:
 |---|---|
 | `notifications/events/active` | First, when the stream is open. Again, with `truncated` true, if the client may have missed events |
 | `notifications/events/event` | For each event, with the id, time and data a poll would give |
-| `notifications/events/heartbeat` | When nothing else was sent for `heartbeatMs`: 30 seconds, or what the client asked for, from 5 to 60 seconds |
+| `notifications/events/heartbeat` | When nothing else was sent for `heartbeatMs`: 30 seconds (`clew.events.push.heartbeat`), or less if the client asked for less, down to 5 seconds |
 | `notifications/events/error` | When a bean of yours fails, or the store while the client catches up. The stream stays open and clew tries again, after 1 second at first and every 30 at most |
 | `notifications/events/terminated` | When the caller may no longer subscribe. The result follows |
 | The result | When the stream ends |
@@ -729,8 +729,9 @@ public class IntrospectedCaller implements ClewIdentityResolver {
   (`clew.events.push.max-streams`). To allow more streams, raise both. Over HTTP/2
   (`server.http2.enabled=true`) the streams of one client share a connection, up to 100 at a time.
 - **A proxy must wait longer than the heartbeat.** One that closes a quiet connection after 30
-  seconds or less cuts off most streams. Give it more than 60 seconds, the longest heartbeat a client
-  can have. In nginx that is `proxy_read_timeout`, which is 60 seconds unless you set it. The proxy
+  seconds or less cuts off quiet streams. Give it more time, or set `clew.events.push.heartbeat` well
+  below what it allows; no client gets a longer heartbeat than that. In nginx the time is
+  `proxy_read_timeout`, 60 seconds unless you set it, which the default heartbeat fits. The proxy
   must not buffer the response either; clew sends `X-Accel-Buffering: no`, which nginx obeys.
 - **A client that has stopped reading can hold up a graceful stop.** The other streams end at once
   with their results. For one that does not read, clew waits 5 seconds, and the web server then up to

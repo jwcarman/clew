@@ -140,6 +140,7 @@ class ClewPropertiesTest {
                       new ClewProperties.Events.Push(
                           true,
                           Duration.ofSeconds(1),
+                          Duration.ofSeconds(30),
                           Duration.ofHours(1),
                           4000,
                           100,
@@ -162,6 +163,7 @@ class ClewPropertiesTest {
               "clew.events.memory.capacity=1",
               "clew.events.push.enabled=false",
               "clew.events.push.interval=250ms",
+              "clew.events.push.heartbeat=5s",
               "clew.events.push.max-duration=10m",
               "clew.events.push.max-streams=3",
               "clew.events.push.max-streams-per-caller=2",
@@ -183,6 +185,7 @@ class ClewPropertiesTest {
                           new ClewProperties.Events.Push(
                               false,
                               Duration.ofMillis(250),
+                              Duration.ofSeconds(5),
                               Duration.ofMinutes(10),
                               3,
                               2,
@@ -216,6 +219,17 @@ class ClewPropertiesTest {
     }
 
     @Test
+    void a_heartbeat_under_5_seconds_fails_startup() {
+      runner
+          .withPropertyValues("clew.events.push.heartbeat=4999ms")
+          .run(context ->
+              assertThat(rootCause(context.getStartupFailure()))
+                  .isExactlyInstanceOf(IllegalArgumentException.class)
+                  .hasMessage(
+                      "clew.events.push.heartbeat is PT4.999S; set it to at least 5 seconds"));
+    }
+
+    @Test
     void a_negative_buffer_size_fails_startup() {
       runner
           .withPropertyValues("clew.events.push.buffer-size=-1KB")
@@ -226,7 +240,7 @@ class ClewPropertiesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"push.interval", "push.max-duration"})
+    @ValueSource(strings = {"push.interval", "push.heartbeat", "push.max-duration"})
     void a_time_too_long_to_count_in_nanoseconds_fails_startup(String property) {
       runner
           .withPropertyValues("clew.events." + property + "=200000d")
