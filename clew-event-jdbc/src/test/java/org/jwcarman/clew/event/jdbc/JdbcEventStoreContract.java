@@ -512,8 +512,8 @@ abstract class JdbcEventStoreContract extends EventStoreContract {
       names.forEach(each -> store.append(List.of(event(each, "<" + each + ">"))));
 
       assertThat(names)
-          .allSatisfy(each -> assertThat(stored(each)).containsExactly("<" + each + ">"));
-      assertThat(names).allSatisfy(each -> assertThat(store.head(each)).isEqualTo("jdbc:1"));
+          .allSatisfy(each -> assertThat(stored(each)).containsExactly("<" + each + ">"))
+          .allSatisfy(each -> assertThat(store.head(each)).isEqualTo("jdbc:1"));
     }
 
     /**

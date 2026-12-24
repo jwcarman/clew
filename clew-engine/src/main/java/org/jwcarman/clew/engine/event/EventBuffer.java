@@ -141,23 +141,6 @@ final class EventBuffer {
             .sum();
   }
 
-  private Optional<EventRead> readOn(String after, Instant earliest) {
-    EventBatch newest = latest.get();
-    Place place = places.get(after);
-    if (place == null) {
-      return Optional.empty();
-    }
-    EventBatch batch = place.batch();
-    List<StoredEvent> all = batch.events();
-    List<StoredEvent> events = place.index() == 0 ? all : all.subList(place.index(), all.size());
-    if (events.stream().anyMatch(event -> event.appendedAt().isBefore(earliest))) {
-      return Optional.empty();
-    }
-    // With a batch after this one, the place at its end would be in that one.
-    boolean end = batch == newest || after.equals(batch.next());
-    return Optional.of(new EventRead(events, batch.next(), place.truncated(), end));
-  }
-
   /**
    * One stream's place at the buffer. The stream keeps its position itself; the tailer knows only
    * whether something has been added since it last read. Its stream alone reads and waits.
@@ -205,6 +188,23 @@ final class EventBuffer {
       // Before it reads, so that what is added meanwhile is news.
       seen = latest();
       return readOn(after, earliest);
+    }
+
+    private Optional<EventRead> readOn(String after, Instant earliest) {
+      EventBatch newest = latest.get();
+      Place place = places.get(after);
+      if (place == null) {
+        return Optional.empty();
+      }
+      EventBatch batch = place.batch();
+      List<StoredEvent> all = batch.events();
+      List<StoredEvent> events = place.index() == 0 ? all : all.subList(place.index(), all.size());
+      if (events.stream().anyMatch(event -> event.appendedAt().isBefore(earliest))) {
+        return Optional.empty();
+      }
+      // With a batch after this one, the place at its end would be in that one.
+      boolean end = batch == newest || after.equals(batch.next());
+      return Optional.of(new EventRead(events, batch.next(), place.truncated(), end));
     }
 
     /**

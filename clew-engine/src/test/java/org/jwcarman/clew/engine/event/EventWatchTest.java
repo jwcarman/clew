@@ -61,7 +61,6 @@ class EventWatchTest {
 
   private static final String A = "a.happened";
   private static final String B = "b.happened";
-  private static final String C = "c.happened";
   private static final Duration INTERVAL = Duration.ofSeconds(1);
   private static final Duration LONG = Duration.ofSeconds(10);
 

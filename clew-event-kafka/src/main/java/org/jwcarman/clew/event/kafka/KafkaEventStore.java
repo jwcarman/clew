@@ -200,10 +200,6 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
     return format(new Log(name).offset(OffsetSpec.latest()));
   }
 
-  private TopicPartition partition(String name) {
-    return new TopicPartition(topicPrefix + name, PARTITION);
-  }
-
   /**
    * {@inheritDoc}
    *
@@ -278,7 +274,7 @@ public final class KafkaEventStore implements EventStore, AutoCloseable {
 
     Log(String name) {
       this.name = name;
-      this.partition = partition(name);
+      this.partition = new TopicPartition(topicPrefix + name, PARTITION);
     }
 
     /** The time left, or an exception if there is none. */

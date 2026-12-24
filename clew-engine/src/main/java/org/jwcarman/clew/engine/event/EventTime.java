@@ -34,8 +34,12 @@ interface EventTime {
   /** Waits until the tailer is woken, or for {@code atMost}. */
   void await(Tailer tailer, Duration atMost) throws InterruptedException;
 
-  /** Waits until there is a permit, and takes it, or for {@code atMost}. */
-  void tryAcquire(Semaphore permits, Duration atMost) throws InterruptedException;
+  /**
+   * Waits until there is a permit, and takes it, or for {@code atMost}.
+   *
+   * @return whether it took one
+   */
+  boolean tryAcquire(Semaphore permits, Duration atMost) throws InterruptedException;
 
   /** Waits this long, or not at all if it is not positive. */
   void sleep(Duration duration) throws InterruptedException;
@@ -75,8 +79,8 @@ interface EventTime {
       }
 
       @Override
-      public void tryAcquire(Semaphore permits, Duration atMost) throws InterruptedException {
-        permits.tryAcquire(atMost.toNanos(), TimeUnit.NANOSECONDS);
+      public boolean tryAcquire(Semaphore permits, Duration atMost) throws InterruptedException {
+        return permits.tryAcquire(atMost.toNanos(), TimeUnit.NANOSECONDS);
       }
 
       @Override

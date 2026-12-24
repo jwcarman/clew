@@ -166,11 +166,12 @@ final class Simulation extends Clock implements EventTime {
   }
 
   @Override
-  public void tryAcquire(Semaphore permits, Duration atMost) {
-    if (!permits.tryAcquire()) {
-      pause(elapsed.plus(atMost), permits);
-      permits.tryAcquire();
+  public boolean tryAcquire(Semaphore permits, Duration atMost) {
+    if (permits.tryAcquire()) {
+      return true;
     }
+    pause(elapsed.plus(atMost), permits);
+    return permits.tryAcquire();
   }
 
   /** Has the calling worker wait. */
