@@ -311,7 +311,7 @@ class HostedPollTest {
         new HostedPoll(store, cursors, settings, binding, clock, failures, observations);
     SourcedPoll sourced =
         new SourcedPoll(cursors, settings, binding, clock, failures, observations);
-    new EventHandlers(catalog, hosted, sourced, wire, binding, failures, observations)
+    new EventHandlers(catalog, hosted, sourced, wire, binding, failures, observations, null)
         .registerWith(methods);
   }
 

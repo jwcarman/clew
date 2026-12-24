@@ -32,7 +32,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /** The members that a poll has too are covered by {@code HostedPollTest}. */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
-class StreamParamsTest {
+class SubscriptionParamsTest {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -43,7 +43,7 @@ class StreamParamsTest {
             "{\"name\":\"a\",\"arguments\":{\"k\":1},\"cursor\":\"c\",\"maxAgeMs\":0,"
                 + "\"heartbeatMs\":1,\"_meta\":{}}");
 
-    assertThat(StreamParams.read(sent))
+    assertThat(SubscriptionParams.stream(sent))
         .isEqualTo(
             new StreamEventsParams(
                 "a", (ObjectNode) JSON.readTree("{\"k\":1}"), "c", 0L, 1L, null));
@@ -53,7 +53,7 @@ class StreamParamsTest {
   void only_the_name_is_required_and_null_is_absent() {
     JsonNode sent = JSON.readTree("{\"name\":\"a\",\"cursor\":null,\"heartbeatMs\":null}");
 
-    assertThat(StreamParams.read(sent))
+    assertThat(SubscriptionParams.stream(sent))
         .isEqualTo(new StreamEventsParams("a", null, null, null, null, null));
   }
 
@@ -62,7 +62,7 @@ class StreamParamsTest {
   void heartbeat_ms_must_be_a_positive_integer(String heartbeat) {
     JsonNode sent = JSON.readTree("{\"name\":\"a\",\"heartbeatMs\":" + heartbeat + "}");
 
-    assertThatThrownBy(() -> StreamParams.read(sent))
+    assertThatThrownBy(() -> SubscriptionParams.stream(sent))
         .isInstanceOf(JsonRpcException.InvalidParams.class)
         .hasMessage("events/stream heartbeatMs must be an integer of at least 1");
   }
@@ -71,7 +71,7 @@ class StreamParamsTest {
   void a_heartbeat_past_a_long_is_the_longest() {
     JsonNode sent = JSON.readTree("{\"name\":\"a\",\"heartbeatMs\":99999999999999999999}");
 
-    assertThat(StreamParams.read(sent).heartbeatMs()).isEqualTo(Long.MAX_VALUE);
+    assertThat(SubscriptionParams.stream(sent).heartbeatMs()).isEqualTo(Long.MAX_VALUE);
   }
 
   @ParameterizedTest
@@ -86,6 +86,6 @@ class StreamParamsTest {
   void a_message_names_the_method(String params, String message) {
     JsonNode sent = JSON.readTree(params);
 
-    assertThatThrownBy(() -> StreamParams.read(sent)).hasMessage(message);
+    assertThatThrownBy(() -> SubscriptionParams.stream(sent)).hasMessage(message);
   }
 }

@@ -16,7 +16,6 @@
 package org.jwcarman.clew.engine.event;
 
 import java.security.SecureRandom;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -57,7 +56,7 @@ public final class EventStreams {
   private final EventCursors cursors;
   private final StreamLimits limits;
   private final EventSubscribers subscribers;
-  private final StreamTime time;
+  private final EventTime time;
   private final StreamListener listener;
   private final CatchUps catchUps;
 
@@ -75,11 +74,11 @@ public final class EventStreams {
   /**
    * Creates the streams' service, with none open.
    *
-   * @param watch finds what is new in the store that it and the streams read
+   * @param watch finds what is new in the store that it and the streams read, and has the time that
+   *     they go by
    * @param cursors seals and opens the cursors, which polls can go on from
    * @param limits how many streams there may be, and for how long
    * @param binding the application's mapper, which reads the stored payloads and writes the data
-   * @param clock gives the time {@code maxAgeMs} counts back from
    * @param failures answers for a predicate or a payload record that throws
    * @param listener hears of each stream and each event sent
    */
@@ -88,25 +87,13 @@ public final class EventStreams {
       EventCursors cursors,
       StreamLimits limits,
       ObjectMapper binding,
-      Clock clock,
-      HandlerFailures failures,
-      StreamListener listener) {
-    this(watch, cursors, limits, binding, StreamTime.of(clock), failures, listener);
-  }
-
-  EventStreams(
-      EventWatch watch,
-      EventCursors cursors,
-      StreamLimits limits,
-      ObjectMapper binding,
-      StreamTime time,
       HandlerFailures failures,
       StreamListener listener) {
     this.watch = Objects.requireNonNull(watch, "watch");
     this.cursors = Objects.requireNonNull(cursors, "cursors");
     this.limits = Objects.requireNonNull(limits, "limits");
     this.subscribers = new EventSubscribers(binding, failures);
-    this.time = Objects.requireNonNull(time, "time");
+    this.time = watch.time();
     this.listener = Objects.requireNonNull(listener, "listener");
     this.catchUps = new CatchUps(limits.maxCatchUps(), time);
   }

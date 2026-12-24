@@ -23,53 +23,57 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The store's hints of new events for one {@link EventTail}. The store may have to wait for its
- * backend, so it is asked on a thread of the timer. When it fails, it is asked again after 1
- * second, doubling to 5 minutes: without hints, events wait for the next check and no longer.
+ * backend, so it is asked on a thread of its own. When it fails, it is asked again after 1 second,
+ * doubling to 5 minutes: without hints, events wait for the next check and no longer.
  */
 final class TailSubscription {
 
   private static final Logger LOG = LoggerFactory.getLogger(TailSubscription.class);
 
+  /**
+   * Nothing waits for a subscription; and a store whose user may not subscribe fails for ever, and
+   * its client may log each time.
+   */
+  private static final Duration LONGEST_DELAY = Duration.ofMinutes(5);
+
   private static final EventSubscription CLOSED = () -> {};
 
   private final String name;
   private final EventStore store;
-  private final EventTimer timer;
+  private final EventTime time;
   private final Runnable onAppend;
 
   /** What the store has started; null until it has, and {@link #CLOSED} in the end. */
   private final AtomicReference<EventSubscription> started = new AtomicReference<>();
 
   /** Only the thread that subscribes uses what follows; there is one at a time. */
-  private final RetryDelay retry = RetryDelay.ofHints();
-
-  private boolean failing;
+  private final Outage outage = new Outage(LONGEST_DELAY);
 
   /**
    * Creates a subscription that is not open yet.
    *
    * @param name the event name
    * @param store gives the hints
-   * @param timer runs the calls to the store
+   * @param time runs the calls to the store
    * @param onAppend runs at each hint
    */
-  TailSubscription(String name, EventStore store, EventTimer timer, Runnable onAppend) {
+  TailSubscription(String name, EventStore store, EventTime time, Runnable onAppend) {
     this.name = name;
     this.store = store;
-    this.timer = timer;
+    this.time = time;
     this.onAppend = onAppend;
   }
 
   /** Subscribes soon; called once. */
   void open() {
-    timer.after(Duration.ZERO, this::subscribe);
+    time.after(Duration.ZERO, this::subscribe);
   }
 
   /** Ends the subscription soon, also one that is still being made. */
   void close() {
     EventSubscription open = started.getAndSet(CLOSED);
     if (open != null) {
-      timer.after(Duration.ZERO, () -> end(open));
+      time.after(Duration.ZERO, () -> end(open));
     }
   }
 
@@ -84,8 +88,7 @@ final class TailSubscription {
       failed(e);
       return;
     }
-    if (failing) {
-      failing = false;
+    if (outage.isOver()) {
       LOG.info("Event '{}': the store tells of new events again", name);
     }
     if (!started.compareAndSet(null, made)) {
@@ -95,15 +98,14 @@ final class TailSubscription {
 
   private void failed(RuntimeException e) {
     LOG.debug("Event '{}': the store cannot tell of new events", name, e);
-    if (!failing) {
-      failing = true;
+    if (outage.begins()) {
       LOG.warn(
           "Event '{}': the store cannot tell of new events ({}); until it can, they wait for the"
               + " next check",
           name,
           e.getClass().getName());
     }
-    timer.after(retry.afterFailure(), this::subscribe);
+    time.after(outage.delay(), this::subscribe);
   }
 
   private void end(EventSubscription open) {

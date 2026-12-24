@@ -88,6 +88,7 @@ public final class EventHandlers {
    * @param binding the application's mapper, which reads the arguments into an event's input
    * @param failures answers for an access bean that throws
    * @param observations gets the name of the event each poll is for
+   * @param streams serves the streams of the events clew stores; null if the server does not push
    * @throws IllegalStateException naming the event, if the validator rejects its input schema
    */
   public EventHandlers(
@@ -97,7 +98,8 @@ public final class EventHandlers {
       ObjectMapper wire,
       ObjectMapper binding,
       HandlerFailures failures,
-      ClewObservations observations) {
+      ClewObservations observations,
+      EventStreams streams) {
     this.events = Objects.requireNonNull(events, "events");
     this.hosted = Objects.requireNonNull(hosted, "hosted");
     this.sourced = Objects.requireNonNull(sourced, "sourced");
@@ -111,36 +113,13 @@ public final class EventHandlers {
             .collect(
                 Collectors.toUnmodifiableMap(
                     event -> event.declaration().name(), EventHandlers::compile));
-    this.streams = null;
-  }
-
-  private EventHandlers(EventHandlers handlers, EventStreams streams) {
-    this.events = handlers.events;
-    this.hosted = handlers.hosted;
-    this.sourced = handlers.sourced;
-    this.wire = handlers.wire;
-    this.binding = handlers.binding;
-    this.failures = handlers.failures;
-    this.observations = handlers.observations;
-    this.validators = handlers.validators;
     this.streams = streams;
   }
 
   /**
-   * Returns these handlers with push delivery for the events clew stores. One that a source
-   * supplies is polled only.
-   *
-   * @param streams serves the streams
-   */
-  public EventHandlers withStreams(EventStreams streams) {
-    return new EventHandlers(this, Objects.requireNonNull(streams, "streams"));
-  }
-
-  /**
    * Registers the methods, or nothing when there is no event, so a server without events answers
-   * them with method not found. Those of webhook delivery, and of push without {@linkplain
-   * #withStreams streams}, say that it is unsupported, whatever their params: {@code
-   * events/unsubscribe} is for webhooks only.
+   * them with method not found. Those of webhook delivery, and of push without streams, say that it
+   * is unsupported, whatever their params: {@code events/unsubscribe} is for webhooks only.
    *
    * <p>The list result is built here, once: events do not change after startup. An event is left
    * out for a caller its gate does not permit.
@@ -213,7 +192,7 @@ public final class EventHandlers {
   }
 
   private JsonNode poll(JsonNode params, RequestContext ctx, ResponseSink sink) {
-    PollEventsParams request = PollParams.read(params);
+    PollEventsParams request = SubscriptionParams.poll(params);
     EventType event = visible(request.name(), ctx);
     Applicant applicant = applicant(event, request.arguments(), ctx);
     return asCaller(applicant, () -> servePoll(applicant, request));
@@ -227,7 +206,7 @@ public final class EventHandlers {
   }
 
   private JsonNode stream(JsonNode params, RequestContext ctx, ResponseSink sink) {
-    StreamEventsParams request = StreamParams.read(params);
+    StreamEventsParams request = SubscriptionParams.stream(params);
     EventType event = visible(request.name(), ctx);
     if (!event.hosted()) {
       throw unsupported(PUSH);

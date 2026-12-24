@@ -245,7 +245,8 @@ class EventStreamTest {
       new EventCursors(new Sealer(EncryptionKeys.ephemeral()), wire);
   private final Simulation time = new Simulation();
   private final WatchedStore store = new WatchedStore(new InMemoryEventStore(time, 100_000));
-  private final EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), BUFFER, time);
+  private final EventWatch watch =
+      new EventWatch(store, Duration.ofSeconds(1), BUFFER, (EventTime) time);
   private final NotingSink sink = new NotingSink();
   private final List<String> pushed = Collections.synchronizedList(new ArrayList<>());
   private final Logger logger = (Logger) LoggerFactory.getLogger("org.jwcarman.clew.engine");
@@ -330,7 +331,7 @@ class EventStreamTest {
   }
 
   private EventStream stream(
-      EventStore from, ResponseSink to, String cursor, Instant notBefore, StreamTime clock) {
+      EventStore from, ResponseSink to, String cursor, Instant notBefore, EventTime clock) {
     return new EventStream(
         from,
         catchUps,
@@ -1880,7 +1881,7 @@ class EventStreamTest {
     void no_event_is_lost_or_repeated_while_publishing_races_with_opening() throws Exception {
       Clock clock = Clock.systemUTC();
       WatchedStore shared = new WatchedStore(new InMemoryEventStore(clock, 100_000));
-      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1), BUFFER);
+      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1), BUFFER, clock);
       String start = cursorAt(shared.head(ORDER));
       lifetime = Duration.ofMinutes(5);
       List<EventStream> streams = new ArrayList<>();
@@ -1890,7 +1891,7 @@ class EventStreamTest {
         for (int published = 0; published < EVENTS; published += 10) {
           if (published % 100 == 0 && streams.size() < STREAMS) {
             CountingSink counting = new CountingSink();
-            EventStream opened = stream(shared, counting, start, null, StreamTime.of(clock));
+            EventStream opened = stream(shared, counting, start, null, EventTime.of(clock));
             sinks.add(counting);
             streams.add(opened);
             ends.add(threads.submit(() -> follow(realWatch, opened)));
@@ -1923,8 +1924,8 @@ class EventStreamTest {
     @Test
     void clients_that_stop_reading_do_not_keep_others_from_catching_up() throws Exception {
       Clock clock = Clock.systemUTC();
-      StreamTime realTime = StreamTime.of(clock);
-      EventWatch realWatch = new EventWatch(store, Duration.ofMillis(1), BUFFER);
+      EventTime realTime = EventTime.of(clock);
+      EventWatch realWatch = new EventWatch(store, Duration.ofMillis(1), BUFFER, clock);
       catchUps = new CatchUps(2, realTime);
       lifetime = Duration.ofMinutes(5);
       String start = cursorNow();
@@ -1970,8 +1971,8 @@ class EventStreamTest {
     void clients_that_come_and_go_get_every_event_once_or_are_told() throws Exception {
       Clock clock = Clock.systemUTC();
       WatchedStore shared = new WatchedStore(new InMemoryEventStore(clock, 100_000));
-      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1), BUFFER);
-      StreamTime realTime = StreamTime.of(clock);
+      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1), BUFFER, clock);
+      EventTime realTime = EventTime.of(clock);
       catchUps = new CatchUps(2, realTime);
       lifetime = Duration.ofMinutes(5);
       String start = cursorAt(shared.head(ORDER));
@@ -2020,7 +2021,7 @@ class EventStreamTest {
     }
 
     /** Lets a client come and go until it has the last event. */
-    private void comeAndGo(EventWatch on, EventStore from, Returning client, StreamTime realTime) {
+    private void comeAndGo(EventWatch on, EventStore from, Returning client, EventTime realTime) {
       while (!client.finished()) {
         client.begin();
         try (EventStream opened = stream(from, client, client.cursor, null, realTime);
@@ -2036,8 +2037,8 @@ class EventStreamTest {
     void hints_at_any_time_make_no_gap() throws Exception {
       Clock clock = Clock.systemUTC();
       HintingStore shared = new HintingStore(new InMemoryEventStore(clock, 100_000));
-      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(5), BUFFER);
-      StreamTime realTime = StreamTime.of(clock);
+      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(5), BUFFER, clock);
+      EventTime realTime = EventTime.of(clock);
       catchUps = new CatchUps(2, realTime);
       lifetime = Duration.ofMinutes(5);
       String start = cursorAt(shared.head(ORDER));
@@ -2077,14 +2078,12 @@ class EventStreamTest {
     void a_stream_that_the_log_outruns_is_told_of_every_gap_and_reaches_the_end() throws Exception {
       Clock clock = Clock.systemUTC();
       EventStore small = new InMemoryEventStore(clock, 50);
-      EventWatch realWatch = new EventWatch(small, Duration.ofMillis(1), BUFFER);
+      EventWatch realWatch = new EventWatch(small, Duration.ofMillis(1), BUFFER, clock);
       String start = cursorAt(small.head(ORDER));
       lifetime = Duration.ofMinutes(5);
       List<SlowSink> slow = Stream.generate(() -> new SlowSink(EVENTS)).limit(5).toList();
       List<EventStream> streams =
-          slow.stream()
-              .map(each -> stream(small, each, start, null, StreamTime.of(clock)))
-              .toList();
+          slow.stream().map(each -> stream(small, each, start, null, EventTime.of(clock))).toList();
       try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
         List<Future<StreamEnd>> ends =
             streams.stream().map(each -> threads.submit(() -> follow(realWatch, each))).toList();
@@ -2115,12 +2114,12 @@ class EventStreamTest {
       int events = 50;
       Clock clock = Clock.systemUTC();
       WatchedStore shared = new WatchedStore(new InMemoryEventStore(clock, 100_000));
-      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1), BUFFER);
+      EventWatch realWatch = new EventWatch(shared, Duration.ofMillis(1), BUFFER, clock);
       lifetime = Duration.ofMinutes(5);
       List<CountingSink> sinks = Stream.generate(CountingSink::new).limit(streamCount).toList();
       List<EventStream> streams =
           sinks.stream()
-              .map(each -> stream(shared, each, null, null, StreamTime.of(clock)))
+              .map(each -> stream(shared, each, null, null, EventTime.of(clock)))
               .toList();
       try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
           Listener tail = realWatch.open(ORDER)) {

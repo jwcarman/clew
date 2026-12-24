@@ -195,17 +195,15 @@ public class ClewEventsAutoConfiguration {
         new EventSettings(events.defaultMaxEvents(), events.maxEvents(), events.scanLimit());
     JsonMapper binding = binding(applicationMapper);
     Clock clock = clock(applicationClock);
-    EventHandlers polling =
-        new EventHandlers(
-            catalog,
-            new HostedPoll(store, cursors, settings, binding, clock, failures, observations),
-            new SourcedPoll(cursors, settings, binding, clock, failures, observations),
-            JsonRpcCodec.wireMapper(),
-            binding,
-            failures,
-            observations);
-    EventStreams pushing = streams.getIfAvailable();
-    return pushing == null ? polling : polling.withStreams(pushing);
+    return new EventHandlers(
+        catalog,
+        new HostedPoll(store, cursors, settings, binding, clock, failures, observations),
+        new SourcedPoll(cursors, settings, binding, clock, failures, observations),
+        JsonRpcCodec.wireMapper(),
+        binding,
+        failures,
+        observations,
+        streams.getIfAvailable());
   }
 
   /** Push delivery, on unless {@code clew.events.push.enabled} is false. */
@@ -216,9 +214,11 @@ public class ClewEventsAutoConfiguration {
     /** The node's one watch of the store, which all its streams share. */
     @Bean
     @Lazy
-    EventWatch clewEventWatch(EventStore store, ClewProperties properties) {
+    EventWatch clewEventWatch(
+        EventStore store, ClewProperties properties, ObjectProvider<Clock> applicationClock) {
       ClewProperties.Events.Push push = properties.events().push();
-      return new EventWatch(store, push.interval(), push.bufferSize().toBytes());
+      return new EventWatch(
+          store, push.interval(), push.bufferSize().toBytes(), clock(applicationClock));
     }
 
     /** The streams tell clew's own meters, by name: the listener's type is not for applications. */
@@ -230,7 +230,6 @@ public class ClewEventsAutoConfiguration {
         ClewProperties properties,
         HandlerFailures failures,
         ObjectProvider<JsonMapper> applicationMapper,
-        ObjectProvider<Clock> applicationClock,
         @Qualifier(ClewMetricsAutoConfiguration.STREAM_METERS)
             ObjectProvider<StreamListener> meters) {
       ClewProperties.Events.Push push = properties.events().push();
@@ -243,7 +242,6 @@ public class ClewEventsAutoConfiguration {
               push.maxStreamsPerCaller(),
               push.maxCatchUps()),
           binding(applicationMapper),
-          clock(applicationClock),
           failures,
           meters.getIfAvailable(() -> StreamListener.NONE));
     }

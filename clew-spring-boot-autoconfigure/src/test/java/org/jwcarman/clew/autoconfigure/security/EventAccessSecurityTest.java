@@ -402,7 +402,8 @@ class EventAccessSecurityTest {
             wire,
             binding,
             failures,
-            ClewObservations.NOOP)
+            ClewObservations.NOOP,
+            null)
         .registerWith(methods);
   }
 

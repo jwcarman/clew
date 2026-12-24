@@ -27,8 +27,6 @@ import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.model.event.EventOccurrence;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.JsonNodeFactory;
 
 /**
  * One open {@code events/stream}: sends the subscriber each event after its position, in order. It
@@ -77,7 +75,7 @@ final class EventStream implements AutoCloseable {
    * @param expiry the time of day by which it ends in any case; null for none
    * @param time the time to go by
    */
-  record Timing(Duration heartbeat, Duration lifetime, Instant expiry, StreamTime time) {
+  record Timing(Duration heartbeat, Duration lifetime, Instant expiry, EventTime time) {
 
     /** The time to the expiry, by the clock as it is now; null without one. */
     private Duration untilExpiry() {
@@ -105,9 +103,11 @@ final class EventStream implements AutoCloseable {
   /** When the stream may read or send events again after a failure. */
   private final Alarm retry;
 
-  private final Trouble access = new Trouble();
-  private final Trouble reading = new Trouble();
-  private final Trouble sending = new Trouble();
+  /** The client is told of each once. */
+  private final Outage access = new Outage();
+
+  private final Outage reading = new Outage();
+  private final Outage sending = new Outage();
 
   private final AtomicReference<Listener> listener = new AtomicReference<>();
   private volatile boolean ending;
@@ -215,20 +215,9 @@ final class EventStream implements AutoCloseable {
 
   /** The position to start from; empty for now, also when the cursor does not open. */
   private Optional<String> start() {
-    if (subscription.cursor() == null) {
-      return Optional.empty();
-    }
-    // A position that is not a string is a source's: the event had one when the cursor was sealed.
-    Optional<String> start =
-        cursors
-            .open(subscription.binding(), subscription.cursor())
-            .filter(JsonNode::isString)
-            .map(JsonNode::stringValue);
-    if (start.isEmpty()) {
-      LOG.debug(
-          "Event '{}': the cursor does not open; the stream starts from now, truncated", name);
-    }
-    return start;
+    return subscription.cursor() == null
+        ? Optional.empty()
+        : cursors.openStored(subscription.binding(), subscription.cursor());
   }
 
   /**
@@ -317,8 +306,8 @@ final class EventStream implements AutoCloseable {
         channel.terminated(e);
         return true;
       }
-      access.tell(e);
-      accessCheck.in(access.delay.afterFailure());
+      tell(access, e);
+      accessCheck.in(access.delay());
       return false;
     }
     access.isOver();
@@ -328,7 +317,7 @@ final class EventStream implements AutoCloseable {
 
   /** Does the next piece of work; returns false if there is none that may be done now. */
   private boolean advance() {
-    if (access.told) {
+    if (access.lasts()) {
       turn.close();
       return false;
     }
@@ -343,7 +332,7 @@ final class EventStream implements AutoCloseable {
       return readOn();
     }
     if (listener.get().failing()) {
-      reading.tell(internalError());
+      tell(reading, internalError());
     } else {
       reading.isOver();
     }
@@ -355,8 +344,8 @@ final class EventStream implements AutoCloseable {
     try {
       occurrence = subscription.subscriber().occurrence(stored);
     } catch (JsonRpcException e) {
-      sending.tell(e);
-      retry.in(sending.delay.afterFailure());
+      tell(sending, e);
+      retry.in(sending.delay());
       return;
     }
     sending.isOver();
@@ -402,13 +391,13 @@ final class EventStream implements AutoCloseable {
         return;
       }
       LOG.debug("Event '{}': a stream could not read the store", name, e);
-      if (reading.tell(internalError())) {
+      if (tell(reading, internalError())) {
         LOG.warn(
             "Event '{}': a stream could not read the store ({}); it tries again until it succeeds",
             name,
             e.getClass().getName());
       }
-      retry.in(reading.delay.afterFailure());
+      retry.in(reading.delay());
       return;
     }
     if (!listener.get().failing()) {
@@ -452,7 +441,7 @@ final class EventStream implements AutoCloseable {
     if (pending.isEmpty()) {
       if (behind && position.equals(read.next())) {
         // The store's backend timed out: reading on at once could go on for ever.
-        retry.in(RetryDelay.FIRST);
+        retry.in(Outage.FIRST_DELAY);
       }
       position = read.next();
     }
@@ -464,7 +453,7 @@ final class EventStream implements AutoCloseable {
   }
 
   private String cursor() {
-    return cursors.seal(subscription.binding(), JsonNodeFactory.instance.stringNode(position));
+    return cursors.sealStored(subscription.binding(), position);
   }
 
   /** Waits until there is news, or until the next thing is due. */
@@ -503,6 +492,16 @@ final class EventStream implements AutoCloseable {
     return turn.wakeUp();
   }
 
+  /** Tells the client that something fails, unless it knows; returns whether it did. */
+  private boolean tell(Outage outage, JsonRpcException error) {
+    if (!outage.begins()) {
+      return false;
+    }
+    channel.error(error);
+    silence.in(timing.heartbeat());
+    return true;
+  }
+
   private static JsonRpcException internalError() {
     return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
   }
@@ -522,29 +521,6 @@ final class EventStream implements AutoCloseable {
 
     boolean isDue() {
       return nanosLeft() <= 0;
-    }
-  }
-
-  /** A run of failures of one kind, of which the client is told once. */
-  private final class Trouble {
-
-    private final RetryDelay delay = new RetryDelay();
-    private boolean told;
-
-    /** Tells the client, unless it knows; returns whether it did. */
-    boolean tell(JsonRpcException error) {
-      if (told) {
-        return false;
-      }
-      told = true;
-      channel.error(error);
-      silence.in(timing.heartbeat());
-      return true;
-    }
-
-    void isOver() {
-      told = false;
-      delay.reset();
     }
   }
 }

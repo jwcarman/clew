@@ -68,7 +68,7 @@ class EventWatchTest {
   private static final Duration LONG = Duration.ofSeconds(10);
 
   /** Runs tasks on the test's thread, when the test moves the time past them. */
-  private static final class ManualTimer implements EventTimer {
+  private static final class ManualTimer implements EventTime {
 
     private record Task(Duration due, Runnable work) {}
 
@@ -81,6 +81,16 @@ class EventWatchTest {
     @Override
     public long nanos() {
       return now.toNanos();
+    }
+
+    @Override
+    public Instant now() {
+      return Instant.EPOCH.plus(now);
+    }
+
+    @Override
+    public void await(Listener listener, Duration atMost) {
+      throw new UnsupportedOperationException("await");
     }
 
     @Override
@@ -1156,7 +1166,8 @@ class EventWatchTest {
   @Nested
   class On_real_threads {
 
-    private final EventWatch real = new EventWatch(store, Duration.ofMillis(2), BUFFER);
+    private final EventWatch real =
+        new EventWatch(store, Duration.ofMillis(2), BUFFER, Clock.systemUTC());
     private final AtomicInteger shared = new AtomicInteger();
 
     @Test
@@ -1216,7 +1227,7 @@ class EventWatchTest {
       EventWatch created;
       thread.setContextClassLoader(application);
       try {
-        created = new EventWatch(store, Duration.ofMillis(2), BUFFER);
+        created = new EventWatch(store, Duration.ofMillis(2), BUFFER, Clock.systemUTC());
       } finally {
         thread.setContextClassLoader(before);
       }
@@ -1295,7 +1306,7 @@ class EventWatchTest {
     void hints_from_many_threads_lose_no_event() throws Exception {
       int publishers = 8;
       int each = 250;
-      EventWatch hinted = new EventWatch(store, Duration.ofHours(1), BUFFER);
+      EventWatch hinted = new EventWatch(store, Duration.ofHours(1), BUFFER, Clock.systemUTC());
       Set<String> got = new HashSet<>();
       try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
           Listener listener = hinted.open(A)) {

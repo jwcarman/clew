@@ -15,6 +15,7 @@
  */
 package org.jwcarman.clew.engine.event;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
@@ -54,7 +55,7 @@ public final class EventWatch {
   private final Duration interval;
   private final long bufferBytes;
   private final Duration tooLong;
-  private final EventTimer timer;
+  private final EventTime time;
 
   /** Guards the four fields that follow. */
   private final ReentrantLock lock = new ReentrantLock();
@@ -73,8 +74,8 @@ public final class EventWatch {
   /** Whether the check that runs has been logged as taking too long. */
   private volatile boolean hanging;
 
-  /** Whether the last check failed; only the check uses it. */
-  private volatile boolean failing;
+  /** Only the check uses it, which does not wait longer when it fails. */
+  private final Outage outage = new Outage();
 
   /**
    * Creates a watch, which does nothing until a stream opens. The store is called on threads that
@@ -84,18 +85,24 @@ public final class EventWatch {
    * @param interval the time from the end of one check to the next
    * @param bufferBytes about how much of each event's log is kept in memory while a stream is open;
    *     with 0 only what was read last
+   * @param clock gives the time of day
    */
-  public EventWatch(EventStore store, Duration interval, long bufferBytes) {
-    this(store, interval, bufferBytes, EventTimer.onVirtualThreads());
+  public EventWatch(EventStore store, Duration interval, long bufferBytes, Clock clock) {
+    this(store, interval, bufferBytes, EventTime.of(clock));
   }
 
-  EventWatch(EventStore store, Duration interval, long bufferBytes, EventTimer timer) {
+  EventWatch(EventStore store, Duration interval, long bufferBytes, EventTime time) {
     this.store = Objects.requireNonNull(store, "store");
     this.interval = Objects.requireNonNull(interval, "interval");
     Duration many = interval.multipliedBy(MANY);
     this.bufferBytes = bufferBytes;
     this.tooLong = many.compareTo(AT_LEAST) < 0 ? AT_LEAST : many;
-    this.timer = Objects.requireNonNull(timer, "timer");
+    this.time = Objects.requireNonNull(time, "time");
+  }
+
+  /** Returns the time that the watch and its streams go by. */
+  EventTime time() {
+    return time;
   }
 
   /** Returns the store that is watched. */
@@ -120,7 +127,7 @@ public final class EventWatch {
             new EventTail(
                 name,
                 store,
-                timer,
+                time,
                 new EventBuffer(bufferBytes),
                 interval.multipliedBy(RECENT),
                 this::close);
@@ -133,7 +140,7 @@ public final class EventWatch {
       if (!checking) {
         checking = true;
         checks++;
-        timer.after(Duration.ZERO, this::check);
+        time.after(Duration.ZERO, this::check);
       }
       if (!guarded) {
         guarded = true;
@@ -170,7 +177,7 @@ public final class EventWatch {
         hanging = false;
         LOG.info("The check for new events that took so long is over");
       }
-      timer.after(interval, this::check);
+      time.after(interval, this::check);
     }
   }
 
@@ -191,7 +198,7 @@ public final class EventWatch {
       return;
     }
     Map<String, String> heads;
-    long asOf = timer.nanos();
+    long asOf = time.nanos();
     try {
       // Copied, so that whatever is wrong with the store's map comes to light here.
       heads = new HashMap<>(store.heads(idle.stream().map(EventTail::name).toList()));
@@ -200,15 +207,14 @@ public final class EventWatch {
       idle.forEach(tail -> tail.check(null, asOf));
       return;
     }
-    if (failing) {
-      failing = false;
+    if (outage.isOver()) {
       LOG.info("Checking for new events works again");
     }
     idle.forEach(tail -> tail.check(heads.get(tail.name()), asOf));
   }
 
   private void lookAgain(long seen) {
-    timer.after(tooLong, () -> look(seen));
+    time.after(tooLong, () -> look(seen));
   }
 
   /** Logs a check that has run since the last look, for as long as there are checks. */
@@ -236,8 +242,7 @@ public final class EventWatch {
 
   private void failed(RuntimeException e) {
     LOG.debug("Checking for new events failed", e);
-    if (!failing) {
-      failing = true;
+    if (outage.begins()) {
       LOG.warn(
           "Checking for new events failed ({}); each event is checked by itself",
           e.getClass().getName());

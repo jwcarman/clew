@@ -229,7 +229,7 @@ class EventStreamsTest {
   private final JsonMapper wire = JsonRpcCodec.wireMapper();
   private final JsonMapper binding = JsonMapper.builder().build();
   private final Simulation time = new Simulation();
-  private final StreamTime simulated = time;
+  private final EventTime simulated = time;
   private final EventStore store = new InMemoryEventStore(time, 100_000);
   private final EventCursors cursors =
       new EventCursors(new Sealer(EncryptionKeys.ephemeral()), wire);
@@ -245,8 +245,8 @@ class EventStreamsTest {
   private EventStreams streams;
 
   private void serve(StreamLimits limits) {
-    EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), BUFFER, time);
-    serve(new EventStreams(watch, cursors, limits, binding, simulated, failures, counting));
+    EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), BUFFER, simulated);
+    serve(new EventStreams(watch, cursors, limits, binding, failures, counting));
   }
 
   private void serve(EventStreams served) {
@@ -284,8 +284,7 @@ class EventStreamsTest {
     HostedPoll hosted =
         new HostedPoll(store, cursors, settings, binding, time, failures, observations);
     SourcedPoll sourced = new SourcedPoll(cursors, settings, binding, time, failures, observations);
-    new EventHandlers(catalog, hosted, sourced, wire, binding, failures, observations)
-        .withStreams(streams)
+    new EventHandlers(catalog, hosted, sourced, wire, binding, failures, observations, streams)
         .registerWith(methods);
   }
 
@@ -442,9 +441,9 @@ class EventStreamsTest {
               store.trim(name, appendedBefore);
             }
           };
-      EventWatch watch = new EventWatch(failsOnce, Duration.ofSeconds(1), BUFFER, time);
+      EventWatch watch = new EventWatch(failsOnce, Duration.ofSeconds(1), BUFFER, simulated);
       StreamLimits one = new StreamLimits(Duration.ofSeconds(100), 1, 1, 4);
-      serve(new EventStreams(watch, cursors, one, binding, simulated, failures, counting));
+      serve(new EventStreams(watch, cursors, one, binding, failures, counting));
       Client client = new Client();
 
       assertThatThrownBy(() -> stream(ALICE, client)).hasMessage("down");
@@ -520,11 +519,10 @@ class EventStreamsTest {
       StreamLimits limits = new StreamLimits(Duration.ofMinutes(5), 1000, 1000, 3);
       serve(
           new EventStreams(
-              new EventWatch(slow, Duration.ofMillis(1), BUFFER),
+              new EventWatch(slow, Duration.ofMillis(1), BUFFER, EventTime.of(time)),
               cursors,
               limits,
               binding,
-              StreamTime.of(time),
               failures,
               counting));
       publish(1, 1);
@@ -956,10 +954,8 @@ class EventStreamsTest {
 
     @Test
     void none_hears_nothing() {
-      EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), BUFFER, time);
-      serve(
-          new EventStreams(
-              watch, cursors, LIMITS, binding, simulated, failures, StreamListener.NONE));
+      EventWatch watch = new EventWatch(store, Duration.ofSeconds(1), BUFFER, simulated);
+      serve(new EventStreams(watch, cursors, LIMITS, binding, failures, StreamListener.NONE));
       time.at(1.5, () -> publish(1, 1));
 
       assertThat(stream(null, "").events()).containsExactly("1");
@@ -1016,8 +1012,8 @@ class EventStreamsTest {
 
     private void serveInRealTime() {
       Clock clock = Clock.systemUTC();
-      EventWatch watch = new EventWatch(store, Duration.ofMillis(10), BUFFER);
-      serve(new EventStreams(watch, cursors, LIMITS, binding, clock, failures, counting));
+      EventWatch watch = new EventWatch(store, Duration.ofMillis(10), BUFFER, clock);
+      serve(new EventStreams(watch, cursors, LIMITS, binding, failures, counting));
     }
 
     @Test

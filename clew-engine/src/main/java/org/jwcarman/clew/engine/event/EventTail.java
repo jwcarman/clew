@@ -53,14 +53,14 @@ final class EventTail {
 
   private final String name;
   private final EventStore store;
-  private final EventTimer timer;
+  private final EventTime time;
   private final Consumer<Listener> closing;
   private final TailSubscription hints;
   private final Duration recent;
   private final Set<Listener> listeners = ConcurrentHashMap.newKeySet();
 
   private final EventBuffer buffer;
-  private volatile boolean failing;
+  private final Outage outage = new Outage();
 
   /** When the log was last asked and had nothing after what has been read; null before that. */
   private volatile Long atEnd;
@@ -86,14 +86,12 @@ final class EventTail {
   /** When the store was last asked for the log. */
   private long asked;
 
-  private final RetryDelay retry = new RetryDelay();
-
   /**
    * Creates a tail that has no position yet.
    *
    * @param name the event name
    * @param store holds the log
-   * @param timer runs the reads
+   * @param time runs the reads
    * @param buffer keeps what is read
    * @param recent for how long it holds that the tail has come to the log's end
    * @param closing gets each listener that closes, to {@link #remove} it
@@ -101,17 +99,17 @@ final class EventTail {
   EventTail(
       String name,
       EventStore store,
-      EventTimer timer,
+      EventTime time,
       EventBuffer buffer,
       Duration recent,
       Consumer<Listener> closing) {
     this.name = name;
     this.store = store;
-    this.timer = timer;
+    this.time = time;
     this.buffer = buffer;
     this.recent = recent;
     this.closing = closing;
-    this.hints = new TailSubscription(name, store, timer, this::hint);
+    this.hints = new TailSubscription(name, store, time, this::hint);
   }
 
   /** Asks the store for its hints; called once, when the tail has its first listener. */
@@ -159,7 +157,7 @@ final class EventTail {
     boolean reading = false;
     try {
       if (head == null || isNews(head)) {
-        timer.after(Duration.ZERO, () -> read(head));
+        time.after(Duration.ZERO, () -> read(head));
         reading = true;
       } else {
         if (position == null) {
@@ -191,10 +189,10 @@ final class EventTail {
     Duration left = untilHintsMayRead();
     if (left.isPositive()) {
       if (!waiting.getAndSet(true)) {
-        timer.after(left, this::waited);
+        time.after(left, this::waited);
       }
     } else if (!busy.getAndSet(true)) {
-      timer.after(Duration.ZERO, () -> read(null));
+      time.after(Duration.ZERO, () -> read(null));
     }
   }
 
@@ -206,7 +204,7 @@ final class EventTail {
 
   private Duration untilHintsMayRead() {
     Long last = began;
-    return last == null ? Duration.ZERO : HINTS_APART.minusNanos(timer.nanos() - last);
+    return last == null ? Duration.ZERO : HINTS_APART.minusNanos(time.nanos() - last);
   }
 
   /** Lets the next read begin, and begins it if a hint came too late for this one. */
@@ -232,10 +230,10 @@ final class EventTail {
       }
       boolean end = true;
       if (position == null) {
-        asked = timer.nanos();
+        asked = time.nanos();
         startAt(store.head(name));
       } else {
-        began = timer.nanos();
+        began = time.nanos();
         end = readOn(head);
       }
       succeeded();
@@ -251,7 +249,7 @@ final class EventTail {
       }
     }
     if (again) {
-      timer.after(retry.afterFailure(), () -> read(head));
+      time.after(outage.delay(), () -> read(head));
     }
   }
 
@@ -270,7 +268,7 @@ final class EventTail {
     EventRead read;
     do {
       String from = position;
-      asked = timer.nanos();
+      asked = time.nanos();
       read = store.read(name, from, null, BATCH);
       position = read.next();
       // Also when it found no events but missed some, or passed over records that are none: the
@@ -297,8 +295,8 @@ final class EventTail {
   private boolean isAtEnd() {
     Long last = atEnd;
     return last != null
-        && !failing
-        && Duration.ofNanos(timer.nanos() - last).compareTo(recent) <= 0;
+        && !outage.lasts()
+        && Duration.ofNanos(time.nanos() - last).compareTo(recent) <= 0;
   }
 
   private void publish(EventBatch batch) {
@@ -307,17 +305,14 @@ final class EventTail {
   }
 
   private void succeeded() {
-    retry.reset();
-    if (failing) {
-      failing = false;
+    if (outage.isOver()) {
       LOG.info("Event '{}': new events can be read again", name);
     }
   }
 
   private void failed(RuntimeException e) {
     LOG.debug("Event '{}': reading new events for its streams failed", name, e);
-    if (!failing) {
-      failing = true;
+    if (outage.begins()) {
       LOG.warn(
           "Event '{}': reading new events for its streams failed ({}); clew tries again until it"
               + " succeeds",
@@ -379,7 +374,7 @@ final class EventTail {
 
     /** Returns whether the tail's last read failed. */
     boolean failing() {
-      return failing;
+      return outage.lasts();
     }
 
     EventTail tail() {

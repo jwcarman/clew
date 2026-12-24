@@ -31,9 +31,7 @@ import org.jwcarman.clew.model.event.PollEventsParams;
 import org.jwcarman.clew.model.event.PollEventsResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.JsonNodeFactory;
 
 /**
  * Serves a poll of an event clew stores: reads the store from the cursor's position, filters, and
@@ -119,7 +117,7 @@ public final class HostedPoll {
         null,
         ResultType.COMPLETE,
         page.events(),
-        cursors.seal(subscription, JsonNodeFactory.instance.stringNode(page.position())),
+        cursors.sealStored(subscription, page.position()),
         page.truncated(),
         page.hasMore(),
         event.declaration().pollInterval().toMillis());
@@ -129,16 +127,8 @@ public final class HostedPoll {
     if (params.cursor() == null) {
       return head(subscription.event(), false);
     }
-    // A position that is not a string is a source's: the event had one when the cursor was sealed.
-    Optional<String> position =
-        cursors
-            .open(subscription, params.cursor())
-            .filter(JsonNode::isString)
-            .map(JsonNode::stringValue);
+    Optional<String> position = cursors.openStored(subscription, params.cursor());
     if (position.isEmpty()) {
-      LOG.debug(
-          "Event '{}': the cursor does not open; the poll starts from now, truncated",
-          subscription.event());
       return head(subscription.event(), true);
     }
     return read(

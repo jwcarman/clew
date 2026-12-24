@@ -17,6 +17,8 @@ package org.jwcarman.clew.engine.event;
 
 import java.math.BigInteger;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import org.jwcarman.clew.model.event.PollEventsParams;
+import org.jwcarman.clew.model.event.StreamEventsParams;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -33,13 +35,38 @@ final class SubscriptionParams {
   private final JsonNode params;
 
   /**
-   * Starts to read the params.
+   * Returns the params of an {@code events/poll}, without their {@code _meta}.
    *
-   * @param method the request's method, for messages
-   * @param params the params, as the client sent them
-   * @throws JsonRpcException.InvalidParams if they are not an object
+   * @throws JsonRpcException.InvalidParams naming the first member that is wrong
    */
-  SubscriptionParams(String method, JsonNode params) {
+  static PollEventsParams poll(JsonNode sent) {
+    SubscriptionParams params = new SubscriptionParams("events/poll", sent);
+    return new PollEventsParams(
+        params.name(),
+        params.arguments(),
+        params.cursor(),
+        params.maxAgeMs(),
+        params.integer("maxEvents", 1),
+        null);
+  }
+
+  /**
+   * Returns the params of an {@code events/stream}, without their {@code _meta}.
+   *
+   * @throws JsonRpcException.InvalidParams naming the first member that is wrong
+   */
+  static StreamEventsParams stream(JsonNode sent) {
+    SubscriptionParams params = new SubscriptionParams("events/stream", sent);
+    return new StreamEventsParams(
+        params.name(),
+        params.arguments(),
+        params.cursor(),
+        params.maxAgeMs(),
+        params.integer("heartbeatMs", 1),
+        null);
+  }
+
+  private SubscriptionParams(String method, JsonNode params) {
     if (params == null || !params.isObject()) {
       throw new JsonRpcException.InvalidParams(method + " params must be an object");
     }
@@ -47,7 +74,7 @@ final class SubscriptionParams {
     this.params = params;
   }
 
-  String name() {
+  private String name() {
     JsonNode name = params.get("name");
     if (name == null || !name.isString() || name.stringValue().isEmpty()) {
       throw wrong("name", "a non-empty string");
@@ -55,7 +82,7 @@ final class SubscriptionParams {
     return name.stringValue();
   }
 
-  ObjectNode arguments() {
+  private ObjectNode arguments() {
     JsonNode arguments = params.get("arguments");
     if (absent(arguments)) {
       return null;
@@ -66,7 +93,7 @@ final class SubscriptionParams {
     throw wrong("arguments", "an object or null");
   }
 
-  String cursor() {
+  private String cursor() {
     JsonNode cursor = params.get("cursor");
     if (absent(cursor)) {
       return null;
@@ -77,7 +104,7 @@ final class SubscriptionParams {
     return cursor.stringValue();
   }
 
-  Long maxAgeMs() {
+  private Long maxAgeMs() {
     return integer("maxAgeMs", 0);
   }
 
@@ -85,7 +112,7 @@ final class SubscriptionParams {
    * Returns an integer member. One past a {@code long} becomes the largest one: every member is a
    * limit or a wish, and that is past every value that makes a difference.
    */
-  Long integer(String member, long least) {
+  private Long integer(String member, long least) {
     JsonNode value = params.get(member);
     if (absent(value)) {
       return null;

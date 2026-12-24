@@ -40,7 +40,7 @@ final class CatchUps {
   private static final Duration TOO_LONG = Duration.ofSeconds(10);
 
   private final int most;
-  private final StreamTime time;
+  private final EventTime time;
 
   /** Guards the fields that follow, and those of the turns. */
   private final ReentrantLock lock = new ReentrantLock();
@@ -60,7 +60,7 @@ final class CatchUps {
    * @param most how many at the same time
    * @param time the time to go by
    */
-  CatchUps(int most, StreamTime time) {
+  CatchUps(int most, EventTime time) {
     this.most = most;
     this.free = most;
     this.time = time;

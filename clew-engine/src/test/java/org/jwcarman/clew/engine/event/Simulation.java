@@ -29,7 +29,7 @@ import org.jwcarman.clew.engine.event.EventTail.Listener;
  * A time that passes only while a stream waits, or when a test moves it. What is due runs on the
  * test's thread, in order, so that a watch and a stream take turns.
  */
-final class Simulation extends Clock implements EventTimer, StreamTime {
+final class Simulation extends Clock implements EventTime {
 
   static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
 
