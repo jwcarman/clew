@@ -28,6 +28,7 @@ import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.event.tck.EventStoreContract;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 
 /** The contract on one Redis server, whose own clock gives the append times. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -35,6 +36,8 @@ abstract class RedisEventStoreContract extends EventStoreContract {
 
   private LettuceConnectionFactory factory;
   private StringRedisTemplate redis;
+  private RedisMessageListenerContainer channels;
+  private RedisMessageListenerContainer otherChannels;
   private RedisEventStore store;
   private RedisEventStore otherNode;
 
@@ -45,14 +48,16 @@ abstract class RedisEventStoreContract extends EventStoreContract {
   void connect() {
     factory = connection();
     redis = new StringRedisTemplate(factory);
-    store = new RedisEventStore(redis, "clew:events:");
-    otherNode = new RedisEventStore(redis, "clew:events:");
+    channels = RedisFixture.channels(factory);
+    otherChannels = RedisFixture.channels(factory);
+    store = new RedisEventStore(redis, channels, "clew:events:");
+    otherNode = new RedisEventStore(redis, otherChannels, "clew:events:");
   }
 
   @AfterAll
   void disconnect() {
-    store.destroy();
-    otherNode.destroy();
+    channels.stop();
+    otherChannels.stop();
     factory.destroy();
   }
 

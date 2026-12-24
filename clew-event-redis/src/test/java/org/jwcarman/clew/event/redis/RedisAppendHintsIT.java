@@ -36,10 +36,11 @@ import org.jwcarman.clew.engine.event.NewEvent;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-/** What becomes of the hints when rights are missing, a connection is cut, or the store stops. */
+/** What becomes of the hints when rights are missing, a connection is cut, or the channels stop. */
 @Testcontainers
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class RedisAppendHintsIT {
@@ -57,6 +58,8 @@ class RedisAppendHintsIT {
   private final AtomicInteger told = new AtomicInteger();
   private LettuceConnectionFactory factory;
   private LettuceConnectionFactory restrictedFactory;
+  private RedisMessageListenerContainer channels;
+  private RedisMessageListenerContainer restrictedChannels;
   private RedisEventStore store;
   private RedisEventStore restricted;
 
@@ -64,20 +67,23 @@ class RedisAppendHintsIT {
   void connect() {
     cli("acl", "setuser", USER, "reset", "on", ">" + PASSWORD, "~*", "+@all");
     factory = RedisFixture.connectionFactory(REDIS);
-    store = new RedisEventStore(new StringRedisTemplate(factory), PREFIX);
+    channels = RedisFixture.channels(factory);
+    store = new RedisEventStore(new StringRedisTemplate(factory), channels, PREFIX);
     RedisStandaloneConfiguration user =
         new RedisStandaloneConfiguration(RedisFixture.HOST, REDIS.getMappedPort(RedisFixture.PORT));
     user.setUsername(USER);
     user.setPassword(PASSWORD);
     restrictedFactory = new LettuceConnectionFactory(user);
     restrictedFactory.afterPropertiesSet();
-    restricted = new RedisEventStore(new StringRedisTemplate(restrictedFactory), PREFIX);
+    restrictedChannels = RedisFixture.channels(restrictedFactory);
+    restricted =
+        new RedisEventStore(new StringRedisTemplate(restrictedFactory), restrictedChannels, PREFIX);
   }
 
   @AfterEach
   void disconnect() {
-    store.destroy();
-    restricted.destroy();
+    channels.stop();
+    restrictedChannels.stop();
     factory.destroy();
     restrictedFactory.destroy();
   }
@@ -179,17 +185,19 @@ class RedisAppendHintsIT {
     LettuceConnectionFactory nowhere =
         new LettuceConnectionFactory(new RedisStandaloneConfiguration(RedisFixture.HOST, 1));
     nowhere.afterPropertiesSet();
-    RedisEventStore lost = new RedisEventStore(new StringRedisTemplate(nowhere), PREFIX);
+    RedisMessageListenerContainer lostChannels = RedisFixture.channels(nowhere);
+    RedisEventStore lost =
+        new RedisEventStore(new StringRedisTemplate(nowhere), lostChannels, PREFIX);
 
     assertThatThrownBy(() -> lost.subscribe(name, told::incrementAndGet))
         .hasStackTraceContaining("Connection refused");
 
-    lost.destroy();
+    lostChannels.stop();
     nowhere.destroy();
   }
 
   @Test
-  void the_connection_ends_with_the_last_subscription_and_with_the_store() {
+  void the_connection_ends_with_the_last_subscription_and_when_the_channels_stop() {
     EventSubscription first = store.subscribe(name, told::incrementAndGet);
     EventSubscription second = store.subscribe(name + "-2", told::incrementAndGet);
     assertThat(subscribers().lines()).hasSize(1);
@@ -200,7 +208,7 @@ class RedisAppendHintsIT {
 
     EventSubscription last = store.subscribe(name, told::incrementAndGet);
     assertThat(subscribers().lines()).hasSize(1);
-    store.destroy();
+    channels.stop();
     await().until(() -> subscribers().isEmpty());
 
     last.close();

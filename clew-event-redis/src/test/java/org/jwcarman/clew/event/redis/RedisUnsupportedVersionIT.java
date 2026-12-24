@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.engine.event.NewEvent;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -52,7 +53,9 @@ class RedisUnsupportedVersionIT {
 
   @Test
   void a_read_fails_naming_the_version_needed() {
-    RedisEventStore store = new RedisEventStore(new StringRedisTemplate(factory), "clew:events:");
+    RedisEventStore store =
+        new RedisEventStore(
+            new StringRedisTemplate(factory), new RedisMessageListenerContainer(), "clew:events:");
     store.append(List.of(new NewEvent("shipped", "a", Instant.EPOCH, "{}")));
 
     assertThatThrownBy(() -> store.head("shipped"))

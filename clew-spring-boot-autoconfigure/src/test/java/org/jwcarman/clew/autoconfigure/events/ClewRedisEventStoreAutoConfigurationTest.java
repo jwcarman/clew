@@ -36,15 +36,21 @@ import org.jwcarman.clew.event.jdbc.JdbcEventStore;
 import org.jwcarman.clew.event.redis.RedisEventStore;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration;
 import org.springframework.boot.test.context.FilteredClassLoader;
+import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 
 /** Runs with both store modules on the classpath. */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -70,6 +76,26 @@ class ClewRedisEventStoreAutoConfigurationTest {
       withoutRedis
           .withConfiguration(AutoConfigurations.of(DataRedisAutoConfiguration.class))
           .withPropertyValues("spring.data.redis.host=127.0.0.1");
+
+  private record ChannelsUser(RedisMessageListenerContainer channels) {}
+
+  /** Asks for a listener container by its type alone, and makes one if there is none. */
+  @AutoConfiguration(after = ClewRedisEventStoreAutoConfiguration.class)
+  static class OtherChannels {
+
+    @Bean
+    @ConditionalOnMissingBean
+    RedisMessageListenerContainer otherChannels(RedisConnectionFactory connectionFactory) {
+      RedisMessageListenerContainer channels = new RedisMessageListenerContainer();
+      channels.setConnectionFactory(connectionFactory);
+      return channels;
+    }
+
+    @Bean
+    ChannelsUser channelsUser(RedisMessageListenerContainer channels) {
+      return new ChannelsUser(channels);
+    }
+  }
 
   @Nested
   class Selection {
@@ -155,6 +181,34 @@ class ClewRedisEventStoreAutoConfigurationTest {
               .rootCause()
               .isInstanceOf(NoSuchBeanDefinitionException.class)
               .hasMessageContaining(RedisConnectionFactory.class.getName()));
+    }
+
+    @Test
+    void its_channels_do_not_keep_another_configuration_from_making_some() {
+      withoutRedis
+          .withBean(LettuceConnectionFactory.class)
+          .withConfiguration(AutoConfigurations.of(OtherChannels.class))
+          .run(context -> assertUsed(context, "otherChannels"));
+    }
+
+    @Test
+    void its_channels_are_not_taken_for_those_of_spring_boot() {
+      withRedis
+          .withConfiguration(AutoConfigurations.of(OtherChannels.class))
+          .run(context -> assertUsed(context, "redisMessageListenerContainer"));
+    }
+
+    private void assertUsed(AssertableApplicationContext context, String channels) {
+      assertThat(context).hasNotFailed().hasBean("clewEventChannels").hasBean(channels);
+      assertThat(context.getBean(ChannelsUser.class).channels())
+          .isSameAs(context.getBean(channels));
+    }
+
+    @Test
+    void its_channels_are_not_made_for_an_application_store() {
+      withRedis
+          .withBean("own", EventStore.class, () -> new InMemoryEventStore(Clock.systemUTC(), 1))
+          .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean("clewEventChannels"));
     }
 
     @Test

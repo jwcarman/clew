@@ -28,9 +28,6 @@ import org.jwcarman.clew.engine.event.EventRead;
 import org.jwcarman.clew.engine.event.EventStore;
 import org.jwcarman.clew.engine.event.NewEvent;
 import org.jwcarman.clew.engine.event.StoredEvent;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.context.SmartLifecycle;
-import org.springframework.core.task.VirtualThreadTaskExecutor;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -52,8 +49,8 @@ import org.springframework.data.redis.listener.RedisMessageListenerContainer;
  * and a store with a {@linkplain #subscribe subscription} listens there, on one connection for all
  * of them. That needs the right to use the channels {@code <prefix>*}, which Redis gives no user
  * but the default one by itself. Without it events are stored and read as ever, and nobody is told.
- * The store must be {@linkplain #destroy destroyed} to end that connection; Spring does so for a
- * bean.
+ * The connection is the {@link RedisMessageListenerContainer}'s, which the store is given and does
+ * not stop. It has to stop before the Redis client does.
  *
  * <p>An event is stored at once and never joins the caller's transaction. clew's bridge appends
  * after the transaction has committed, so an event is lost, and logged, if Redis fails just then.
@@ -77,13 +74,10 @@ import org.springframework.data.redis.listener.RedisMessageListenerContainer;
  * been appended, because the head is then past its position again.
  */
 @ClewBeta
-public final class RedisEventStore implements EventStore, SmartLifecycle, DisposableBean {
+public final class RedisEventStore implements EventStore {
 
   /** What a position starts with, so that no other store's is taken for one of this store's. */
   private static final String PREFIX = "redis:";
-
-  /** Below the web server, which stops at {@code DEFAULT_PHASE - 2048}. */
-  private static final int PHASE = DEFAULT_PHASE - 4096;
 
   /**
    * Takes the stream, then the ID, time and payload of each event. The events are stored once the
@@ -197,24 +191,19 @@ public final class RedisEventStore implements EventStore, SmartLifecycle, Dispos
    * Creates a store over the given template.
    *
    * @param redis the template whose connection holds the events, without transaction support
+   * @param channels tells of new events while it runs. What the store has it run returns at once,
+   *     so it may do so on the Redis client's own thread
    * @param keyPrefix what the key of every stream starts with; not blank
    * @throws IllegalArgumentException if {@code keyPrefix} is blank
    */
-  public RedisEventStore(StringRedisTemplate redis, String keyPrefix) {
+  public RedisEventStore(
+      StringRedisTemplate redis, RedisMessageListenerContainer channels, String keyPrefix) {
     this.redis = Objects.requireNonNull(redis, "redis");
     if (keyPrefix.isBlank()) {
       throw new IllegalArgumentException("The key prefix must not be blank");
     }
     this.keyPrefix = keyPrefix;
-    this.channels = new RedisMessageListenerContainer();
-    channels.setConnectionFactory(redis.getRequiredConnectionFactory());
-    // What a subscription runs returns at once, so the client's own thread may run it.
-    channels.setTaskExecutor(Runnable::run);
-    // Jedis has a thread wait for messages; Lettuce does not use this.
-    channels.setSubscriptionExecutor(new VirtualThreadTaskExecutor("clew-event-redis-"));
-    channels.afterPropertiesSet();
-    // Without a listener this opens no connection.
-    channels.start();
+    this.channels = Objects.requireNonNull(channels, "channels");
   }
 
   /**
@@ -278,44 +267,6 @@ public final class RedisEventStore implements EventStore, SmartLifecycle, Dispos
     } finally {
       changing.unlock();
     }
-  }
-
-  /** Lets the store tell of events; needed only after a {@link #stop}. */
-  @Override
-  public void start() {
-    channels.start();
-  }
-
-  /**
-   * Ends the connection that tells of events; until the next {@link #start} nobody is told. The
-   * store can still append and read.
-   */
-  @Override
-  public void stop() {
-    channels.stop();
-  }
-
-  @Override
-  public boolean isRunning() {
-    return channels.isRunning();
-  }
-
-  /**
-   * {@inheritDoc}
-   *
-   * <p>After the web server has stopped, and before the Redis client does, whose phase is 0. A
-   * connection that is being made when its client stops may never come about or fail, and to stop
-   * would then wait for it for ever.
-   */
-  @Override
-  public int getPhase() {
-    return PHASE;
-  }
-
-  /** Does what {@link #stop} does. */
-  @Override
-  public void destroy() {
-    stop();
   }
 
   @Override

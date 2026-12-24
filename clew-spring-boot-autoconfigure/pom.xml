@@ -92,6 +92,11 @@
             <optional>true</optional>
         </dependency>
         <dependency>
+            <groupId>io.lettuce</groupId>
+            <artifactId>lettuce-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <!-- The audit tests run Boot's AuditAutoConfiguration; the code names it only as a
                  string, so an application without it still starts. -->
             <groupId>org.springframework.boot</groupId>
