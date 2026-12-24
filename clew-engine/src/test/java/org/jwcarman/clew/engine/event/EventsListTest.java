@@ -154,8 +154,7 @@ class EventsListTest {
             ClewObservations.NOOP);
     SourcedPoll sourced =
         new SourcedPoll(cursors, settings, binding, clock, failures, ClewObservations.NOOP);
-    new EventHandlers(
-            catalog, hosted, sourced, wire, binding, failures, ClewObservations.NOOP, null)
+    new EventHandlers(catalog, hosted, sourced, binding, failures, ClewObservations.NOOP, null)
         .registerWith(methods);
   }
 

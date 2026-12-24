@@ -284,7 +284,7 @@ class EventStreamsTest {
     HostedPoll hosted =
         new HostedPoll(store, cursors, settings, binding, time, failures, observations);
     SourcedPoll sourced = new SourcedPoll(cursors, settings, binding, time, failures, observations);
-    new EventHandlers(catalog, hosted, sourced, wire, binding, failures, observations, streams)
+    new EventHandlers(catalog, hosted, sourced, binding, failures, observations, streams)
         .registerWith(methods);
   }
 

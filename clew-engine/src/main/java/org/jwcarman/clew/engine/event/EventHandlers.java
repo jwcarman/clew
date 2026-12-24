@@ -32,6 +32,7 @@ import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.internal.SchemaViolation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
+import org.jwcarman.clew.engine.jsonrpc.JsonRpcCodec;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.observe.ClewObservations;
 import org.jwcarman.clew.model.ResultType;
@@ -59,10 +60,11 @@ public final class EventHandlers {
 
   private static final Logger LOG = LoggerFactory.getLogger(EventHandlers.class);
 
+  private static final ObjectMapper WIRE = JsonRpcCodec.wireMapper();
+
   private final EventCatalog events;
   private final HostedPoll hosted;
   private final SourcedPoll sourced;
-  private final ObjectMapper wire;
   private final ObjectMapper binding;
   private final HandlerFailures failures;
   private final ClewObservations observations;
@@ -84,7 +86,6 @@ public final class EventHandlers {
    * @param events the events the server offers
    * @param hosted serves the polls of the events clew stores
    * @param sourced serves the polls of the events a source supplies
-   * @param wire clew's own mapper, which writes the results
    * @param binding the application's mapper, which reads the arguments into an event's input
    * @param failures answers for an access bean that throws
    * @param observations gets the name of the event each poll is for
@@ -95,7 +96,6 @@ public final class EventHandlers {
       EventCatalog events,
       HostedPoll hosted,
       SourcedPoll sourced,
-      ObjectMapper wire,
       ObjectMapper binding,
       HandlerFailures failures,
       ClewObservations observations,
@@ -103,7 +103,6 @@ public final class EventHandlers {
     this.events = Objects.requireNonNull(events, "events");
     this.hosted = Objects.requireNonNull(hosted, "hosted");
     this.sourced = Objects.requireNonNull(sourced, "sourced");
-    this.wire = Objects.requireNonNull(wire, "wire");
     this.binding = Objects.requireNonNull(binding, "binding");
     this.failures =
         Objects.requireNonNull(failures, "failures").forEvents().withoutExceptionMessages();
@@ -130,7 +129,7 @@ public final class EventHandlers {
     }
     // One node is handed to every events/list request. Nothing downstream mutates a result node
     // (the codec only wraps it), so sharing is safe; keep it that way or deep-copy per request.
-    JsonNode listResult = wire.valueToTree(listEventsResult());
+    JsonNode listResult = WIRE.valueToTree(listEventsResult());
     List<VisibleList.Entry> entries =
         events.all().stream().map(event -> VisibleList.Entry.of(event.gate())).toList();
     registry.register("events/list", VisibleList.handler(listResult, "events", entries));
@@ -212,7 +211,7 @@ public final class EventHandlers {
       throw unsupported(PUSH);
     }
     Applicant applicant = applicant(event, request.arguments(), ctx);
-    StreamChannel channel = new StreamChannel(sink, wire, ctx.requestId());
+    StreamChannel channel = new StreamChannel(sink, WIRE, ctx.requestId());
     return asCaller(
         applicant,
         () ->
@@ -246,7 +245,7 @@ public final class EventHandlers {
 
   /** Checks access and serves the request; the gate runs both as the caller, as it does a tool. */
   private JsonNode asCaller(Applicant applicant, Supplier<Object> serve) {
-    return wire.valueToTree(
+    return WIRE.valueToTree(
         applicant
             .event()
             .gate()

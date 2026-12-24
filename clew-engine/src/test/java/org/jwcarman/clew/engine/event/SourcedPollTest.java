@@ -236,7 +236,7 @@ class SourcedPollTest {
     SourcedPoll sourced =
         new SourcedPoll(cursors, settings, binding, clock, failures, observations);
     methods = new MethodRegistry();
-    new EventHandlers(catalog, hosted, sourced, wire, binding, failures, observations, null)
+    new EventHandlers(catalog, hosted, sourced, binding, failures, observations, null)
         .registerWith(methods);
   }
 

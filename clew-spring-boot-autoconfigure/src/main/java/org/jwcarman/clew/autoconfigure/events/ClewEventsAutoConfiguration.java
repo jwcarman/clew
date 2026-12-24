@@ -199,7 +199,6 @@ public class ClewEventsAutoConfiguration {
         catalog,
         new HostedPoll(store, cursors, settings, binding, clock, failures, observations),
         new SourcedPoll(cursors, settings, binding, clock, failures, observations),
-        JsonRpcCodec.wireMapper(),
         binding,
         failures,
         observations,
