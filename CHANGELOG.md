@@ -7,22 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-24
+
+### Breaking changes
+
+- An event name that starts with `mcp.` fails startup: the protocol may name events of its own so.
+- If you construct an event store yourself: `JdbcEventStore` takes a read timeout before the clock,
+  and `RedisEventStore` takes a `RedisMessageListenerContainer` before the key prefix. The stores
+  that Spring Boot configures need no change.
+
 ### Added
 
 - Push delivery of events (beta): a client that keeps an `events/stream` request open gets each
   stored event over HTTP and stdio, from every store and on every node: at once with Redis and NATS,
-  and within about a second with the others. It is on when events are; `clew.events.push.enabled=false` turns it off. A stream ends
-  after an hour at most, or when the caller's JWT expires; `ClewIdentityResolver.credentialExpiry`
-  gives the time for other credentials. Clients still poll an event that a `ClewEventSource`
-  supplies. A client that reconnects soon is served from memory
+  and within about a second with the others. It is on when events are;
+  `clew.events.push.enabled=false` turns it off. A stream ends after an hour at most, or when the
+  caller's JWT expires; `ClewIdentityResolver.credentialExpiry` gives the time for other
+  credentials. Over stdio a client ends one with `notifications/cancelled`. Clients still poll an
+  event that a `ClewEventSource` supplies. A client that reconnects soon is served from memory
   (`clew.events.push.buffer-size`, 4 MB for each event name), and at most
   `clew.events.push.max-catch-ups` streams on a node read the store at the same time. New properties
-  are under `clew.events.push`, and new meters are `clew.event.streams`,
-  `clew.event.pushed` and `clew.event.stream.duration`. See
-  [Events](https://jwcarman.org/clew/guides/events/#push).
+  are under `clew.events.push`, and new meters are `clew.event.streams`, `clew.event.pushed` and
+  `clew.event.stream.duration`. See [Events](https://jwcarman.org/clew/guides/events/#push).
 - `clew.events.jdbc.read-timeout` limits how long a read of the JDBC event store may take, 30 seconds
-  by default. The constructor of `JdbcEventStore` takes it too.
-- An event name that starts with `mcp.` fails startup: the protocol may name events of its own so.
+  by default.
 - `EventStore.subscribe` lets a store tell a node at once that an event was appended on any node. Its
   default does nothing. Redis does it with an empty message on the channel `clew:events:<name>`, and
   NATS on the subject `_clew.appended.clew.events.<name>`; a user with restricted rights needs the
@@ -1202,7 +1210,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stdio subprocess tests, and clew everything over HTTP and stdio, each against a native image,
   run weekly.
 
-[Unreleased]: https://github.com/jwcarman/clew/compare/0.6.0...HEAD
+[Unreleased]: https://github.com/jwcarman/clew/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/jwcarman/clew/releases/tag/0.7.0
 [0.6.0]: https://github.com/jwcarman/clew/releases/tag/0.6.0
 [0.5.0]: https://github.com/jwcarman/clew/releases/tag/0.5.0
 [0.4.0]: https://github.com/jwcarman/clew/releases/tag/0.4.0
