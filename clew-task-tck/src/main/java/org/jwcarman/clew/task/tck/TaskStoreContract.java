@@ -1474,6 +1474,123 @@ public abstract class TaskStoreContract {
   }
 
   /**
+   * The behaviour of {@link TaskStore#abandoned}: it finds what {@link TaskStore#claim} accepts.
+   */
+  @Nested
+  class Abandoned {
+
+    private static final int PLENTY = 100;
+
+    private List<String> abandonedAt(long seconds) {
+      return store().abandoned(at(seconds), PLENTY);
+    }
+
+    /** An empty store has no abandoned task. */
+    @Test
+    void an_empty_store_has_none() {
+      assertThat(abandonedAt(10)).isEmpty();
+    }
+
+    /** A working task with no lease, and one whose lease has expired, are found; others are not. */
+    @Test
+    void only_working_tasks_without_a_live_lease_are_found() {
+      stored(working("parked"));
+      stored(working("lost").withLease(lease(NODE_A, at(10))));
+      stored(working("anonymous", null).withLease(lease(NODE_A, at(9))));
+      stored(working("running").withLease(own()));
+      stored(waiting("asking", ALICE, KEY));
+      stored(working("completed").settle(TaskState.COMPLETED, result(), at(1)));
+      stored(working("cancelled").cancel(at(1)));
+
+      assertThat(abandonedAt(10)).containsExactlyInAnyOrder("parked", "lost", "anonymous");
+    }
+
+    /** An expired task is never found, whatever its lease. */
+    @Test
+    void an_expired_task_is_not_found() {
+      TaskRecord task = working("expired");
+      stored(task.withRequest(task.request().toBuilder().ttl(Duration.ofMinutes(1)).build()));
+
+      assertThat(abandonedAt(59)).containsExactly("expired");
+      assertThat(abandonedAt(60)).isEmpty();
+      assertThat(abandonedAt(61)).isEmpty();
+    }
+
+    /** No more than the limit are returned, each of them abandoned. */
+    @Test
+    void the_limit_is_kept() {
+      List<String> all = List.of("lost-1", "lost-2", "lost-3");
+      all.forEach(taskId -> stored(working(taskId)));
+
+      assertThat(store().abandoned(at(10), 2)).hasSize(2).isSubsetOf(all);
+      assertThat(store().abandoned(at(10), 3)).hasSize(3);
+    }
+
+    /** A claim and a renewal hold a task until their lease expires; a release gives it up. */
+    @Test
+    void a_task_is_found_again_when_its_lease_expires() {
+      stored(working(TASK_ID));
+      assertThat(abandonedAt(10)).containsExactly(TASK_ID);
+
+      assertThat(store().claim(TASK_ID, own(), at(10))).isPresent();
+      assertThat(abandonedAt(29)).isEmpty();
+      assertThat(abandonedAt(30)).containsExactly(TASK_ID);
+
+      assertThat(store().renewLease(TASK_ID, own(), next())).isTrue();
+      assertThat(abandonedAt(39)).isEmpty();
+      assertThat(abandonedAt(40)).containsExactly(TASK_ID);
+
+      assertThat(store().renewLease(TASK_ID, next(), lease(NODE_A, at(20)))).isTrue();
+      assertThat(abandonedAt(20)).containsExactly(TASK_ID);
+    }
+
+    /**
+     * A task that waits for input is not found; once resumed it is, unless a live lease holds it.
+     */
+    @Test
+    void a_task_is_not_found_while_it_waits_for_input() {
+      stored(working("parked").withLease(own()));
+      stored(working("held").withLease(own()));
+      for (String taskId : List.of("parked", "held")) {
+        assertThat(store().awaitInput(taskId, own(), KEY, pendingRequest(), journal(ASKED), at(10)))
+            .isTrue();
+      }
+      assertThat(abandonedAt(35)).isEmpty();
+
+      assertThat(store().resume("parked", ALICE, responses(KEY), null, at(35))).isPresent();
+      assertThat(store().resume("held", ALICE, responses(KEY), next(), at(35))).isPresent();
+
+      assertThat(abandonedAt(36)).containsExactly("parked");
+      assertThat(abandonedAt(40)).containsExactlyInAnyOrder("parked", "held");
+    }
+
+    /** A task that ended is not found once its last lease would have expired. */
+    @Test
+    void a_task_that_ended_is_not_found() {
+      stored(working("completed").withLease(own()));
+      stored(working("failed").withLease(own()));
+      stored(working("cancelled").withLease(own()));
+
+      assertThat(store().settle("completed", own(), TaskState.COMPLETED, result(), at(10)))
+          .isTrue();
+      assertThat(store().settle("failed", own(), TaskState.FAILED, error(), at(10))).isTrue();
+      assertThat(store().cancel("cancelled", ALICE, at(10))).isTrue();
+
+      assertThat(abandonedAt(40)).isEmpty();
+    }
+
+    /** Looking changes no task. */
+    @Test
+    void looking_changes_nothing() {
+      TaskRecord before = stored(leased(own()));
+
+      assertThat(abandonedAt(40)).containsExactly(TASK_ID);
+
+      assertStored(before);
+    }
+  }
+
+  /**
    * Owners are compared exactly, character for character: an owner that differs only in case, in a
    * trailing space, or in how an accent is encoded is another owner. A store on a collation that
    * folds case, pads spaces or normalizes text fails these.

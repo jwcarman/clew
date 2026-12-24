@@ -67,6 +67,9 @@ class RedisTaskStoreTest {
   /** The active set of every owner, beside the tasks of {@link #PREFIX}. */
   private static final String ACTIVE = PREFIX + "active";
 
+  /** The set of the working tasks, scored by when their lease expires. */
+  private static final String LEASES = PREFIX + "leases";
+
   /** The active set of the owner {@code alice}: named by the SHA-256 hex of the name. */
   private static final String ALICE_SET =
       "{clew:tasks}:active:2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90";
@@ -236,6 +239,57 @@ class RedisTaskStoreTest {
 
       assertThat(store.countActive("alice", CREATED_AT)).isEqualTo(new ActiveCounts(0, 0));
       assertThat(other.countActive("alice", CREATED_AT)).isEqualTo(new ActiveCounts(1, 1));
+    }
+  }
+
+  @Nested
+  class Lease_set {
+
+    private static final Instant LAPSED = NEXT.expiresAt();
+
+    @Test
+    void it_scores_a_working_task_by_when_its_lease_expires() {
+      RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
+      store.create(task());
+      assertThat(redis.opsForZSet().score(LEASES, KEY)).isZero();
+
+      assertThat(store.claim(TASK_ID, OWN, CREATED_AT)).isPresent();
+
+      assertThat(redis.opsForZSet().score(LEASES, KEY))
+          .isEqualTo((double) OWN.expiresAt().toEpochMilli());
+    }
+
+    @Test
+    void it_expires_with_the_active_set() {
+      RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
+      store.create(task().withLease(OWN));
+      assertThat(expireTimeMillis(LEASES)).isEqualTo(CREATED_AT.plus(TTL).toEpochMilli());
+
+      redis.persist(LEASES);
+      assertThat(store.renewLease(TASK_ID, OWN, NEXT)).isTrue();
+
+      assertThat(expireTimeMillis(LEASES)).isEqualTo(CREATED_AT.plus(TTL).toEpochMilli());
+    }
+
+    @Test
+    void a_task_that_expired_while_it_worked_is_dropped_and_does_not_hide_another() {
+      RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
+      store.create(task().withLease(OWN));
+      String gone = "{clew:tasks}:task:gone";
+      redis.opsForZSet().add(LEASES, gone, 1);
+
+      assertThat(store.abandoned(LAPSED, 1)).containsExactly(TASK_ID);
+
+      assertThat(redis.opsForZSet().score(LEASES, gone)).isNull();
+    }
+
+    @Test
+    void a_renewal_after_the_active_set_was_lost_still_applies() {
+      RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
+      store.create(task().withLease(OWN));
+      redis.delete(ACTIVE);
+
+      assertThat(store.renewLease(TASK_ID, OWN, NEXT)).isTrue();
     }
   }
 

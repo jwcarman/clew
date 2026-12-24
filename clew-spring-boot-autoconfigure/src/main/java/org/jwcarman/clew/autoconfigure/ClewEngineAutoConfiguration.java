@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
 import org.jwcarman.clew.api.error.ClewExceptionTranslator;
@@ -407,11 +408,12 @@ public class ClewEngineAutoConfiguration {
   }
 
   /**
-   * The heartbeat that renews this node's leases, on a scheduler of clew's own: Boot's {@code
-   * TaskScheduler} bean exists only under {@code @EnableScheduling}. It is built from Boot's {@link
-   * SimpleAsyncTaskSchedulerBuilder}, so {@code spring.task.scheduling.*} and virtual threads
-   * apply, with its own thread name prefix, on a daemon thread. Lazy, like everything that runs
-   * tasks: an application without a task tool never starts it.
+   * The heartbeat that renews this node's leases and looks for abandoned tasks, on schedulers of
+   * clew's own: Boot's {@code TaskScheduler} bean exists only under {@code @EnableScheduling}. It
+   * is built from Boot's {@link SimpleAsyncTaskSchedulerBuilder}, so {@code
+   * spring.task.scheduling.*} and virtual threads apply, with its own thread name prefix, on a
+   * daemon thread. Lazy, like everything that runs tasks: an application without a task tool never
+   * starts it.
    */
   @Bean
   @Lazy
@@ -420,8 +422,7 @@ public class ClewEngineAutoConfiguration {
         builder
             .getIfAvailable(SimpleAsyncTaskSchedulerBuilder::new)
             .threadNamePrefix(HEARTBEAT_THREAD_PREFIX)
-            .additionalCustomizers(scheduler -> scheduler.setDaemon(true))
-            .build());
+            .additionalCustomizers(scheduler -> scheduler.setDaemon(true)));
   }
 
   /** Closes the task runner, if it was created, as the context stops; see the class. */
@@ -549,21 +550,26 @@ public class ClewEngineAutoConfiguration {
   }
 
   /**
-   * The heartbeat on a Spring scheduler, which logs whatever a tick throws, an {@link Error}
-   * included, and keeps the schedule. The first tick runs one interval after the schedule starts.
-   * The scheduler is not a bean of its own, so the context never starts it eagerly as a lifecycle
-   * bean; it is shut down when this bean is destroyed.
+   * The heartbeat on Spring schedulers, one for each {@link #every} call, which log whatever a tick
+   * throws, an {@link Error} included, and keep the schedule. The first tick runs one interval
+   * after the schedule starts. The schedulers are not beans of their own, so the context never
+   * starts one eagerly as a lifecycle bean; they are shut down when this bean is destroyed.
    */
   static final class SchedulerHeartbeat implements Heartbeat, AutoCloseable {
 
-    private final SimpleAsyncTaskScheduler scheduler;
+    private final SimpleAsyncTaskSchedulerBuilder builder;
+    private final List<SimpleAsyncTaskScheduler> schedulers = new CopyOnWriteArrayList<>();
 
-    SchedulerHeartbeat(SimpleAsyncTaskScheduler scheduler) {
-      this.scheduler = scheduler;
+    SchedulerHeartbeat(SimpleAsyncTaskSchedulerBuilder builder) {
+      this.builder = builder;
     }
 
     @Override
     public Handle every(Duration interval, Runnable tick) {
+      // One each: a scheduler runs its fixed-delay ticks on its one thread, where a slow tick would
+      // hold up the others.
+      SimpleAsyncTaskScheduler scheduler = builder.build();
+      schedulers.add(scheduler);
       ScheduledFuture<?> runs =
           scheduler.scheduleWithFixedDelay(
               tick, scheduler.getClock().instant().plus(interval), interval);
@@ -572,7 +578,7 @@ public class ClewEngineAutoConfiguration {
 
     @Override
     public void close() {
-      scheduler.close();
+      schedulers.forEach(SimpleAsyncTaskScheduler::close);
     }
   }
 

@@ -16,6 +16,7 @@
 package org.jwcarman.clew.multinode;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.jwcarman.clew.engine.task.ActiveCounts;
 import org.jwcarman.clew.engine.task.Lease;
@@ -102,5 +103,10 @@ class ForwardingTaskStore implements TaskStore {
   @Override
   public ActiveCounts countActive(String owner, Instant now) {
     return delegate().countActive(owner, now);
+  }
+
+  @Override
+  public List<String> abandoned(Instant now, int limit) {
+    return delegate().abandoned(now, limit);
   }
 }

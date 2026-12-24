@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.task;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -73,14 +74,16 @@ import tools.jackson.databind.node.ObjectNode;
  * keeps failing is logged; either way the lease lapses into a takeover. A status write that fails
  * is logged at WARN and dropped, and the task goes on.
  *
- * <p>A task whose lease expired is taken over lazily, when a read finds it ({@link
- * #takeOverIfAbandoned}); the takeover is logged at INFO, and a task its policy fails instead at
- * WARN. A node whose registry lacks the task's tool runs nothing of it: it stores an answer to the
- * task with no lease, as a full node does, and claims nothing, so a node of an older version in a
- * rolling deploy neither ends nor loses a task a newer node can run. A task whose lease expired
- * under the FAIL policy is failed by any node, with the tool or without it and full or not: its
- * execution is lost whichever node notices, so the node claims it, on no slot, and fails it under
- * that claim.
+ * <p>A read of a task is a client's, through a {@code tasks/*} method, or this runner's own: once
+ * {@link #takeOverAbandoned} is called, it looks for abandoned tasks every heartbeat interval.
+ *
+ * <p>A task whose lease expired is taken over when a read finds it ({@link #takeOverIfAbandoned});
+ * the takeover is logged at INFO, and a task its policy fails instead at WARN. A node whose
+ * registry lacks the task's tool runs nothing of it: it stores an answer to the task with no lease,
+ * as a full node does, and claims nothing, so a node of an older version in a rolling deploy
+ * neither ends nor loses a task a newer node can run. A task whose lease expired under the FAIL
+ * policy is failed by any node, with the tool or without it and full or not: its execution is lost
+ * whichever node notices, so the node claims it, on no slot, and fails it under that claim.
  *
  * <p>A task is started at most {@link TaskSettings#maxAttempts()} times: its first execution
  * counts, and so does each start after it had run, which the store counts in {@link
@@ -134,7 +137,9 @@ public final class TaskRunner implements AutoCloseable {
   private final Clock clock;
   private final ThreadFactory threads;
   private final StoreRetry retry;
-  private final Heartbeat.Handle heartbeat;
+  private final Heartbeat heartbeat;
+  private final Heartbeat.Handle renewals;
+  private final AtomicReference<Heartbeat.Handle> search = new AtomicReference<>();
   private final ConcurrentHashMap<String, TaskExecution> executions = new ConcurrentHashMap<>();
   private final AtomicInteger running = new AtomicInteger();
   private final AtomicBoolean closed = new AtomicBoolean();
@@ -175,9 +180,8 @@ public final class TaskRunner implements AutoCloseable {
     this.clock = Objects.requireNonNull(clock, "clock");
     this.threads = Objects.requireNonNull(threads, "threads");
     this.retry = new StoreRetry(this.clock, sleeper);
-    this.heartbeat =
-        Objects.requireNonNull(heartbeat, "heartbeat")
-            .every(settings.heartbeatInterval(), this::beat);
+    this.heartbeat = Objects.requireNonNull(heartbeat, "heartbeat");
+    this.renewals = heartbeat.every(settings.heartbeatInterval(), this::beat);
   }
 
   /**
@@ -429,6 +433,62 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /**
+   * Starts looking for abandoned tasks, every {@link TaskSettings#heartbeatInterval()} until the
+   * runner closes, so that a task goes on without a client reading it: one whose node was lost, one
+   * a node released as it shut down, and one that was waiting for room. Each search asks the store
+   * for as many tasks as this node has room for, none when it is full, and gives each to {@link
+   * #takeOverIfAbandoned}. The searches run apart from the lease renewals, which a slow one
+   * therefore cannot delay.
+   *
+   * @param workFor the work of a tool, by name; null if the tool is not registered here
+   * @throws IllegalStateException if the runner is closed or already looks
+   */
+  public void takeOverAbandoned(Function<String, TaskWork> workFor) {
+    Objects.requireNonNull(workFor, "workFor");
+    requireOpen();
+    Heartbeat.Handle started =
+        heartbeat.every(settings.heartbeatInterval(), () -> searchForAbandoned(workFor));
+    if (!search.compareAndSet(null, started)) {
+      started.close();
+      throw new IllegalStateException("The task runner already looks for abandoned tasks");
+    }
+  }
+
+  /**
+   * One search. A failure to list the tasks is logged at WARN, as is the first failure to take one
+   * over, which does not keep the others from being taken; the next search tries again.
+   */
+  private void searchForAbandoned(Function<String, TaskWork> workFor) {
+    int room = settings.maxRunning() - running.get();
+    if (closed.get() || room <= 0) {
+      return;
+    }
+    List<String> found =
+        StoreRetry.recover(
+            () -> store.abandoned(clock.instant(), room),
+            e -> {
+              LOG.warn("Looking for abandoned tasks failed; the next search tries again", e);
+              return List.of();
+            });
+    int failures = 0;
+    for (String taskId : found) {
+      RuntimeException failure =
+          StoreRetry.recover(
+              () -> {
+                store.get(taskId).ifPresent(read -> takeOverIfAbandoned(read, workFor));
+                return null;
+              },
+              e -> e);
+      if (failure != null && failures++ == 0 && LOG.isWarnEnabled()) {
+        LOG.warn(
+            "Taking over task {} failed; the next search tries again",
+            TaskIds.shortId(taskId),
+            failure);
+      }
+    }
+  }
+
+  /**
    * The task was cancelled: stops its execution on this node, if one runs here, without waiting for
    * the heartbeat. The execution settles nothing.
    *
@@ -457,20 +517,24 @@ public final class TaskRunner implements AutoCloseable {
   }
 
   /**
-   * Stops every local execution without settling it, and cancels the heartbeat. The lease of each
-   * task that may be replayed is released (it expires now), so the next read on any node takes it
-   * over at once, and that takeover counts an attempt; a FAIL-policy task keeps its lease until it
-   * expires, and is then failed as lost. A release the store throws on is retried while the lease
-   * lasts; one that still fails is logged at WARN, and that lease expires instead. A release waits
-   * for a store call its execution is already making, a write or a renewal, which the store's
-   * driver and client timeouts bound. Closing a closed runner does nothing.
+   * Stops every local execution without settling it, and cancels the heartbeat and the search. The
+   * lease of each task that may be replayed is released (it expires now), so the next read on any
+   * node takes it over at once, and that takeover counts an attempt; a FAIL-policy task keeps its
+   * lease until it expires, and is then failed as lost. A release the store throws on is retried
+   * while the lease lasts; one that still fails is logged at WARN, and that lease expires instead.
+   * A release waits for a store call its execution is already making, a write or a renewal, which
+   * the store's driver and client timeouts bound. Closing a closed runner does nothing.
    */
   @Override
   public void close() {
     if (closed.getAndSet(true)) {
       return;
     }
-    heartbeat.close();
+    renewals.close();
+    Heartbeat.Handle searching = search.get();
+    if (searching != null) {
+      searching.close();
+    }
     executions.values().forEach(this::stopAndRelease);
   }
 

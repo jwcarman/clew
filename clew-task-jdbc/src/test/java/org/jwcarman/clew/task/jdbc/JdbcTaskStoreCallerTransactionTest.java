@@ -174,6 +174,11 @@ class JdbcTaskStoreCallerTransactionTest {
             store -> assertThat(store.countActive("alice", NOW).total()).isEqualTo(1),
             store -> assertThat(store.get(ID)).isPresent()),
         new Write(
+            "abandoned",
+            free,
+            store -> assertThat(store.abandoned(NOW, 1)).containsExactly(ID),
+            store -> assertThat(store.get(ID)).isPresent()),
+        new Write(
             "deleteExpired",
             free,
             store -> assertThat(store.deleteExpired(NOW.plus(TTL))).isEqualTo(1),

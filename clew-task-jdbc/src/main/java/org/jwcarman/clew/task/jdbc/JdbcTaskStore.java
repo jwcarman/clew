@@ -338,6 +338,19 @@ public final class JdbcTaskStore implements TaskStore {
     });
   }
 
+  /**
+   * {@inheritDoc}
+   *
+   * <p>One {@code SELECT} over the live working tasks, which the schemas' index on {@code (state,
+   * expires_at)} serves, the soonest to expire first.
+   */
+  @Override
+  public List<String> abandoned(Instant now, int limit) {
+    Objects.requireNonNull(now, "now");
+    return inTransaction(
+        () -> jdbc.queryForList(sql.abandoned, String.class, millis(now), millis(now), limit));
+  }
+
   /** Runs a {@code COUNT(*)} query. */
   private long count(String statement, Object... values) {
     return Objects.requireNonNullElse(jdbc.queryForObject(statement, Long.class, values), 0L);

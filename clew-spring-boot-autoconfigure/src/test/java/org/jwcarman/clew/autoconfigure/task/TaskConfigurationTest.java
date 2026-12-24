@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -182,6 +183,11 @@ class TaskConfigurationTest {
     public ActiveCounts countActive(String owner, Instant now) {
       return delegate.countActive(owner, now);
     }
+
+    @Override
+    public List<String> abandoned(Instant now, int limit) {
+      return delegate.abandoned(now, limit);
+    }
   }
 
   /**
@@ -299,6 +305,11 @@ class TaskConfigurationTest {
     @Override
     public ActiveCounts countActive(String owner, Instant now) {
       return delegate.countActive(owner, now);
+    }
+
+    @Override
+    public List<String> abandoned(Instant now, int limit) {
+      return delegate.abandoned(now, limit);
     }
   }
 
@@ -694,6 +705,22 @@ class TaskConfigurationTest {
           });
     }
 
+    @Test
+    void a_task_left_by_a_lost_node_is_run_though_nothing_calls_this_one() {
+      InMemoryTaskStore store = new InMemoryTaskStore();
+      store.create(leasedTo("gone", "left").withLease(null));
+      runner
+          .withBean(Slow.class)
+          .withBean(TaskStore.class, () -> store)
+          .withPropertyValues("clew.tasks.heartbeat-interval=10ms")
+          .run(context ->
+              await()
+                  .atMost(Duration.ofSeconds(10))
+                  .until(
+                      () -> store.get("left").orElseThrow().phase().state(),
+                      TaskState.COMPLETED::equals));
+    }
+
     private TaskRecord leasedTo(String nodeId, String taskId) {
       Instant now = Instant.now();
       TaskRequest request =
@@ -721,6 +748,36 @@ class TaskConfigurationTest {
       TickError() {
         super("the first tick failed");
       }
+    }
+
+    @Test
+    void a_slow_tick_does_not_hold_up_another_schedules() {
+      runner
+          .withBean(Slow.class)
+          .run(context -> {
+            Heartbeat heartbeat = context.getBean(Heartbeat.class);
+            CountDownLatch stuck = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            CountDownLatch others = new CountDownLatch(3);
+            Duration interval = Duration.ofMillis(10);
+            Runnable slow =
+                () -> {
+                  stuck.countDown();
+                  try {
+                    release.await();
+                  } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                  }
+                };
+            try (var _ = heartbeat.every(interval, slow)) {
+              assertThat(stuck.await(10, TimeUnit.SECONDS)).isTrue();
+              try (var _ = heartbeat.every(interval, others::countDown)) {
+                assertThat(others.await(10, TimeUnit.SECONDS)).isTrue();
+              }
+            } finally {
+              release.countDown();
+            }
+          });
     }
 
     @Test

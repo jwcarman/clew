@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.task;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -97,5 +98,10 @@ public class ForwardingTaskStore implements TaskStore {
   @Override
   public ActiveCounts countActive(String owner, Instant now) {
     return delegate().countActive(owner, now);
+  }
+
+  @Override
+  public List<String> abandoned(Instant now, int limit) {
+    return delegate().abandoned(now, limit);
   }
 }

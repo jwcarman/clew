@@ -303,6 +303,8 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
               wire,
               tasks.clock())
           .registerWith(methods);
+      // Now, not on a first call: after a restart, tasks may wait that no client reads again.
+      tasks.runner().takeOverAbandoned(toolHandlers::workFor);
     }
     new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire, replay)
         .registerWith(methods);

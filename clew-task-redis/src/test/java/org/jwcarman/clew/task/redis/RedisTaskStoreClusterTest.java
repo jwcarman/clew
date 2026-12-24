@@ -110,15 +110,17 @@ class RedisTaskStoreClusterTest {
     store.create(task("named", "alice").withLease(lease));
     store.create(task("anonymous", null));
     store.countActive("alice", NOW);
+    store.abandoned(NOW, 1);
 
     Set<String> keys = redis.keys("*");
     // Lettuce's SlotHash is the CRC16 of a key's hash tag, mod 16384, as Redis computes it.
     Set<Integer> slots = keys.stream().map(SlotHash::getSlot).collect(Collectors.toSet());
 
     assertThat(keys)
-        .hasSize(5)
+        .hasSize(6)
         .allMatch(key -> key.startsWith("{clew:tasks:}"))
-        .contains("{clew:tasks:}task:named", "{clew:tasks:}task:anonymous", "{clew:tasks:}active");
+        .contains("{clew:tasks:}task:named", "{clew:tasks:}task:anonymous", "{clew:tasks:}active")
+        .contains("{clew:tasks:}leases");
     assertThat(slots).containsExactly(SlotHash.getSlot("clew:tasks:"));
   }
 
