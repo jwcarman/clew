@@ -130,6 +130,7 @@ public final class TaskRunner implements AutoCloseable {
   private static final String MAX_RUNNING = "clew.tasks.max-running";
   private static final String MAX_ATTEMPTS = "clew.tasks.max-attempts";
   private static final String EXHAUSTED = "Task exceeded its attempts";
+  private static final String WORK_FOR = "workFor";
 
   private final TaskStore store;
   private final TaskSettings settings;
@@ -289,7 +290,7 @@ public final class TaskRunner implements AutoCloseable {
       TaskRecord read, String owner, JsonNode inputResponses, Function<String, TaskWork> workFor) {
     Objects.requireNonNull(read, "read");
     Objects.requireNonNull(inputResponses, "inputResponses");
-    Objects.requireNonNull(workFor, "workFor");
+    Objects.requireNonNull(workFor, WORK_FOR);
     if (!inputResponses.isObject()) {
       throw new IllegalArgumentException("inputResponses must be an object");
     }
@@ -351,7 +352,7 @@ public final class TaskRunner implements AutoCloseable {
   public Optional<TaskRecord> takeOverIfAbandoned(
       TaskRecord read, Function<String, TaskWork> workFor) {
     Objects.requireNonNull(read, "read");
-    Objects.requireNonNull(workFor, "workFor");
+    Objects.requireNonNull(workFor, WORK_FOR);
     Instant now = clock.instant();
     String taskId = read.taskId();
     if (closed.get() || !abandoned(read, now) || runsHere(taskId)) {
@@ -444,7 +445,7 @@ public final class TaskRunner implements AutoCloseable {
    * @throws IllegalStateException if the runner is closed or already looks
    */
   public void takeOverAbandoned(Function<String, TaskWork> workFor) {
-    Objects.requireNonNull(workFor, "workFor");
+    Objects.requireNonNull(workFor, WORK_FOR);
     requireOpen();
     Heartbeat.Handle started =
         heartbeat.every(settings.heartbeatInterval(), () -> searchForAbandoned(workFor));
