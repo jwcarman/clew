@@ -46,9 +46,6 @@ public final class EventWatch {
   /** A check takes long when it takes this many intervals, and {@link #AT_LEAST}. */
   private static final int MANY = 10;
 
-  /** For how many intervals it holds that a log has nothing new: each check confirms it. */
-  private static final int RECENT = 2;
-
   private static final Duration AT_LEAST = Duration.ofSeconds(10);
 
   private final EventStore store;
@@ -123,14 +120,7 @@ public final class EventWatch {
       EventTail tail = tails.get(name);
       boolean first = tail == null;
       if (first) {
-        tail =
-            new EventTail(
-                name,
-                store,
-                time,
-                new EventBuffer(bufferBytes),
-                interval.multipliedBy(RECENT),
-                this::close);
+        tail = new EventTail(name, store, time, new EventBuffer(bufferBytes), this::close);
         tails.put(name, tail);
       }
       Listener listener = tail.listen();
@@ -198,19 +188,18 @@ public final class EventWatch {
       return;
     }
     Map<String, String> heads;
-    long asOf = time.nanos();
     try {
       // Copied, so that whatever is wrong with the store's map comes to light here.
       heads = new HashMap<>(store.heads(idle.stream().map(EventTail::name).toList()));
     } catch (RuntimeException e) {
       failed(e);
-      idle.forEach(tail -> tail.check(null, asOf));
+      idle.forEach(tail -> tail.check(null));
       return;
     }
     if (outage.isOver()) {
       LOG.info("Checking for new events works again");
     }
-    idle.forEach(tail -> tail.check(heads.get(tail.name()), asOf));
+    idle.forEach(tail -> tail.check(heads.get(tail.name())));
   }
 
   private void lookAgain(long seen) {

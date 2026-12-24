@@ -56,14 +56,10 @@ final class EventTail {
   private final EventTime time;
   private final Consumer<Listener> closing;
   private final TailSubscription hints;
-  private final Duration recent;
   private final Set<Listener> listeners = ConcurrentHashMap.newKeySet();
 
   private final EventBuffer buffer;
   private final Outage outage = new Outage();
-
-  /** When the log was last asked and had nothing after what has been read; null before that. */
-  private volatile Long atEnd;
 
   /** Set by a hint, and cleared when a read begins that will find what it is about. */
   private final AtomicBoolean hinted = new AtomicBoolean();
@@ -83,9 +79,6 @@ final class EventTail {
   /** The head up to which the log has been read. */
   private String seen;
 
-  /** When the store was last asked for the log. */
-  private long asked;
-
   /**
    * Creates a tail that has no position yet.
    *
@@ -93,7 +86,6 @@ final class EventTail {
    * @param store holds the log
    * @param time runs the reads
    * @param buffer keeps what is read
-   * @param recent for how long it holds that the tail has come to the log's end
    * @param closing gets each listener that closes, to {@link #remove} it
    */
   EventTail(
@@ -101,13 +93,11 @@ final class EventTail {
       EventStore store,
       EventTime time,
       EventBuffer buffer,
-      Duration recent,
       Consumer<Listener> closing) {
     this.name = name;
     this.store = store;
     this.time = time;
     this.buffer = buffer;
-    this.recent = recent;
     this.closing = closing;
     this.hints = new TailSubscription(name, store, time, this::hint);
   }
@@ -148,9 +138,8 @@ final class EventTail {
    *
    * @param head null if it is not known, as when the check of all heads has failed: the tail then
    *     reads by itself
-   * @param asOf when the store was asked for the head
    */
-  void check(String head, long asOf) {
+  void check(String head) {
     if (busy.getAndSet(true)) {
       return;
     }
@@ -159,11 +148,8 @@ final class EventTail {
       if (head == null || isNews(head)) {
         time.after(Duration.ZERO, () -> read(head));
         reading = true;
-      } else {
-        if (position == null) {
-          startAt(head);
-        }
-        reachedEnd(asOf);
+      } else if (position == null) {
+        startAt(head);
       }
     } finally {
       if (!reading) {
@@ -228,18 +214,13 @@ final class EventTail {
       if (listeners.isEmpty()) {
         return;
       }
-      boolean end = true;
       if (position == null) {
-        asked = time.nanos();
         startAt(store.head(name));
       } else {
         began = time.nanos();
-        end = readOn(head);
+        readOn(head);
       }
       succeeded();
-      if (end) {
-        reachedEnd(asked);
-      }
     } catch (RuntimeException e) {
       again = true;
       failed(e);
@@ -261,14 +242,11 @@ final class EventTail {
   /**
    * Reads until the log ends. A read may find nothing and not know that the log has ended, as when
    * its backend times out; the head then stays news for the next check.
-   *
-   * @return whether the log ended there
    */
-  private boolean readOn(String head) {
+  private void readOn(String head) {
     EventRead read;
     do {
       String from = position;
-      asked = time.nanos();
       read = store.read(name, from, null, BATCH);
       position = read.next();
       // Also when it found no events but missed some, or passed over records that are none: the
@@ -280,23 +258,6 @@ final class EventTail {
     if (read.endOfLog()) {
       seen = head;
     }
-    return read.endOfLog();
-  }
-
-  /** Notes that the log had nothing more at a time, and tells who waits to know its end. */
-  private void reachedEnd(long asOf) {
-    boolean known = isAtEnd();
-    atEnd = asOf;
-    if (!known) {
-      listeners.forEach(Listener::wake);
-    }
-  }
-
-  private boolean isAtEnd() {
-    Long last = atEnd;
-    return last != null
-        && !outage.lasts()
-        && Duration.ofNanos(time.nanos() - last).compareTo(recent) <= 0;
   }
 
   private void publish(EventBatch batch) {
@@ -323,8 +284,8 @@ final class EventTail {
   }
 
   /**
-   * One stream's place at the tail. It is woken when there is a new batch, at the first failure,
-   * and when the tail has come to the log's end again.
+   * One stream's place at the tail. It is woken when there is a new batch, and at the first
+   * failure.
    */
   final class Listener implements AutoCloseable {
 
@@ -352,14 +313,6 @@ final class EventTail {
     /** Returns the latest batch; null until the tail knows where the log ends. */
     EventBatch latest() {
       return buffer.latest();
-    }
-
-    /**
-     * Returns the position at the log's end; empty if the tail fails, or has not found the log to
-     * end there lately, as when a check hangs.
-     */
-    Optional<String> end() {
-      return isAtEnd() ? Optional.of(buffer.latest().next()) : Optional.empty();
     }
 
     /**

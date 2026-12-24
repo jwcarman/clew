@@ -98,7 +98,7 @@ class EventStreamTest {
     private final EventStore store;
     private final List<Read> reads = new CopyOnWriteArrayList<>();
     private volatile boolean broken;
-    private Runnable beforeHead = () -> {};
+    private Runnable afterHead = () -> {};
 
     /** The ids of records that a reader passes over, as those of a Kafka topic that are none. */
     private Set<String> noEvents = Set.of();
@@ -108,11 +108,6 @@ class EventStreamTest {
 
     /** What the next read of a stream returns in place of the log's own events. */
     private EventRead instead;
-
-    /**
-     * Whether the tail's reads find nothing and do not reach the end, as when a backend is slow.
-     */
-    private boolean tailStalls;
 
     WatchedStore(EventStore store) {
       this.store = store;
@@ -125,9 +120,10 @@ class EventStreamTest {
 
     @Override
     public String head(String name) {
-      beforeHead.run();
       requireWhole();
-      return store.head(name);
+      String head = store.head(name);
+      afterHead.run();
+      return head;
     }
 
     @Override
@@ -136,9 +132,6 @@ class EventStreamTest {
       reads.add(read);
       beforeRead.accept(read);
       requireWhole();
-      if (limit == 500 && tailStalls) {
-        return new EventRead(List.of(), after, false, false);
-      }
       if (limit == 100 && instead != null) {
         EventRead replaced = instead;
         instead = null;
@@ -487,7 +480,7 @@ class EventStreamTest {
       assertThat(sink.sent)
           .containsExactly(
               "0 active", "2 event 1", "2 event 2", "2 event 3", "3 event 4", "3 event 5");
-      assertThat(store.readsByStreams()).isEqualTo(1);
+      assertThat(store.readsByStreams()).isZero();
     }
 
     @Test
@@ -556,8 +549,7 @@ class EventStreamTest {
               "5 event 4",
               "5 event 5",
               "7 event 6");
-      // The one when it opened.
-      assertThat(store.readsByStreams()).isEqualTo(1);
+      assertThat(store.readsByStreams()).isZero();
     }
 
     @Test
@@ -575,7 +567,7 @@ class EventStreamTest {
 
       assertThat(sink.sent)
           .containsExactly("0 active", "2 active truncated", "2 event 4", "2 event 5");
-      assertThat(store.readsByStreams()).isEqualTo(1);
+      assertThat(store.readsByStreams()).isZero();
     }
 
     @Test
@@ -639,6 +631,7 @@ class EventStreamTest {
 
     @Test
     void a_batch_that_comes_while_the_stream_reads_is_not_missed() {
+      String start = cursorNow();
       store.afterRead =
           read -> {
             store.afterRead = _ -> {};
@@ -647,7 +640,7 @@ class EventStreamTest {
           };
       endAt(5);
 
-      run(null);
+      run(start);
 
       assertThat(sink.sent).containsExactly("2 active", "2 event 1");
     }
@@ -901,7 +894,7 @@ class EventStreamTest {
     }
 
     @Test
-    void one_that_starts_from_now_waits_only_for_the_tail_to_start() {
+    void one_that_starts_from_now_needs_none() {
       time.at(1.5, () -> publish(4, 4));
       endAt(5);
 
@@ -920,9 +913,9 @@ class EventStreamTest {
       assertThat(sink.sent).containsExactly("0 active truncated");
     }
 
-    /** The tail does not know the log's end, and events that are older are not for this client. */
+    /** The tail reads them when it can again, but they are older than the stream. */
     @Test
-    void one_that_starts_from_now_waits_while_the_tail_fails() {
+    void one_that_starts_from_now_does_not_get_what_the_tail_has_yet_to_read() {
       try (Listener other = watch.open(ORDER)) {
         time.advance(Duration.ofMillis(500));
         store.broken = true;
@@ -931,7 +924,6 @@ class EventStreamTest {
         assertThat(other.failing()).isTrue();
         publish(5, 6);
         store.broken = false;
-        time.at(2.6, () -> others.close());
         time.at(4.2, () -> publish(7, 7));
         endAt(8);
 
@@ -942,102 +934,32 @@ class EventStreamTest {
       assertThat(sink.events()).containsExactly("7");
     }
 
-    /** The check hangs, so the tail has not been at the log's end for long. */
+    /** The tail reads the event while the stream still waits for the store to answer. */
     @Test
-    void one_that_starts_from_now_waits_while_the_check_hangs() {
-      List<StreamEnd> ends = new ArrayList<>();
+    void one_that_starts_from_now_gets_what_comes_while_it_asks_where_that_is() {
       try (Listener other = watch.open(ORDER)) {
         time.advance(Duration.ofMillis(500));
         assertThat(other.latest()).isNotNull();
-        store.beforeHead =
+        store.afterHead =
             () -> {
-              store.beforeHead = () -> {};
-              time.block(Duration.ofSeconds(10));
-              publish(4, 6);
-              time.at(12, () -> others.close());
-              endAt(14);
-              ends.add(run(null));
+              store.afterHead = () -> {};
+              publish(4, 4);
+              time.advance(Duration.ofSeconds(1));
             };
-        time.advance(Duration.ofSeconds(1));
-      }
-
-      assertThat(ends).containsExactly(StreamEnd.SHUTDOWN);
-      assertThat(sink.sent).containsExactly("12 active");
-    }
-
-    /** The tail reads at every check, but does not get as far as the event that is there. */
-    @Test
-    void one_that_starts_from_now_waits_while_the_tail_does_not_reach_the_end() {
-      try (Listener other = watch.open(ORDER)) {
-        time.advance(Duration.ofMillis(500));
-        assertThat(other.latest()).isNotNull();
-        store.tailStalls = true;
-        publish(4, 4);
-        time.advance(Duration.ofSeconds(3));
-        time.at(4.5, () -> others.close());
-        endAt(6);
+        endAt(2);
 
         run(null);
       }
 
-      assertThat(sink.sent).containsExactly("4 active");
-    }
-
-    /** Nothing has been read for long, and the checks say that there is nothing. */
-    @Test
-    void one_that_starts_from_now_does_not_wait_when_the_log_is_quiet() {
-      try (Listener other = watch.open(ORDER)) {
-        time.advance(Duration.ofSeconds(100));
-        assertThat(other.latest()).isNotNull();
-        time.at(100.5, () -> publish(4, 4));
-        endAt(103);
-
-        run(null);
-      }
-
-      assertThat(sink.sent).containsExactly("100 active", "101 event 4");
+      assertThat(sink.sent).containsExactly("1 active", "1 event 4");
       assertThat(store.readsByStreams()).isZero();
-    }
-
-    /**
-     * The first check after the trouble finds nothing new, which wakes nobody who is up to date.
-     */
-    @Test
-    void one_that_starts_from_now_goes_on_as_soon_as_the_tail_is_at_the_end_again() {
-      try (Listener other = watch.open(ORDER)) {
-        time.advance(Duration.ofMillis(500));
-        store.broken = true;
-        time.advance(Duration.ofSeconds(2));
-        assertThat(other.failing()).isTrue();
-        store.broken = false;
-        endAt(8);
-
-        run(null);
-      }
-
-      assertThat(sink.sent).containsExactly("4 active");
     }
 
     @Test
     void one_that_starts_from_now_fails_if_the_store_does() {
       store.broken = true;
-      time.at(1, () -> others.close());
 
       assertThatThrownBy(() -> run(null)).hasMessage("SECRET");
-
-      assertThat(sink.sent).isEmpty();
-    }
-
-    @Test
-    void one_that_starts_from_now_and_is_told_to_end_before_it_knows_where_fails() {
-      stream = stream(store, sink, null, null, time);
-      stream.end();
-
-      try (EventStream opening = stream;
-          Listener listener = watch.open(ORDER)) {
-        assertThatThrownBy(() -> opening.open(listener))
-            .isInstanceOf(JsonRpcException.InternalError.class);
-      }
 
       assertThat(sink.sent).isEmpty();
     }

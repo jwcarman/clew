@@ -952,10 +952,10 @@ class EventWatchTest {
       assertThat(reads).containsExactly(1_010L);
     }
 
-    /** The tail is asked for its head all the same, and so knows that it is at the log's end. */
+    /** The tail is asked for its head all the same. */
     @Test
     void one_that_waits_does_not_hide_the_tail_from_a_check() {
-      Listener listener = opened(A);
+      opened(A);
       List<Long> reads = readTimes();
       forgetCalls();
 
@@ -964,7 +964,6 @@ class EventWatchTest {
       timer.advance(Duration.ofMillis(1_010));
 
       assertThat(store.checks).containsExactly(Set.of(A));
-      assertThat(listener.end()).isPresent();
       timer.advance(Duration.ofMillis(100));
       assertThat(reads).containsExactly(980L, 1_030L);
     }

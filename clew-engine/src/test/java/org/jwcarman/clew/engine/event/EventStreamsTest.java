@@ -547,7 +547,6 @@ class EventStreamsTest {
         List<Future<?>> open = new ArrayList<>();
         open.add(threads.submit(() -> stream(ALICE, caughtUp)));
         assertThat(toCaughtUp.tryAcquire(10, TimeUnit.SECONDS)).isTrue();
-        // It has read the store before that, or the tail was faster and it had no need to.
         slow.holds = true;
         for (Client client : back) {
           open.add(threads.submit(() -> call("events/stream", ALICE, params(old, ""), client)));

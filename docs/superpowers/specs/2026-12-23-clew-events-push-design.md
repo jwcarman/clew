@@ -238,10 +238,8 @@ A stream that must wait while it opens sends its `active` at once, from the clie
 false. So the wait does not count against the request's time limit. If the first read finds a gap, a second `active` says
 so.
 
-A stream that starts from now needs the log's end, and must not get events from before it opened. When it is not its turn
-to ask the store, it takes the tail's position, if the tail does not fail and has found the log to end there within the
-last two intervals: a check that finds nothing new says so, and so does a read that reaches the end. The time that counts
-is when the store was asked. Otherwise the stream waits until it is its turn, or the tail is at the end again.
+A stream that starts from now asks the store for the log's end, as a poll does, and does not wait for a turn: that is one
+small lookup, and there is nothing to read after it. It listens before it asks, so what is appended meanwhile reaches it.
 
 If a stream waits and no read has been allowed for more than 10 s, clew logs a warning, and a line when one is again.
 

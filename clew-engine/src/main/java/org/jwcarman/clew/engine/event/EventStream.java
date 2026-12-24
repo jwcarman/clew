@@ -163,54 +163,34 @@ final class EventStream implements AutoCloseable {
    * Finds the start and confirms the subscription. If the store fails, nothing has been sent, and
    * the request fails as a poll would.
    *
-   * <p>If too many others read the store, the client does not wait for the confirmation, which
-   * could take longer than the request may. The stream then starts at the cursor and says that
-   * nothing was missed; if its first read finds otherwise, a second {@code active} says so.
+   * <p>A stream that starts from now asks the store for the log's end and has nothing to read, so
+   * it needs no turn. One that starts at a cursor does, if memory does not have the events. If too
+   * many others read the store, its client does not wait for the confirmation, which could take
+   * longer than the request may: it is told that nothing was missed, and if the first read finds
+   * otherwise, a second {@code active} says so.
    *
    * @param listener hears of the event's news; opened before this call, so that the stream hears of
    *     everything it does not read itself
    */
   void open(Listener listener) {
     this.listener.set(listener);
-    Optional<String> start = start();
-    position = start.orElseGet(this::now);
+    // Before the store is asked for anything: a batch that comes later may have what it leaves out.
     seen = listener.latest();
-    Optional<EventRead> first = fromMemory().or(this::fromStoreIfFree);
-    first.ifPresentOrElse(this::take, () -> behind = true);
+    Optional<String> start = start();
+    boolean truncated;
+    if (start.isPresent()) {
+      position = start.get();
+      Optional<EventRead> first = fromMemory().or(this::fromStoreIfFree);
+      first.ifPresentOrElse(this::take, () -> behind = true);
+      truncated = first.map(EventRead::truncated).orElse(false);
+    } else {
+      position = store.head(name);
+      truncated = subscription.cursor() != null;
+    }
     channel.keepOpen();
     lifetime.in(timing.lifetime());
     accessCheck.in(timing.heartbeat());
-    active(
-        first.map(EventRead::truncated).orElse(false)
-            || (start.isEmpty() && subscription.cursor() != null));
-  }
-
-  /**
-   * The log's end. If it is not this stream's turn to ask the store, that is where the tail is, if
-   * the tail has lately found the log to end there. If not, the stream waits for either: events
-   * from before it opened are not for its client.
-   */
-  private String now() {
-    while (!turn.request()) {
-      Optional<String> end = listener.get().end();
-      if (end.isPresent()) {
-        return end.get();
-      }
-      if (ending) {
-        throw internalError();
-      }
-      try {
-        await(timing.heartbeat());
-      } catch (InterruptedException _) {
-        Thread.currentThread().interrupt();
-        throw internalError();
-      }
-    }
-    try {
-      return store.head(name);
-    } finally {
-      turn.close();
-    }
+    active(truncated);
   }
 
   /** The position to start from; empty for now, also when the cursor does not open. */
