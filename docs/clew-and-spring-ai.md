@@ -11,7 +11,7 @@ a long time, or must survive a lost node.
 
 Both serve MCP 2026-07-28 without sessions, so any instance can answer any request.
 
-This page compares clew 0.7.0 with Spring AI 2.1.1 and the MCP Java SDK 2.2.1 beneath it, as of
+This page compares clew 0.8.0 with Spring AI 2.1.1 and the MCP Java SDK 2.2.1 beneath it, as of
 December 2026. Both move quickly, so check
 [Spring AI's MCP documentation](https://docs.spring.io/spring-ai/reference/mcp/index.html) for what
 has changed since.
@@ -38,7 +38,7 @@ Choose clew if:
 
 ## Side by side
 
-| | clew 0.7.0 | Spring AI 2.1.1 |
+| | clew 0.8.0 | Spring AI 2.1.1 |
 |---|---|---|
 | Scope | MCP servers | AI applications, with MCP clients and servers |
 | MCP versions | 2026-07-28 | 2026-07-28, or 2025-11-25 and earlier; each server speaks one generation |

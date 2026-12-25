@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-25
+
 ### Breaking changes
 
 - `TaskStore` has a new method, `abandoned(now, limit)`, which a store of your own must implement:
@@ -1225,7 +1227,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stdio subprocess tests, and clew everything over HTTP and stdio, each against a native image,
   run weekly.
 
-[Unreleased]: https://github.com/jwcarman/clew/compare/0.7.0...HEAD
+[Unreleased]: https://github.com/jwcarman/clew/compare/0.8.0...HEAD
+[0.8.0]: https://github.com/jwcarman/clew/releases/tag/0.8.0
 [0.7.0]: https://github.com/jwcarman/clew/releases/tag/0.7.0
 [0.6.0]: https://github.com/jwcarman/clew/releases/tag/0.6.0
 [0.5.0]: https://github.com/jwcarman/clew/releases/tag/0.5.0
