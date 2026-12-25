@@ -34,5 +34,5 @@ Boot own them.
 
 A fenced write is retried while the lease lasts. A claim, resume or renewal is read back to learn
 whether it applied. A status update is dropped with one WARN, and counts toward the status
-interval. Anything still unknown is left to the lease: it lapses, and the next read takes the task
-over.
+interval. Anything still unknown is left to the lease: it lapses, and the next search or read
+takes the task over.

@@ -18,8 +18,10 @@ package org.jwcarman.clew.engine.task;
 import java.time.Duration;
 
 /**
- * Runs the {@link TaskRunner}'s heartbeat. The scheduler behind it owns the heartbeat's thread: it
- * logs whatever a tick throws, an {@link Error} included, and runs the next tick as scheduled.
+ * Runs the {@link TaskRunner}'s two schedules: its lease renewals, and its search for abandoned
+ * tasks. Neither may hold up the other, so that a slow search costs no lease: run each {@link
+ * #every} call's ticks on a thread of its own. The scheduler behind it owns that thread: it logs
+ * whatever a tick throws, an {@link Error} included, and runs the next tick as scheduled.
  */
 @FunctionalInterface
 public interface Heartbeat {

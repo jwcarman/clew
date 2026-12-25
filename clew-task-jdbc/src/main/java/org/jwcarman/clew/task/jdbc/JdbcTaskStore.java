@@ -342,7 +342,9 @@ public final class JdbcTaskStore implements TaskStore {
    * {@inheritDoc}
    *
    * <p>One {@code SELECT} over the live working tasks, which the schemas' index on {@code (state,
-   * expires_at)} serves, the soonest to expire first.
+   * expires_at)} serves, the soonest to expire first. It reads the lease of every working task
+   * unless it reaches the limit, so its cost grows with the tasks at work, not with those that
+   * ended.
    */
   @Override
   public List<String> abandoned(Instant now, int limit) {

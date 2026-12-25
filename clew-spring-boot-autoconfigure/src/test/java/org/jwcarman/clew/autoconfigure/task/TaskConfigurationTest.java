@@ -30,6 +30,8 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -777,6 +779,30 @@ class TaskConfigurationTest {
             } finally {
               release.countDown();
             }
+          });
+    }
+
+    @Test
+    void each_schedule_has_a_thread_name_of_its_own() {
+      runner
+          .withBean(Slow.class)
+          .run(context -> {
+            Heartbeat heartbeat = context.getBean(Heartbeat.class);
+            Set<String> names = ConcurrentHashMap.newKeySet();
+            for (int i = 0; i < 2; i++) {
+              CountDownLatch first = new CountDownLatch(1);
+              Heartbeat.Handle ticks =
+                  heartbeat.every(
+                      Duration.ofMillis(10),
+                      () -> {
+                        names.add(Thread.currentThread().getName());
+                        first.countDown();
+                      });
+              assertThat(first.await(10, TimeUnit.SECONDS)).isTrue();
+              ticks.close();
+            }
+
+            assertThat(names).hasSize(2).allMatch(name -> name.startsWith("clew-heartbeat-"));
           });
     }
 

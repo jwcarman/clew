@@ -260,36 +260,51 @@ class RedisTaskStoreTest {
     }
 
     @Test
-    void it_expires_with_the_active_set() {
+    void it_never_expires_so_no_volatile_eviction_policy_can_take_it() {
       RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
-      store.create(task().withLease(OWN));
-      assertThat(expireTimeMillis(LEASES)).isEqualTo(CREATED_AT.plus(TTL).toEpochMilli());
+      store.create(task());
+      assertThat(redis.getExpire(LEASES)).isEqualTo(-1);
 
-      redis.persist(LEASES);
+      assertThat(store.claim(TASK_ID, OWN, CREATED_AT)).isPresent();
       assertThat(store.renewLease(TASK_ID, OWN, NEXT)).isTrue();
 
-      assertThat(expireTimeMillis(LEASES)).isEqualTo(CREATED_AT.plus(TTL).toEpochMilli());
+      assertThat(redis.getExpire(LEASES)).isEqualTo(-1);
     }
 
     @Test
-    void a_task_that_expired_while_it_worked_is_dropped_and_does_not_hide_another() {
+    void a_task_that_is_gone_is_dropped_and_hides_another_for_one_search_only() {
       RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
       store.create(task().withLease(OWN));
       String gone = "{clew:tasks}:task:gone";
       redis.opsForZSet().add(LEASES, gone, 1);
 
-      assertThat(store.abandoned(LAPSED, 1)).containsExactly(TASK_ID);
-
+      assertThat(store.abandoned(LAPSED, 1)).isEmpty();
       assertThat(redis.opsForZSet().score(LEASES, gone)).isNull();
+
+      assertThat(store.abandoned(LAPSED, 1)).containsExactly(TASK_ID);
     }
 
     @Test
-    void a_renewal_after_the_active_set_was_lost_still_applies() {
+    void a_task_past_its_ttl_is_dropped() {
+      RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
+      store.create(task().withLease(OWN));
+
+      assertThat(store.abandoned(CREATED_AT.plus(TTL), 1)).isEmpty();
+
+      assertThat(redis.opsForZSet().score(LEASES, KEY)).isNull();
+    }
+
+    @Test
+    void a_task_is_found_though_the_active_set_was_lost() {
       RedisTaskStore store = new RedisTaskStore(redis, PREFIX);
       store.create(task().withLease(OWN));
       redis.delete(ACTIVE);
+      assertThat(store.abandoned(OWN.expiresAt(), 1)).containsExactly(TASK_ID);
 
       assertThat(store.renewLease(TASK_ID, OWN, NEXT)).isTrue();
+
+      assertThat(store.abandoned(OWN.expiresAt(), 1)).isEmpty();
+      assertThat(store.abandoned(LAPSED, 1)).containsExactly(TASK_ID);
     }
   }
 

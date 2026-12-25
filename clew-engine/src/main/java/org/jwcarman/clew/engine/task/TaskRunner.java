@@ -59,8 +59,8 @@ import tools.jackson.databind.node.ObjectNode;
  * protocol error (or {@code -32603} for anything unexpected, logged at WARN), or {@code
  * input_required} for an unanswered elicit. An {@link Error} settles nothing: it ends the thread,
  * logged at ERROR, and the task stays working until its lease expires. The next read then takes it
- * over, so a task that ends in an {@code Error} every time is failed as reads arrive: as lost under
- * the FAIL policy, otherwise at its attempt limit.
+ * over, so a task that ends in an {@code Error} every time is failed in the end: as lost under the
+ * FAIL policy, otherwise at its attempt limit.
  *
  * <p>Every store write of an execution is fenced by its own lease: it applies only while the task
  * is working and the stored lease is the one this execution runs under. A cancelled task, one
@@ -436,10 +436,10 @@ public final class TaskRunner implements AutoCloseable {
   /**
    * Starts looking for abandoned tasks, every {@link TaskSettings#heartbeatInterval()} until the
    * runner closes, so that a task goes on without a client reading it: one whose node was lost, one
-   * a node released as it shut down, and one that was waiting for room. Each search asks the store
-   * for as many tasks as this node has room for, none when it is full, and gives each to {@link
-   * #takeOverIfAbandoned}. The searches run apart from the lease renewals, which a slow one
-   * therefore cannot delay.
+   * a node released as it shut down, and one that was waiting for room. A node with room asks the
+   * store for up to {@link TaskSettings#maxRunning()} tasks, however little room it has, since it
+   * may be unable to run some of them, and gives each to {@link #takeOverIfAbandoned} until it is
+   * full. The searches run apart from the lease renewals, which a slow one therefore cannot delay.
    *
    * @param workFor the work of a tool, by name; null if the tool is not registered here
    * @throws IllegalStateException if the runner is closed or already looks
@@ -460,19 +460,21 @@ public final class TaskRunner implements AutoCloseable {
    * over, which does not keep the others from being taken; the next search tries again.
    */
   private void searchForAbandoned(Function<String, TaskWork> workFor) {
-    int room = settings.maxRunning() - running.get();
-    if (closed.get() || room <= 0) {
+    if (closed.get() || isFull()) {
       return;
     }
     List<String> found =
         StoreRetry.recover(
-            () -> store.abandoned(clock.instant(), room),
+            () -> store.abandoned(clock.instant(), settings.maxRunning()),
             e -> {
               LOG.warn("Looking for abandoned tasks failed; the next search tries again", e);
               return List.of();
             });
-    int failures = 0;
+    boolean failed = false;
     for (String taskId : found) {
+      if (isFull()) {
+        return;
+      }
       RuntimeException failure =
           StoreRetry.recover(
               () -> {
@@ -480,13 +482,18 @@ public final class TaskRunner implements AutoCloseable {
                 return null;
               },
               e -> e);
-      if (failure != null && failures++ == 0 && LOG.isWarnEnabled()) {
+      if (failure != null && !failed && LOG.isWarnEnabled()) {
         LOG.warn(
             "Taking over task {} failed; the next search tries again",
             TaskIds.shortId(taskId),
             failure);
       }
+      failed |= failure != null;
     }
+  }
+
+  private boolean isFull() {
+    return running.get() >= settings.maxRunning();
   }
 
   /**
