@@ -552,7 +552,7 @@ public final class RedisTaskStore implements TaskStore {
     Set<String> lapsed =
         redis
             .opsForZSet()
-            .rangeByScore(leases, Double.NEGATIVE_INFINITY, now.toEpochMilli(), 0, limit);
+            .rangeByScore(leases, Double.NEGATIVE_INFINITY, (double) now.toEpochMilli(), 0, limit);
     if (lapsed == null || lapsed.isEmpty()) {
       return List.of();
     }

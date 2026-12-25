@@ -70,6 +70,7 @@ class TaskSearchTest {
   private static final class SearchedStore extends ForwardingTaskStore {
 
     private final List<Integer> limits = new CopyOnWriteArrayList<>();
+    private final List<String> reads = new CopyOnWriteArrayList<>();
     private volatile boolean searchFails;
     private volatile String unreadable;
     private volatile Runnable whileSearching = () -> {};
@@ -92,6 +93,7 @@ class TaskSearchTest {
 
     @Override
     public Optional<TaskRecord> get(String taskId) {
+      reads.add(taskId);
       if (taskId.equals(unreadable)) {
         throw new IllegalStateException("unreadable");
       }
@@ -241,6 +243,26 @@ class TaskSearchTest {
   }
 
   @Test
+  void a_search_stops_once_the_node_is_full() throws InterruptedException {
+    CountDownLatch finish = new CountDownLatch(1);
+    store.create(claimed("a-running", NODE_A, TakeoverPolicy.RESUME));
+    clock.advance(LEASE);
+    nodeB.takeOverIfAbandoned(store.get("a-running").orElseThrow(), tool -> until(finish));
+    store.create(claimed("b-lost", NODE_A, TakeoverPolicy.RESUME));
+    store.create(claimed("c-lost", NODE_A, TakeoverPolicy.RESUME));
+    nodeB.takeOverAbandoned(tool -> until(finish));
+
+    heartbeat.beat();
+    List<String> read = List.copyOf(store.reads);
+    finish.countDown();
+    threads.joinAll();
+
+    assertThat(read).contains("b-lost").doesNotContain("c-lost");
+    assertThat(state("b-lost")).isEqualTo(TaskState.COMPLETED);
+    assertThat(state("c-lost")).isEqualTo(TaskState.WORKING);
+  }
+
+  @Test
   void of_two_nodes_that_find_the_same_task_at_once_one_runs_it() throws InterruptedException {
     AtomicInteger runs = new AtomicInteger();
     Function<String, TaskWork> counted =
@@ -263,7 +285,7 @@ class TaskSearchTest {
             bothFound.countDown();
             try {
               bothFound.await();
-            } catch (InterruptedException e) {
+            } catch (InterruptedException _) {
               Thread.currentThread().interrupt();
             }
           };
