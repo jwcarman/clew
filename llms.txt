@@ -93,16 +93,17 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   MDC; with Spring Security, an `Authentication` rebuilt from the creator's `ClewIdentity`) and is
   owned by its creator's `ClewIdentity.key()`. `tasks/cancel` is the only way to cancel:
   `notifications/cancelled` is ignored. `onTakeover = TakeoverPolicy.FAIL` fails a task whose node
-  is lost instead of replaying it.
+  is lost instead of replaying it. With a shared store, nodes find and finish a lost node's tasks
+  by themselves; no client has to poll.
 - Choose a task store with `clew.tasks.store` (`memory`, `redis`, `jdbc`). Unset: Redis if
   `clew-task-redis` is on the classpath, else JDBC if `clew-task-jdbc` is, else memory (Redis wins
   over JDBC). A named store whose module is absent, or a module without its connection, fails
   startup. The JDBC table is yours to create from the shipped `schema-<database>.sql`; clew never
   runs DDL. Several nodes share one store and one `clew.encryption.active-key` (a secret: base64
   of 32 bytes, never in version control), and each needs its own `clew.tasks.node-id`.
-- A custom store implements `org.jwcarman.clew.engine.task.TaskStore` (11 methods: `create`, `get`,
+- A custom store implements `org.jwcarman.clew.engine.task.TaskStore` (12 methods: `create`, `get`,
   `claim`, `renewLease`, `recordJournal`, `reportStatus`, `settle`, `awaitInput`, `resume`,
-  `cancel`, `countActive`), each one atomic guarded step. Build its records with their builders and
+  `cancel`, `countActive`, `abandoned`), each one atomic guarded step. Build its records with their builders and
   test it by extending `TaskStoreContract` from `clew-task-tck`.
 - Events (beta, `@ClewBeta`; may change in any minor version): set `clew.events.enabled=true`,
   annotate a record with `@ClewEvent(name = "...", description = "...")` in the application's own

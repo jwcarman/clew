@@ -51,6 +51,7 @@ final class JdbcTaskStatements {
   final String countActive;
   final String countOwnerNamed;
   final String countOwnerAnonymous;
+  final String abandoned;
 
   /**
    * Builds the statements for a table.
@@ -227,6 +228,17 @@ final class JdbcTaskStatements {
         SELECT COUNT(*) FROM %s
         WHERE owner_hash IS NULL AND owner IS NULL
           AND state IN ('WORKING', 'INPUT_REQUIRED') AND expires_at > ?
+        """
+            .formatted(tableName);
+    // The guard of the claim. The index on (state, expires_at) finds the live working tasks, in
+    // this order, so the query stops at the limit.
+    abandoned =
+        """
+        SELECT task_id FROM %s
+        WHERE state = 'WORKING' AND expires_at > ?
+          AND (lease_expires_at IS NULL OR lease_expires_at <= ?)
+        ORDER BY expires_at
+        LIMIT ?
         """
             .formatted(tableName);
   }

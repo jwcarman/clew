@@ -151,7 +151,8 @@ Each task is one hash at `<prefix>task:<taskId>`. `clew.tasks.redis.key-prefix` 
 tasks: `<prefix>active` and one per owner, `<prefix>active:<SHA-256 hex of the owner>` (the owner's
 text never appears in a key), so stores with different prefixes on one Redis count apart. A count
 drops the set members that have expired by the counting node's clock, so a node whose clock runs
-ahead drops the tasks within its skew of expiry from every node's counts. Redis must keep these
+ahead drops the tasks within its skew of expiry from every node's counts. One more set,
+`<prefix>leases`, holds the working tasks by when their lease expires, to find lost ones. Redis must keep these
 keys until they expire: use the `noeviction` policy, or a `volatile-*` one, never `allkeys-*`,
 which may evict tasks and skew the counts.
 
@@ -209,8 +210,8 @@ task is created, at most once a minute.
 ## Limits
 
 - `clew.tasks.max-running` (default `256`) is the most task executions one node runs at once. A
-  task created or resumed on a full node is stored without a lease; the next `tasks/get` or
-  `tasks/update` on a node with room claims and runs it.
+  task created or resumed on a full node is stored without a lease; a node with room finds it within
+  `clew.tasks.heartbeat-interval`, or at the next `tasks/get` or `tasks/update`, and runs it.
 - `clew.tasks.ttl` (default `1h`, at most 365 days) is how long a task is kept after it is created,
   and `clew.tasks.poll-interval` (default `1s`) the poll interval clients are told.
 - `clew.tasks.max-journal-size` (default `1MB`) bounds a task's journal.
@@ -267,9 +268,13 @@ All nodes share one store and the same `clew.encryption` keys. Every node needs 
 generated when it is unset, so only a fixed ID needs care).
 
 The node running a task holds a lease that a heartbeat (`clew.tasks.heartbeat-interval`, default
-`10s`) renews for `clew.tasks.lease-duration` (default `30s`). A `tasks/get` or `tasks/update` that
-reads a `working` task whose lease has expired claims it atomically (there is no background
-sweeper). With `onTakeover = RESUME` the handler replays from the journal, so recorded steps and
+`10s`) renews for `clew.tasks.lease-duration` (default `30s`). Every node with room for another task
+also looks for lost ones, once per heartbeat interval: `working` tasks whose lease has expired, or
+that wait for a node with room. It claims each atomically, so one node gets it, and a `tasks/get` or
+`tasks/update` that reads such a task claims it at once. So a task is finished even if its client
+never comes back: with the defaults, a crashed node's tasks go on within about 40 seconds of the
+crash, on another node or on the same one after a restart. A client that no longer wants a task
+cancels it. With `onTakeover = RESUME` the handler replays from the journal, so recorded steps and
 answers return at once and work continues at the first unfinished step; with `FAIL` the task is
 failed. A takeover is logged at INFO and a failure by `FAIL` at WARN. The heartbeat never waits on
 one task's store call: a renewal that finds a write of the task in flight is made by that write
@@ -277,8 +282,9 @@ before it lets go, so a task that writes all the time keeps its lease.
 
 A node that does not have a task's tool, as during a rolling deploy that adds one, runs nothing of
 the task: it keeps an answer from `tasks/update`, and a node that has the tool claims and runs the
-task on its next read. A node that shuts down gracefully releases the leases of its `RESUME` tasks,
-so the next read on any node takes them over at once (each such takeover counts an attempt); a
+task. A node that shuts down gracefully releases the leases of its `RESUME` tasks,
+so another node takes them over within a heartbeat interval, or at the next read (each such takeover
+counts an attempt); a
 `FAIL` task keeps its lease until it expires and is then failed, since its work must not be
 replayed. Keep the store client's command timeout shorter than `clew.tasks.lease-duration`, so that
 a hung store call ends before the lease it renews runs out.
@@ -298,16 +304,17 @@ test can control task timing with a fixed or mutable `Clock`. Keep the clock nea
 clock far behind deletes Redis task keys at once and one far ahead keeps them. clew registers no
 `Clock` bean of its own.
 
-An application with no task tool starts no heartbeat thread and no runner. The heartbeat runs on a
-scheduler clew builds from Boot's `SimpleAsyncTaskSchedulerBuilder`, on a daemon thread named
-`clew-heartbeat-N`. The scheduler logs whatever a tick throws, an `Error` included, and runs the
+An application with no task tool starts no heartbeat thread and no runner. The lease renewals and the
+search for lost tasks each run on a scheduler clew builds from Boot's
+`SimpleAsyncTaskSchedulerBuilder`, on a daemon thread named `clew-heartbeat-N`, so a slow search
+delays no renewal. The scheduler logs whatever a tick throws, an `Error` included, and runs the
 next tick as scheduled.
 
 ## Your own store
 
 `TaskStore` (`org.jwcarman.clew.engine.task`) is a set of typed operations, each with a guard that
 the store checks and applies as one atomic step, or changes nothing, so a backend can implement
-each as a single conditional write. It has eleven methods:
+each as a single conditional write. It has twelve methods:
 
 | Method | Does |
 |---|---|
@@ -322,6 +329,7 @@ each as a single conditional write. It has eleven methods:
 | `resume` | Resumes a task waiting for input with the client's answer |
 | `cancel` | Cancels a task that is not final |
 | `countActive` | Counts the active tasks, the owner's and the total, for the caps |
+| `abandoned` | Lists up to a limit of the tasks `claim` would accept now, for the search each node makes |
 
 **When the store fails.** An operation may throw any `RuntimeException` when its backend fails,
 and clew then treats its outcome as unknown:
@@ -343,7 +351,8 @@ runs the store's deletion of expired tasks, or does nothing where the backend ex
 A task's owner is an opaque string, compared exactly (null is anonymous); its `attributes` are a
 JSON object the store keeps and returns untouched. `get` returns a task past its ttl as stored: the
 caller judges expiry. `countActive(owner, now)` counts the owner's and all tasks that are
-neither terminal nor expired. `claim` counts one more attempt when it replaces an expired lease
+neither terminal nor expired. `abandoned(now, limit)` is asked every heartbeat interval by every
+node, so it needs an index or a set to answer from. `claim` counts one more attempt when it replaces an expired lease
 (a crashed one, or one a graceful shutdown released), and none when the task has no lease. A store
 never mutates a JSON tree it is given. `TaskJson` writes the trees as text and reads them back with
 their exact numbers.

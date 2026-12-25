@@ -54,6 +54,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.engine.task.TaskRunner;
+import org.jwcarman.clew.engine.task.TaskState;
 import org.jwcarman.clew.engine.task.TaskStore;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.jwcarman.clew.multinode.Probe.Gate;
@@ -313,6 +314,15 @@ class MultiNodeIT {
     return task;
   }
 
+  /** Waits for the stored task to reach {@code state}, with no request to any node. */
+  private static void awaitUnread(Node node, String taskId, TaskState state) {
+    TaskStore store = node.context().getBean(TaskStore.class);
+    await()
+        .atMost(DEADLINE)
+        .pollInterval(POLL)
+        .until(() -> store.get(taskId).orElseThrow().phase().state(), state::equals);
+  }
+
   private static String status(JsonNode task) {
     return task.get(STATUS).asString();
   }
@@ -389,6 +399,43 @@ class MultiNodeIT {
       assertThat(Probe.runs(THREE)).isEqualTo(2);
       assertThat(Probe.runs(NODE_B, THREE)).isEqualTo(1);
       assertThat(text(task)).isEqualTo("one two three");
+    }
+
+    /** Nothing reads the task between A's loss and the end of B's run. */
+    @OverEachStore
+    void a_lost_task_is_finished_though_no_client_reads_it(String store) {
+      Node a = start(store, NODE_A);
+      Gate three = Probe.gate(THREE);
+      String taskId = created(call(a, "steps"));
+      assertThat(entered(three)).isTrue();
+      a.close();
+      assertThat(three.awaitInterrupted(DEADLINE)).isTrue();
+      three.open();
+
+      // B starts only now, as a server does that restarts.
+      Node b = start(store, NODE_B);
+      awaitUnread(b, taskId, TaskState.COMPLETED);
+
+      assertThat(Probe.runs("one")).isEqualTo(1);
+      assertThat(Probe.runs("two")).isEqualTo(1);
+      assertThat(Probe.runs(NODE_B, THREE)).isEqualTo(1);
+      assertThat(text(get(b, taskId))).isEqualTo("one two three");
+    }
+
+    /** The task waits on the only node, which is full, and starts there once there is room. */
+    @OverEachStore
+    void a_task_waiting_for_room_starts_though_no_client_reads_it(String store) {
+      Node a = start(store, NODE_A, "clew.tasks.max-running=1");
+      Gate hold = Probe.gate(HOLD);
+      created(call(a, HOLD));
+      assertThat(entered(hold)).isTrue();
+      String taskId = created(call(a, QUICK));
+      assertThat(Probe.runs(QUICK)).isZero();
+
+      hold.open();
+      awaitUnread(a, taskId, TaskState.COMPLETED);
+
+      assertThat(Probe.runs(QUICK)).isEqualTo(1);
     }
 
     @OverEachStore

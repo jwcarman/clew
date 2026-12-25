@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.task;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.jwcarman.clew.api.tool.TakeoverPolicy;
 import tools.jackson.databind.JsonNode;
@@ -258,4 +259,17 @@ public interface TaskStore {
    * @return the owner's and the total count of active tasks
    */
   ActiveCounts countActive(String owner, Instant now);
+
+  /**
+   * Finds abandoned tasks: those that {@link #claim} would accept at {@code now}, being {@code
+   * WORKING}, not expired, and holding no lease or one that has expired. Every node asks regularly,
+   * so that a task whose node was lost goes on though no client reads it. Which tasks are returned
+   * when there are more than {@code limit} is up to the store. The answer is a snapshot, and may
+   * name a task that another node claims first; nothing about any task changes.
+   *
+   * @param now the time to judge leases and expiry by
+   * @param limit the most tasks to return; at least 1
+   * @return the IDs of the abandoned tasks, at most {@code limit}; empty if there are none
+   */
+  List<String> abandoned(Instant now, int limit);
 }

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- `TaskStore` has a new method, `abandoned(now, limit)`, which a store of your own must implement:
+  it lists the tasks `claim` would accept. `TaskStoreContract` tests it. The stores clew ships need
+  no change, and no new schema.
+
+### Added
+
+- Nodes look for lost tasks by themselves, every `clew.tasks.heartbeat-interval`: a task whose node
+  crashed or shut down, or that was waiting for a node with room, now goes on without a client
+  reading it. Until now it waited for the next `tasks/get` or `tasks/update`. A task whose client
+  never comes back is therefore finished too; `tasks/cancel`, `clew.tasks.max-attempts` and the
+  task's ttl still end one.
+
 ## [0.7.0] - 2026-12-24
 
 ### Breaking changes

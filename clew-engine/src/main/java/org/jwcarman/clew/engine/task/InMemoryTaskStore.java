@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.task;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -161,6 +162,21 @@ public final class InMemoryTaskStore implements TaskStore {
       }
     }
     return new ActiveCounts(owned, total);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>One scan over the stored tasks, which ends once it has found {@code limit}.
+   */
+  @Override
+  public List<String> abandoned(Instant now, int limit) {
+    Objects.requireNonNull(now, "now");
+    return tasks.values().stream()
+        .filter(task -> abandoned(task, now))
+        .limit(limit)
+        .map(TaskRecord::taskId)
+        .toList();
   }
 
   /**

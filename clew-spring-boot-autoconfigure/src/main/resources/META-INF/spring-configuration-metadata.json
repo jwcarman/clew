@@ -276,7 +276,7 @@
     {
       "name": "clew.tasks.heartbeat-interval",
       "type": "java.time.Duration",
-      "description": "How often a node renews the leases it holds; must be positive and at most half of clew.tasks.lease-duration; node clocks must agree within the lease duration minus this.",
+      "description": "How often a node renews the leases it holds and looks for tasks a lost node left; must be positive and at most half of clew.tasks.lease-duration; node clocks must agree within the lease duration minus this.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
       "defaultValue": "10s"
     },
@@ -302,7 +302,7 @@
     {
       "name": "clew.tasks.max-running",
       "type": "int",
-      "description": "The most task executions this node runs at once; at least 1. A task created or resumed beyond it is stored with no lease and does not run here; the next read on a node with room claims it, whatever its takeover policy.",
+      "description": "The most task executions this node runs at once; at least 1. A task created or resumed beyond it is stored with no lease and does not run here; a node with room claims it within clew.tasks.heartbeat-interval, or at the next read, whatever its takeover policy.",
       "sourceType": "org.jwcarman.clew.autoconfigure.ClewProperties$Tasks",
       "defaultValue": 256
     },
