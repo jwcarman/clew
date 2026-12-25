@@ -570,6 +570,8 @@ public class ClewEngineAutoConfiguration {
       // hold up the others.
       SimpleAsyncTaskScheduler scheduler = builder.build();
       schedulers.add(scheduler);
+      // A number for each, so that a thread dump tells them apart.
+      scheduler.setThreadNamePrefix(HEARTBEAT_THREAD_PREFIX + schedulers.size() + "-");
       ScheduledFuture<?> runs =
           scheduler.scheduleWithFixedDelay(
               tick, scheduler.getClock().instant().plus(interval), interval);

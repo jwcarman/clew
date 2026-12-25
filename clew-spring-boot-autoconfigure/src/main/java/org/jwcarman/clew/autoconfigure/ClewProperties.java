@@ -506,8 +506,9 @@ public record ClewProperties(
    * @param pollInterval how often a client is told to poll, one second by default; must be positive
    * @param leaseDuration how long a node's claim on a task lasts without renewal, 30 seconds by
    *     default; must be positive. A task whose lease lapses is taken over by another node
-   * @param heartbeatInterval how often a node renews the leases it holds, 10 seconds by default;
-   *     must be positive and at most half of {@code leaseDuration}
+   * @param heartbeatInterval how often a node renews the leases it holds and looks for tasks a lost
+   *     node left, 10 seconds by default; must be positive and at most half of {@code
+   *     leaseDuration}
    * @param maxJournalSize the largest journal a task may build, 1MB by default; must be positive
    *     and at most {@code Integer.MAX_VALUE} bytes
    * @param nodeId this node's name in the leases it holds, which must be unique across the cluster;
@@ -518,8 +519,9 @@ public record ClewProperties(
    *     clew-task-jdbc} is, else memory. A blank value fails startup. A durable store needs its
    *     connection: a Redis connection factory or a {@code DataSource}
    * @param maxRunning the most task executions this node runs at once, 256 by default; at least 1.
-   *     A task created or resumed beyond it is stored with no lease and does not run here; the next
-   *     read on a node with room claims it, whatever its takeover policy
+   *     A task created or resumed beyond it is stored with no lease and does not run here; a node
+   *     with room claims it within {@code heartbeatInterval}, or at the next read, whatever its
+   *     takeover policy
    * @param statusInterval the least time between an execution's progress status messages, one
    *     second by default; must be positive
    * @param maxAttempts the most times a task is started, 5 by default; at least 1. Its first

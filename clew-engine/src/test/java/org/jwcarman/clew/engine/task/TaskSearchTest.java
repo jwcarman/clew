@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,12 +63,17 @@ class TaskSearchTest {
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private boolean originalAdditive;
 
-  /** A store that records the limit of each search and fails on demand. */
+  /**
+   * A store that records the limit of each search, fails on demand, and finds tasks in the order of
+   * their IDs.
+   */
   private static final class SearchedStore extends ForwardingTaskStore {
 
     private final List<Integer> limits = new CopyOnWriteArrayList<>();
+    private final List<String> reads = new CopyOnWriteArrayList<>();
     private volatile boolean searchFails;
     private volatile String unreadable;
+    private volatile Runnable whileSearching = () -> {};
 
     SearchedStore() {
       super(new InMemoryTaskStore());
@@ -79,11 +85,15 @@ class TaskSearchTest {
       if (searchFails) {
         throw new IllegalStateException("the store is down");
       }
-      return super.abandoned(now, limit);
+      List<String> found =
+          super.abandoned(now, Integer.MAX_VALUE).stream().sorted().limit(limit).toList();
+      whileSearching.run();
+      return found;
     }
 
     @Override
     public Optional<TaskRecord> get(String taskId) {
+      reads.add(taskId);
       if (taskId.equals(unreadable)) {
         throw new IllegalStateException("unreadable");
       }
@@ -178,20 +188,24 @@ class TaskSearchTest {
     assertThat(store.get("lost")).contains(before);
   }
 
+  /** Work that runs until the latch opens. */
+  private static TaskWork until(CountDownLatch finish) {
+    return (task, ctx) -> {
+      try {
+        finish.await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException(e);
+      }
+      return RESULT;
+    };
+  }
+
   @Test
-  void a_search_asks_only_for_what_the_node_has_room_for() throws InterruptedException {
+  void a_search_takes_what_the_node_has_room_for_and_a_full_node_does_not_search()
+      throws InterruptedException {
     CountDownLatch finish = new CountDownLatch(1);
-    TaskWork held =
-        (task, ctx) -> {
-          try {
-            finish.await();
-          } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-          }
-          return RESULT;
-        };
-    nodeB.takeOverAbandoned(tool -> held);
+    nodeB.takeOverAbandoned(tool -> until(finish));
     List<String> parked = List.of("parked-1", "parked-2", "parked-3");
     parked.forEach(taskId -> store.create(claimed(taskId, NODE_A, TakeoverPolicy.RESUME)));
     clock.advance(LEASE);
@@ -206,6 +220,98 @@ class TaskSearchTest {
     search();
     assertThat(store.limits).containsExactly(MAX_RUNNING, MAX_RUNNING);
     assertThat(parked).allSatisfy(id -> assertThat(state(id)).isEqualTo(TaskState.COMPLETED));
+  }
+
+  @Test
+  void a_task_without_its_tool_here_does_not_hide_another_from_a_nearly_full_node()
+      throws InterruptedException {
+    CountDownLatch finish = new CountDownLatch(1);
+    store.create(claimed("a-running", NODE_A, TakeoverPolicy.RESUME));
+    clock.advance(LEASE);
+    nodeB.takeOverIfAbandoned(store.get("a-running").orElseThrow(), tool -> until(finish));
+    TaskRecord gone = claimed("b-gone", NODE_A, TakeoverPolicy.RESUME);
+    store.create(gone.withRequest(gone.request().toBuilder().toolName("removed").build()));
+    store.create(claimed("c-lost", NODE_A, TakeoverPolicy.RESUME));
+    nodeB.takeOverAbandoned(tool -> "removed".equals(tool) ? null : WORK.apply(tool));
+
+    heartbeat.beat();
+    finish.countDown();
+    threads.joinAll();
+
+    assertThat(state("c-lost")).isEqualTo(TaskState.COMPLETED);
+    assertThat(state("b-gone")).isEqualTo(TaskState.WORKING);
+  }
+
+  @Test
+  void a_search_stops_once_the_node_is_full() throws InterruptedException {
+    CountDownLatch finish = new CountDownLatch(1);
+    store.create(claimed("a-running", NODE_A, TakeoverPolicy.RESUME));
+    clock.advance(LEASE);
+    nodeB.takeOverIfAbandoned(store.get("a-running").orElseThrow(), tool -> until(finish));
+    store.create(claimed("b-lost", NODE_A, TakeoverPolicy.RESUME));
+    store.create(claimed("c-lost", NODE_A, TakeoverPolicy.RESUME));
+    nodeB.takeOverAbandoned(tool -> until(finish));
+
+    heartbeat.beat();
+    List<String> read = List.copyOf(store.reads);
+    finish.countDown();
+    threads.joinAll();
+
+    assertThat(read).contains("b-lost").doesNotContain("c-lost");
+    assertThat(state("b-lost")).isEqualTo(TaskState.COMPLETED);
+    assertThat(state("c-lost")).isEqualTo(TaskState.WORKING);
+  }
+
+  @Test
+  void of_two_nodes_that_find_the_same_task_at_once_one_runs_it() throws InterruptedException {
+    AtomicInteger runs = new AtomicInteger();
+    Function<String, TaskWork> counted =
+        tool ->
+            (task, ctx) -> {
+              runs.incrementAndGet();
+              return RESULT;
+            };
+    ManualHeartbeat otherHeartbeat = new ManualHeartbeat();
+    try (TaskRunner nodeC =
+        new TaskRunner(
+            store, settings("node-c", 1_048_576), SERVICES, clock, threads, otherHeartbeat)) {
+      store.create(claimed("lost", NODE_A, TakeoverPolicy.RESUME));
+      clock.advance(LEASE);
+      nodeB.takeOverAbandoned(counted);
+      nodeC.takeOverAbandoned(counted);
+      CountDownLatch bothFound = new CountDownLatch(2);
+      store.whileSearching =
+          () -> {
+            bothFound.countDown();
+            try {
+              bothFound.await();
+            } catch (InterruptedException _) {
+              Thread.currentThread().interrupt();
+            }
+          };
+
+      Thread other = Thread.ofVirtual().start(otherHeartbeat::beat);
+      heartbeat.beat();
+      other.join();
+      threads.joinAll();
+    }
+
+    assertThat(runs).hasValue(1);
+    assertThat(state("lost")).isEqualTo(TaskState.COMPLETED);
+  }
+
+  @Test
+  void a_search_under_way_as_the_runner_closes_takes_nothing() throws InterruptedException {
+    store.create(claimed("lost", NODE_A, TakeoverPolicy.RESUME));
+    clock.advance(LEASE);
+    TaskRecord before = store.get("lost").orElseThrow();
+    nodeB.takeOverAbandoned(WORK);
+    store.whileSearching = nodeB::close;
+
+    search();
+
+    assertThat(store.limits).hasSize(1);
+    assertThat(store.get("lost")).contains(before);
   }
 
   @Test

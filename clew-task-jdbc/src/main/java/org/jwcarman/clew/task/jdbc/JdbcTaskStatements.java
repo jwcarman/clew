@@ -231,7 +231,7 @@ final class JdbcTaskStatements {
         """
             .formatted(tableName);
     // The guard of the claim. The index on (state, expires_at) finds the live working tasks, in
-    // this order, so the query stops at the limit.
+    // this order; the lease of each is then checked, up to the limit of abandoned ones.
     abandoned =
         """
         SELECT task_id FROM %s
