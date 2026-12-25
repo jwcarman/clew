@@ -93,6 +93,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.context.ApplicationListener;
+import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.core.MethodIntrospector;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ClassPathResource;
@@ -116,7 +118,8 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>This runs in {@link SmartInitializingSingleton#afterSingletonsInstantiated()}, which is the
  * end of context refresh's singleton phase, so it completes before the embedded web server starts
- * accepting requests.
+ * accepting requests. Only the search for lost tasks starts later, once the context is refreshed:
+ * it runs task tools with no request, and they may need a bean that starts with the context.
  *
  * <p>A handler's signature comes from the bean's user class, but the handler is invoked on the bean
  * itself, so advice such as {@code @Transactional} still applies. That needs a class-based (CGLIB)
@@ -128,7 +131,8 @@ import tools.jackson.databind.node.ObjectNode;
  * ClewHandlerAotProcessor} marked with {@link #HAS_HANDLERS} at build time: the image has no
  * reflection metadata for the methods of any other bean.
  */
-final class ClewHandlerScanner implements SmartInitializingSingleton {
+final class ClewHandlerScanner
+    implements SmartInitializingSingleton, ApplicationListener<ContextRefreshedEvent> {
 
   /** The kind of a tool's input schema, as the schema messages name it. */
   private static final String INPUT = "input";
@@ -226,6 +230,9 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
   private final ObjectMapper binding;
   private final AnnotationText annotationText;
 
+  /** Starts the search for lost tasks; does nothing without a task tool. */
+  private Runnable startTaskSearch = () -> {};
+
   /**
    * {@code mappers} holds clew's own mapper, which writes the MCP results, and the application's,
    * which binds tool arguments and reads a user-supplied input schema. {@code environment} resolves
@@ -303,8 +310,7 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
               wire,
               tasks.clock())
           .registerWith(methods);
-      // Now, not on a first call: after a restart, tasks may wait that no client reads again.
-      tasks.runner().takeOverAbandoned(toolHandlers::workFor);
+      startTaskSearch = () -> tasks.runner().takeOverAbandoned(toolHandlers::workFor);
     }
     new PromptHandlers(prompts, new PromptResultMapper(binding), failures, wire, replay)
         .registerWith(methods);
@@ -354,6 +360,19 @@ final class ClewHandlerScanner implements SmartInitializingSingleton {
         resources.resources().size(),
         resources.templates().size(),
         completions.all().size());
+  }
+
+  /**
+   * Starts the search for lost tasks, once every lifecycle bean and the web server have started, as
+   * Spring does its {@code @Scheduled} methods. It does not wait for a first call: after a restart,
+   * tasks may be left that no client reads again. A child context's event reaches this listener
+   * too, perhaps before this context has started, and is ignored.
+   */
+  @Override
+  public void onApplicationEvent(ContextRefreshedEvent event) {
+    if (event.getApplicationContext().getAutowireCapableBeanFactory() == beanFactory) {
+      startTaskSearch.run();
+    }
   }
 
   /** Whether any view is registered: a convention view or a method {@code ui://} resource. */

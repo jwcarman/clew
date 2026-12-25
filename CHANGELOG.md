@@ -17,9 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Nodes look for lost tasks by themselves, every `clew.tasks.heartbeat-interval`: a task whose node
   crashed or shut down, or that was waiting for a node with room, now goes on without a client
-  reading it. Until now it waited for the next `tasks/get` or `tasks/update`. A task whose client
-  never comes back is therefore finished too; `tasks/cancel`, `clew.tasks.max-attempts` and the
-  task's ttl still end one.
+  reading it. Until now it waited for the next `tasks/get` or `tasks/update`. A node starts to look
+  once its lifecycle beans and web server have started. A task whose client never comes back is
+  therefore finished too; `tasks/cancel`, `clew.tasks.max-attempts` and the task's ttl still end
+  one.
 
 ## [0.7.0] - 2026-12-24
 
