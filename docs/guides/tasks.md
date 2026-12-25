@@ -274,12 +274,14 @@ also looks for lost ones, once per heartbeat interval: `working` tasks whose lea
 that wait for a node with room. It claims each atomically, so one node gets it, and a `tasks/get` or
 `tasks/update` that reads such a task claims it at once. So a task is finished even if its client
 never comes back: with the defaults, a crashed node's tasks go on within about 40 seconds of the
-crash, on another node or on the same one after a restart. A client that no longer wants a task
-cancels it. With `onTakeover = RESUME` the handler replays from the journal, so recorded steps and
-answers return at once and work continues at the first unfinished step; with `FAIL` the task is
-failed. A takeover is logged at INFO and a failure by `FAIL` at WARN. The heartbeat never waits on
-one task's store call: a renewal that finds a write of the task in flight is made by that write
-before it lets go, so a task that writes all the time keeps its lease.
+crash, on another node or on the same one after a restart. A node starts to look when Spring starts
+`@Scheduled` methods: every lifecycle bean and the web server have started, but an
+`ApplicationRunner` may still be running. A client that no longer wants a task cancels it. With
+`onTakeover = RESUME` the handler replays from the journal, so recorded steps and answers return at
+once and work continues at the first unfinished step; with `FAIL` the task is failed. A takeover is
+logged at INFO and a failure by `FAIL` at WARN. The heartbeat never waits on one task's store call:
+a renewal that finds a write of the task in flight is made by that write before it lets go, so a
+task that writes all the time keeps its lease.
 
 A node that does not have a task's tool, as during a rolling deploy that adds one, runs nothing of
 the task: it keeps an answer from `tasks/update`, and a node that has the tool claims and runs the

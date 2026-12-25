@@ -70,6 +70,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.SmartLifecycle;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.util.unit.DataSize;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -234,6 +235,54 @@ class TaskConfigurationTest {
         throw new IllegalStateException("The connection has stopped");
       }
       return super.renewLease(taskId, held, next);
+    }
+  }
+
+  /** A store that signals the first search for lost tasks. */
+  public static class SearchSignalStore extends CountingStore {
+    final CountDownLatch searched = new CountDownLatch(1);
+
+    @Override
+    public List<String> abandoned(Instant now, int limit) {
+      searched.countDown();
+      return super.abandoned(now, limit);
+    }
+  }
+
+  /**
+   * Starts in the last phase and takes many heartbeat intervals over it, noting whether the store
+   * was searched by then.
+   */
+  public static class SlowStart implements SmartLifecycle {
+    private final SearchSignalStore store;
+    private final Runnable startupWork;
+    private volatile boolean running;
+    volatile boolean searchedTooEarly;
+
+    SlowStart(SearchSignalStore store, Runnable startupWork) {
+      this.store = store;
+      this.startupWork = startupWork;
+    }
+
+    @Override
+    public void start() {
+      startupWork.run();
+      try {
+        searchedTooEarly = store.searched.await(500, TimeUnit.MILLISECONDS);
+      } catch (InterruptedException _) {
+        Thread.currentThread().interrupt();
+      }
+      running = true;
+    }
+
+    @Override
+    public void stop() {
+      running = false;
+    }
+
+    @Override
+    public boolean isRunning() {
+      return running;
     }
   }
 
@@ -721,6 +770,38 @@ class TaskConfigurationTest {
                   .until(
                       () -> store.get("left").orElseThrow().phase().state(),
                       TaskState.COMPLETED::equals));
+    }
+
+    private void assertSearchesOnlyOnceStarted(
+        SearchSignalStore store, ApplicationContextRunner application) {
+      application
+          .withBean(Slow.class)
+          .withBean(TaskStore.class, () -> store)
+          .withPropertyValues("clew.tasks.heartbeat-interval=10ms")
+          .run(context -> {
+            assertThat(context.getBean(SlowStart.class).searchedTooEarly).isFalse();
+            assertThat(store.searched.await(10, TimeUnit.SECONDS)).isTrue();
+          });
+    }
+
+    @Test
+    void lost_tasks_are_not_looked_for_until_every_lifecycle_bean_has_started() {
+      SearchSignalStore store = new SearchSignalStore();
+      Runnable nothing = () -> {};
+      assertSearchesOnlyOnceStarted(
+          store, runner.withBean(SlowStart.class, () -> new SlowStart(store, nothing)));
+    }
+
+    @Test
+    void a_child_context_that_starts_first_does_not_start_the_search() {
+      SearchSignalStore store = new SearchSignalStore();
+      try (var child = new GenericApplicationContext()) {
+        assertSearchesOnlyOnceStarted(
+            store,
+            runner
+                .withInitializer(child::setParent)
+                .withBean(SlowStart.class, () -> new SlowStart(store, child::refresh)));
+      }
     }
 
     private TaskRecord leasedTo(String nodeId, String taskId) {
