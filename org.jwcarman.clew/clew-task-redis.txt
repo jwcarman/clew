@@ -6,19 +6,21 @@ classPath:
   hierarchicalHash: 1373fb841}
 - {name: org.jwcarman.clew.task.redis.RedisTaskFieldsTest$Round_trips, hash: 877583546,
   hierarchicalHash: 9a9fadf0}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStore, hash: 3398918626, hierarchicalHash: ca9761e2}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, hash: 501929834, hierarchicalHash: 1dead76a}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest, hash: 3918064809, hierarchicalHash: e988eca9}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Active_sets, hash: 928914428,
-  hierarchicalHash: 120e708a5}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Drift, hash: 3955114148, hierarchicalHash: 1d5472d4d}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Expiry, hash: 1002956924, hierarchicalHash: 12550d525}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Key_prefix, hash: 260411057,
-  hierarchicalHash: f90e7b5a}
-- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Stored_records, hash: 3154837473,
-  hierarchicalHash: 1a593ec8a}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStore, hash: 1316042217, hierarchicalHash: 4e7135e9}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, hash: 2723349334, hierarchicalHash: a2530356}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest, hash: 3004700864, hierarchicalHash: b31818c0}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Active_sets, hash: 3385990320,
+  hierarchicalHash: 17cea3570}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Drift, hash: 151797222, hierarchicalHash: bc2456a6}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Expiry, hash: 1498605728, hierarchicalHash: 10c6b0160}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Key_prefix, hash: 2954990958,
+  hierarchicalHash: 16339ae2e}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Lease_set, hash: 836443427,
+  hierarchicalHash: e4f335e3}
+- {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Stored_records, hash: 262080104,
+  hierarchicalHash: c2b71f28}
 - {name: org.jwcarman.clew.task.redis.RedisTaskStoreTest$Writing_only_what_changed,
-  hash: 2237567872, hierarchicalHash: 16ee78029}
+  hash: 2085919362, hierarchicalHash: 12f6cb342}
 - {name: org.jwcarman.clew.task.redis.package-info, hash: 1018176544, hierarchicalHash: 3cb02420}
 files:
 - name: RedisTaskFields.java
@@ -214,7 +216,7 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskFieldsTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskFieldsTest]/[nested-class:Round_trips]/[method:a_full_record_round_trips_field_for_field()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskFieldsTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest]
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskFieldsTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
     - line: 251
       method: putIfPresent
       methodDesc: (Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;)V
@@ -405,7 +407,7 @@ files:
   classes:
   - name: org.jwcarman.clew.task.redis.RedisTaskStore
     mutants:
-    - line: 310
+    - line: 354
       method: hashTagged
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -413,10 +415,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Key_prefix]/[method:a_blank_prefix_is_refused()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 310
+    - line: 354
       method: hashTagged
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -424,10 +425,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Key_prefix]/[method:a_prefix_without_a_hash_tag_is_wrapped_in_braces()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 314
+    - line: 358
       method: hashTagged
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -435,27 +435,24 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Key_prefix]/[method:a_prefix_with_a_hash_tag_is_kept()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 314
+    - line: 358
       method: hashTagged
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
       indexes: [23]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 315
+    - line: 359
       method: hashTagged
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
       indexes: [30]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 316
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 360
       method: hashTagged
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -463,9 +460,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Key_prefix]/[method:a_prefix_without_a_hash_tag_is_wrapped_in_braces()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 316
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 360
       method: hashTagged
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
@@ -473,9 +469,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Key_prefix]/[method:a_prefix_with_a_hash_tag_is_kept()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 316
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 360
       method: hashTagged
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
@@ -483,9 +478,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Key_prefix]/[method:a_prefix_without_a_hash_tag_is_wrapped_in_braces()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 317
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 361
       method: hashTagged
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -493,9 +487,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Key_prefix]/[method:a_prefix_with_a_hash_tag_is_kept()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 320
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 364
       method: hashTagged
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -503,16 +496,16 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Key_prefix]/[method:a_prefix_without_a_hash_tag_is_wrapped_in_braces()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 325
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
+        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 369
       method: scripts
       methodDesc: ()Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [14]
+      indexes: [50]
       status: SURVIVED
       coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest]
-    - line: 356
+    - line: 401
       method: create
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -520,10 +513,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:a_task_created_terminal_joins_no_set()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 356
+    - line: 401
       method: create
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -531,52 +523,47 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:the_owners_set_is_named_by_a_digest_never_by_the_owner()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 358
+    - line: 404
       method: create
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
-      indexes: [49]
+      indexes: [56]
       status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Key_prefix]/[method:the_key_prefix_is_configurable()]
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:the_owners_set_is_named_by_a_digest_never_by_the_owner()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 364
+    - line: 410
       method: create
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
-      indexes: [80]
+      indexes: [89]
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Stored_records]/[method:a_second_create_with_the_same_id_is_refused_and_keeps_the_first()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 364
+    - line: 410
       method: create
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
-      indexes: [80]
+      indexes: [89]
       status: KILLED
-      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Key_prefix]/[method:the_key_prefix_is_configurable()]
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:the_owners_set_is_named_by_a_digest_never_by_the_owner()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 367
+    - line: 413
       method: create
       methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Lorg/jwcarman/clew/engine/task/TaskRecord;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
-      indexes: [95]
+      indexes: [104]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 373
+    - line: 419
       method: get
       methodDesc: (Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -584,9 +571,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Stored_records]/[method:a_missing_task_reads_as_empty()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 373
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 419
       method: get
       methodDesc: (Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -594,9 +580,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Stored_records]/[method:a_record_with_a_missing_field_fails_reads_loudly()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 377
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 423
       method: get
       methodDesc: (Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.VoidMethodCallMutator
@@ -604,9 +589,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Stored_records]/[method:a_second_create_with_the_same_id_is_refused_and_keeps_the_first()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 378
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 424
       method: get
       methodDesc: (Ljava/lang/String;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -614,17 +598,17 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Stored_records]/[method:a_second_create_with_the_same_id_is_refused_and_keeps_the_first()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 383
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 429
       method: claim
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [33]
-      status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 395
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:it_scores_a_working_task_by_when_its_lease_expires()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 441
       method: renewLease
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -632,33 +616,29 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Writing_only_what_changed]/[method:a_lease_renewal_leaves_the_journal_untouched()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 395
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 441
       method: renewLease
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/Lease;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [35]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 403
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 449
       method: recordJournal
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ltools/jackson/databind/node/ArrayNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
       indexes: [18]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 403
+      coveringTestClasses: []
+    - line: 449
       method: recordJournal
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ltools/jackson/databind/node/ArrayNode;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [18]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 408
+      coveringTestClasses: []
+    - line: 454
       method: reportStatus
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -666,33 +646,29 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Writing_only_what_changed]/[method:a_status_report_leaves_the_journal_untouched()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 408
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 454
       method: reportStatus
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [34]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 417
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 463
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [11]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 417
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 463
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [14]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 421
+      coveringTestClasses: []
+    - line: 467
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -700,89 +676,78 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Drift]/[method:a_settled_task_leaves_its_owners_set_though_settling_names_no_owner()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 421
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 467
       method: settle
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Lorg/jwcarman/clew/engine/task/TaskState;Ltools/jackson/databind/JsonNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [83]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 441
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 487
       method: awaitInput
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ltools/jackson/databind/node/ArrayNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
       indexes: [49]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 441
+      coveringTestClasses: []
+    - line: 487
       method: awaitInput
       methodDesc: (Ljava/lang/String;Lorg/jwcarman/clew/engine/task/Lease;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Ltools/jackson/databind/node/ArrayNode;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [49]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 457
+      coveringTestClasses: []
+    - line: 503
       method: resume
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [14]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 457
+      coveringTestClasses: []
+    - line: 503
       method: resume
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [14]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 458
+      coveringTestClasses: []
+    - line: 504
       method: resume
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [29]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 458
+      coveringTestClasses: []
+    - line: 504
       method: resume
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [29]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 459
+      coveringTestClasses: []
+    - line: 505
       method: resume
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [45]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 459
+      coveringTestClasses: []
+    - line: 505
       method: resume
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [45]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 468
+      coveringTestClasses: []
+    - line: 514
       method: resume
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ltools/jackson/databind/JsonNode;Lorg/jwcarman/clew/engine/task/Lease;Ljava/time/Instant;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [115]
       status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 473
+      coveringTestClasses: []
+    - line: 519
       method: cancel
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -790,17 +755,15 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:a_cancelled_task_leaves_only_its_own_prefixes_sets()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 473
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 519
       method: cancel
       methodDesc: (Ljava/lang/String;Ljava/lang/String;Ljava/time/Instant;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [13]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 492
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 538
       method: countActive
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Lorg/jwcarman/clew/engine/task/ActiveCounts;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
@@ -808,10 +771,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Drift]/[method:a_lost_active_set_never_makes_the_total_less_than_the_owners()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 493
+    - line: 539
       method: countActive
       methodDesc: (Ljava/lang/String;Ljava/time/Instant;)Lorg/jwcarman/clew/engine/task/ActiveCounts;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.NullReturnValsMutator
@@ -819,10 +781,85 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Drift]/[method:a_lost_active_set_never_makes_the_total_less_than_the_owners()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 502
+    - line: 556
+      method: abandoned
+      methodDesc: (Ljava/time/Instant;I)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [30]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:a_task_past_its_ttl_is_dropped()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
+        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 556
+      method: abandoned
+      methodDesc: (Ljava/time/Instant;I)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [33]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
+        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 568
+      method: abandoned
+      methodDesc: (Ljava/time/Instant;I)Ljava/util/List;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [122]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:a_task_that_is_gone_is_dropped_and_hides_another_for_one_search_only()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
+        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 576
+      method: leaseScore
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [7]
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
+        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 576
+      method: leaseScore
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [7]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:a_task_that_is_gone_is_dropped_and_hides_another_for_one_search_only()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
+        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 579
+      method: leaseScore
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
+      indexes: [17]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:the_owners_set_is_named_by_a_digest_never_by_the_owner()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
+        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 579
+      method: leaseScore
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
+      indexes: [17]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:a_task_that_is_gone_is_dropped_and_hides_another_for_one_search_only()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
+        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 579
+      method: leaseScore
+      methodDesc: (Lorg/jwcarman/clew/engine/task/TaskRecord;)Ljava/lang/String;
+      mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
+      indexes: [28]
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:a_task_that_is_gone_is_dropped_and_hides_another_for_one_search_only()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
+        org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 588
       method: ownerSet
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -830,10 +867,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:the_anonymous_tasks_share_one_set()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 502
+    - line: 588
       method: ownerSet
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -841,10 +877,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:the_owners_set_is_named_by_a_digest_never_by_the_owner()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 503
+    - line: 589
       method: ownerSet
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -852,10 +887,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:the_anonymous_tasks_share_one_set()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 508
+    - line: 594
       method: ownerSet
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -863,10 +897,9 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:the_owners_set_is_named_by_a_digest_never_by_the_owner()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 522
+    - line: 608
       method: fenced
       methodDesc: (Lorg/jwcarman/clew/engine/task/Lease;[Ljava/lang/String;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -874,9 +907,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Writing_only_what_changed]/[method:a_lease_renewal_leaves_the_journal_untouched()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 527
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 613
       method: owned
       methodDesc: (Ljava/time/Instant;Ljava/lang/String;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -884,9 +916,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:a_cancelled_task_leaves_only_its_own_prefixes_sets()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 532
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 618
       method: orEmpty
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
@@ -894,9 +925,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Expiry]/[method:a_write_keeps_the_expiry_at_created_plus_ttl()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 532
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 618
       method: orEmpty
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -904,9 +934,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Writing_only_what_changed]/[method:a_status_report_leaves_the_journal_untouched()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 532
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 618
       method: orEmpty
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -914,17 +943,15 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Writing_only_what_changed]/[method:a_status_report_leaves_the_journal_untouched()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 537
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 623
       method: named
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [4]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 537
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 623
       method: named
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
@@ -932,9 +959,8 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Writing_only_what_changed]/[method:a_status_report_leaves_the_journal_untouched()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 537
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 623
       method: named
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -942,39 +968,35 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Writing_only_what_changed]/[method:a_status_report_leaves_the_journal_untouched()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 542
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 628
       method: only
       methodDesc: (Ljava/lang/String;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [7]
+      indexes: [9]
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Writing_only_what_changed]/[method:a_lease_renewal_leaves_the_journal_untouched()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 553
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 640
       method: keysOf
       methodDesc: (Ljava/lang/String;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [26]
+      indexes: [28]
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Drift]/[method:a_settled_task_leaves_its_owners_set_though_settling_names_no_owner()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 561
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 648
       method: keysOf
       methodDesc: (Ljava/lang/String;Ljava/lang/String;)Ljava/util/List;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
-      indexes: [12]
+      indexes: [14]
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Active_sets]/[method:a_cancelled_task_leaves_only_its_own_prefixes_sets()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 566
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 653
       method: run
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanFalseReturnValsMutator
@@ -982,73 +1004,76 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Writing_only_what_changed]/[method:a_lease_renewal_leaves_the_journal_untouched()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 566
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 653
       method: run
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Z
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.BooleanTrueReturnValsMutator
       indexes: [12]
       status: SURVIVED
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT, org.jwcarman.clew.task.redis.RedisTaskStoreTest]
-    - line: 573
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 660
       method: fetch
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_ELSE
       indexes: [15]
-      status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 573
+      status: SURVIVED
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 660
       method: fetch
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_EQUAL_IF
       indexes: [15]
-      status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 578
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:it_scores_a_working_task_by_when_its_lease_expires()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 665
       method: fetch
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
       indexes: [40]
-      status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 578
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:it_scores_a_working_task_by_when_its_lease_expires()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 665
       method: fetch
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_ELSE
       indexes: [43]
-      status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 578
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:it_scores_a_working_task_by_when_its_lease_expires()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 665
       method: fetch
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.RemoveConditionalMutator_ORDER_IF
       indexes: [43]
-      status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 579
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:it_scores_a_working_task_by_when_its_lease_expires()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 666
       method: fetch
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.MathMutator
       indexes: [54]
-      status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 581
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:it_scores_a_working_task_by_when_its_lease_expires()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 668
       method: fetch
       methodDesc: (Lorg/springframework/data/redis/core/script/DefaultRedisScript;Ljava/util/List;Ljava/util/List;)Ljava/util/Optional;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
       indexes: [69]
-      status: NO_COVERAGE
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreContractIT]
-    - line: 585
+      status: KILLED
+      killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Lease_set]/[method:it_scores_a_working_task_by_when_its_lease_expires()]
+      killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreTest]
+    - line: 672
       method: key
       methodDesc: (Ljava/lang/String;)Ljava/lang/String;
       mutator: org.pitest.mutationtest.engine.gregor.mutators.returns.EmptyObjectReturnValsMutator
@@ -1056,6 +1081,5 @@ files:
       status: KILLED
       killingTest: org.jwcarman.clew.task.redis.RedisTaskStoreTest.[engine:junit-jupiter]/[class:org.jwcarman.clew.task.redis.RedisTaskStoreTest]/[nested-class:Stored_records]/[method:a_record_with_a_missing_field_fails_reads_loudly()]
       killingTestClass: org.jwcarman.clew.task.redis.RedisTaskStoreTest
-      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterContractIT,
-        org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest, org.jwcarman.clew.task.redis.RedisTaskStoreContractIT,
+      coveringTestClasses: [org.jwcarman.clew.task.redis.RedisTaskStoreClusterTest,
         org.jwcarman.clew.task.redis.RedisTaskStoreTest]
