@@ -453,8 +453,9 @@ class SchemaValidatorTest {
 
       List<SchemaViolation> violations = validator.validate(instance);
 
-      assertThat(violations).startsWith(new SchemaViolation("", SchemaValidator.TOO_MANY));
-      assertThat(violations).hasSizeGreaterThan(1);
+      assertThat(violations)
+          .hasSizeGreaterThan(1)
+          .startsWith(new SchemaViolation("", SchemaValidator.TOO_MANY));
       assertThat(textOf(violations.subList(1, violations.size())))
           .isLessThanOrEqualTo(SchemaValidator.MAX_TEXT);
     }
