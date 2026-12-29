@@ -79,6 +79,11 @@ jobs:
           java-version: '25'
           distribution: 'liberica'
 
+      # The Maven wrapper downloads Maven itself with wget, before MAVEN_ARGS can apply, and wget
+      # gives up on the first HTTP 429. It waits a second longer before each retry, up to waitretry.
+      - name: Retry the Maven wrapper's download
+        run: printf '%s\n' 'tries = 15' 'waitretry = 30' 'retry_on_http_error = 429,500,502,503,504' >> ~/.wgetrc
+
       # The local repository and the Maven distribution the wrapper downloads. A pom change misses
       # the exact key but restores the newest cache, so only the difference comes from Central.
       # Pull requests read the default branch's cache; only a push to it saves one (see below).
@@ -227,6 +232,11 @@ jobs:
         with:
           java-version: '25'
           distribution: 'liberica'
+
+      # The Maven wrapper downloads Maven itself with wget, before MAVEN_ARGS can apply, and wget
+      # gives up on the first HTTP 429. It waits a second longer before each retry, up to waitretry.
+      - name: Retry the Maven wrapper's download
+        run: printf '%s\n' 'tries = 15' 'waitretry = 30' 'retry_on_http_error = 429,500,502,503,504' >> ~/.wgetrc
 
       # The examples job's cache, read only: that job saves it.
       - name: Restore the Maven cache
