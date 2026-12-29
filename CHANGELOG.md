@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A failing argument with long, nested property names no longer fills the server's memory. Each
+  violation names its place by every property name on the way, so a request far below
+  `clew.http.max-request-bytes` could build gigabytes of text, and one out-of-range number under
+  such names could keep a thread busy for many seconds. Validation now also stops once the
+  violations hold 1,000,000 characters, with "too many violations; checking stopped". Tool and
+  event arguments, structured results and elicitation answers are all checked this way.
+
 ## [0.8.0] - 2026-12-25
 
 ### Breaking changes

@@ -373,9 +373,9 @@ clew.tools.validate-output=false
 - The validator's `json-pointer`, `relative-json-pointer`, `uri-template` and `hostname` format
   checks can overflow the stack on a very long value, a known issue of the networknt validator, so
   keep argument values sensibly bounded (`@Size` or `maxLength`).
-- The work of one call is bounded: it stops once one list of errors holds 10,000, or 1,000,000
-  errors were built in all, so a huge failing argument costs bounded memory and time while a large
-  valid one passes.
+- The work of one call is bounded: it stops once one list of errors holds 10,000, 1,000,000 errors
+  were built in all, or the violations hold 1,000,000 characters, so a huge failing argument costs
+  bounded memory and time while a large valid one passes.
 
 ## Progress and cancellation
 
