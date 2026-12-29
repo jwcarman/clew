@@ -41,3 +41,12 @@ jobs:
       maven-args: '-T 4'
       # No test of clew reads its docs. A push is skipped only if the commit before it has passed.
       skip-docs-only: true
+
+  # Publishes the -SNAPSHOT version to Central's snapshot repository, from main only, once build
+  # has passed. Skipped on pull requests, so it is never a required check.
+  snapshot:
+    needs: build
+    uses: jwcarman/.github/.github/workflows/maven-snapshot.yml@7ccc1f56e4b41b4fc8e5a88e4cc1168005570dcb # 1.5.1
+    permissions:
+      contents: read
+    secrets: inherit
