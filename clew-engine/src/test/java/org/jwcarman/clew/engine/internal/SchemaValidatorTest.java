@@ -25,6 +25,7 @@ import com.networknt.schema.keyword.UnknownKeywordFactory;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -266,6 +267,34 @@ class SchemaValidatorTest {
   @Nested
   class Bounds {
 
+    /** An object whose values, at any depth, are such objects or arrays of numbers. */
+    private static final String NESTED_NUMBERS =
+        """
+        {"$ref": "#/$defs/node",
+         "$defs": {"node": {"additionalProperties": {"$ref": "#/$defs/node"},
+                            "items": {"type": "number"}}}}
+        """;
+
+    /**
+     * {@code depth} objects, each the value of {@code name} in the one around it, then an array.
+     */
+    private ObjectNode nested(int depth, String name, Consumer<ArrayNode> numbers) {
+      ObjectNode root = json.createObjectNode();
+      ObjectNode at = root;
+      for (int i = 1; i < depth; i++) {
+        at = at.putObject(name);
+      }
+      numbers.accept(at.putArray(name));
+      return root;
+    }
+
+    /** The characters of the pointers and messages of {@code violations}, together. */
+    private static long textOf(List<SchemaViolation> violations) {
+      return violations.stream()
+          .mapToLong(violation -> violation.pointer().length() + violation.message().length())
+          .sum();
+    }
+
     @Test
     void a_huge_failing_array_stops_early_and_says_so() {
       SchemaValidator validator =
@@ -403,6 +432,82 @@ class SchemaValidatorTest {
           .hasSize(2_400)
           .extracting(SchemaViolation::message)
           .allMatch(message -> !message.contains("constant"));
+    }
+
+    /**
+     * Each pointer holds every property name on its way: 20 million characters here, and gigabytes
+     * with names only somewhat longer.
+     */
+    @Test
+    void long_nested_names_stop_the_call_before_its_pointers_fill_memory() {
+      SchemaValidator validator = compile(NESTED_NUMBERS);
+      ObjectNode instance =
+          nested(
+              2,
+              "k".repeat(1_000),
+              numbers -> {
+                for (int i = 0; i < SchemaValidator.MAX_ERRORS; i++) {
+                  numbers.add("x");
+                }
+              });
+
+      List<SchemaViolation> violations = validator.validate(instance);
+
+      assertThat(violations)
+          .hasSizeGreaterThan(1)
+          .startsWith(new SchemaViolation("", SchemaValidator.TOO_MANY));
+      assertThat(textOf(violations.subList(1, violations.size())))
+          .isLessThanOrEqualTo(SchemaValidator.MAX_TEXT);
+    }
+
+    @Test
+    void out_of_range_numbers_under_long_nested_names_stop_the_call_too() {
+      SchemaValidator validator = compile(NESTED_NUMBERS);
+      ObjectNode instance =
+          nested(
+              2,
+              "k".repeat(1_000),
+              numbers -> {
+                for (int i = 0; i < SchemaValidator.MAX_ERRORS; i++) {
+                  numbers.add(Double.POSITIVE_INFINITY);
+                }
+              });
+
+      List<SchemaViolation> violations = validator.validate(instance);
+
+      assertThat(violations).startsWith(new SchemaViolation("", SchemaValidator.TOO_MANY));
+      assertThat(violations.subList(1, violations.size()))
+          .isNotEmpty()
+          .allMatch(violation -> violation.message().equals(SchemaValidator.OUT_OF_RANGE));
+      assertThat(textOf(violations.subList(1, violations.size())))
+          .isLessThanOrEqualTo(SchemaValidator.MAX_TEXT);
+    }
+
+    /** Only a number that is reported needs its pointer, however many others stand beside it. */
+    @Test
+    void one_out_of_range_number_among_many_under_long_names_is_found_in_bounded_time() {
+      SchemaValidator validator = compile(NESTED_NUMBERS);
+      String name = "k".repeat(40_000);
+      ObjectNode instance =
+          nested(
+              20,
+              name,
+              numbers -> {
+                for (int i = 0; i < 1_000_000; i++) {
+                  numbers.add(1);
+                }
+                numbers.add(Double.POSITIVE_INFINITY);
+              });
+
+      long start = System.nanoTime();
+      List<SchemaViolation> violations = validator.validate(instance);
+      Duration took = Duration.ofNanos(System.nanoTime() - start);
+
+      assertThat(took).isLessThan(Duration.ofSeconds(5));
+      assertThat(violations)
+          .containsExactly(
+              new SchemaViolation(
+                  ("/" + name).repeat(20) + "/1000000", SchemaValidator.OUT_OF_RANGE));
     }
 
     @Test
