@@ -43,6 +43,26 @@ and `ClewAuditEvents`. Everything else is internal.
 Compile with `-parameters`, which Spring Boot's parent POM does, so an argument is named after its
 Java parameter. Without it, name each one with `@ClewParam(name = "...")`.
 
+### Try an unreleased build
+
+Every change to `main` that passes its build is published as a snapshot. To use one, add Central's
+snapshot repository to your POM and set `clew.version` to the version in
+[`main`'s POM](https://github.com/jwcarman/clew/blob/main/pom.xml), which ends in `-SNAPSHOT`:
+
+```xml
+<repositories>
+  <repository>
+    <id>central-portal-snapshots</id>
+    <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+    <releases><enabled>false</enabled></releases>
+    <snapshots><enabled>true</enabled></snapshots>
+  </repository>
+</repositories>
+```
+
+A snapshot changes with each build, is not signed, and is deleted after about 90 days. Use a
+release in production.
+
 ## Your first tool
 
 A tool is a public method on a Spring bean:
