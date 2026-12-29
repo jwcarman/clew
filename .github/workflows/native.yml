@@ -63,6 +63,11 @@ jobs:
           # Avoids the GitHub API rate limit when the action resolves the distribution.
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
+      # The Maven wrapper downloads Maven itself with wget, before MAVEN_ARGS can apply, and wget
+      # gives up on the first HTTP 429. It waits a second longer before each retry, up to waitretry.
+      - name: Retry the Maven wrapper's download
+        run: printf '%s\n' 'tries = 15' 'waitretry = 30' 'retry_on_http_error = 429,500,502,503,504' >> ~/.wgetrc
+
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
