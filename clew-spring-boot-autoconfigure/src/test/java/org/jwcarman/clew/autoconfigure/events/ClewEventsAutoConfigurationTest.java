@@ -17,6 +17,7 @@ package org.jwcarman.clew.autoconfigure.events;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.jwcarman.clew.autoconfigure.Received.asReceived;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -363,7 +364,8 @@ class ClewEventsAutoConfigurationTest {
           .run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(InMemoryEventStore.class);
             assertThat(extensions(context).has(EventsExtension.ID)).isTrue();
-            assertThat(send(context, "events/list", "{}").required("events").valueStream())
+            assertThat(
+                    asReceived(send(context, "events/list", "{}")).required("events").valueStream())
                 .extracting(event -> event.required("name").stringValue())
                 .containsExactlyInAnyOrder("incident_opened", "order_shipped");
             assertThat(start(context, "order_shipped")).isNotEmpty();
@@ -495,7 +497,7 @@ class ClewEventsAutoConfigurationTest {
     }
 
     private Stream<JsonNode> delivery(ApplicationContext context) {
-      return send(context, "events/list", "{}")
+      return asReceived(send(context, "events/list", "{}"))
           .required("events")
           .valueStream()
           .map(event -> event.required("delivery"));
@@ -850,7 +852,7 @@ class ClewEventsAutoConfigurationTest {
     }
 
     private List<String> listed(ApplicationContext context) {
-      return send(context, "events/list", "{}")
+      return asReceived(send(context, "events/list", "{}"))
           .required("events")
           .valueStream()
           .map(event -> event.required("name").stringValue())

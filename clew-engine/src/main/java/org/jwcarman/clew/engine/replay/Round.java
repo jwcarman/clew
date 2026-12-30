@@ -96,7 +96,6 @@ public final class Round {
   private final ExactJson exact;
   private final String executionId;
   private final JsonNode arguments;
-  private final JsonNode sealedArguments;
   private final InputResponses responses;
   private final ObjectNode clientCapabilities;
   private final Mode mode;
@@ -223,23 +222,19 @@ public final class Round {
    * @param responses the client's answers in this request
    * @param clientCapabilities this request's client capabilities; null counts as none
    * @param arguments the request's arguments as the wire mapper parsed them, which the handler
-   *     binds
-   * @param sealedArguments the request's arguments in exact canonical form, which the next token
-   *     seals
+   *     binds and the next token seals
    */
   record Execution(
       String executionId,
       Journal journal,
       InputResponses responses,
       ObjectNode clientCapabilities,
-      JsonNode arguments,
-      JsonNode sealedArguments) {
+      JsonNode arguments) {
 
     /** Checks that every value but the capabilities is present. */
     Execution {
       Objects.requireNonNull(executionId, "executionId");
       Objects.requireNonNull(arguments, "arguments");
-      Objects.requireNonNull(sealedArguments, "sealedArguments");
       Objects.requireNonNull(journal, "journal");
       Objects.requireNonNull(responses, "responses");
     }
@@ -285,7 +280,6 @@ public final class Round {
     this.exact = new ExactJson(services.wire());
     this.executionId = execution.executionId();
     this.arguments = execution.arguments();
-    this.sealedArguments = execution.sealedArguments();
     this.journal = execution.journal();
     this.responses = execution.responses();
     this.clientCapabilities = execution.clientCapabilities();
@@ -304,7 +298,7 @@ public final class Round {
     ObjectNode none = services.wire().createObjectNode();
     return new Round(
         services,
-        new Execution(RandomIds.newId(), Journal.empty(), InputResponses.none(), null, none, none),
+        new Execution(RandomIds.newId(), Journal.empty(), InputResponses.none(), null, none),
         new Mode(method, false, services.settings().maxJournalBytes(), REPLAY_CAP, null));
   }
 
@@ -334,7 +328,6 @@ public final class Round {
             Journal.fromJson(inputs.journal()),
             InputResponses.of(inputs.inputResponses()),
             inputs.clientCapabilities(),
-            inputs.arguments(),
             inputs.arguments()),
         new Mode(null, false, maxJournalBytes, TASK_CAP, recorder));
   }
@@ -355,14 +348,6 @@ public final class Round {
    */
   public JsonNode arguments() {
     return arguments;
-  }
-
-  /**
-   * The arguments the next token seals: the request's arguments in their exact canonical form, as a
-   * token opens them, so a retry is compared with them exactly.
-   */
-  JsonNode sealedArguments() {
-    return sealedArguments;
   }
 
   /**

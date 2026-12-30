@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static org.jwcarman.clew.engine.Received.asReceived;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -237,6 +238,20 @@ class ToolHandlersTest {
     public String untyped(
         @Schema(description = "The values") Map<String, Object> values, ClewToolContext ctx) {
       untypedValues.add(values);
+      return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
+    }
+
+    /** The sizes each round was given, before the tool emptied them. */
+    final List<String> basketsSeen = new CopyOnWriteArrayList<>();
+
+    @ClewTool(description = "Empties what it was given")
+    public String emptying(
+        @Schema(description = "The basket") ObjectNode basket,
+        @Schema(description = "The extras") Map<String, Object> extras,
+        ClewToolContext ctx) {
+      basketsSeen.add(basket + " " + extras);
+      basket.removeAll();
+      extras.clear();
       return greeting(ctx.elicit("user_name", "What is your name?", Name.class));
     }
 
@@ -567,7 +582,7 @@ class ToolHandlersTest {
 
   private JsonNode onlyResult() {
     assertThat(sink.responses()).hasSize(1);
-    return ((JsonRpcResult) sink.responses().get(0)).result();
+    return asReceived(((JsonRpcResult) sink.responses().get(0)).result());
   }
 
   private JsonRpcError onlyError() {
@@ -1601,8 +1616,9 @@ class ToolHandlersTest {
 
     private JsonNode envelope(MethodRegistry own, String method, String params) {
       JsonNode result = own.find(method).orElseThrow().handle(json.readTree(params), CTX, sink);
-      return new JsonRpcCodec(json)
-          .write(new JsonRpcResult(JsonNodeFactory.instance.numberNode(1), result));
+      return asReceived(
+          new JsonRpcCodec(json)
+              .write(new JsonRpcResult(JsonNodeFactory.instance.numberNode(1), result)));
     }
 
     @Test
@@ -1717,6 +1733,23 @@ class ToolHandlersTest {
             assertThat(values).containsEntry("x", 1.5);
             assertThat(values).containsEntry("z", -0.0);
           });
+    }
+
+    // The token seals the client's arguments, whatever the tool did to the values it was given.
+    @Test
+    void a_tool_that_changes_its_arguments_still_resumes_with_the_same_ones() {
+      String call =
+          "{\"name\":\"emptying\",\"arguments\":{\"basket\":{\"pears\":2},\"extras\":{\"bag\":1}}";
+      callAs(elicitingClient(), call + "}");
+      String state = onlyResult().get("requestState").stringValue();
+      sink.responses().clear();
+
+      callAs(
+          elicitingClient(),
+          call + ",\"requestState\":\"" + state + "\",\"inputResponses\":" + ADA + "}");
+
+      assertThat(onlyResult().at("/content/0/text").stringValue()).isEqualTo("Hello Ada");
+      assertThat(asking.basketsSeen).hasSize(2).containsOnly("{\"pears\":2} {bag=1}");
     }
 
     @Test

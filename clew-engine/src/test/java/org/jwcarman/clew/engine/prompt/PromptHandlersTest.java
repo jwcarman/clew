@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.prompt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static org.jwcarman.clew.engine.Received.asReceived;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -267,7 +268,7 @@ class PromptHandlersTest {
 
   private JsonNode onlyResult() {
     assertThat(sink.responses()).hasSize(1);
-    return ((JsonRpcResult) sink.responses().get(0)).result();
+    return asReceived(((JsonRpcResult) sink.responses().get(0)).result());
   }
 
   private JsonRpcError onlyError() {

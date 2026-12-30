@@ -17,6 +17,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jwcarman.clew.engine.Received.asReceived;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -299,7 +300,7 @@ class ToolHandlersReturnsTest {
         CTX,
         sink);
     assertThat(sink.responses()).hasSize(1);
-    return ((JsonRpcResult) sink.responses().get(0)).result();
+    return asReceived(((JsonRpcResult) sink.responses().get(0)).result());
   }
 
   private JsonNode call(String name) {

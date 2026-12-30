@@ -982,7 +982,6 @@ class ElicitationShapeTest {
                   Journal.empty(),
                   InputResponses.parse(params),
                   (ObjectNode) json("{\"elicitation\":{\"form\":{}}}"),
-                  none,
                   none),
               false);
       return catchThrowable(() -> round.elicit(KEY, "Answer", type, form));

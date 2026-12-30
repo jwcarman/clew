@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.jwcarman.clew.engine.RequestContext;
 import org.jwcarman.clew.engine.RequestMeta;
 import org.jwcarman.clew.engine.encryption.InvalidToken;
+import org.jwcarman.clew.engine.internal.NonFiniteNumber;
 import org.jwcarman.clew.engine.internal.RandomIds;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -142,10 +143,6 @@ public final class Replay {
   public Round begin(ReplayRequest request, RequestContext ctx, boolean handOffAtFirstStep) {
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(ctx, "ctx");
-    // Compared and sealed exactly, as a token opens them; bound as the wire mapper parses them.
-    JsonNode arguments = exact.canonical(request.arguments());
-    ObjectMapper wire = services.wire();
-    JsonNode bound = wire.readTree(wire.writeValueAsBytes(request.arguments()));
     JsonNode state = request.params().get(REQUEST_STATE);
     String executionId;
     Journal journal;
@@ -153,8 +150,9 @@ public final class Replay {
       executionId = RandomIds.newId();
       journal = Journal.empty();
     } else {
-      // A token holds the canonical tree as written, which can be longer than the client's text:
-      // 1e10, say, is written 1.0E+10.
+      // Compared exactly, as a token opens them. A token holds the canonical tree as written, which
+      // can be longer than the client's text: 1e10, say, is written 1.0E+10.
+      JsonNode arguments = exact.canonical(request.arguments());
       int argumentsBytes = exact.write(arguments).length;
       TokenPayload payload = open(state, request, arguments, argumentsBytes, ctx);
       executionId = payload.executionId();
@@ -171,9 +169,21 @@ public final class Replay {
             journal,
             responses,
             meta == null ? null : meta.clientCapabilities(),
-            bound,
-            arguments),
+            bindable(request.arguments())),
         handOffAtFirstStep);
+  }
+
+  /**
+   * The arguments every round of the execution binds. A number too large for a double is written as
+   * the string {@code "Infinity"}, so only arguments that hold one take a trip through the wire, to
+   * be the same in every round.
+   */
+  private JsonNode bindable(JsonNode arguments) {
+    if (!NonFiniteNumber.isIn(arguments)) {
+      return arguments;
+    }
+    ObjectMapper wire = services.wire();
+    return wire.readTree(wire.writeValueAsBytes(arguments));
   }
 
   /**
@@ -370,7 +380,7 @@ public final class Replay {
             new TokenPayload(
                 request.method(),
                 request.target(),
-                round.sealedArguments(),
+                exact.canonical(round.arguments()),
                 ctx.principal(),
                 clock.instant(),
                 round.executionId(),

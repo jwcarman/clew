@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.resource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jwcarman.clew.engine.Received.asReceived;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
@@ -174,7 +175,7 @@ class ResourceHandlersEdgesTest {
 
   private JsonNode listed(String method, String field, String key, String value) {
     send(method, json.readTree("{}"), withToken(null));
-    JsonNode result = ((JsonRpcResult) sink.responses().get(0)).result();
+    JsonNode result = asReceived(((JsonRpcResult) sink.responses().get(0)).result());
     return result
         .get(field)
         .valueStream()

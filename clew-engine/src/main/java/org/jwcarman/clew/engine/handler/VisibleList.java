@@ -23,15 +23,17 @@ import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.apps.AppsExtension;
 import org.jwcarman.clew.engine.dispatch.MethodHandler;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
+import tools.jackson.core.io.SerializedString;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.util.RawValue;
 
 /**
  * The handler of a list method, such as {@code tools/list}: it answers each caller from the result
- * built once at startup. The descriptor nodes are shared with it, never copied, and nothing is kept
- * per caller.
+ * built once at startup. Each descriptor is written as JSON then too, so a request only joins the
+ * texts of the descriptors its caller may see. Nothing is kept per caller.
  */
 public final class VisibleList {
 
@@ -83,12 +85,12 @@ public final class VisibleList {
 
   /**
    * Returns the handler of a list method. It refuses a request that carries a cursor, since clew
-   * never issues one, and answers with {@code prebuilt} as it is when every entry is visible to
-   * all: no entry is apps-only and every gate is visible to all. Otherwise it answers with a result
-   * like {@code prebuilt} whose {@code field} array holds only the descriptors the caller may see,
-   * in registry order, each descriptor node the one in {@code prebuilt}. An entry is seen when its
-   * gate permits the caller and, for an apps-only entry, the request's client capabilities support
-   * MCP Apps; a request with no {@code _meta} supports none.
+   * never issues one, and answers with a result that is written as {@code prebuilt} is when every
+   * entry is visible to all: no entry is apps-only and every gate is visible to all. Otherwise the
+   * {@code field} array holds only the descriptors the caller may see, in registry order. The
+   * descriptors in an answer are ready-written JSON, not trees to look into. An entry is seen when
+   * its gate permits the caller and, for an apps-only entry, the request's client capabilities
+   * support MCP Apps; a request with no {@code _meta} supports none.
    *
    * @param prebuilt the list result built at startup, one descriptor per entry
    * @param field the name of the result's array of descriptors
@@ -98,17 +100,29 @@ public final class VisibleList {
    */
   public static MethodHandler handler(JsonNode prebuilt, String field, List<Entry> entries) {
     boolean allVisible = entries.stream().allMatch(Entry::visibleToAll);
+    JsonNode written = written(prebuilt, field);
     return (params, ctx, sink) -> {
       if (params != null && params.has(CURSOR)) {
         throw new JsonRpcException.InvalidParams("Invalid cursor");
       }
-      return allVisible ? prebuilt : visibleTo(prebuilt, field, entries, ctx);
+      return allVisible ? written : visibleTo(written, field, entries, ctx);
     };
   }
 
+  /**
+   * A copy of {@code result} whose {@code field} array holds each of its elements as written JSON.
+   */
+  private static JsonNode written(JsonNode result, String field) {
+    ArrayNode written = JsonNodeFactory.instance.arrayNode();
+    for (JsonNode descriptor : result.get(field)) {
+      written.addRawValue(new RawValue(new SerializedString(descriptor.toString())));
+    }
+    return with(result, field, written);
+  }
+
   private static JsonNode visibleTo(
-      JsonNode prebuilt, String field, List<Entry> entries, RequestContext ctx) {
-    JsonNode descriptors = prebuilt.get(field);
+      JsonNode written, String field, List<Entry> entries, RequestContext ctx) {
+    JsonNode descriptors = written.get(field);
     ClewIdentity caller = ctx.identity();
     boolean rendersViews =
         ctx.meta() != null && AppsExtension.supports(ctx.meta().clientCapabilities());
@@ -118,9 +132,14 @@ public final class VisibleList {
         visible.add(descriptors.get(i));
       }
     }
-    ObjectNode result = JsonNodeFactory.instance.objectNode();
-    prebuilt.properties().forEach(entry -> result.set(entry.getKey(), entry.getValue()));
-    result.set(field, visible);
-    return result;
+    return with(written, field, visible);
+  }
+
+  /** A shallow copy of {@code result} with {@code descriptors} as its {@code field}. */
+  private static ObjectNode with(JsonNode result, String field, ArrayNode descriptors) {
+    ObjectNode copy = JsonNodeFactory.instance.objectNode();
+    result.properties().forEach(entry -> copy.set(entry.getKey(), entry.getValue()));
+    copy.set(field, descriptors);
+    return copy;
   }
 }
