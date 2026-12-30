@@ -484,6 +484,17 @@
             <artifactId>testcontainers-keycloak</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Spring's method validation, which enforces constraints on prompt arguments. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-validation</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

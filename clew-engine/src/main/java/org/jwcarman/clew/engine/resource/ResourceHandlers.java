@@ -294,7 +294,7 @@ public final class ResourceHandlers {
       if (settled.isPresent()) {
         return settled.get();
       }
-      throw failures.toProtocolFailure(label, e);
+      throw failures.toProtocolFailure(label, match.invoker().handler(), e);
     }
     Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true, null);
     if (settled.isPresent()) {

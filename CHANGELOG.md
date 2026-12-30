@@ -12,9 +12,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TaskStore` has a new method, `abandoned(now, limit)`, which a store of your own must implement:
   it lists the tasks `claim` would accept. `TaskStoreContract` tests it. The stores clew ships need
   no change, and no new schema.
+- A Jakarta Validation constraint on an argument of a prompt, a resource template or a completer
+  fails startup when nothing checks it. Until now it was ignored without a word. Annotate the
+  bean's class with Spring's `@Validated` and add `spring-boot-starter-validation`, or remove the
+  constraint.
 
 ### Added
 
+- An argument of a prompt, a resource template or a completer that breaks a constraint Spring
+  checks is invalid params naming the argument and saying what is wrong with it. Until now the
+  client was told only "Internal error".
 - Nodes look for lost tasks by themselves, every `clew.tasks.heartbeat-interval`: a task whose node
   crashed or shut down, or that was waiting for a node with room, now goes on without a client
   reading it. Until now it waited for the next `tasks/get` or `tasks/update`. A node starts to look

@@ -283,8 +283,9 @@ manages its version) if you use its annotations.
   may fail on it. A pattern without flags uses `(?:`, which every engine reads.
 - The annotations are metadata. No Bean Validation provider runs, and `@NotNull` leaves `required`
   to the Java type.
-- Only tools and elicitation forms are held to these constraints. A prompt has no schema, so a
-  constraint on a prompt argument is not checked.
+- Only tools and elicitation forms are held to these constraints by clew. A prompt, a resource
+  template and a completer have no schema: Spring checks their arguments, and startup fails when it
+  does not (see [Prompts](prompts.md#constraints)).
 - A `URI` argument is `format: uri-reference`, since the mapper reads relative URIs; a `URL` is
   `uri`. A `Map<String, V>` describes `V` under `additionalProperties`.
 - Schemas describe values as the application's `JsonMapper` writes them: an enum by the values it

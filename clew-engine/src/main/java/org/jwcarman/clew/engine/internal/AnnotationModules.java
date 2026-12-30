@@ -69,6 +69,11 @@ public final class AnnotationModules {
 
   private AnnotationModules() {}
 
+  /** Whether the Jakarta Validation jar is on the class path. */
+  public static boolean hasJakarta() {
+    return JAKARTA;
+  }
+
   /** Adds the Swagger module, and the Jakarta module when its jar is on the class path. */
   public static void register(SchemaGeneratorConfigBuilder config, ObjectMapper mapper) {
     if (JAKARTA) {

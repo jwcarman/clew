@@ -42,6 +42,36 @@ argument (never echoing the value). Every argument value a client sends must be 
 whether the method declares it or not: any other value, `null` included, fails the request with
 invalid params. String arguments the method does not declare are ignored.
 
+### Constraints
+
+A prompt has no schema, so clew does not check Jakarta Validation constraints on its arguments:
+Spring does. Add `spring-boot-starter-validation`, and annotate the bean's class `@Validated`:
+
+```java
+@Component
+@Validated
+public class GreetingPrompts {
+
+  @ClewPrompt(description = "Greets someone")
+  public String greet(
+      @Schema(description = "Who to greet") @Size(max = 80) String name,
+      @Schema(description = "Their date of birth") @Past LocalDate born) {
+    return "Greet " + name + ", born " + born + ".";
+  }
+}
+```
+
+Every constraint works, your own included. A value that breaks one fails the request with invalid
+params: `Invalid value for argument 'name': size must be between 0 and 80`. The text after the
+colon is the constraint's message, which the client sees. Register a `ClewExceptionTranslator` for
+`ConstraintViolationException` to send another error.
+
+A constraint that nothing would check fails startup, naming the argument: one on a bean that is not
+`@Validated`, or in an application without a validator. `@NotNull` on a required argument, or on an
+`Optional`, is always allowed, since neither is ever `null`. The same goes for the variables of a
+[resource template](resources.md#a-resource-template) and the arguments of a
+[completer](completion.md).
+
 ## Results
 
 A prompt returns:

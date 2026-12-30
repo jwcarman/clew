@@ -492,6 +492,7 @@ final class ClewHandlerScanner
     for (Found handler : annotated(found, ClewPrompt.class)) {
       PromptSignature signature =
           PromptSignature.of(handler.method(), handler.userClass(), strings, annotationText);
+      ValidatedArguments.require("Prompt method", signature.handler(), handler.bean());
       prompts.register(
           RegisteredPrompt.of(signature, handler.bean(), strings)
               .withGate(access.gate(signature.handler(), handler.bean())));
@@ -524,6 +525,7 @@ final class ClewHandlerScanner
               strings,
               annotationText,
               SpringResources.RETURN_TYPE);
+      ValidatedArguments.require("Resource template method", signature.handler(), handler.bean());
       resources.register(
           RegisteredResourceTemplate.of(signature, handler.bean(), strings)
               .withGate(access.gate(signature.handler(), handler.bean())));
@@ -539,6 +541,7 @@ final class ClewHandlerScanner
     for (Found handler : annotated(found, ClewCompletion.class)) {
       CompletionSignature signature =
           CompletionSignature.of(handler.method(), handler.userClass(), strings, annotationText);
+      ValidatedArguments.require("Completion method", signature.handler(), handler.bean());
       completions.register(
           RegisteredCompletion.of(signature, handler.bean(), strings)
               .withGate(access.gate(signature.handler(), handler.bean())));

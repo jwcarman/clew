@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.handler;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.jwcarman.clew.api.elicit.ClewElicitationDeclinedException;
 import org.jwcarman.clew.api.error.ClewProtocolException;
@@ -24,6 +25,7 @@ import org.jwcarman.clew.api.error.ProtocolError;
 import org.jwcarman.clew.api.error.ToolError;
 import org.jwcarman.clew.api.error.TranslatedError;
 import org.jwcarman.clew.engine.access.DenialTranslator;
+import org.jwcarman.clew.engine.internal.AnnotationModules;
 import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
@@ -170,6 +172,16 @@ public final class HandlerFailures {
    * @param handlerLabel names the handler in the log, for example {@code prompt 'greeting'}
    */
   public JsonRpcException toProtocolFailure(String handlerLabel, RuntimeException thrown) {
+    return toProtocolFailure(handlerLabel, null, thrown);
+  }
+
+  /**
+   * As {@link #toProtocolFailure(String, RuntimeException)}, for an exception {@code handler}
+   * threw: an argument that breaks a Jakarta Validation constraint, when Spring validates the bean
+   * and no translator matches, is invalid params naming it too.
+   */
+  public JsonRpcException toProtocolFailure(
+      String handlerLabel, HandlerMethod handler, RuntimeException thrown) {
     Throwable cause = unwrap(thrown);
     if (thrown instanceof ArgumentException argument) {
       return invalidParams(handlerLabel, argument);
@@ -205,6 +217,11 @@ public final class HandlerFailures {
       LOG.debug("{} failed with a protocol error for the client", handlerLabel, protocol);
       return fromProtocolError(handlerLabel, protocol.protocolError());
     }
+    Optional<ArgumentException> refused =
+        translated == null ? refusedArgument(handler, cause) : Optional.empty();
+    if (refused.isPresent()) {
+      return invalidParams(handlerLabel, refused.get());
+    }
     boolean toolType = translated instanceof ToolError || cause instanceof ClewToolException;
     warnings.log(
         cause,
@@ -214,6 +231,14 @@ public final class HandlerFailures {
         ErrorCodes.INTERNAL_ERROR_MESSAGE,
         toolType ? TOOL_TYPE_HINT : "");
     return internalError();
+  }
+
+  /** The argument Spring's validation refused; empty without a handler or Jakarta Validation. */
+  private static Optional<ArgumentException> refusedArgument(
+      HandlerMethod handler, Throwable cause) {
+    return handler != null && AnnotationModules.hasJakarta()
+        ? ArgumentConstraints.refusal(handler, cause)
+        : Optional.empty();
   }
 
   /** Whether the translator that matches {@code cause} is an integration's for access denials. */
@@ -347,7 +372,7 @@ public final class HandlerFailures {
     // The cause's message would quote the client's value, so only its class is logged.
     if (LOG.isDebugEnabled()) {
       LOG.debug(
-          "{}: argument '{}' could not be bound ({}); the client was told \"{}\"",
+          "{}: argument '{}' was refused ({}); the client was told \"{}\"",
           handlerLabel,
           argument.parameterName(),
           argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),

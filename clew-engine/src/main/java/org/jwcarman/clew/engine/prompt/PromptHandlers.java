@@ -169,7 +169,7 @@ public final class PromptHandlers {
       if (settled.isPresent()) {
         return settled.get();
       }
-      throw failures.toProtocolFailure(label, e);
+      throw failures.toProtocolFailure(label, prompt.signature().handler(), e);
     }
     Optional<JsonNode> settled = replay.settle(round, request, ctx, label, true, null);
     if (settled.isPresent()) {

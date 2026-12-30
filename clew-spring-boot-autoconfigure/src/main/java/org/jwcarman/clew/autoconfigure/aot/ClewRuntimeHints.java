@@ -61,6 +61,8 @@ final class ClewRuntimeHints implements RuntimeHintsRegistrar {
   /** The class names the auto-configuration probes, by the package that probes them. */
   private static final List<String> AUTOCONFIGURE_PROBES =
       List.of(
+          // ValidatedArguments: without it, a native image finds no constraint on any argument
+          "jakarta.validation.Constraint",
           // security: ClewOAuth2AutoConfiguration
           "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath",
           // security: MethodSecurityHandlerAccess
