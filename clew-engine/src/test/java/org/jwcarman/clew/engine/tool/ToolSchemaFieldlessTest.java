@@ -170,56 +170,56 @@ class ToolSchemaFieldlessTest {
     }
   }
 
-  public static class Tools {
+  public interface Tools {
     @ClewTool(name = "code", description = "d")
-    public void code(@Schema(description = "p") Code place) {}
+    void code(@Schema(description = "p") Code place);
 
     @ClewTool(name = "unwrapped", description = "d")
-    public void unwrapped(@Schema(description = "p") Unwrapped place) {}
+    void unwrapped(@Schema(description = "p") Unwrapped place);
 
     @ClewTool(name = "describedGetter", description = "d")
-    public void describedGetter(@Schema(description = "p") DescribedGetter place) {}
+    void describedGetter(@Schema(description = "p") DescribedGetter place);
 
     @ClewTool(name = "describedSetter", description = "d")
-    public void describedSetter(@Schema(description = "p") DescribedSetter place) {}
+    void describedSetter(@Schema(description = "p") DescribedSetter place);
 
     @ClewTool(name = "describedCreator", description = "d")
-    public void describedCreator(@Schema(description = "p") DescribedCreator place) {}
+    void describedCreator(@Schema(description = "p") DescribedCreator place);
 
     @ClewTool(name = "describedBoth", description = "d")
-    public void describedBoth(@Schema(description = "p") DescribedBoth place) {}
+    void describedBoth(@Schema(description = "p") DescribedBoth place);
 
     @ClewTool(name = "unresolvable", description = "d")
-    public void unresolvable(@Schema(description = "p") Unresolvable place) {}
+    void unresolvable(@Schema(description = "p") Unresolvable place);
 
     @ClewTool(name = "bareSetter", description = "d")
-    public void bareSetter(@Schema(description = "p") BareSetter place) {}
+    void bareSetter(@Schema(description = "p") BareSetter place);
 
     @ClewTool(name = "bareCreator", description = "d")
-    public void bareCreator(@Schema(description = "p") BareCreator place) {}
+    void bareCreator(@Schema(description = "p") BareCreator place);
 
     @ClewTool(name = "describedOnUnusedSetter", description = "d")
-    public void describedOnUnusedSetter(@Schema(description = "p") DescribedOnUnusedSetter place) {}
+    void describedOnUnusedSetter(@Schema(description = "p") DescribedOnUnusedSetter place);
 
     @ClewTool(name = "modeOnGetter", description = "d")
-    public void modeOnGetter(@Schema(description = "p") ModeOnGetter place) {}
+    void modeOnGetter(@Schema(description = "p") ModeOnGetter place);
 
     @ClewTool(name = "forcedCreator", description = "d")
-    public void forcedCreator(@Schema(description = "p") ForcedCreator place) {}
+    void forcedCreator(@Schema(description = "p") ForcedCreator place);
 
     @ClewTool(name = "forcedSetter", description = "d")
-    public void forcedSetter(@Schema(description = "p") ForcedSetter place) {}
+    void forcedSetter(@Schema(description = "p") ForcedSetter place);
 
     @ClewTool(name = "nullablePrimitive", description = "d")
-    public void nullablePrimitive(@Schema(description = "p") NullablePrimitive place) {}
+    void nullablePrimitive(@Schema(description = "p") NullablePrimitive place);
 
     /** A tool that looks like a setter: its parameter is an argument, not a property. */
     @ClewTool(name = "setPlace", description = "d")
-    public void setPlace(@Schema(title = "A ${what}", description = "The ${what}") String place) {}
+    void setPlace(@Schema(title = "A ${what}", description = "The ${what}") String place);
 
     /** As {@link #setPlace(String)}, so the class as a bean has two setters for one property. */
     @ClewTool(name = "setPlaceById", description = "d")
-    public void setPlace(@Schema(description = "The id") Integer place) {}
+    void setPlace(@Schema(description = "The id") Integer place);
   }
 
   private static final AnnotationText TEXT =

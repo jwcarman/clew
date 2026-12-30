@@ -166,8 +166,9 @@ class HandlerGateTest {
       RecordingGate gate = new RecordingGate();
       HandlerInvoker invoker =
           new HandlerInvoker(handler("greeting"), new Handlers(), mapper).withGate(gate);
+      ClewToolContext ctx = context(false);
 
-      assertThatThrownBy(() -> invoker.invoke(null, context(false)))
+      assertThatThrownBy(() -> invoker.invoke(null, ctx))
           .isInstanceOf(ParameterResolutionException.class);
       assertThat(gate.calls()).isEmpty();
     }

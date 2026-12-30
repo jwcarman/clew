@@ -739,11 +739,12 @@ public final class ToolHandlers {
     Throwable thrown = HandlerFailures.unwrap(e);
     String name = tool.signature().name();
     if (e instanceof ParameterResolutionException argument) {
-      LOG.debug(
-          "Tool '{}': the model was told \"{}\" ({})",
-          name,
-          argument.getMessage(),
-          HandlerFailures.bindingProblem(argument));
+      LOG.atDebug()
+          .setMessage("Tool '{}': the model was told \"{}\" ({})")
+          .addArgument(name)
+          .addArgument(argument.getMessage())
+          .addArgument(() -> HandlerFailures.bindingProblem(argument))
+          .log();
       return ToolError.of(argument.getMessage());
     }
     return switch (HandlerFailures.translate(translators, label(name), thrown)) {

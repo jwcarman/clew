@@ -317,7 +317,7 @@ record SchemaRules(
     Class<?> type =
         property.getDeclaringTypeMembers().mainTypeAndOverrides().get(0).getErasedType();
     BeanDescription bean = introspect(type);
-    Member member = (Member) property.getRawMember();
+    Member member = property.getRawMember();
     List<Annotated> members = new ArrayList<>();
     for (BeanPropertyDefinition definition : bean.findProperties()) {
       AnnotatedMethod getter = definition.getGetter();
@@ -395,6 +395,6 @@ record SchemaRules(
   }
 
   private static String name(MemberScope<?, ?> property) {
-    return ((Member) property.getRawMember()).getName();
+    return property.getRawMember().getName();
   }
 }
