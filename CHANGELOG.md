@@ -7,17 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- A failing argument with long, nested property names no longer fills the server's memory. Each
-  violation names its place by every property name on the way, so a request far below
-  `clew.http.max-request-bytes` could build gigabytes of text, and one out-of-range number under
-  such names could keep a thread busy for many seconds. Validation now also stops once the
-  violations hold 1,000,000 characters, with "too many violations; checking stopped". Tool and
-  event arguments, structured results and elicitation answers are all checked this way.
-
-## [0.8.0] - 2026-12-25
-
 ### Breaking changes
 
 - `TaskStore` has a new method, `abandoned(now, limit)`, which a store of your own must implement:
@@ -32,6 +21,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   once its lifecycle beans and web server have started. A task whose client never comes back is
   therefore finished too; `tasks/cancel`, `clew.tasks.max-attempts` and the task's ttl still end
   one.
+
+### Fixed
+
+- A failing argument with long, nested property names no longer fills the server's memory. Each
+  violation names its place by every property name on the way, so a request far below
+  `clew.http.max-request-bytes` could build gigabytes of text, and one out-of-range number under
+  such names could keep a thread busy for many seconds. Validation now also stops once the
+  violations hold 1,000,000 characters, with "too many violations; checking stopped". Tool and
+  event arguments, structured results and elicitation answers are all checked this way.
+
+## [0.8.0] - 2026-12-25 [YANKED]
+
+Never published to Maven Central, and never will be: 0.9.0 replaces it, and has everything it had.
+Use 0.7.0 until then.
 
 ## [0.7.0] - 2026-12-24
 
@@ -1236,7 +1239,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stdio subprocess tests, and clew everything over HTTP and stdio, each against a native image,
   run weekly.
 
-[Unreleased]: https://github.com/jwcarman/clew/compare/0.8.0...HEAD
+[Unreleased]: https://github.com/jwcarman/clew/compare/0.7.0...HEAD
 [0.8.0]: https://github.com/jwcarman/clew/releases/tag/0.8.0
 [0.7.0]: https://github.com/jwcarman/clew/releases/tag/0.7.0
 [0.6.0]: https://github.com/jwcarman/clew/releases/tag/0.6.0
