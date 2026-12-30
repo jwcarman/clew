@@ -34,6 +34,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -526,7 +527,16 @@ class ToolSchemaRequiredTest {
 
   /** The property's types, after following a {@code $ref}. */
   private static List<String> types(JsonNode root, JsonNode property) {
-    JsonNode type = deref(root, property).get("type");
+    JsonNode described = deref(root, property);
+    if (described.has("anyOf")) {
+      return described
+          .get("anyOf")
+          .valueStream()
+          .flatMap(choice -> types(root, choice).stream())
+          .sorted(Comparator.comparing("null"::equals))
+          .toList();
+    }
+    JsonNode type = described.get("type");
     return type.isArray()
         ? type.valueStream().map(JsonNode::asString).toList()
         : List.of(type.asString());
@@ -959,8 +969,7 @@ class ToolSchemaRequiredTest {
       assertThat(types(schema, schema.at("/properties/home"))).containsExactly("object", "null");
       assertThat(schema.at("/properties/sky/anyOf").valueStream().map(JsonNode::toString))
           .containsExactly(
-              "{\"description\":\"The sky\",\"type\":\"string\",\"enum\":[\"CLEAR\",\"CLOUDY\"]}",
-              "{\"type\":\"null\"}");
+              "{\"type\":\"string\",\"enum\":[\"CLEAR\",\"CLOUDY\"]}", "{\"type\":\"null\"}");
       assertThat(types(schema, schema.at("/properties/count"))).containsExactly("integer");
       assertThat(required(schema)).containsExactly("count");
       assertThat(compiled(schema).apply(nulls)).isEmpty();
@@ -974,8 +983,7 @@ class ToolSchemaRequiredTest {
       ObjectNode nulls = mapper.createObjectNode().putNull("home").putNull("work").putNull("any");
 
       assertThat(schema.at("/properties/home/anyOf").valueStream().map(JsonNode::toString))
-          .containsExactly(
-              "{\"description\":\"The home\",\"$ref\":\"#/$defs/Address\"}", "{\"type\":\"null\"}");
+          .containsExactly("{\"$ref\":\"#/$defs/Address\"}", "{\"type\":\"null\"}");
       assertThat(schema.at("/properties/any").has("type")).isFalse();
       assertThat(schema.at("/properties/any").has("anyOf")).isFalse();
       assertThat(compiled(schema).apply(nulls)).isEmpty();

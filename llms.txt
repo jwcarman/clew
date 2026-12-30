@@ -168,7 +168,8 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   `ClewExceptionTranslator<E>` beans are contributions: any number add mappings.
 - Tool arguments are validated strictly against the advertised input schema before binding (an
   `isError` result lists the violations). Jakarta Validation and Swagger `@Schema` annotations add
-  schema keywords; they are metadata, and no Bean Validation provider runs.
+  schema keywords, which enforce them; no Bean Validation provider runs, and a constraint no keyword
+  can enforce (`@Past`, a custom validator) fails startup.
 - Secure HTTP by adding `clew-oauth2`: set `spring.security.oauth2.resourceserver.jwt.issuer-uri`
   and `clew.oauth2.resource` (and `clew.oauth2.scopes`, `clew.oauth2.identity-claims`). Tokens are
   JWTs from the `Authorization` header, with `exp`, `iss`, `sub` and `clew.oauth2.resource` in

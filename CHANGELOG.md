@@ -16,9 +16,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fails startup when nothing checks it. Until now it was ignored without a word. Annotate the
   bean's class with Spring's `@Validated` and add `spring-boot-starter-validation`, or remove the
   constraint.
+- A constraint on a tool's argument or result, an elicited record or an event's payload or input
+  that no schema keyword can enforce fails startup (or the elicitation) instead of being ignored.
+  That covers `@Past`, `@Future` and constraints with a validator of your own, a constraint that
+  doesn't fit the value (`@Pattern` on an `int`, `@Size` on a record), a `@NotNull` inside your own
+  generic type, and a `MULTILINE` flag that would change what a `@Pattern` matches.
+- A constraint on the elements of an array (`List<@Size(max = 4) String[]>`), or on an array's
+  brackets (`String @Size(max = 2) [] tags`), fails startup. Use a `List` for the first, and
+  write the second as `@Size(max = 2) String[] tags`.
+- `@NotNull` on a `@Nullable` property now makes it required and refuses null. An `Optional` one is
+  still optional.
+- A missing argument of a prompt, a resource template or a completer is reported as `No value for
+  argument 'city'`, and a null one as `Argument 'city' requires a value`. Both said `Missing
+  required argument 'city'`.
+
+### Changed
+
+- [Methodical](https://jwcarman.org/methodical/) now reads arguments, describes types and checks
+  them against their schemas, where clew had code of its own. Schemas say the same things, though
+  some are laid out differently.
+- A `@Pattern` is written `^<regexp>$`, or `^(?:<regexp>)$` when it has an alternative, without the
+  lookahead that strict tool schemas refuse. A trailing line break still doesn't match.
 
 ### Added
 
+- `@Digits`, `@AssertTrue`, `@AssertFalse`, a repeated constraint, and a constraint composed of
+  others (your own `@Sku` that carries `@Pattern`) are written into schemas, wherever they are.
+  `@NotBlank` now refuses text that is only white space.
+- A result's schema describes a property written by a getter with no field behind it, such as
+  `getTotal()`. Such a getter that can return null needs `@Nullable`, as a field does.
+- `@JsonUnwrapped` properties are described by the properties that take their place, and an
+  argument's property read by a setter or a constructor parameter with no field of its name is
+  listed. The first had a schema that refused valid values, and the second was left out. Like any
+  other property a model fills in, the second needs a `@Schema(description)`: on that parameter, or
+  on the getter.
 - An argument of a prompt, a resource template or a completer that breaks a constraint Spring
   checks is invalid params naming the argument and saying what is wrong with it. Until now the
   client was told only "Internal error".

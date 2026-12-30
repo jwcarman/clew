@@ -38,7 +38,6 @@ class TextArraySizeTest {
   record Data(
       @Schema(description = "d") @Size(min = 4, max = 5) byte[] bytes,
       @Schema(description = "d") @Size(min = 4, max = 6) byte[] whole,
-      @Schema(description = "d") byte @Size(min = 4, max = 5) [] brackets,
       @Schema(description = "d") Optional<byte @Size(min = 4, max = 5) []> optional,
       @Schema(description = "d") List<byte @Size(min = 4, max = 5) []> list,
       @Schema(description = "d") @NotEmpty byte[] notEmpty,
@@ -57,7 +56,6 @@ class TextArraySizeTest {
     public String parameters(
         @Schema(description = "d") @Size(min = 4, max = 5) byte[] bytes,
         @Schema(description = "d") @Size(min = 4, max = 6) byte[] whole,
-        @Schema(description = "d") byte @Size(min = 4, max = 5) [] brackets,
         @Schema(description = "d") Optional<byte @Size(min = 4, max = 5) []> optional,
         @Schema(description = "d") List<byte @Size(min = 4, max = 5) []> list,
         @Schema(description = "d") @NotEmpty byte[] notEmpty,
@@ -94,7 +92,6 @@ class TextArraySizeTest {
   @CsvSource({
     "bytes, '', 6, 8",
     "whole, '', 6, 8",
-    "brackets, '', 6, 8",
     "optional, '', 6, 8",
     "list, /items, 6, 8",
     "notEmpty, '', 2, ",

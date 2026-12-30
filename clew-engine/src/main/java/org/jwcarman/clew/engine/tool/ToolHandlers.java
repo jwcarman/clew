@@ -46,15 +46,12 @@ import org.jwcarman.clew.engine.apps.AppLink;
 import org.jwcarman.clew.engine.apps.AppListing;
 import org.jwcarman.clew.engine.apps.AppViews;
 import org.jwcarman.clew.engine.dispatch.MethodRegistry;
-import org.jwcarman.clew.engine.handler.ArgumentException;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerFailures.Translation;
 import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.VisibleList;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
-import org.jwcarman.clew.engine.internal.SchemaValidator;
-import org.jwcarman.clew.engine.internal.SchemaViolation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.engine.observe.ClewMdc;
@@ -78,6 +75,9 @@ import org.jwcarman.clew.model.ResultType;
 import org.jwcarman.clew.model.tool.CallToolResult;
 import org.jwcarman.clew.model.tool.ListToolsResult;
 import org.jwcarman.clew.model.tool.Tool;
+import org.jwcarman.methodical.ParameterResolutionException;
+import org.jwcarman.methodical.schema.validation.SchemaValidator;
+import org.jwcarman.methodical.schema.validation.SchemaViolation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -738,14 +738,13 @@ public final class ToolHandlers {
   private ToolError failure(RegisteredTool tool, RuntimeException e) {
     Throwable thrown = HandlerFailures.unwrap(e);
     String name = tool.signature().name();
-    if (e instanceof ArgumentException argument) {
-      // The cause's message would quote the client's value, so only its class is logged.
-      LOG.debug(
-          "Tool '{}': argument '{}' could not be bound ({}); the model was told \"{}\"",
-          name,
-          argument.parameterName(),
-          argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
-          argument.getMessage());
+    if (e instanceof ParameterResolutionException argument) {
+      LOG.atDebug()
+          .setMessage("Tool '{}': the model was told \"{}\" ({})")
+          .addArgument(name)
+          .addArgument(argument.getMessage())
+          .addArgument(() -> HandlerFailures.bindingProblem(argument))
+          .log();
       return ToolError.of(argument.getMessage());
     }
     return switch (HandlerFailures.translate(translators, label(name), thrown)) {

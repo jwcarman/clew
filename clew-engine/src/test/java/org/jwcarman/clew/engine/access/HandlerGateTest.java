@@ -55,6 +55,7 @@ import org.jwcarman.clew.engine.resource.ResourceTemplateSignature;
 import org.jwcarman.clew.engine.tool.RegisteredTool;
 import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import org.jwcarman.clew.engine.tool.ToolSignature;
+import org.jwcarman.methodical.ParameterResolutionException;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -158,6 +159,18 @@ class HandlerGateTest {
 
       assertThatThrownBy(() -> invoker.invoke(null, context(false))).isSameAs(refusal);
       assertThat(bean.runs).hasValue(0);
+    }
+
+    @Test
+    void an_argument_that_cannot_be_bound_is_refused_before_the_gate_is_asked() {
+      RecordingGate gate = new RecordingGate();
+      HandlerInvoker invoker =
+          new HandlerInvoker(handler("greeting"), new Handlers(), mapper).withGate(gate);
+      ClewToolContext ctx = context(false);
+
+      assertThatThrownBy(() -> invoker.invoke(null, ctx))
+          .isInstanceOf(ParameterResolutionException.class);
+      assertThat(gate.calls()).isEmpty();
     }
 
     @Test

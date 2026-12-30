@@ -15,13 +15,22 @@
  */
 package org.jwcarman.clew.engine.handler;
 
+import java.lang.reflect.Parameter;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.jwcarman.clew.api.ClewIdentity;
 import org.jwcarman.clew.api.ClewRequestContext;
 import org.jwcarman.clew.engine.access.HandlerGate;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
 import org.jwcarman.methodical.MethodInterceptor;
 import org.jwcarman.methodical.MethodInvoker;
+import org.jwcarman.methodical.ParameterInfo;
+import org.jwcarman.methodical.ParameterResolutionException;
+import org.jwcarman.methodical.ParameterResolver;
+import org.jwcarman.methodical.jackson3.Jackson3ParameterResolver;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -36,13 +45,13 @@ public final class HandlerInvoker {
 
   private final HandlerMethod handler;
   private final Object bean;
-  private final ArgumentResolver resolver;
+  private final ParameterResolver<JsonNode> resolver;
   private final HandlerGate gate;
   private final MethodInvoker<Invocation> invoker;
 
   /** Builds the invoker; all reflection happens here. */
   public HandlerInvoker(HandlerMethod handler, Object bean, ObjectMapper mapper) {
-    this(handler, bean, ArgumentResolver.json(handler.parameters(), mapper));
+    this(handler, bean, new Jackson3ParameterResolver(mapper));
   }
 
   /**
@@ -51,7 +60,7 @@ public final class HandlerInvoker {
    * StringSourced#requireConvertible} first.
    */
   public HandlerInvoker(HandlerMethod handler, Object bean, StringConverter converter) {
-    this(handler, bean, ArgumentResolver.strings(handler.parameters(), converter));
+    this(handler, bean, new StringArguments(converter));
   }
 
   /**
@@ -61,30 +70,58 @@ public final class HandlerInvoker {
    * @throws IllegalArgumentException if a parameter is not a context
    */
   public HandlerInvoker(HandlerMethod handler, Object bean) {
-    this(handler, bean, ArgumentResolver.contextOnly(handler.parameters()));
+    this(handler, bean, HandlerInvoker::refuse);
   }
 
-  private HandlerInvoker(HandlerMethod handler, Object bean, ArgumentResolver resolver) {
+  private static Optional<ParameterResolver.Binding<JsonNode>> refuse(ParameterInfo parameter) {
+    throw new IllegalArgumentException(
+        "Parameter '%s' is not a context, but the handler takes no arguments"
+            .formatted(parameter.name()));
+  }
+
+  private HandlerInvoker(HandlerMethod handler, Object bean, ParameterResolver<JsonNode> resolver) {
     this(handler, bean, resolver, HandlerGate.OPEN);
   }
 
   private HandlerInvoker(
-      HandlerMethod handler, Object bean, ArgumentResolver resolver, HandlerGate gate) {
+      HandlerMethod handler, Object bean, ParameterResolver<JsonNode> resolver, HandlerGate gate) {
     this.handler = handler;
     this.bean = bean;
     this.resolver = resolver;
     this.gate = Objects.requireNonNull(gate, "gate");
+    Map<Parameter, String> names = names(handler);
     var builder =
-        MethodInvoker.builder(handler.method(), bean, Invocation.class).resolver(resolver);
+        MethodInvoker.builder(handler.method(), bean, Invocation.class)
+            .nameResolver(parameter -> Optional.of(names.get(parameter)))
+            .resolver(HandlerInvoker::context)
+            .resolver(resolver.from(Invocation::arguments))
+            .requireValues();
     if (gate != HandlerGate.OPEN) {
       builder.interceptor(gateInterceptor(gate));
     }
     this.invoker = builder.build();
   }
 
+  /** Each parameter's name in the arguments object, as the schema has it. */
+  private static Map<Parameter, String> names(HandlerMethod handler) {
+    Parameter[] declared = handler.method().getParameters();
+    return IntStream.range(0, declared.length)
+        .boxed()
+        .collect(Collectors.toMap(i -> declared[i], i -> handler.parameters().get(i).name()));
+  }
+
+  /** Gives a context parameter the request's context, whatever the arguments hold. */
+  private static Optional<ParameterResolver.Binding<Invocation>> context(ParameterInfo parameter) {
+    return HandlerKind.CONTEXT_TYPES.contains(parameter.resolvedType())
+        ? Optional.of(Invocation::context)
+        : Optional.empty();
+  }
+
   /** Runs the gate around the bound call, with the caller and task run read from its context. */
   private static MethodInterceptor<Invocation> gateInterceptor(HandlerGate gate) {
     return invocation -> {
+      // Binds the arguments, which is otherwise left until the call goes on past the gate.
+      invocation.resolvedParameters();
       ClewRequestContext context = invocation.argument().context();
       boolean taskRun =
           context instanceof HandlerContext handlerContext && handlerContext.taskRun();
@@ -144,7 +181,7 @@ public final class HandlerInvoker {
    * every kind) and invokes the handler, returning its value as-is, or null for a {@code void}
    * handler.
    *
-   * @throws ArgumentException if an argument is missing or cannot be read into its type
+   * @throws ParameterResolutionException if an argument is missing or cannot be read into its type
    * @throws RuntimeException whatever the handler throws; a checked exception arrives wrapped, with
    *     the original as its cause
    */

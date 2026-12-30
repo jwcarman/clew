@@ -54,12 +54,12 @@ import org.jwcarman.clew.engine.dispatch.MethodRegistry;
 import org.jwcarman.clew.engine.handler.ExceptionTranslators;
 import org.jwcarman.clew.engine.handler.HandlerFailures;
 import org.jwcarman.clew.engine.handler.HandlerInvoker;
-import org.jwcarman.clew.engine.internal.SchemaValidator;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.clew.model.content.TextContent;
 import org.jwcarman.clew.model.server.ProtocolVersion;
 import org.jwcarman.clew.model.tool.CallToolResult;
+import org.jwcarman.methodical.schema.validation.SchemaValidator;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -309,7 +309,7 @@ class ToolValidationTest {
       JsonNode result = call(methods, "small", "{\"value\": " + value + "}");
 
       assertThat(result.get(IS_ERROR).asBoolean()).isTrue();
-      assertThat(result.at(TEXT).asString()).contains(SchemaValidator.OUT_OF_RANGE);
+      assertThat(result.at(TEXT).asString()).startsWith("/value: must have a ");
       assertThat(bean.runs).hasValue(0);
     }
 

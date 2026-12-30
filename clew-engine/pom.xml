@@ -46,6 +46,19 @@
             <artifactId>methodical-core</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.jwcarman.methodical</groupId>
+            <artifactId>methodical-jackson3</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jwcarman.methodical</groupId>
+            <artifactId>methodical-schema</artifactId>
+        </dependency>
+        <!-- Validates tool arguments (and, when enabled, results) against their schemas. -->
+        <dependency>
+            <groupId>org.jwcarman.methodical</groupId>
+            <artifactId>methodical-schema-validation</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.jwcarman</groupId>
             <artifactId>specular</artifactId>
         </dependency>
@@ -53,18 +66,7 @@
             <groupId>com.github.victools</groupId>
             <artifactId>jsonschema-generator</artifactId>
         </dependency>
-        <dependency>
-            <groupId>com.github.victools</groupId>
-            <artifactId>jsonschema-module-jackson</artifactId>
-        </dependency>
-        <!--
-            Used only when the annotation jars below are on the class path; the modules' own
-            annotation dependencies are provided-scope, so nothing else is pulled in.
-        -->
-        <dependency>
-            <groupId>com.github.victools</groupId>
-            <artifactId>jsonschema-module-jakarta-validation</artifactId>
-        </dependency>
+        <!-- methodical's OpenApiAnnotations needs it at run time and leaves it to us to supply. -->
         <dependency>
             <groupId>com.github.victools</groupId>
             <artifactId>jsonschema-module-swagger-2</artifactId>
@@ -98,11 +100,6 @@
         <dependency>
             <groupId>io.swagger.core.v3</groupId>
             <artifactId>swagger-annotations</artifactId>
-        </dependency>
-        <!-- Validates tool arguments (and, when enabled, results) against their schemas. -->
-        <dependency>
-            <groupId>com.networknt</groupId>
-            <artifactId>json-schema-validator</artifactId>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -234,7 +231,17 @@
                     <execution>
                         <id>analyze-dependencies</id>
                         <configuration>
+                            <!-- Arrives through methodical-schema-validation; only the tests name it, and
+                                 declaring it test-scoped here would drop it from the runtime class path. -->
+                            <ignoredUsedUndeclaredDependencies combine.children="append">
+                                <ignoredUsedUndeclaredDependency>com.networknt:json-schema-validator</ignoredUsedUndeclaredDependency>
+                            </ignoredUsedUndeclaredDependencies>
+                            <ignoredUnusedDeclaredDependencies combine.children="append">
+                                <!-- Used by methodical, not named here; see the dependency's comment. -->
+                                <ignoredUnusedDeclaredDependency>com.github.victools:jsonschema-module-swagger-2</ignoredUnusedDeclaredDependency>
+                            </ignoredUnusedDeclaredDependencies>
                             <ignoredNonTestScopedDependencies combine.children="append">
+                                <ignoredNonTestScopedDependency>com.networknt:json-schema-validator</ignoredNonTestScopedDependency>
                                 <!-- Compile scope is required; see the dependency's comment. -->
                                 <ignoredNonTestScopedDependency>com.fasterxml.jackson.core:jackson-annotations</ignoredNonTestScopedDependency>
                                 <ignoredNonTestScopedDependency>jakarta.validation:jakarta.validation-api</ignoredNonTestScopedDependency>

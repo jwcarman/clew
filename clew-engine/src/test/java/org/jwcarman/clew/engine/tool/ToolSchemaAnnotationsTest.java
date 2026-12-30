@@ -30,12 +30,14 @@ import jakarta.validation.constraints.NegativeOrZero;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -48,8 +50,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.jwcarman.clew.api.tool.ClewTool;
-import org.jwcarman.clew.engine.internal.SchemaValidator;
-import org.jwcarman.clew.engine.internal.SchemaViolation;
+import org.jwcarman.methodical.schema.validation.SchemaValidator;
+import org.jwcarman.methodical.schema.validation.SchemaViolation;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -170,8 +172,7 @@ class ToolSchemaAnnotationsTest {
       @Schema(description = "The blank then size") @NotBlank @Size(max = 10) String blankThenSize,
       @Schema(description = "The size then blank") @Size(max = 10) @NotBlank String sizeThenBlank,
       @Schema(description = "The big min") @NotBlank @Size(min = 3, max = 10) String bigMin,
-      @Schema(description = "The items") @NotEmpty @Size(max = 4) List<String> items,
-      @Schema(description = "The address") @Size(max = 5) Address address) {}
+      @Schema(description = "The items") @NotEmpty @Size(max = 4) List<String> items) {}
 
   record Address(@Schema(description = "The street") String street) {}
 
@@ -188,8 +189,23 @@ class ToolSchemaAnnotationsTest {
         @Schema(description = "The size then blank") @Size(max = 10) @NotBlank String sizeThenBlank,
         @Schema(description = "The big min") @NotBlank @Size(min = 3, max = 10) String bigMin,
         @Schema(description = "The items") @NotEmpty @Size(max = 4) List<String> items,
-        @Schema(description = "The address") @Size(max = 5) Address address,
         @Schema(description = "The shared") Address shared) {
+      return "";
+    }
+
+    @ClewTool(description = "A size on an object")
+    public String sizedObject(@Schema(description = "The home") @Size(max = 5) Address address) {
+      return "";
+    }
+
+    @ClewTool(description = "A pattern on a number")
+    public String patternOnNumber(
+        @Schema(description = "The number") @Pattern(regexp = "[0-9]+") int number) {
+      return "";
+    }
+
+    @ClewTool(description = "A past date")
+    public String pastDate(@Schema(description = "The day") @Past LocalDate day) {
       return "";
     }
 
@@ -240,8 +256,7 @@ class ToolSchemaAnnotationsTest {
                 regexp = "a.b",
                 flags = {Pattern.Flag.DOTALL, Pattern.Flag.MULTILINE, Pattern.Flag.UNICODE_CASE})
             String loose,
-        @Schema(description = "The work") @Email(regexp = ".+@example\\.com") String work,
-        @Schema(description = "The not a string") @Pattern(regexp = "[0-9]+") int notAString) {
+        @Schema(description = "The work") @Email(regexp = ".+@example\\.com") String work) {
       return airport;
     }
 
@@ -382,7 +397,7 @@ class ToolSchemaAnnotationsTest {
       "positiveOrZero, minimum, 0",
       "negative, exclusiveMaximum, 0",
       "negativeOrZero, maximum, 0",
-      "slug, pattern, ^(?:[a-z]+)$(?![\\s\\S])",
+      "slug, pattern, ^[a-z]+$",
       "email, format, email",
     })
     void jakarta_constraints_become_keywords(String property, String keyword, String expected) {
@@ -409,16 +424,33 @@ class ToolSchemaAnnotationsTest {
       JsonNode constrained = deref(schema, schema);
 
       assertThat(constrained.at("/properties/blank/minLength").asInt()).isEqualTo(1);
-      assertThat(constrained.at("/properties/slug/pattern").asString())
-          .isEqualTo("^(?:[a-z]+)$(?![\\s\\S])");
+      assertThat(constrained.at("/properties/slug/pattern").asString()).isEqualTo("^[a-z]+$");
     }
 
     @Test
-    void not_null_does_not_override_an_opt_out() {
+    void not_null_overrides_a_nullable_but_not_an_optional() {
       JsonNode schema = generator.inputSchema(signature("opted"));
       JsonNode opted = deref(schema, schema.at("/properties/value"));
 
-      assertThat(opted.has("required")).isFalse();
+      assertThat(opted.get("required").valueStream().map(JsonNode::asString))
+          .containsExactly("nullable");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+      "sizedObject, 'address', @Size",
+      "patternOnNumber, 'number', @Pattern",
+      "pastDate, 'day', @Past",
+    })
+    void one_the_schema_cannot_enforce_fails_startup(
+        String tool, String parameter, String constraint) {
+      ToolSignature signature = signature(tool);
+
+      assertThatThrownBy(() -> generator.inputSchema(signature))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("Tools." + tool)
+          .hasMessageContaining(parameter)
+          .hasMessageContaining(constraint);
     }
   }
 
@@ -451,10 +483,10 @@ class ToolSchemaAnnotationsTest {
     @CsvSource(
         delimiter = '|',
         value = {
-          "airport | ^(?:[A-Z]{3})$(?![\\s\\S])",
-          "word    | ^(?i:[a-z]+)$(?![\\s\\S])",
-          "loose   | ^(?sm:a.b)$(?![\\s\\S])",
-          "work    | ^(?:.+@example\\.com)$(?![\\s\\S])"
+          "airport | ^[A-Z]{3}$",
+          "word    | ^(?i:[a-z]+)$",
+          "loose   | ^(?s:a.b)$",
+          "work    | ^.+@example\\.com$"
         })
     void a_pattern_is_anchored_with_its_flags_on_parameters_and_components(
         String name, String expected) {
@@ -501,20 +533,16 @@ class ToolSchemaAnnotationsTest {
     }
 
     @Test
-    void the_advertised_pattern_is_ecma_compatible_and_ends_the_input() {
+    void the_advertised_pattern_is_ecma_compatible_and_has_no_lookaround() {
       String pattern = parameters.at("/properties/airport/pattern").asString();
 
-      // \\z and \\A are JDK-only; a lookahead for any character is read alike by ECMA-262.
+      // \\z and \\A are JDK-only, and strict tool schemas refuse a lookahead.
       assertThat(pattern)
-          .endsWith("$(?![\\s\\S])")
+          .endsWith("$")
+          .doesNotContain("(?")
           .doesNotContain("\\z")
           .doesNotContain("\\Z")
           .doesNotContain("\\A");
-    }
-
-    @Test
-    void a_pattern_on_a_non_string_parameter_writes_nothing() {
-      assertThat(parameters.at("/properties/notAString").has("pattern")).isFalse();
     }
 
     @Test
@@ -529,7 +557,7 @@ class ToolSchemaAnnotationsTest {
       assertThatThrownBy(() -> generator.inputSchema(commented))
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining("commented")
-          .hasMessageContaining("Commented.spaced")
+          .hasMessageContaining("field 'spaced'")
           .hasMessageContaining("COMMENTS");
       assertThatThrownBy(() -> generator.outputSchema(commented))
           .isInstanceOf(IllegalStateException.class)
@@ -784,16 +812,6 @@ class ToolSchemaAnnotationsTest {
       assertThat(parameters.at("/properties/blankThenSize/minLength").asInt()).isEqualTo(1);
       assertThat(parameters.at("/properties/sizeThenBlank/minLength").asInt()).isEqualTo(1);
       assertThat(parameters.at("/properties/bigMin/minLength").asInt()).isEqualTo(3);
-    }
-
-    @Test
-    void a_size_on_a_parameter_of_unknown_type_writes_no_keyword() {
-      JsonNode address = parameters.at("/properties/address");
-
-      assertThat(address.has("$ref")).isTrue();
-      assertThat(address.has("maxLength")).isFalse();
-      assertThat(address.has("maxItems")).isFalse();
-      assertThat(address.has("maxProperties")).isFalse();
     }
   }
 }
