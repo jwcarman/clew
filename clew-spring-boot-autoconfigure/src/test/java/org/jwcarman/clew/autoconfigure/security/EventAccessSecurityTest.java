@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.jwcarman.clew.autoconfigure.Received.asReceived;
 
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -424,7 +425,7 @@ class EventAccessSecurityTest {
   }
 
   private List<String> listed() {
-    return send("events/list", "{}")
+    return asReceived(send("events/list", "{}"))
         .required("events")
         .valueStream()
         .map(event -> event.required("name").stringValue())

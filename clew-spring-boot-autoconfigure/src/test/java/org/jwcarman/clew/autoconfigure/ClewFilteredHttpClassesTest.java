@@ -17,6 +17,7 @@
 package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jwcarman.clew.autoconfigure.Received.asReceived;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.IOException;
@@ -92,18 +93,19 @@ class ClewFilteredHttpClassesTest {
             assertThat(context).hasNotFailed();
             assertThat(context).doesNotHaveBean(ClewHttpSettings.class);
             JsonNode listed =
-                context
-                    .getBean(MethodRegistry.class)
-                    .find("tools/list")
-                    .orElseThrow()
-                    .handle(
-                        JSON.readTree("{}"),
-                        RequestContext.of(
-                            new RequestMeta(
-                                ProtocolVersion.CURRENT,
-                                JsonNodeFactory.instance.objectNode(),
-                                null)),
-                        new NoSink())
+                asReceived(
+                        context
+                            .getBean(MethodRegistry.class)
+                            .find("tools/list")
+                            .orElseThrow()
+                            .handle(
+                                JSON.readTree("{}"),
+                                RequestContext.of(
+                                    new RequestMeta(
+                                        ProtocolVersion.CURRENT,
+                                        JsonNodeFactory.instance.objectNode(),
+                                        null)),
+                                new NoSink()))
                     .get("tools");
             assertThat(listed).hasSize(1);
             assertThat(listed.get(0).get("name").asString()).isEqualTo("greet");

@@ -18,6 +18,7 @@ package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.jwcarman.clew.autoconfigure.Received.asReceived;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -838,11 +839,12 @@ class ClewEngineAutoConfigurationTest {
   }
 
   private static JsonNode call(AssertableApplicationContext context, String method, String params) {
-    return context
-        .getBean(MethodRegistry.class)
-        .find(method)
-        .orElseThrow(() -> new AssertionError("No handler for " + method))
-        .handle(JSON.readTree(params), CTX, new NoSink());
+    return asReceived(
+        context
+            .getBean(MethodRegistry.class)
+            .find(method)
+            .orElseThrow(() -> new AssertionError("No handler for " + method))
+            .handle(JSON.readTree(params), CTX, new NoSink()));
   }
 
   private static JsonNode callTool(

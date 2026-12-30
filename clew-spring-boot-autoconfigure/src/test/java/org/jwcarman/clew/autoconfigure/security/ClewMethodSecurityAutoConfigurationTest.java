@@ -17,6 +17,7 @@ package org.jwcarman.clew.autoconfigure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.jwcarman.clew.autoconfigure.Received.asReceived;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Duration;
@@ -525,7 +526,11 @@ class ClewMethodSecurityAutoConfigurationTest {
   private static List<String> toolNames(
       AssertableApplicationContext context, ClewIdentity identity) {
     JsonRpcResult list = (JsonRpcResult) send(context, "tools/list", "{}", identity);
-    return list.result().get("tools").valueStream().map(t -> t.get("name").asString()).toList();
+    return asReceived(list.result())
+        .get("tools")
+        .valueStream()
+        .map(t -> t.get("name").asString())
+        .toList();
   }
 
   /** Calls {@code tool} as a task and returns the task once it has settled. */
@@ -825,7 +830,11 @@ class ClewMethodSecurityAutoConfigurationTest {
           .run(context -> {
             JsonRpcResult list = (JsonRpcResult) overStdio(context, "tools/list", "{}");
 
-            assertThat(list.result().get("tools").valueStream().map(t -> t.get("name").asString()))
+            assertThat(
+                    asReceived(list.result())
+                        .get("tools")
+                        .valueStream()
+                        .map(t -> t.get("name").asString()))
                 .contains("open")
                 .doesNotContain("secured");
           });
@@ -1142,8 +1151,7 @@ class ClewMethodSecurityAutoConfigurationTest {
           .run(context -> {
             JsonRpcResult prompts = (JsonRpcResult) send(context, "prompts/list", "{}", ALICE);
             assertThat(
-                    prompts
-                        .result()
+                    asReceived(prompts.result())
                         .get("prompts")
                         .valueStream()
                         .map(p -> p.get("name").asString()))

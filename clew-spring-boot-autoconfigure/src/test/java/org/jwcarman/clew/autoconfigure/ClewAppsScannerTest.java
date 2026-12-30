@@ -17,6 +17,7 @@
 package org.jwcarman.clew.autoconfigure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jwcarman.clew.autoconfigure.Received.asReceived;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
@@ -163,11 +164,12 @@ class ClewAppsScannerTest {
   }
 
   private static JsonNode call(AssertableApplicationContext context, String method, String params) {
-    return context
-        .getBean(MethodRegistry.class)
-        .find(method)
-        .orElseThrow(() -> new AssertionError("No handler for " + method))
-        .handle(JSON.readTree(params), CTX, new NoSink());
+    return asReceived(
+        context
+            .getBean(MethodRegistry.class)
+            .find(method)
+            .orElseThrow(() -> new AssertionError("No handler for " + method))
+            .handle(JSON.readTree(params), CTX, new NoSink()));
   }
 
   private static JsonNode entry(JsonNode list, String key, String value) {
