@@ -120,7 +120,8 @@ variable (use `@ClewResource`), and two templates that differ only in their vari
 renames one), and the parameters must be exactly the template's variables, plus an optional
 `ClewResourceContext`. Describe each with `@Schema(description = "...")`: it is required. The value
 arrives as a string and is converted as a [prompt argument](prompts.md#arguments) is. A value
-that fails to convert fails the request with invalid params naming the variable.
+that fails to convert fails the request with invalid params naming the variable. Constraints such
+as `@Size` work as they do [on a prompt argument](prompts.md#constraints).
 
 **Which handler reads a URI.** A static `@ClewResource` at exactly the URI wins. Otherwise the
 templates are tried by most literal characters (everything outside the expressions), then by

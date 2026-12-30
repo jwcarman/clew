@@ -149,6 +149,7 @@ class ClewRuntimeHintsTest {
           "jakarta.annotation.Nullable",
           "org.springframework.lang.Nullable",
           "org.jspecify.annotations.Nullable",
+          "jakarta.validation.Constraint",
           "org.springframework.boot.webmvc.autoconfigure.DispatcherServletPath",
           "jakarta.annotation.security.RolesAllowed",
           "org.springframework.security.config.core.GrantedAuthorityDefaults",

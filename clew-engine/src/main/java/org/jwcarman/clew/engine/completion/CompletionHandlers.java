@@ -167,7 +167,7 @@ public final class CompletionHandlers {
       // failure.
       problem = valuesProblem(value);
     } catch (RuntimeException e) {
-      throw failures.toProtocolFailure(label, e);
+      throw failures.toProtocolFailure(label, signature.handler(), e);
     }
     if (value == null) {
       throw failures.nullResult(label);

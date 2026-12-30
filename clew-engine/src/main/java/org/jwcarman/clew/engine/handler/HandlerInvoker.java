@@ -102,6 +102,11 @@ public final class HandlerInvoker {
     return new HandlerInvoker(handler, bean, resolver, gate);
   }
 
+  /** The handler this invoker calls. */
+  public HandlerMethod handler() {
+    return handler;
+  }
+
   /** The gate this invoker runs under; {@link HandlerGate#OPEN} unless one was set. */
   public HandlerGate gate() {
     return gate;
