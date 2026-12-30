@@ -43,6 +43,19 @@ public final class NonFiniteNumber extends IllegalArgumentException {
     refuse(tree, subject, "");
   }
 
+  /** Whether a tree holds a number that is not finite. */
+  public static boolean isIn(JsonNode tree) {
+    if (tree.isDouble() || tree.isFloat()) {
+      return !Double.isFinite(tree.doubleValue());
+    }
+    for (JsonNode child : tree) {
+      if (isIn(child)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private static void refuse(JsonNode node, String subject, String at) {
     if ((node.isDouble() || node.isFloat()) && !Double.isFinite(node.doubleValue())) {
       throw new NonFiniteNumber(subject, at, node);

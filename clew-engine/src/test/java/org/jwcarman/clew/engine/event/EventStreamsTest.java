@@ -18,6 +18,7 @@ package org.jwcarman.clew.engine.event;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.jwcarman.clew.engine.Received.asReceived;
 
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
@@ -780,7 +781,8 @@ class EventStreamsTest {
     void only_the_events_clew_stores_are_listed_with_push() {
       serve(LIMITS);
 
-      JsonNode listed = call("events/list", ALICE, "{}", new Client()).required("events");
+      JsonNode listed =
+          asReceived(call("events/list", ALICE, "{}", new Client())).required("events");
 
       assertThat(listed.valueStream())
           .extracting(

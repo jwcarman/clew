@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   some are laid out differently.
 - A `@Pattern` is written `^<regexp>$`, or `^(?:<regexp>)$` when it has an alternative, without the
   lookahead that strict tool schemas refuse. A trailing line break still doesn't match.
+- Calls and lists do less work. A call no longer copies its arguments through JSON twice, and a
+  list sends JSON written once at startup.
 
 ### Added
 

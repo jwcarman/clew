@@ -73,15 +73,15 @@ class VisibleListTest {
     }
 
     @Test
-    void params_without_a_cursor_are_accepted_and_get_the_prebuilt_node_as_it_is() {
+    void params_without_a_cursor_are_accepted_and_get_the_list() {
       JsonNode params = json.readTree("{\"_meta\":{}}");
 
-      assertThat(handler.handle(params, ctx, sink)).isSameAs(prebuilt);
+      assertThat(handler.handle(params, ctx, sink)).hasToString(prebuilt.toString());
     }
 
     @Test
     void absent_params_are_accepted() {
-      assertThat(handler.handle(null, ctx, sink)).isSameAs(prebuilt);
+      assertThat(handler.handle(null, ctx, sink)).hasToString(prebuilt.toString());
     }
   }
 
@@ -96,14 +96,42 @@ class VisibleListTest {
   }
 
   @Nested
+  class Written_descriptors {
+
+    // Quotes, control characters, separators and characters of two, three and four UTF-8 bytes.
+    private final JsonNode odd =
+        json.readTree(
+            "{\"tools\":[{\"name\":\"a\",\"description\":\"\\\"q\\\" \\\\ \\n\\u0000\\u2028 caf\\u00e9 \\u6f22"
+                + " \\ud83d\\ude00\",\"max\":1E+2,\"min\":0.10},{},[1,null]],\"ttlMs\":0,\"_meta\":{\"a\":1}}");
+    private final JsonNode answer =
+        VisibleList.handler(odd, "tools", List.of(VisibleList.Entry.open(false)))
+            .handle(null, ctx, sink);
+
+    @Test
+    void they_are_the_same_text_as_the_prebuilt_list() {
+      assertThat(answer).hasToString(odd.toString());
+    }
+
+    @Test
+    void they_are_the_same_bytes_as_the_prebuilt_list() {
+      assertThat(json.writeValueAsBytes(answer)).isEqualTo(json.writeValueAsBytes(odd));
+    }
+
+    @Test
+    void the_prebuilt_list_keeps_its_trees() {
+      assertThat(odd.at("/tools/0/name").stringValue()).isEqualTo("a");
+    }
+  }
+
+  @Nested
   class Entries {
 
     @Test
-    void open_entries_keep_the_fast_path() {
+    void every_open_entry_is_listed() {
       MethodHandler open =
           VisibleList.handler(three, "tools", List.of(VisibleList.Entry.open(false)));
 
-      assertThat(open.handle(null, ctx, sink)).isSameAs(three);
+      assertThat(open.handle(null, ctx, sink)).hasToString(three.toString());
     }
 
     @Test

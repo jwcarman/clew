@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.prompt;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jwcarman.clew.engine.Received.asReceived;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
@@ -122,7 +123,7 @@ class PromptHandlersEdgesTest {
 
     private JsonNode prompt(String name) {
       send("prompts/list", json.readTree("{}"), withToken(null));
-      JsonNode result = ((JsonRpcResult) sink.responses().get(0)).result();
+      JsonNode result = asReceived(((JsonRpcResult) sink.responses().get(0)).result());
       return Stream.of(result.get("prompts"))
           .flatMap(JsonNode::valueStream)
           .filter(p -> p.get("name").asString().equals(name))

@@ -159,16 +159,14 @@ class RoundTest {
   private static Round round(Journal recorded) {
     return new Round(
         SERVICES,
-        new Round.Execution(
-            EXEC, recorded, InputResponses.none(), object(FORM), NO_ARGUMENTS, NO_ARGUMENTS),
+        new Round.Execution(EXEC, recorded, InputResponses.none(), object(FORM), NO_ARGUMENTS),
         false);
   }
 
   private static Round round(Journal recorded, String responses) {
     return new Round(
         SERVICES,
-        new Round.Execution(
-            EXEC, recorded, responses(responses), object(FORM), NO_ARGUMENTS, NO_ARGUMENTS),
+        new Round.Execution(EXEC, recorded, responses(responses), object(FORM), NO_ARGUMENTS),
         false);
   }
 
@@ -212,51 +210,10 @@ class RoundTest {
       Round round =
           new Round(
               SERVICES,
-              new Round.Execution(
-                  EXEC, Journal.empty(), InputResponses.none(), null, arguments, arguments),
+              new Round.Execution(EXEC, Journal.empty(), InputResponses.none(), null, arguments),
               false);
 
       assertThat(round.arguments()).isSameAs(arguments);
-    }
-
-    @Test
-    void a_round_binds_one_tree_and_seals_the_other() {
-      JsonNode bound = JSON.readTree("{\"a\":1e10}");
-      JsonNode sealed = new ExactJson(JSON).canonical(bound);
-
-      Round round =
-          new Round(
-              SERVICES,
-              new Round.Execution(
-                  EXEC, Journal.empty(), InputResponses.none(), null, bound, sealed),
-              false);
-
-      assertThat(round.arguments()).isSameAs(bound);
-      assertThat(round.sealedArguments()).isSameAs(sealed);
-    }
-
-    @Test
-    void a_round_with_one_tree_seals_the_tree_it_binds() {
-      JsonNode arguments = JSON.readTree("{\"a\":1}");
-
-      Round round =
-          new Round(
-              SERVICES,
-              new Round.Execution(
-                  EXEC, Journal.empty(), InputResponses.none(), null, arguments, arguments),
-              false);
-
-      assertThat(round.sealedArguments()).isSameAs(arguments);
-    }
-
-    @Test
-    void sealed_arguments_are_required() {
-      Journal empty = Journal.empty();
-      InputResponses none = InputResponses.none();
-
-      assertThatThrownBy(() -> new Round.Execution(EXEC, empty, none, null, NO_ARGUMENTS, null))
-          .isInstanceOf(NullPointerException.class)
-          .hasMessage("sealedArguments");
     }
 
     @Test
@@ -264,7 +221,7 @@ class RoundTest {
       Journal empty = Journal.empty();
       InputResponses none = InputResponses.none();
 
-      assertThatThrownBy(() -> new Round.Execution(EXEC, empty, none, null, null, null))
+      assertThatThrownBy(() -> new Round.Execution(EXEC, empty, none, null, null))
           .isInstanceOf(NullPointerException.class)
           .hasMessage("arguments");
     }
@@ -909,12 +866,7 @@ class RoundTest {
       return new Round(
           SERVICES,
           new Round.Execution(
-              EXEC,
-              Journal.empty(),
-              InputResponses.none(),
-              object(capabilities),
-              NO_ARGUMENTS,
-              NO_ARGUMENTS),
+              EXEC, Journal.empty(), InputResponses.none(), object(capabilities), NO_ARGUMENTS),
           false);
     }
 
@@ -941,8 +893,7 @@ class RoundTest {
       Round round =
           new Round(
               SERVICES,
-              new Round.Execution(
-                  EXEC, Journal.empty(), InputResponses.none(), null, NO_ARGUMENTS, NO_ARGUMENTS),
+              new Round.Execution(EXEC, Journal.empty(), InputResponses.none(), null, NO_ARGUMENTS),
               false);
 
       Throwable thrown = askName(round);
@@ -996,7 +947,7 @@ class RoundTest {
           new Round(
               SERVICES,
               new Round.Execution(
-                  EXEC, answered, InputResponses.none(), object("{}"), NO_ARGUMENTS, NO_ARGUMENTS),
+                  EXEC, answered, InputResponses.none(), object("{}"), NO_ARGUMENTS),
               false);
       round.step("a", String.class, never());
 
@@ -1010,7 +961,7 @@ class RoundTest {
           new Round(
               SERVICES,
               new Round.Execution(
-                  EXEC, Journal.empty(), responses(ADA), object("{}"), NO_ARGUMENTS, NO_ARGUMENTS),
+                  EXEC, Journal.empty(), responses(ADA), object("{}"), NO_ARGUMENTS),
               false);
 
       assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
@@ -1261,12 +1212,7 @@ class RoundTest {
           new Round(
               SERVICES,
               new Round.Execution(
-                  EXEC,
-                  Journal.empty(),
-                  InputResponses.none(),
-                  object("{}"),
-                  NO_ARGUMENTS,
-                  NO_ARGUMENTS),
+                  EXEC, Journal.empty(), InputResponses.none(), object("{}"), NO_ARGUMENTS),
               false);
 
       assertSwallowedFailureSticks(round, () -> round.elicit(KEY, MESSAGE, Name.class));
@@ -1293,7 +1239,6 @@ class RoundTest {
                           + big
                           + "\"}}}"),
                   object(FORM),
-                  NO_ARGUMENTS,
                   NO_ARGUMENTS),
               false);
 
@@ -1310,12 +1255,7 @@ class RoundTest {
           new Round(
               services(100),
               new Round.Execution(
-                  EXEC,
-                  Journal.empty(),
-                  InputResponses.none(),
-                  object(FORM),
-                  NO_ARGUMENTS,
-                  NO_ARGUMENTS),
+                  EXEC, Journal.empty(), InputResponses.none(), object(FORM), NO_ARGUMENTS),
               false);
       round.step("small", String.class, key -> "x");
       assertThat(round.overCap()).isEmpty();
@@ -1348,12 +1288,7 @@ class RoundTest {
           new Round(
               services(size),
               new Round.Execution(
-                  EXEC,
-                  Journal.empty(),
-                  InputResponses.none(),
-                  object(FORM),
-                  NO_ARGUMENTS,
-                  NO_ARGUMENTS),
+                  EXEC, Journal.empty(), InputResponses.none(), object(FORM), NO_ARGUMENTS),
               false);
       round.step("s", String.class, key -> "v");
 
@@ -1366,12 +1301,7 @@ class RoundTest {
           new Round(
               services(60),
               new Round.Execution(
-                  EXEC,
-                  Journal.empty(),
-                  InputResponses.none(),
-                  object(FORM),
-                  NO_ARGUMENTS,
-                  NO_ARGUMENTS),
+                  EXEC, Journal.empty(), InputResponses.none(), object(FORM), NO_ARGUMENTS),
               false);
 
       Throwable thrown = askName(round);
@@ -1397,7 +1327,6 @@ class RoundTest {
                           + big
                           + "\"}}}"),
                   object(FORM),
-                  NO_ARGUMENTS,
                   NO_ARGUMENTS),
               false);
 
@@ -1420,7 +1349,7 @@ class RoundTest {
           new Round(
               services(size),
               new Round.Execution(
-                  EXEC, Journal.empty(), responses(ADA), object(FORM), NO_ARGUMENTS, NO_ARGUMENTS),
+                  EXEC, Journal.empty(), responses(ADA), object(FORM), NO_ARGUMENTS),
               false);
 
       assertThat(round.elicit(KEY, MESSAGE, Name.class)).isEqualTo(new Accepted<>(new Name("Ada")));
@@ -1526,8 +1455,7 @@ class RoundTest {
     private Round handingOff(Journal recorded, String responses) {
       return new Round(
           SERVICES,
-          new Round.Execution(
-              EXEC, recorded, responses(responses), object(FORM), NO_ARGUMENTS, NO_ARGUMENTS),
+          new Round.Execution(EXEC, recorded, responses(responses), object(FORM), NO_ARGUMENTS),
           true);
     }
 
@@ -1566,8 +1494,7 @@ class RoundTest {
       Round handing =
           new Round(
               SERVICES,
-              new Round.Execution(
-                  EXEC, Journal.empty(), responses(ADA), object(FORM), arguments, arguments),
+              new Round.Execution(EXEC, Journal.empty(), responses(ADA), object(FORM), arguments),
               true);
       handing.elicit(KEY, MESSAGE, Name.class);
       doWork(handing);
@@ -1818,7 +1745,6 @@ class RoundTest {
               recorded::add);
 
       assertThat(round.arguments()).isEqualTo(arguments);
-      assertThat(round.sealedArguments()).isEqualTo(arguments);
     }
 
     @Test
@@ -2016,7 +1942,7 @@ class RoundTest {
           new Round(
               SERVICES,
               new Round.Execution(
-                  EXEC, Journal.empty(), responses("{}"), object(FORM), NO_ARGUMENTS, NO_ARGUMENTS),
+                  EXEC, Journal.empty(), responses("{}"), object(FORM), NO_ARGUMENTS),
               true);
       catchThrowable(() -> round.step("work", Integer.class, key -> 1));
 

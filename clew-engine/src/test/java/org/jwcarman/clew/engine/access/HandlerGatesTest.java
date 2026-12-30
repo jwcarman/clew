@@ -17,6 +17,7 @@
 package org.jwcarman.clew.engine.access;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jwcarman.clew.engine.Received.asReceived;
 
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
@@ -314,6 +315,11 @@ class HandlerGatesTest {
     }
 
     JsonNode result(String method, String params, ClewIdentity caller) {
+      return asReceived(answer(method, params, caller));
+    }
+
+    /** The result as the handler returned it. */
+    JsonNode answer(String method, String params, ClewIdentity caller) {
       JsonRpcResponse response = send(method, params, caller);
       assertThat(response).isInstanceOf(JsonRpcResult.class);
       return ((JsonRpcResult) response).result();
@@ -443,7 +449,7 @@ class HandlerGatesTest {
     }
 
     @Test
-    void all_open_list_is_the_prebuilt_node() {
+    void an_all_open_list_is_built_once() {
       Rig rig =
           new Rig()
               .tool("open", HandlerGate.OPEN)
@@ -452,14 +458,14 @@ class HandlerGatesTest {
               .template("anyDoc", HandlerGate.OPEN)
               .started();
 
-      assertThat(rig.result("tools/list", "{}", ALICE))
-          .isSameAs(rig.result("tools/list", "{}", BOB));
-      assertThat(rig.result("prompts/list", "{}", ALICE))
-          .isSameAs(rig.result("prompts/list", "{}", BOB));
-      assertThat(rig.result("resources/list", "{}", ALICE))
-          .isSameAs(rig.result("resources/list", "{}", BOB));
-      assertThat(rig.result("resources/templates/list", "{}", ALICE))
-          .isSameAs(rig.result("resources/templates/list", "{}", BOB));
+      assertThat(rig.answer("tools/list", "{}", ALICE))
+          .isSameAs(rig.answer("tools/list", "{}", BOB));
+      assertThat(rig.answer("prompts/list", "{}", ALICE))
+          .isSameAs(rig.answer("prompts/list", "{}", BOB));
+      assertThat(rig.answer("resources/list", "{}", ALICE))
+          .isSameAs(rig.answer("resources/list", "{}", BOB));
+      assertThat(rig.answer("resources/templates/list", "{}", ALICE))
+          .isSameAs(rig.answer("resources/templates/list", "{}", BOB));
     }
 
     @Test
@@ -817,14 +823,14 @@ class HandlerGatesTest {
               .template("anyDoc", template)
               .started();
 
-      assertThat(rig.result("tools/list", "{}", ALICE))
-          .isSameAs(rig.result("tools/list", "{}", BOB));
-      assertThat(rig.result("prompts/list", "{}", ALICE))
-          .isSameAs(rig.result("prompts/list", "{}", BOB));
-      assertThat(rig.result("resources/list", "{}", ALICE))
-          .isSameAs(rig.result("resources/list", "{}", BOB));
-      assertThat(rig.result("resources/templates/list", "{}", ALICE))
-          .isSameAs(rig.result("resources/templates/list", "{}", BOB));
+      assertThat(rig.answer("tools/list", "{}", ALICE))
+          .isSameAs(rig.answer("tools/list", "{}", BOB));
+      assertThat(rig.answer("prompts/list", "{}", ALICE))
+          .isSameAs(rig.answer("prompts/list", "{}", BOB));
+      assertThat(rig.answer("resources/list", "{}", ALICE))
+          .isSameAs(rig.answer("resources/list", "{}", BOB));
+      assertThat(rig.answer("resources/templates/list", "{}", ALICE))
+          .isSameAs(rig.answer("resources/templates/list", "{}", BOB));
       assertThat(rig.result("tools/call", "{\"name\":\"open\"}", BOB).toString()).contains("open");
       assertThat(tool.invoked).isEqualTo(1);
       assertThat(tool.asked).containsExactly("admits bob");

@@ -17,6 +17,7 @@ package org.jwcarman.clew.engine.resource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.jwcarman.clew.engine.Received.asReceived;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -211,10 +212,8 @@ class ResourceHandlersAppsTest {
 
   private static JsonNode call(
       MethodRegistry methods, String method, String params, RequestContext ctx) {
-    return methods
-        .find(method)
-        .orElseThrow()
-        .handle(JSON.readTree(params), ctx, new RecordingSink());
+    return asReceived(
+        methods.find(method).orElseThrow().handle(JSON.readTree(params), ctx, new RecordingSink()));
   }
 
   private static JsonNode read(MethodRegistry methods, String uri, RequestContext ctx) {

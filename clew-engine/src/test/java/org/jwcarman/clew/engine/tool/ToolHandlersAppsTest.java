@@ -16,6 +16,7 @@
 package org.jwcarman.clew.engine.tool;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jwcarman.clew.engine.Received.asReceived;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -146,10 +147,11 @@ class ToolHandlersAppsTest {
   }
 
   private static JsonNode listTools(MethodRegistry methods, RequestContext ctx) {
-    return methods
-        .find("tools/list")
-        .orElseThrow()
-        .handle(JSON.readTree("{}"), ctx, new RecordingSink());
+    return asReceived(
+        methods
+            .find("tools/list")
+            .orElseThrow()
+            .handle(JSON.readTree("{}"), ctx, new RecordingSink()));
   }
 
   private static JsonNode toolNamed(MethodRegistry methods, String name, RequestContext ctx) {
@@ -263,15 +265,7 @@ class ToolHandlersAppsTest {
 
     @Test
     void a_request_without_meta_counts_as_a_client_without_the_extension() {
-      assertThat(
-              methods
-                  .find("tools/list")
-                  .orElseThrow()
-                  .handle(JSON.readTree("{}"), RequestContext.of(null), new RecordingSink())
-                  .get("tools")
-                  .valueStream()
-                  .map(tool -> tool.get("name").asString()))
-          .doesNotContain("enter_room");
+      assertThat(names(methods, RequestContext.of(null))).doesNotContain("enter_room");
     }
   }
 
