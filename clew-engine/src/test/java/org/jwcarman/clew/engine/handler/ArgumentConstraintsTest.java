@@ -128,8 +128,9 @@ class ArgumentConstraintsTest {
 
       JsonRpcException answer = answer(thrown);
 
-      assertThat(answer).isInstanceOf(JsonRpcException.InvalidParams.class);
-      assertThat(answer).hasMessage("Invalid value for argument 'who': too long");
+      assertThat(answer)
+          .isInstanceOf(JsonRpcException.InvalidParams.class)
+          .hasMessage("Invalid value for argument 'who': too long");
     }
 
     @Test

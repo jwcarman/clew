@@ -217,11 +217,10 @@ public final class HandlerFailures {
       LOG.debug("{} failed with a protocol error for the client", handlerLabel, protocol);
       return fromProtocolError(handlerLabel, protocol.protocolError());
     }
-    if (translated == null && handler != null && AnnotationModules.hasJakarta()) {
-      Optional<ArgumentException> refused = ArgumentConstraints.refusal(handler, cause);
-      if (refused.isPresent()) {
-        return invalidParams(handlerLabel, refused.get());
-      }
+    Optional<ArgumentException> refused =
+        translated == null ? refusedArgument(handler, cause) : Optional.empty();
+    if (refused.isPresent()) {
+      return invalidParams(handlerLabel, refused.get());
     }
     boolean toolType = translated instanceof ToolError || cause instanceof ClewToolException;
     warnings.log(
@@ -232,6 +231,14 @@ public final class HandlerFailures {
         ErrorCodes.INTERNAL_ERROR_MESSAGE,
         toolType ? TOOL_TYPE_HINT : "");
     return internalError();
+  }
+
+  /** The argument Spring's validation refused; empty without a handler or Jakarta Validation. */
+  private static Optional<ArgumentException> refusedArgument(
+      HandlerMethod handler, Throwable cause) {
+    return handler != null && AnnotationModules.hasJakarta()
+        ? ArgumentConstraints.refusal(handler, cause)
+        : Optional.empty();
   }
 
   /** Whether the translator that matches {@code cause} is an integration's for access denials. */
