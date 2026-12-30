@@ -35,7 +35,7 @@ import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.tool.ClewTool;
-import org.jwcarman.clew.engine.internal.SchemaValidator;
+import org.jwcarman.methodical.schema.validation.SchemaValidator;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -244,9 +244,8 @@ class ToolSchemaCarryOversTest {
       JsonNode only = schema.at("/properties/only");
 
       assertThat(only.get("anyOf").valueStream().map(JsonNode::toString))
-          .containsExactly(
-              "{\"description\":\"The only\",\"type\":\"string\",\"const\":\"ONE\"}",
-              "{\"type\":\"null\"}");
+          .containsExactly("{\"type\":\"string\",\"const\":\"ONE\"}", "{\"type\":\"null\"}");
+      assertThat(only.get("description").asString()).isEqualTo("The only");
       assertThat(errors(schema, mapper.createObjectNode().putNull("only"))).isEmpty();
       assertThat(errors(schema, mapper.createObjectNode().put("only", "ONE"))).isEmpty();
       assertThat(errors(schema, mapper.createObjectNode().put("only", "TWO"))).isNotEmpty();

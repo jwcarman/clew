@@ -39,22 +39,20 @@ final class ArgumentConstraints {
   private record Broken(int position, String message) {}
 
   /**
-   * The argument of {@code handler} that {@code cause} refuses, the first in the method's order.
-   * Empty for any other failure, which includes a violation in a bean the handler itself called or
-   * in the handler's own result.
+   * What to tell the client about the argument of {@code handler} that {@code cause} refuses, the
+   * first in the method's order: a message naming it, safe to show. Empty for any other failure,
+   * which includes a violation in a bean the handler itself called or in the handler's own result.
    */
-  static Optional<ArgumentException> refusal(HandlerMethod handler, Throwable cause) {
+  static Optional<String> refusal(HandlerMethod handler, Throwable cause) {
     if (!(cause instanceof ConstraintViolationException violated)) {
       return Optional.empty();
     }
     return violated.getConstraintViolations().stream()
         .flatMap(violation -> broken(handler, violation))
         .min(Comparator.comparingInt(Broken::position).thenComparing(Broken::message))
-        .map(broken -> {
-          String name = handler.parameters().get(broken.position()).name();
-          return new ArgumentException(
-              name, "Invalid value for argument '%s': %s".formatted(name, broken.message()), cause);
-        });
+        .map(broken ->
+            "Invalid value for argument '%s': %s"
+                .formatted(handler.parameters().get(broken.position()).name(), broken.message()));
   }
 
   private static Stream<Broken> broken(HandlerMethod handler, ConstraintViolation<?> violation) {

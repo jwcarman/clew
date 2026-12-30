@@ -30,6 +30,7 @@ import org.jwcarman.clew.engine.internal.Cancellation;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.methodical.MethodInvocationException;
+import org.jwcarman.methodical.ParameterResolutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
@@ -183,8 +184,8 @@ public final class HandlerFailures {
   public JsonRpcException toProtocolFailure(
       String handlerLabel, HandlerMethod handler, RuntimeException thrown) {
     Throwable cause = unwrap(thrown);
-    if (thrown instanceof ArgumentException argument) {
-      return invalidParams(handlerLabel, argument);
+    if (thrown instanceof ParameterResolutionException argument) {
+      return invalidParams(handlerLabel, argument.getMessage(), bindingProblem(argument));
     }
     if (events && isDenial(cause)) {
       LOG.debug("{} refused the caller: {}", handlerLabel, cause.getClass().getName());
@@ -217,10 +218,10 @@ public final class HandlerFailures {
       LOG.debug("{} failed with a protocol error for the client", handlerLabel, protocol);
       return fromProtocolError(handlerLabel, protocol.protocolError());
     }
-    Optional<ArgumentException> refused =
+    Optional<String> refused =
         translated == null ? refusedArgument(handler, cause) : Optional.empty();
     if (refused.isPresent()) {
-      return invalidParams(handlerLabel, refused.get());
+      return invalidParams(handlerLabel, refused.get(), cause.getClass().getName());
     }
     boolean toolType = translated instanceof ToolError || cause instanceof ClewToolException;
     warnings.log(
@@ -234,8 +235,7 @@ public final class HandlerFailures {
   }
 
   /** The argument Spring's validation refused; empty without a handler or Jakarta Validation. */
-  private static Optional<ArgumentException> refusedArgument(
-      HandlerMethod handler, Throwable cause) {
+  private static Optional<String> refusedArgument(HandlerMethod handler, Throwable cause) {
     return handler != null && AnnotationModules.hasJakarta()
         ? ArgumentConstraints.refusal(handler, cause)
         : Optional.empty();
@@ -368,17 +368,20 @@ public final class HandlerFailures {
     return new JsonRpcException.InternalError(ErrorCodes.INTERNAL_ERROR_MESSAGE);
   }
 
-  private static JsonRpcException invalidParams(String handlerLabel, ArgumentException argument) {
-    // The cause's message would quote the client's value, so only its class is logged.
-    if (LOG.isDebugEnabled()) {
-      LOG.debug(
-          "{}: argument '{}' was refused ({}); the client was told \"{}\"",
-          handlerLabel,
-          argument.parameterName(),
-          argument.getCause() == null ? "missing" : argument.getCause().getClass().getName(),
-          argument.getMessage());
-    }
-    return new JsonRpcException.InvalidParams(argument.getMessage());
+  /** {@code problem} is for the log alone: it must not quote the client's value. */
+  private static JsonRpcException invalidParams(
+      String handlerLabel, String message, String problem) {
+    LOG.debug("{}: the client was told \"{}\" ({})", handlerLabel, message, problem);
+    return new JsonRpcException.InvalidParams(message);
+  }
+
+  /**
+   * Why an argument could not be bound, for the log: the class of the cause, whose message would
+   * quote the client's value, or the reason when there is none.
+   */
+  public static String bindingProblem(ParameterResolutionException argument) {
+    Throwable cause = argument.getCause();
+    return cause == null ? argument.reason().name() : cause.getClass().getName();
   }
 
   /**

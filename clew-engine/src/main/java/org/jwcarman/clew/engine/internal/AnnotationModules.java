@@ -15,44 +15,31 @@
  */
 package org.jwcarman.clew.engine.internal;
 
-import com.fasterxml.classmate.ResolvedType;
-import com.fasterxml.classmate.TypeResolver;
-import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
-import com.github.victools.jsonschema.module.swagger2.Swagger2Module;
 import java.lang.reflect.AnnotatedElement;
+import java.lang.reflect.AnnotatedParameterizedType;
+import java.lang.reflect.AnnotatedType;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
-import java.lang.reflect.Type;
+import java.lang.reflect.ParameterizedType;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Function;
-import tools.jackson.databind.JsonNode;
+import org.jwcarman.methodical.schema.JakartaValidationAnnotations;
+import org.jwcarman.methodical.schema.JsonSchemas;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Registers the victools modules that turn Jakarta Validation constraints and Swagger
- * {@code @Schema} annotations into schema keywords. Swagger's annotations are a dependency of clew,
- * so they are always there; the Jakarta module is registered only when its jar is on the class
- * path, so an application without it gets exactly the schema it got before.
+ * The annotations that add keywords to clew's schemas and forms: Swagger's {@code @Schema} and
+ * {@code @ArraySchema}, which are always there, and Jakarta Validation's constraints, read only
+ * when their jar is on the class path (see {@link JakartaValidationAnnotations} for the keyword
+ * each becomes).
  *
- * <p>The annotations are metadata only: no Bean Validation provider runs, and none is needed.
+ * <p>The schema is what enforces a constraint: no Bean Validation provider runs, and none is
+ * needed. So a constraint that no keyword can enforce, such as {@code @Past}, is refused at
+ * startup.
  *
- * <p>Jakarta: {@code @Size}, {@code @Min}, {@code @Max}, {@code @DecimalMin}, {@code @DecimalMax},
- * {@code @Positive}, {@code @Negative}, {@code @NotBlank}, {@code @NotEmpty}, {@code @Email} and
- * the rest the module knows become keywords, and {@code @Pattern} (or {@code @Email(regexp)})
- * becomes a {@code pattern} anchored as {@code ^(?:<regexp>)$(?![\s\S])}, since Jakarta matches the
- * whole value and a JSON Schema pattern is found anywhere in it (see {@link
- * AnchoredJakartaModule}). {@code NOT_NULLABLE_FIELD_IS_REQUIRED} and {@code
- * NOT_NULLABLE_METHOD_IS_REQUIRED} are left off on purpose: victools combines required checks with
- * "any", so a {@code @NotNull} would override {@code RequiredFields}, which already makes every
- * field required except an {@code Optional} or a {@code @Nullable}, and on a result also leaves out
- * what the mapper may omit. A {@code @NotNull} field is required anyway; one that was opted out
- * stays opted out.
- *
- * <p>Swagger: the module's defaults, so {@code @Schema} gives title, description, example, bounds,
- * lengths, format, {@code multipleOf}, pattern (left unanchored, as OpenAPI means it), allowable
- * values and default, {@code @ArraySchema} gives item counts, and {@link SwaggerExamples} adds
- * {@code example}. Its {@code requiredMode}, {@code nullable} and {@code required} never reach a
+ * <p>A {@code @Schema}'s {@code requiredMode}, {@code nullable} and {@code required} never reach a
  * schema: clew refuses them at startup (see {@link SchemaAnnotations}).
  */
 public final class AnnotationModules {
@@ -69,73 +56,54 @@ public final class AnnotationModules {
 
   private AnnotationModules() {}
 
+  /** Adds the libraries of the annotations clew reads, Jakarta's when its jar is there. */
+  public static void libraries(JsonSchemas.Builder schemas, ObjectMapper mapper) {
+    if (JAKARTA) {
+      schemas.annotations(new JakartaValidationAnnotations());
+    }
+    schemas.annotations(new SwaggerLibrary(mapper));
+  }
+
   /** Whether the Jakarta Validation jar is on the class path. */
   public static boolean hasJakarta() {
     return JAKARTA;
   }
 
-  /** Adds the Swagger module, and the Jakarta module when its jar is on the class path. */
-  public static void register(SchemaGeneratorConfigBuilder config, ObjectMapper mapper) {
-    if (JAKARTA) {
-      config.with(new AnchoredJakartaModule());
-    }
-    config.with(new Swagger2Module());
-    SwaggerExamples.register(config, mapper);
-  }
-
   /**
-   * Writes into {@code schema}, the schema of a tool method parameter or of an elicited record
-   * component, the keywords of the element's Swagger annotations, and of its Jakarta Validation
-   * annotations when that jar is on the class path. Done once, when the schema is built; the same
-   * mapping serves tool schemas and elicitation forms, so one annotation gives both the same
-   * keywords. A constraint on the type argument of an {@code Optional} counts as the element's own;
-   * those deeper in the type are {@link #parameterSchema}'s.
+   * Writes into {@code schema}, the schema of an elicited record component or of an enum constant,
+   * the keywords of the element's Swagger annotations, and of its Jakarta Validation constraints
+   * when that jar is on the class path, as they are written into a tool's schema. A constraint on
+   * the type argument of an {@code Optional} counts as the element's own. One that no keyword can
+   * carry is left out: the full schema an answer must satisfy too is what enforces it, or refuses
+   * it.
    *
-   * @param element the parameter, field or accessor that carries the annotations
-   * @param schema the schema to add keywords to; its {@code type}, if set, picks the length keyword
+   * @param element the field, accessor or constructor parameter that carries the annotations
+   * @param schema the schema to add keywords to; its {@code type}, if set, tells which apply
    * @param mapper the application's binding mapper, which reads example and default text
    */
   public static void applyTo(AnnotatedElement element, ObjectNode schema, ObjectMapper mapper) {
     if (JAKARTA) {
-      JakartaParameterKeywords.apply(
-          TypeArgumentConstraints.annotationsOf(element), element.toString(), schema);
+      JakartaValidationAnnotations constraints = JakartaValidationAnnotations.enforcedElsewhere();
+      constraints.apply(element, schema, mapper);
+      optionalValue(element).ifPresent(value -> constraints.apply(value, schema, mapper));
     }
-    if (element.getAnnotations().length > 0) {
-      SwaggerParameterKeywords.apply(element, schema, mapper);
-    }
+    new SwaggerLibrary(mapper).apply(element, schema, mapper);
   }
 
-  /**
-   * Describes the type of a tool method parameter, or of the value inside when that is an {@code
-   * Optional} of any kind, with the keywords of the Jakarta Validation constraints inside it: on
-   * the elements of a collection or array, and on the keys and values of a map, at any depth.
-   * {@link #applyTo} adds the keywords of the parameter itself.
-   *
-   * @param parameter the parameter
-   * @param type its type, with the type variables of its bean resolved
-   * @param standard the generator's own schema of a type
-   * @param where the parameter as an error names it
-   * @throws UnsupportedAnnotationException if a constraint sits where no keyword can carry it
-   */
-  public static ObjectNode parameterSchema(
-      Parameter parameter, Type type, Function<Type, ObjectNode> standard, String where) {
-    ResolvedType resolved = new TypeResolver().resolve(type);
-    if (JAKARTA && TypeArgumentConstraints.constrained(parameter.getAnnotatedType())) {
-      return new TypeArgumentConstraints(standard::apply, where)
-          .describe(parameter.getAnnotatedType(), resolved, true);
-    }
-    Optional<ResolvedType> value = OptionalValues.valueType(resolved);
-    while (value.isPresent()) {
-      resolved = value.get();
-      value = OptionalValues.valueType(resolved);
-    }
-    return standard.apply(resolved);
-  }
-
-  /** The schema's single {@code type}, or null when it states none or several. */
-  static String typeOf(ObjectNode schema) {
-    JsonNode type = schema.get("type");
-    return type != null && type.isString() ? type.asString() : null;
+  /** The {@code T} of an element declared as an {@code Optional<T>}. */
+  private static Optional<AnnotatedType> optionalValue(AnnotatedElement element) {
+    AnnotatedType type =
+        switch (element) {
+          case Field field -> field.getAnnotatedType();
+          case Method method -> method.getAnnotatedReturnType();
+          case Parameter parameter -> parameter.getAnnotatedType();
+          default -> null;
+        };
+    return type instanceof AnnotatedParameterizedType parameterized
+            && parameterized.getType() instanceof ParameterizedType generic
+            && generic.getRawType() == Optional.class
+        ? Optional.of(parameterized.getAnnotatedActualTypeArguments()[0])
+        : Optional.empty();
   }
 
   private static boolean present(String className) {

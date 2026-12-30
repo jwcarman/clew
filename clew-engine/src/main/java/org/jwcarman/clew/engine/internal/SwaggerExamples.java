@@ -15,7 +15,7 @@
  */
 package org.jwcarman.clew.engine.internal;
 
-import com.github.victools.jsonschema.generator.FieldScope;
+import com.github.victools.jsonschema.generator.MemberScope;
 import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
 import io.swagger.v3.oas.annotations.media.Schema;
 import tools.jackson.core.JacksonException;
@@ -38,19 +38,22 @@ final class SwaggerExamples {
   static void register(SchemaGeneratorConfigBuilder config, ObjectMapper mapper) {
     config
         .forFields()
-        .withInstanceAttributeOverride((node, field, context) -> addExample(node, field, mapper));
+        .withInstanceAttributeOverride((node, field, _) -> addExample(node, field, mapper));
+    config
+        .forMethods()
+        .withInstanceAttributeOverride((node, getter, _) -> addExample(node, getter, mapper));
   }
 
-  private static void addExample(ObjectNode node, FieldScope field, ObjectMapper mapper) {
-    Schema schema = field.getAnnotationConsideringFieldAndGetter(Schema.class);
+  private static void addExample(ObjectNode node, MemberScope<?, ?> member, ObjectMapper mapper) {
+    Schema schema = member.getAnnotationConsideringFieldAndGetter(Schema.class);
     if (schema == null || schema.example().isEmpty()) {
       return;
     }
     node.putArray("examples")
-        .add(typed(isNumberOrBoolean(field.getType().getErasedType()), schema.example(), mapper));
+        .add(typed(isNumberOrBoolean(member.getType().getErasedType()), schema.example(), mapper));
   }
 
-  static JsonNode typed(boolean scalar, String example, ObjectMapper mapper) {
+  private static JsonNode typed(boolean scalar, String example, ObjectMapper mapper) {
     if (scalar) {
       try {
         JsonNode parsed = mapper.readTree(example);

@@ -43,6 +43,8 @@ import org.jwcarman.clew.engine.access.DenialTranslator;
 import org.jwcarman.clew.engine.jsonrpc.ErrorCodes;
 import org.jwcarman.clew.engine.jsonrpc.JsonRpcException;
 import org.jwcarman.methodical.MethodInvocationException;
+import org.jwcarman.methodical.ParameterResolutionException;
+import org.jwcarman.methodical.ParameterResolutionException.Reason;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -208,23 +210,20 @@ class HandlerFailuresTest {
   class An_argument_failure {
 
     @Test
-    void is_invalid_params_naming_the_argument() {
-      JsonRpcException error =
-          failure(new ArgumentException("city", "Missing required argument: city"));
+    void is_invalid_params() {
+      JsonRpcException error = failure(new ParameterResolutionException(Reason.MISSING));
 
       assertThat(error).isInstanceOf(JsonRpcException.InvalidParams.class);
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-      assertThat(error).hasMessage("Missing required argument: city");
+      assertThat(error).hasMessage("No value for argument");
       assertThat(warnings()).isEmpty();
     }
 
     @Test
     void is_logged_at_debug_with_the_cause_class_and_never_the_client_value() {
       failure(
-          new ArgumentException(
-              "count",
-              "Argument 'count' is not a valid integer",
-              new NumberFormatException("For input string: \"secret-value\"")));
+          new ParameterResolutionException(
+              Reason.INVALID, new NumberFormatException("For input string: \"secret-value\"")));
 
       assertThat(logs.list)
           .singleElement()
@@ -232,7 +231,6 @@ class HandlerFailuresTest {
             assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
             assertThat(event.getFormattedMessage())
                 .contains(LABEL)
-                .contains("'count'")
                 .contains(NumberFormatException.class.getName())
                 .doesNotContain("secret-value");
             assertThat(event.getThrowableProxy()).isNull();
@@ -241,11 +239,11 @@ class HandlerFailuresTest {
 
     @Test
     void without_a_cause_is_logged_as_missing() {
-      failure(new ArgumentException("city", "Missing required argument: city"));
+      failure(new ParameterResolutionException(Reason.MISSING));
 
       assertThat(logs.list)
           .singleElement()
-          .satisfies(event -> assertThat(event.getFormattedMessage()).contains("(missing)"));
+          .satisfies(event -> assertThat(event.getFormattedMessage()).contains("(MISSING)"));
     }
   }
 

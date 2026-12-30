@@ -46,6 +46,7 @@ import org.jwcarman.clew.api.tool.ClewToolContext;
 import org.jwcarman.clew.engine.RecordingSink;
 import org.jwcarman.clew.engine.TestReplays;
 import org.jwcarman.clew.engine.handler.internal.HandlerContext;
+import org.jwcarman.methodical.ParameterResolutionException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -307,20 +308,20 @@ class HandlerInvokerTest {
       var args = json("{}");
 
       assertThatThrownBy(() -> invoker.invoke(args, NONE))
-          .isInstanceOf(ArgumentException.class)
-          .hasMessage("Missing required argument 'qty'")
-          .extracting("parameterName")
+          .isInstanceOf(ParameterResolutionException.class)
+          .hasMessage("No value for argument 'qty'")
+          .extracting(e -> ((ParameterResolutionException) e).parameter().orElseThrow().name())
           .isEqualTo("qty");
     }
 
     @Test
-    void explicit_null_for_required_argument_is_missing() {
+    void explicit_null_for_required_argument_says_it_requires_a_value() {
       var invoker = invoker("stock");
       var args = json("{\"qty\":null}");
 
       assertThatThrownBy(() -> invoker.invoke(args, NONE))
-          .isInstanceOf(ArgumentException.class)
-          .hasMessage("Missing required argument 'qty'");
+          .isInstanceOf(ParameterResolutionException.class)
+          .hasMessage("Argument 'qty' requires a value");
     }
 
     @Test
@@ -329,9 +330,9 @@ class HandlerInvokerTest {
       var args = json("{\"qty\":\"lots\"}");
 
       assertThatThrownBy(() -> invoker.invoke(args, NONE))
-          .isInstanceOf(ArgumentException.class)
+          .isInstanceOf(ParameterResolutionException.class)
           .hasMessage("Invalid value for argument 'qty': expected integer")
-          .extracting("parameterName")
+          .extracting(e -> ((ParameterResolutionException) e).parameter().orElseThrow().name())
           .isEqualTo("qty");
     }
 
@@ -341,7 +342,7 @@ class HandlerInvokerTest {
       var args = json("{\"items\":{\"sku\":\"a\"}}");
 
       assertThatThrownBy(() -> invoker.invoke(args, NONE))
-          .isInstanceOf(ArgumentException.class)
+          .isInstanceOf(ParameterResolutionException.class)
           .hasMessage("Invalid value for argument 'items': expected array");
     }
 
@@ -401,10 +402,12 @@ class HandlerInvokerTest {
 
     @Test
     void an_absent_optional_binds_empty() {
-      Object result =
-          invoker("order", converter).invoke(json("{\"id\":\"7\",\"size\":\"SMALL\"}"), NONE);
+      var ctx = stubContext();
 
-      assertThat(result).isEqualTo("7 SMALL none null");
+      Object result =
+          invoker("order", converter).invoke(json("{\"id\":\"7\",\"size\":\"SMALL\"}"), ctx);
+
+      assertThat(result).isEqualTo("7 SMALL none " + ctx);
     }
 
     @Test
@@ -421,9 +424,9 @@ class HandlerInvokerTest {
       var arguments = json("{\"id\":\"forty-two\",\"size\":\"LARGE\"}");
 
       assertThatThrownBy(() -> invoker.invoke(arguments, NONE))
-          .asInstanceOf(InstanceOfAssertFactories.type(ArgumentException.class))
+          .asInstanceOf(InstanceOfAssertFactories.type(ParameterResolutionException.class))
           .satisfies(e -> {
-            assertThat(e.parameterName()).isEqualTo("id");
+            assertThat(e.parameter().orElseThrow().name()).isEqualTo("id");
             assertThat(e.getMessage())
                 .isEqualTo("Invalid value for argument 'id'")
                 .doesNotContain("forty-two");
@@ -437,8 +440,8 @@ class HandlerInvokerTest {
       var arguments = json("{\"size\":\"LARGE\"}");
 
       assertThatThrownBy(() -> invoker.invoke(arguments, NONE))
-          .isInstanceOf(ArgumentException.class)
-          .hasMessage("Missing required argument 'id'");
+          .isInstanceOf(ParameterResolutionException.class)
+          .hasMessage("No value for argument 'id'");
     }
 
     @Test
@@ -447,7 +450,7 @@ class HandlerInvokerTest {
       var arguments = json("{\"text\":\"nothing\"}");
 
       assertThatThrownBy(() -> invoker.invoke(arguments, NONE))
-          .isInstanceOf(ArgumentException.class)
+          .isInstanceOf(ParameterResolutionException.class)
           .hasMessage("Invalid value for argument 'text'");
     }
 
@@ -466,7 +469,7 @@ class HandlerInvokerTest {
       var arguments = json("{\"text\":\"bad\"}");
 
       assertThatThrownBy(() -> invoker.invoke(arguments, NONE))
-          .isInstanceOf(ArgumentException.class)
+          .isInstanceOf(ParameterResolutionException.class)
           .hasMessage("Invalid value for argument 'text'")
           .hasRootCauseMessage("bad value secret");
     }

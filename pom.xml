@@ -81,7 +81,7 @@
         <pitest.version>1.30.2</pitest.version>
 
         <spring-boot.version>4.2.1</spring-boot.version>
-        <methodical.version>0.14.0</methodical.version>
+        <methodical.version>0.15.0</methodical.version>
         <specular.version>0.6.0</specular.version>
         <jsonschema-generator.version>5.0.0</jsonschema-generator.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
@@ -133,6 +133,16 @@
                 <version>${methodical.version}</version>
             </dependency>
             <dependency>
+                <groupId>org.jwcarman.methodical</groupId>
+                <artifactId>methodical-schema</artifactId>
+                <version>${methodical.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jwcarman.methodical</groupId>
+                <artifactId>methodical-schema-validation</artifactId>
+                <version>${methodical.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>org.jwcarman</groupId>
                 <artifactId>specular</artifactId>
                 <version>${specular.version}</version>
@@ -140,16 +150,6 @@
             <dependency>
                 <groupId>com.github.victools</groupId>
                 <artifactId>jsonschema-generator</artifactId>
-                <version>${jsonschema-generator.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.github.victools</groupId>
-                <artifactId>jsonschema-module-jackson</artifactId>
-                <version>${jsonschema-generator.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.github.victools</groupId>
-                <artifactId>jsonschema-module-jakarta-validation</artifactId>
                 <version>${jsonschema-generator.version}</version>
             </dependency>
             <dependency>

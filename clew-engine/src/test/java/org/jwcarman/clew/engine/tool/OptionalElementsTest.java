@@ -39,7 +39,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.jwcarman.clew.api.ClewParam;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.api.tool.ToolResult;
-import org.jwcarman.clew.engine.internal.SchemaValidator;
+import org.jwcarman.methodical.schema.validation.SchemaValidator;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;

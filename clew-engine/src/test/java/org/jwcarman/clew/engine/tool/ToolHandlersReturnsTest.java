@@ -337,11 +337,12 @@ class ToolHandlersReturnsTest {
                   {
                     "type": "object",
                     "properties": {
+                      "anonymous": {"type": "boolean"},
                       "claims": {"type": "object"},
                       "issuer": {"type": "string"},
                       "subject": {"type": "string"}
                     },
-                    "required": ["claims", "issuer", "subject"]
+                    "required": ["anonymous", "claims", "issuer", "subject"]
                   }
                   """));
     }

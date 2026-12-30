@@ -15,42 +15,15 @@
  */
 package org.jwcarman.clew.engine.tool;
 
-import com.fasterxml.classmate.ResolvedType;
-import com.github.victools.jsonschema.generator.CustomDefinition;
-import com.github.victools.jsonschema.generator.FieldScope;
-import com.github.victools.jsonschema.generator.MethodScope;
-import com.github.victools.jsonschema.generator.Option;
-import com.github.victools.jsonschema.generator.OptionPreset;
-import com.github.victools.jsonschema.generator.SchemaBuilder;
-import com.github.victools.jsonschema.generator.SchemaGenerationContext;
-import com.github.victools.jsonschema.generator.SchemaGenerator;
-import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
-import com.github.victools.jsonschema.generator.SchemaVersion;
-import com.github.victools.jsonschema.module.jackson.JacksonOption;
-import com.github.victools.jsonschema.module.jackson.JacksonSchemaModule;
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.RecordComponent;
-import java.math.BigInteger;
-import java.net.URI;
-import java.net.URL;
-import java.time.Duration;
-import java.time.LocalTime;
-import java.time.MonthDay;
-import java.time.Period;
-import java.time.Year;
-import java.time.YearMonth;
-import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import org.jwcarman.clew.api.tool.ToolResult;
 import org.jwcarman.clew.engine.handler.AnnotationText;
@@ -59,16 +32,17 @@ import org.jwcarman.clew.engine.handler.HandlerParameter;
 import org.jwcarman.clew.engine.handler.Nullability;
 import org.jwcarman.clew.engine.handler.internal.BindingIntrospection;
 import org.jwcarman.clew.engine.internal.AnnotationModules;
-import org.jwcarman.clew.engine.internal.OptionalValues;
-import org.jwcarman.clew.engine.internal.SchemaAnnotations;
-import org.jwcarman.clew.engine.internal.UnsupportedAnnotationException;
+import org.jwcarman.methodical.BoundParameter;
+import org.jwcarman.methodical.ParameterInfo;
+import org.jwcarman.methodical.ParameterResolver;
+import org.jwcarman.methodical.schema.JsonSchemas;
+import org.jwcarman.methodical.schema.MethodSchemas;
 import org.jwcarman.specular.TypeRef;
 import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
 import tools.jackson.databind.node.ArrayNode;
-import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -97,35 +71,24 @@ import tools.jackson.databind.node.ObjectNode;
  * NON_ABSENT} or {@code NON_EMPTY}. A bean property with a field initialiser is still required on
  * input.
  *
- * <p>Nullable: an {@code Optional} (of any kind) or {@code @Nullable} field that is not a primitive
- * may be read or written as {@code null}, so its schema admits {@code null} ({@code "type":
- * ["string", "null"]}, or a {@code -nullable} definition under {@code $defs}) in both the input and
- * the output schema; so does such a top-level parameter in the input schema ({@code "type": [<t>,
- * "null"]}, or {@code anyOf} its schema and {@code null}), unless it is mirrored into a header,
- * which cannot carry null. An {@code Optional} inside a list, array or map, at any depth, admits
- * {@code null} too, as the empty value it is read as; any other element does not. A known
- * {@code @Nullable} on a primitive is a startup error.
+ * <p>Nullable: an {@code Optional} (of any kind) or {@code @Nullable} property that is not a
+ * primitive may be read or written as {@code null}, so its schema admits {@code null}, in the input
+ * and the output schema alike; so does such a top-level parameter, unless it is mirrored into a
+ * header, which cannot carry null. {@code @NotNull}, {@code @NotEmpty} or {@code @NotBlank} on a
+ * {@code @Nullable} one makes it required and refuses null. A known {@code @Nullable} on a
+ * primitive is a startup error.
  *
  * <p>Keywords: Swagger {@code @Schema} annotations, and Jakarta Validation constraints when that
- * jar is on the class path, add keywords (see {@link AnnotationModules}); a {@code Map}'s values
- * are described under {@code additionalProperties}. Every property of a tool's input needs a
- * description, which a model reads to know what to send; a record that is only elicited does not.
- * {@code OptionalInt} and {@code OptionalLong} are described as {@code integer}, {@code
- * OptionalDouble} as {@code number}. A {@code float}, {@code double}, {@code byte} or {@code long}
- * (and their wrappers and {@code Optional}s) is bounded by its range, so a value it would bind
- * wrongly (as an infinity, a negative byte, or {@link Long#MAX_VALUE}) is refused.
+ * jar is on the class path, add keywords (see {@link AnnotationModules}); a constraint that no
+ * keyword can enforce is a startup error. Every property of a tool's input needs a description,
+ * which a model reads to know what to send; a record that is only elicited does not. A number is
+ * bounded by its type's range, so a value it would bind wrongly is refused.
  *
- * <p>Known gaps, where the schema can disagree with binding: {@code @JsonUnwrapped} is not handled,
- * so an unwrapped child may get a wrong {@code required} set; a {@code @Nullable} on a type
- * argument or array element does not make the field optional; a custom serializer or deserializer
- * registered on the mapper is invisible to the generator, which still describes the Java type's
- * members; names come from the mapper's serialization introspection, so a property named
- * differently for reading than for writing (asymmetric {@code @JsonProperty} on a setter and a
- * getter, say) is advertised by its written name; enum constants are the values the mapper writes,
- * so a mapper that reads them differently (writing with {@code toString()} but reading names, say)
- * disagrees; and the {@code java.time} types are described as the mapper writes them by default, as
- * strings, not as the numbers a mapper writing dates as timestamps would use. In each case annotate
- * the type to match, or supply the schema with {@code @ClewTool(inputSchema)}.
+ * <p>Known gaps: a custom serializer or deserializer registered on the mapper is invisible to the
+ * schema, which still describes the Java type's members; and the {@code java.time} types are
+ * described as the mapper writes them by default, as strings, not as the numbers a mapper writing
+ * dates as timestamps would use. For either, annotate the type to match, or supply the schema with
+ * {@code @ClewTool(inputSchema)}.
  */
 public final class ToolSchemaGenerator {
 
@@ -137,90 +100,9 @@ public final class ToolSchemaGenerator {
   private static final String INTEGER = "integer";
 
   private static final String STRING = "string";
-  private static final String FORMAT = "format";
 
-  /**
-   * A number type's JSON type and the bounds within which it binds without loss, as keywords and
-   * values in order. The bounds are clew's own schema keywords, so they are plain number nodes,
-   * never written by the application's mapper.
-   */
-  private record Range(String type, List<Map.Entry<String, JsonNode>> bounds) {}
-
-  private static final JsonNodeFactory NUMBERS = JsonNodeFactory.instance;
-  private static final String MINIMUM = "minimum";
-  private static final String MAXIMUM = "maximum";
-
-  private static final Range FLOAT_RANGE =
-      new Range(
-          "number",
-          List.of(
-              Map.entry(MINIMUM, NUMBERS.numberNode(-Float.MAX_VALUE)),
-              Map.entry(MAXIMUM, NUMBERS.numberNode(Float.MAX_VALUE))));
-  private static final Range DOUBLE_RANGE =
-      new Range(
-          "number",
-          List.of(
-              Map.entry(MINIMUM, NUMBERS.numberNode(-Double.MAX_VALUE)),
-              Map.entry(MAXIMUM, NUMBERS.numberNode(Double.MAX_VALUE))));
-  private static final Range BYTE_RANGE =
-      new Range(
-          INTEGER,
-          List.of(
-              Map.entry(MINIMUM, NUMBERS.numberNode((int) Byte.MIN_VALUE)),
-              Map.entry(MAXIMUM, NUMBERS.numberNode((int) Byte.MAX_VALUE))));
-
-  /**
-   * A {@code long} has only an exclusive maximum of 2^63: a long-valued {@code minimum} would make
-   * the validator convert each argument to a long, which fails past the long range.
-   */
-  private static final Range LONG_RANGE =
-      new Range(
-          INTEGER,
-          List.of(
-              Map.entry(
-                  "exclusiveMaximum",
-                  NUMBERS.numberNode(BigInteger.ONE.shiftLeft(Long.SIZE - 1)))));
-
-  /**
-   * The number types the binding mapper would read wrongly beyond their range, rather than refuse:
-   * a {@code float} or {@code double} reads a number past its largest finite value as an infinity,
-   * a {@code byte} reads 128 to 255 as negative, and a {@code long} reads 2^63 written as a decimal
-   * ({@code 9223372036854775808.0}) as {@link Long#MAX_VALUE}.
-   */
-  private static final Map<Class<?>, Range> RANGES =
-      Map.of(
-          float.class, FLOAT_RANGE,
-          Float.class, FLOAT_RANGE,
-          double.class, DOUBLE_RANGE,
-          Double.class, DOUBLE_RANGE,
-          byte.class, BYTE_RANGE,
-          Byte.class, BYTE_RANGE,
-          long.class, LONG_RANGE,
-          Long.class, LONG_RANGE);
-
-  /**
-   * The types whose generator default disagrees with what the binding mapper writes and reads, with
-   * the type (and format) that agrees: a {@code byte[]} (base64) and {@code char[]}, which it
-   * writes as one string; a {@code LocalTime}, which has no offset, so is not an RFC 3339 {@code
-   * time}; a {@code Duration} or {@code Period}, which may be negative ({@code PT-1M}), so is not
-   * an RFC 3339 {@code duration}; a {@code URI}, which may be relative; and {@code URL}, {@code
-   * Locale}, {@code Year}, {@code YearMonth}, {@code MonthDay} and {@code ZoneOffset}, which it
-   * writes as scalars. Each entry is the definition's keywords and values, in pairs.
-   */
-  private static final Map<Class<?>, List<String>> FIXED_TYPES =
-      Map.ofEntries(
-          Map.entry(byte[].class, List.of(TYPE, STRING, "contentEncoding", "base64")),
-          Map.entry(char[].class, List.of(TYPE, STRING)),
-          Map.entry(LocalTime.class, List.of(TYPE, STRING)),
-          Map.entry(Duration.class, List.of(TYPE, STRING)),
-          Map.entry(Period.class, List.of(TYPE, STRING)),
-          Map.entry(URI.class, List.of(TYPE, STRING, FORMAT, "uri-reference")),
-          Map.entry(URL.class, List.of(TYPE, STRING, FORMAT, "uri")),
-          Map.entry(Locale.class, List.of(TYPE, STRING)),
-          Map.entry(Year.class, List.of(TYPE, INTEGER)),
-          Map.entry(YearMonth.class, List.of(TYPE, STRING)),
-          Map.entry(MonthDay.class, List.of(TYPE, STRING)),
-          Map.entry(ZoneOffset.class, List.of(TYPE, STRING)));
+  /** Marks the parameters a tool's caller supplies, all of which the input schema describes. */
+  private static final ParameterResolver<Object> DESCRIBED = parameter -> Optional.empty();
 
   private static final TypeRef<Object> OBJECT = TypeRef.of(Object.class);
 
@@ -236,28 +118,16 @@ public final class ToolSchemaGenerator {
   private final AnnotationText text;
 
   /** Describes what the binding mapper reads: tool arguments. */
-  private final SchemaGenerator inputGenerator;
-
-  /** Describes what the binding mapper writes: structured results. */
-  private final SchemaGenerator outputGenerator;
+  private final MethodSchemas inputSchemas;
 
   /**
-   * As {@link #inputGenerator}, but for a record that is only elicited, whose form is for a person,
+   * As {@link #inputSchemas}, but for a record that is only elicited, whose form is for a person,
    * so its components need no description.
    */
-  private final SchemaGenerator argumentGenerator;
+  private final JsonSchemas argumentSchemas;
 
-  /** Each class's property names when read, by field name, as the binding mapper sees them. */
-  private final Map<Class<?>, Map<String, String>> readNames = new ConcurrentHashMap<>();
-
-  /** Each class's property names when written, by field name, as the binding mapper sees them. */
-  private final Map<Class<?>, Map<String, String>> writtenNames = new ConcurrentHashMap<>();
-
-  /** Each class's fields whose properties the binding mapper drops when reading. */
-  private final Map<Class<?>, Set<String>> droppedOnRead = new ConcurrentHashMap<>();
-
-  /** Each class's fields whose properties the binding mapper drops when writing. */
-  private final Map<Class<?>, Set<String>> droppedOnWrite = new ConcurrentHashMap<>();
+  /** Describes what the binding mapper writes: structured results. */
+  private final JsonSchemas resultSchemas;
 
   /**
    * Creates a generator driven by {@code binding}, the mapper that binds arguments and writes
@@ -275,249 +145,17 @@ public final class ToolSchemaGenerator {
   public ToolSchemaGenerator(ObjectMapper binding, AnnotationText text) {
     this.mapper = binding;
     this.text = text;
-    Function<FieldScope, String> readName =
-        field ->
-            readNames
-                .computeIfAbsent(
-                    describedType(field),
-                    t ->
-                        names(
-                            BindingIntrospection.forDeserialization(binding, t),
-                            BeanPropertyDefinition::couldDeserialize))
-                .get(field.getDeclaredName());
-    Predicate<FieldScope> droppedOnReading =
-        field ->
-            droppedOnRead
-                .computeIfAbsent(
-                    describedType(field), t -> BindingIntrospection.droppedOnRead(binding, t))
-                .contains(field.getDeclaredName());
-    this.inputGenerator =
-        generator(
-            binding, text, readName, droppedOnReading, new RequiredFields(binding, false), true);
-    this.argumentGenerator =
-        generator(
-            binding, text, readName, droppedOnReading, new RequiredFields(binding, false), false);
-    this.outputGenerator =
-        generator(
-            binding,
-            text,
-            field ->
-                writtenNames
-                    .computeIfAbsent(
-                        describedType(field),
-                        t ->
-                            names(
-                                BindingIntrospection.forSerialization(binding, t),
-                                BeanPropertyDefinition::couldSerialize))
-                    .get(field.getDeclaredName()),
-            field ->
-                droppedOnWrite
-                    .computeIfAbsent(
-                        describedType(field), t -> BindingIntrospection.droppedOnWrite(binding, t))
-                    .contains(field.getDeclaredName()),
-            new RequiredFields(binding, true),
-            false);
+    this.inputSchemas =
+        MethodSchemas.create(schemas(binding, new SchemaRules(binding, text, false, true)));
+    this.argumentSchemas = schemas(binding, new SchemaRules(binding, text, false, false));
+    this.resultSchemas = schemas(binding, new SchemaRules(binding, text, true, false));
   }
 
-  /**
-   * A generator that leaves out the fields {@code dropped} names. The Jackson module's own checks
-   * miss the ignorals and inclusions Jackson applies only when it builds a (de)serializer
-   * (class-level {@code @JsonIgnoreProperties} under a naming strategy,
-   * {@code @JsonIncludeProperties}, config overrides), so the binding mapper's own view is added.
-   * When {@code described}, a property the model fills in must have a description.
-   */
-  private static SchemaGenerator generator(
-      ObjectMapper binding,
-      AnnotationText text,
-      Function<FieldScope, String> name,
-      Predicate<FieldScope> dropped,
-      RequiredFields required,
-      boolean described) {
-    SchemaGeneratorConfigBuilder config =
-        new SchemaGeneratorConfigBuilder(
-            binding, SchemaVersion.DRAFT_2020_12, OptionPreset.PLAIN_JSON);
-    // Registered before the Jackson module so it wins: victools takes the first name it is given.
-    // A known name is returned even when it equals the declared one, so a mixin that undoes a
-    // @JsonProperty rename wins over the Jackson module's direct reading of the annotation, as it
-    // does in binding; null leaves an unknown field to the module.
-    config.forFields().withPropertyNameOverrideResolver(name::apply);
-    config.forFields().withIgnoreCheck(dropped);
-    config.forFields().withRequiredCheck(required::isRequired);
-    config.forFields().withNullableCheck(required::isNullable);
-    // Registered before the Swagger module so they win: victools takes the first text it is given.
-    config.forFields().withTitleResolver(field -> schemaText(field, text, TITLE, Schema::title));
-    config
-        .forFields()
-        .withDescriptionResolver(
-            field -> schemaText(field, text, DESCRIPTION, Schema::description));
-    if (described) {
-      config.forFields().withInstanceAttributeOverride(ToolSchemaGenerator::requireDescription);
-    }
-    config
-        .forTypesInGeneral()
-        .withCustomDefinitionProvider((javaType, context) ->
-            OptionalValues.valueType(javaType)
-                .map(value -> optionalDefinition(value, context))
-                .orElseGet(() -> customDefinition(javaType.getErasedType(), binding)));
-    config.with(Option.MAP_VALUES_AS_ADDITIONAL_PROPERTIES);
-    // The option's own check would call the items of an Optional<List<T>> nullable, so clew unwraps
-    // a member's Optional itself and RequiredFields alone says what may be null.
-    config.without(Option.FLATTENED_OPTIONALS);
-    config.with(Option.NULLABLE_ARRAY_ITEMS_ALLOWED);
-    config
-        .forFields()
-        .withTargetTypeOverridesResolver(
-            field -> OptionalValues.valueType(field.getType()).map(List::of).orElse(null));
-    AnnotationModules.register(config, binding);
-    return new SchemaGenerator(
-        config
-            .with(
-                new JacksonSchemaModule(
-                    JacksonOption.FLATTENED_ENUMS_FROM_JSONVALUE,
-                    JacksonOption.FLATTENED_ENUMS_FROM_JSONPROPERTY))
-            .build());
-  }
-
-  /**
-   * The definition of an {@code Optional} that is not a member's own type or the item of its
-   * container, such as a map's value: its value or {@code null}, inline.
-   */
-  private static CustomDefinition optionalDefinition(
-      ResolvedType value, SchemaGenerationContext context) {
-    return inline(OptionalValues.orNull(context.createDefinitionReference(value)));
-  }
-
-  /**
-   * The definition of {@code type} where the generator's own would disagree with binding, or null
-   * to leave it to the generator: a {@link #RANGES} entry, bounded, inline; a {@link #FIXED_TYPES}
-   * entry, inline; a {@link JsonNode}, any value; an enum, the values the binding mapper writes for
-   * its constants (so {@code @JsonValue}, {@code @JsonProperty}, {@code @EnumNaming} and the
-   * mapper's enum features all count), with their type when they share one.
-   */
-  private static CustomDefinition customDefinition(Class<?> type, ObjectMapper binding) {
-    Range range = RANGES.get(type);
-    if (range != null) {
-      ObjectNode definition = binding.createObjectNode();
-      definition.put(TYPE, range.type());
-      range.bounds().forEach(bound -> definition.set(bound.getKey(), bound.getValue()));
-      return inline(definition);
-    }
-    List<String> fixed = FIXED_TYPES.get(type);
-    if (fixed != null) {
-      ObjectNode definition = binding.createObjectNode();
-      for (int i = 0; i < fixed.size(); i += 2) {
-        definition.put(fixed.get(i), fixed.get(i + 1));
-      }
-      return inline(definition);
-    }
-    if (type == JsonNode.class) {
-      return inline(binding.createObjectNode());
-    }
-    if (type.isEnum() && type.getEnumConstants().length > 0) {
-      return new CustomDefinition(enumDefinition(type, binding));
-    }
-    return null;
-  }
-
-  /**
-   * A field's {@code @Schema} title or description (on the field or its getter) with its
-   * placeholders resolved, or null when it has none. A container's items are left to the Swagger
-   * module, which reads them from {@code @ArraySchema(schema)}.
-   */
-  private static String schemaText(
-      FieldScope field, AnnotationText text, String keyword, Function<Schema, String> attribute) {
-    if (field.isFakeContainerItemScope()) {
-      return null;
-    }
-    Schema annotation = SchemaAnnotations.schemaOf(field.getRawMember());
-    if (annotation == null) {
-      MethodScope getter = field.findGetter();
-      annotation = getter == null ? null : SchemaAnnotations.schemaOf(getter.getRawMember());
-    }
-    String raw = annotation == null ? "" : attribute.apply(annotation);
-    if (raw.isEmpty()) {
-      return null;
-    }
-    Class<?> owner = field.getDeclaringType().getErasedType();
-    return AnnotationText.resolve(
-        text,
-        owner.getName(),
-        "@Schema %s of %s '%s'"
-            .formatted(keyword, owner.isRecord() ? "component" : "field", field.getDeclaredName()),
-        raw);
-  }
-
-  /**
-   * Refuses a property without a description: the model fills it in, and reads nothing but its name
-   * and its description to know what to send. A container's items share the property's.
-   */
-  private static void requireDescription(
-      ObjectNode property, FieldScope field, SchemaGenerationContext context) {
-    if (field.isFakeContainerItemScope()) {
-      return;
-    }
-    JsonNode description = property.get(DESCRIPTION);
-    if (description == null || description.asString().isBlank()) {
-      throw new Undescribed(field);
-    }
-  }
-
-  /** A property of a tool's argument without a description. */
-  static final class Undescribed extends RuntimeException {
-
-    private static final long serialVersionUID = 1L;
-
-    Undescribed(FieldScope field) {
-      super(message(field));
-    }
-
-    private static String message(FieldScope field) {
-      Class<?> owner = field.getDeclaringType().getErasedType();
-      return "add @Schema(description = \"…\") to %s %s of %s %s"
-          .formatted(
-              owner.isRecord() ? "component" : "field",
-              field.getDeclaredName(),
-              owner.isRecord() ? "record" : "class",
-              owner.getSimpleName());
-    }
-  }
-
-  private static CustomDefinition inline(ObjectNode definition) {
-    return new CustomDefinition(
-        definition,
-        CustomDefinition.DefinitionType.INLINE,
-        CustomDefinition.AttributeInclusion.YES);
-  }
-
-  /**
-   * An enum's values as the binding mapper writes them ({@code const} for a single constant, as the
-   * generator writes it), with {@code "type"} when they are all strings or all integers.
-   */
-  private static ObjectNode enumDefinition(Class<?> type, ObjectMapper binding) {
-    ArrayNode values = binding.createArrayNode();
-    for (Object constant : type.getEnumConstants()) {
-      values.add(binding.valueToTree(constant));
-    }
-    ObjectNode definition = binding.createObjectNode();
-    if (values.valueStream().allMatch(JsonNode::isString)) {
-      definition.put(TYPE, STRING);
-    } else if (values.valueStream().allMatch(JsonNode::isIntegralNumber)) {
-      definition.put(TYPE, INTEGER);
-    }
-    if (values.size() == 1) {
-      definition.set("const", values.get(0));
-    } else {
-      definition.set("enum", values);
-    }
-    return definition;
-  }
-
-  /**
-   * The type whose schema the field is part of. For an inherited field that is the subclass, not
-   * the class that declares the field, so the subclass's own naming, ignorals and inclusions apply.
-   */
-  static Class<?> describedType(FieldScope field) {
-    return field.getDeclaringTypeMembers().mainTypeAndOverrides().get(0).getErasedType();
+  private static JsonSchemas schemas(ObjectMapper binding, SchemaRules rules) {
+    JsonSchemas.Builder schemas = JsonSchemas.builder(binding).requireProperties();
+    schemas.annotations(rules);
+    AnnotationModules.libraries(schemas, binding);
+    return schemas.build();
   }
 
   /**
@@ -552,52 +190,38 @@ public final class ToolSchemaGenerator {
   public ObjectNode inputSchema(ToolSignature sig) {
     try {
       return buildInputSchema(sig);
-    } catch (RequiredFields.Refused | Undescribed | UnsupportedAnnotationException e) {
+    } catch (SchemaRules.Refused | IllegalArgumentException e) {
       throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
     }
   }
 
   private ObjectNode buildInputSchema(ToolSignature sig) {
-    SchemaBuilder builder = inputGenerator.buildMultipleSchemaDefinitions();
-    Map<HandlerParameter, ObjectNode> references = new LinkedHashMap<>();
-    Set<HandlerParameter> nullable = new HashSet<>();
-    ArrayNode required = mapper.createArrayNode();
     Parameter[] declared = sig.handler().method().getParameters();
+    List<BoundParameter> bound = new ArrayList<>();
     for (int i = 0; i < sig.parameters().size(); i++) {
       HandlerParameter parameter = sig.parameters().get(i);
-      if (parameter.isContext()) {
-        continue;
-      }
-      ObjectNode reference =
-          AnnotationModules.parameterSchema(
-              declared[i],
-              parameter.type().type(),
-              builder::createSchemaReference,
-              "parameter '%s'".formatted(parameter.name()));
-      AnnotationModules.applyTo(declared[i], reference, mapper);
-      resolveTitle(reference, sig, parameter);
-      references.put(parameter, reference);
-      if (Nullability.isNullable(declared[i])) {
-        nullable.add(parameter);
-      }
-      if (parameter.required()) {
-        required.add(parameter.name());
+      if (!parameter.isContext()) {
+        bound.add(
+            new BoundParameter(
+                new ParameterInfo(declared[i], i, parameter.name(), parameter.type()),
+                DESCRIBED,
+                parameter.required(),
+                parameter.header() == null && Nullability.isNullable(declared[i])));
       }
     }
-    ObjectNode defs = builder.collectDefinitions(DEFS);
-
-    ObjectNode schema = mapper.createObjectNode();
-    schema.put(TYPE, "object");
-    ObjectNode properties = schema.putObject("properties");
-    references.forEach((parameter, reference) ->
-        properties.set(
-            parameter.name(),
-            propertyOf(sig, parameter, reference, defs, nullable.contains(parameter))));
-    if (!required.isEmpty()) {
-      schema.set("required", required);
+    ObjectNode schema = inputSchemas.parameters(bound, DESCRIBED);
+    ObjectNode properties = (ObjectNode) schema.get("properties");
+    ObjectNode defs =
+        schema.get(DEFS) instanceof ObjectNode shared ? shared : mapper.createObjectNode();
+    for (HandlerParameter parameter : sig.parameters()) {
+      if (!parameter.isContext()) {
+        ObjectNode property = (ObjectNode) properties.get(parameter.name());
+        resolveTitle(property, sig, parameter);
+        properties.set(parameter.name(), propertyOf(sig, parameter, property, defs));
+      }
     }
-    if (!defs.isEmpty()) {
-      schema.set(DEFS, defs);
+    if (defs.isEmpty()) {
+      schema.remove(DEFS);
     }
     return schema;
   }
@@ -617,17 +241,11 @@ public final class ToolSchemaGenerator {
   }
 
   private ObjectNode propertyOf(
-      ToolSignature sig,
-      HandlerParameter parameter,
-      ObjectNode reference,
-      ObjectNode defs,
-      boolean nullable) {
+      ToolSignature sig, HandlerParameter parameter, ObjectNode reference, ObjectNode defs) {
     ObjectNode property;
     if (parameter.header() != null) {
       // Mirrored into a header, which cannot carry null: the argument is omitted instead.
       property = headerProperty(sig, parameter, reference, defs);
-    } else if (nullable && !OptionalValues.admitsAnyType(reference)) {
-      property = OptionalValues.orNull(reference);
     } else {
       property = reference;
     }
@@ -647,14 +265,8 @@ public final class ToolSchemaGenerator {
    */
   public ObjectNode argumentSchema(Class<?> type) {
     try {
-      SchemaBuilder builder = argumentGenerator.buildMultipleSchemaDefinitions();
-      ObjectNode schema = builder.createSchemaReference(type);
-      ObjectNode defs = builder.collectDefinitions(DEFS);
-      if (!defs.isEmpty()) {
-        schema.set(DEFS, defs);
-      }
-      return schema;
-    } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
+      return argumentSchemas.forReading(type);
+    } catch (SchemaRules.Refused | IllegalArgumentException e) {
       throw new IllegalArgumentException(type.getName() + ": " + e.getMessage(), e);
     }
   }
@@ -741,8 +353,8 @@ public final class ToolSchemaGenerator {
       return Optional.empty();
     }
     try {
-      return Optional.of(buildOutputSchema(shape.described()));
-    } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
+      return Optional.of(resultSchemas.forWriting(shape.described()));
+    } catch (SchemaRules.Refused | IllegalArgumentException e) {
       throw new IllegalStateException("%s: %s".formatted(sig.subject(), e.getMessage()), e);
     }
   }
@@ -757,8 +369,8 @@ public final class ToolSchemaGenerator {
    */
   public ObjectNode resultSchema(Class<?> type) {
     try {
-      return buildOutputSchema(TypeRef.of(type));
-    } catch (RequiredFields.Refused | UnsupportedAnnotationException e) {
+      return resultSchemas.forWriting(type);
+    } catch (SchemaRules.Refused | IllegalArgumentException e) {
       throw new IllegalArgumentException(type.getName() + ": " + e.getMessage(), e);
     }
   }
@@ -816,16 +428,6 @@ public final class ToolSchemaGenerator {
     };
   }
 
-  private ObjectNode buildOutputSchema(TypeRef<?> type) {
-    SchemaBuilder builder = outputGenerator.buildMultipleSchemaDefinitions();
-    ObjectNode schema = builder.createSchemaReference(type.type());
-    ObjectNode defs = builder.collectDefinitions(DEFS);
-    if (!defs.isEmpty()) {
-      schema.set(DEFS, defs);
-    }
-    return schema;
-  }
-
   /**
    * The property of an argument mirrored into a header: a client checks its type where it stands,
    * without following {@code $ref}, so a reference into {@code $defs} is replaced by a copy.
@@ -842,7 +444,7 @@ public final class ToolSchemaGenerator {
       property = def.deepCopy();
       property.setAll(reference);
     }
-    JsonNode type = property.get(TYPE);
+    JsonNode type = withoutNull(property.get(TYPE));
     if (type == null || !type.isString() || !HEADER_TYPES.contains(type.asString())) {
       throw new IllegalStateException(
           ("%s: parameter '%s' has @ClewParam(header = \"%s\"), but its schema type is %s; an"
@@ -854,7 +456,17 @@ public final class ToolSchemaGenerator {
                   parameter.header(),
                   type == null ? "unstated" : type.toString()));
     }
+    property.set(TYPE, type);
     property.put(X_MCP_HEADER, parameter.header());
     return property;
+  }
+
+  /** {@code ["integer", "null"]} as {@code "integer"}: a header leaves an empty argument out. */
+  private static JsonNode withoutNull(JsonNode type) {
+    return type instanceof ArrayNode types
+            && types.size() == 2
+            && "null".equals(types.get(1).asString())
+        ? types.get(0)
+        : type;
   }
 }

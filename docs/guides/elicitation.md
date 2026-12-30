@@ -191,5 +191,6 @@ compiled on each of those rounds.
 
 The form carries only the vocabulary the MCP elicitation form allows. A `pattern`, an exclusive
 bound (`@Positive`) or an example is not shown, but the answer is also validated against the full
-schema a tool parameter of the type would get, so they are still enforced. A `URI` component is
+schema a tool parameter of the type would get, so they are still enforced. A constraint that schema
+can't enforce, such as `@Past`, makes `elicit` fail. A `URI` component is
 `format: uri` (the answer must be absolute), where a tool argument is `uri-reference`.

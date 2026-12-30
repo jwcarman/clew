@@ -45,6 +45,7 @@ import org.jwcarman.clew.engine.tool.ToolSchemaGenerator;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
@@ -120,7 +121,10 @@ class AutoFilterTest {
 
     @Test
     void no_input_has_no_filter() {
-      assertThat(filter(schemas, Payload.class, Void.class)).isEmpty();
+      ObjectNode none = JsonNodeFactory.instance.objectNode();
+
+      assertThat(AutoFilter.of(Payload.class, Void.class, none, schemas, "Event 'thing'"))
+          .isEmpty();
     }
 
     @Test

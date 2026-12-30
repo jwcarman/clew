@@ -415,7 +415,7 @@ class PromptHandlersTest {
 
       JsonRpcError error = onlyError();
       assertThat(error.code()).isEqualTo(ErrorCodes.INVALID_PARAMS);
-      assertThat(error.message()).isEqualTo("Missing required argument 'name'");
+      assertThat(error.message()).isEqualTo("No value for argument 'name'");
     }
 
     @Test

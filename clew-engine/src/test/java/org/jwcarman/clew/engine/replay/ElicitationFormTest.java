@@ -95,8 +95,9 @@ class ElicitationFormTest {
       @Schema(example = "Paris") String city,
       @Schema(allowableValues = {"a", "b"}) String letter,
       @Schema(defaultValue = "many") int notANumber,
-      @Schema(defaultValue = "MEDIUM") Portion notAValue,
-      @Size(max = 4) boolean flag) {}
+      @Schema(defaultValue = "MEDIUM") Portion notAValue) {}
+
+  record Unenforceable(@Size(max = 4) boolean flag) {}
 
   record Dated(
       URI uri,
@@ -245,10 +246,17 @@ class ElicitationFormTest {
       assertThat(schema.at("/properties/positive")).isEqualTo(json("{\"type\":\"integer\"}"));
       assertThat(schema.at("/properties/city")).isEqualTo(json("{\"type\":\"string\"}"));
       assertThat(schema.at("/properties/letter")).isEqualTo(json("{\"type\":\"string\"}"));
-      assertThat(schema.at("/properties/flag")).isEqualTo(json("{\"type\":\"boolean\"}"));
       // A default that is no number, or no value of the enum, is not offered.
       assertThat(schema.at("/properties/notANumber")).isEqualTo(json("{\"type\":\"integer\"}"));
       assertThat(keywords(schema.at("/properties/notAValue"))).containsExactly("type", "oneOf");
+    }
+
+    @Test
+    void a_constraint_nothing_would_enforce_is_refused() {
+      assertThatThrownBy(() -> shape(Unenforceable.class))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining("'flag'")
+          .hasMessageContaining("@Size");
     }
 
     @ParameterizedTest

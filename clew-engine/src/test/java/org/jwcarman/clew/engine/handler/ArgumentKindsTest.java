@@ -36,6 +36,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.jwcarman.methodical.ParameterResolutionException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -150,8 +152,9 @@ class ArgumentKindsTest {
         arguments("floating", "\"x\"", "number"),
         arguments("decimal", "\"x\"", "number"),
         arguments("text", "{}", "string"),
-        arguments("character", "\"xy\"", "string"),
-        arguments("size", "\"NOPE\"", "string"),
+        arguments("character", "{}", "string"),
+        arguments("size", "{}", "string"),
+        arguments("day", "{}", "string"),
         arguments("ints", "\"x\"", "array"),
         arguments("list", "\"x\"", "array"),
         arguments("map", "\"x\"", "object"),
@@ -175,25 +178,23 @@ class ArgumentKindsTest {
       JsonNode arguments = json("{\"value\":" + value + "}");
 
       assertThatThrownBy(() -> invoker.invoke(arguments, null))
-          .isInstanceOf(ArgumentException.class)
+          .isInstanceOf(ParameterResolutionException.class)
           .hasMessage("Invalid value for argument 'value': expected " + kind);
     }
 
-    @Test
-    void a_type_with_no_obvious_kind_names_none() {
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"character", "size", "day"})
+    void a_bad_value_of_the_right_kind_names_no_kind(String name) {
       HandlerInvoker invoker =
           new HandlerInvoker(
               HandlerMethod.of(
-                  method(Handlers.class, "day"),
-                  Handlers.class,
-                  "Handler method",
-                  HandlerKind.TOOL),
+                  method(Handlers.class, name), Handlers.class, "Handler method", HandlerKind.TOOL),
               new Handlers(),
               mapper);
-      JsonNode arguments = json("{\"value\":{\"x\":1}}");
+      JsonNode arguments = json("{\"value\":\"NOPE\"}");
 
       assertThatThrownBy(() -> invoker.invoke(arguments, null))
-          .isInstanceOf(ArgumentException.class)
+          .isInstanceOf(ParameterResolutionException.class)
           .hasMessage("Invalid value for argument 'value'");
     }
   }

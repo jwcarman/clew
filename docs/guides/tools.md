@@ -248,10 +248,11 @@ public Booking book(
 }
 ```
 
-`@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`, `@Positive`, `@Negative`, `@NotBlank`,
-`@NotEmpty`, `@Email` and `@Pattern` become `minLength`, `maxLength`, `minItems`, `maxItems`,
-`minProperties`, `maxProperties`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`,
-`format` and `pattern`. `@Schema` gives `title`, `description`, `examples`, inclusive and
+`@Size`, `@Min`, `@Max`, `@DecimalMin`, `@DecimalMax`, `@Positive`, `@PositiveOrZero`, `@Negative`,
+`@NegativeOrZero`, `@Digits`, `@NotBlank`, `@NotEmpty`, `@Email`, `@Pattern`, `@AssertTrue` and
+`@AssertFalse` become schema keywords such as `maxLength`, `minItems`, `minimum`, `format` and
+`pattern`, and so do constraints composed of these, such as your own `@Sku` that carries a
+`@Pattern`. `@Schema` gives `title`, `description`, `examples`, inclusive and
 exclusive bounds, `multipleOf`, `minLength`, `maxLength`, `format`, `pattern`, allowable values
 and `default`, and `@ArraySchema` gives `minItems`, `maxItems` and `uniqueItems`. A parameter and a
 record component get the same keywords from the same annotations. Swagger's `@Schema` comes with
@@ -262,27 +263,27 @@ manages its version) if you use its annotations.
   `Optional<@Positive BigDecimal>` means the same as `@Positive Optional<BigDecimal>`,
   `List<@Size(max = 4) String>` limits each element (under `items`), and
   `Map<@Size(max = 4) String, @Positive Integer>` limits each key (`propertyNames`) and each value
-  (`additionalProperties`). A constraint no keyword can carry, such as one on the type argument of
-  your own generic type, on a wildcard (`List<? extends @Size(max = 4) String>`) or on a map key
-  that is not a `String`, fails startup naming the parameter or component.
+  (`additionalProperties`).
+- The schema is what enforces a constraint, so one it can't enforce fails startup, naming the
+  argument or property: `@Past`, `@Future` or one with a validator of your own; one that doesn't
+  fit the value, such as `@Pattern` on an `int`; and one with no place in the schema, such as on the
+  type argument of your own generic type, a wildcard (`List<? extends @Size(max = 4) String>`), a
+  map key that is not a `String`, or the elements of an array (use a `List`). Check those in the
+  method instead.
 - `@Size` and `@NotEmpty` on a `byte[]` count bytes, but the schema limits its base64 string, whose
   characters come in fours: `@Size(max = 5) byte[]` is `"maxLength": 8`, which also admits 6 bytes.
   Use a maximum that is a multiple of three for an exact limit. On a `char[]` they count characters.
-- Some constraints are still not read: one annotation repeated on the same value; `@Size` on a value
-  whose type the schema does not state, such as `Object`; any constraint on the `Object` values of a
-  map; and a constraint composed of others (your own `@Sku` that carries `@Pattern`), except on a
-  component or directly on its elements.
 - `@Pattern` keeps its Jakarta meaning, a match of the whole value: `@Pattern(regexp = "[A-Z]{3}")`
-  is written `"pattern": "^(?:[A-Z]{3})$(?![\\s\\S])"`, so `"xxABCxx"` and `"ABC\n"` are rejected.
-  `@Email(regexp)` is anchored the same way. The flags `CASE_INSENSITIVE`, `MULTILINE` and
-  `DOTALL` become a modifier group (`^(?i:[a-z]+)$(?![\s\S])`); `UNICODE_CASE` is dropped, leaving
-  case folding ASCII-only; `UNIX_LINES`, `COMMENTS` and `CANON_EQ` fail startup naming the tool. A
+  is written `"pattern": "^[A-Z]{3}$"`, so `"xxABCxx"` and `"ABC\n"` are rejected.
+  `@Email(regexp)` is anchored the same way. The flags `CASE_INSENSITIVE` and `DOTALL`
+  become a modifier group (`^(?i:[a-z]+)$`); `UNICODE_CASE` is dropped, leaving case folding
+  ASCII-only; any other flag that has an effect fails startup naming the tool. A
   `@Schema(pattern)` is written as given, unanchored, as OpenAPI means it.
 - A flagged `@Pattern` advertises an ES2025 modifier group such as `(?i:`, which older ECMA
   engines reject (Node 22 and below, older Safari), so a client that compiles the schema with one
-  may fail on it. A pattern without flags uses `(?:`, which every engine reads.
-- The annotations are metadata. No Bean Validation provider runs, and `@NotNull` leaves `required`
-  to the Java type.
+  may fail on it. A pattern without flags is one every engine reads.
+- No Bean Validation provider runs. `@NotNull`, `@NotEmpty` and `@NotBlank` make a `@Nullable`
+  value required; an `Optional` one stays optional.
 - Only tools and elicitation forms are held to these constraints by clew. A prompt, a resource
   template and a completer have no schema: Spring checks their arguments, and startup fails when it
   does not (see [Prompts](prompts.md#constraints)).
