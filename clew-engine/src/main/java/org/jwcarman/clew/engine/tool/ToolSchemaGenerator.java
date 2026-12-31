@@ -153,8 +153,9 @@ public final class ToolSchemaGenerator {
 
   private static JsonSchemas schemas(ObjectMapper binding, SchemaRules rules) {
     JsonSchemas.Builder schemas = JsonSchemas.builder(binding).requireProperties();
+    AnnotationModules.libraries(schemas);
+    // Last, so the texts it resolves replace the ones the Swagger library wrote as they are.
     schemas.annotations(rules);
-    AnnotationModules.libraries(schemas, binding);
     return schemas.build();
   }
 

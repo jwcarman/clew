@@ -25,11 +25,15 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Locale;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import tools.jackson.databind.JsonNode;
@@ -223,6 +227,100 @@ class ToolSchemaFieldlessTest {
     }
   }
 
+  /** As most builders are: with a field of the property's name, which no schema describes. */
+  @JsonDeserialize(builder = BareBuilderWithField.Builder.class)
+  public static class BareBuilderWithField extends Holder {
+
+    public static class Builder {
+      private String city;
+
+      public Builder withCity(String city) {
+        this.city = city;
+        return this;
+      }
+
+      public BareBuilderWithField build() {
+        BareBuilderWithField place = new BareBuilderWithField();
+        place.held = String.valueOf(city);
+        return place;
+      }
+    }
+  }
+
+  @JsonDeserialize(builder = NullablePrimitiveBuilder.Builder.class)
+  public static class NullablePrimitiveBuilder extends Holder {
+
+    public static class Builder {
+      private int city;
+
+      public Builder withCity(@Schema(description = "The city") @Nullable int city) {
+        this.city = city;
+        return this;
+      }
+
+      public NullablePrimitiveBuilder build() {
+        NullablePrimitiveBuilder place = new NullablePrimitiveBuilder();
+        place.held = String.valueOf(city);
+        return place;
+      }
+    }
+  }
+
+  @JsonDeserialize(builder = BuilderOfDescribedField.Builder.class)
+  public static class BuilderOfDescribedField {
+    @Schema(description = "The ${what}")
+    private String city;
+
+    public String getCity() {
+      return city;
+    }
+
+    public static class Builder {
+      private String city;
+
+      public Builder withCity(String city) {
+        this.city = city;
+        return this;
+      }
+
+      public BuilderOfDescribedField build() {
+        BuilderOfDescribedField place = new BuilderOfDescribedField();
+        place.city = city;
+        return place;
+      }
+    }
+  }
+
+  @Schema(description = "A town")
+  public record Town(@Schema(description = "The name") String name) {}
+
+  public static class BareSetterOfDescribedType extends Holder {
+    public void setCity(Town city) {
+      held = city.name();
+    }
+  }
+
+  /** The mapper and the generator pass a transient field over, so only the setter counts. */
+  public static class BareSetterOfTransientField {
+    private transient String city = "";
+
+    public void setCity(String city) {
+      this.city = city;
+    }
+
+    public String shout() {
+      return city.toUpperCase(Locale.ROOT);
+    }
+  }
+
+  public enum Sky {
+    CLEAR,
+    CLOUDY
+  }
+
+  public record DescribedOptional(
+      @Schema(title = "A ${what}", description = "The ${what}") Optional<Sky> city) {}
+
   /** Bound from the string itself, so it has no property for a model to fill in. */
   public static class Code extends Holder {
     @JsonCreator
@@ -298,6 +396,24 @@ class ToolSchemaFieldlessTest {
     @ClewTool(name = "nullablePrimitive", description = "d")
     void nullablePrimitive(@Schema(description = "p") NullablePrimitive place);
 
+    @ClewTool(name = "bareBuilderWithField", description = "d")
+    void bareBuilderWithField(@Schema(description = "p") BareBuilderWithField place);
+
+    @ClewTool(name = "nullablePrimitiveBuilder", description = "d")
+    void nullablePrimitiveBuilder(@Schema(description = "p") NullablePrimitiveBuilder place);
+
+    @ClewTool(name = "builderOfDescribedField", description = "d")
+    void builderOfDescribedField(@Schema(description = "p") BuilderOfDescribedField place);
+
+    @ClewTool(name = "bareSetterOfDescribedType", description = "d")
+    void bareSetterOfDescribedType(@Schema(description = "p") BareSetterOfDescribedType place);
+
+    @ClewTool(name = "bareSetterOfTransientField", description = "d")
+    void bareSetterOfTransientField(@Schema(description = "p") BareSetterOfTransientField place);
+
+    @ClewTool(name = "describedOptional", description = "d")
+    void describedOptional(@Schema(description = "p") DescribedOptional place);
+
     /** A tool that looks like a setter: its parameter is an argument, not a property. */
     @ClewTool(name = "setPlace", description = "d")
     void setPlace(@Schema(title = "A ${what}", description = "The ${what}") String place);
@@ -367,6 +483,18 @@ class ToolSchemaFieldlessTest {
     }
 
     @Test
+    void on_an_optional_property() {
+      assertCityIsResolved("describedOptional");
+      assertThat(city("describedOptional").toString()).doesNotContain("${what}");
+    }
+
+    @Test
+    void on_the_field_of_a_type_read_with_a_builder() {
+      assertThat(city("builderOfDescribedField").path("description").asString())
+          .isEqualTo("The city");
+    }
+
+    @Test
     void or_startup_fails_naming_the_setter() {
       ToolSignature unresolvable = signature("unresolvable");
 
@@ -421,6 +549,20 @@ class ToolSchemaFieldlessTest {
           .hasMessageEndingWith("to the parameter that sets city of class Builder");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+      "bareBuilderWithField, Builder",
+      "bareSetterOfDescribedType, BareSetterOfDescribedType",
+      "bareSetterOfTransientField, BareSetterOfTransientField"
+    })
+    void whatever_field_or_type_the_property_has(String tool, String owner) {
+      ToolSignature bare = signature(tool);
+
+      assertThatThrownBy(() -> generator.inputSchema(bare))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageEndingWith("to the parameter that sets city of class " + owner);
+    }
+
     @Test
     void where_the_mapper_reads_it_not_on_a_setter_it_does_not_use() {
       ToolSignature unused = signature("describedOnUnusedSetter");
@@ -463,6 +605,16 @@ class ToolSchemaFieldlessTest {
           .isInstanceOf(IllegalStateException.class)
           .hasMessageContaining(ForcedBuilder.Builder.class.getName())
           .hasMessageContaining("@JsonProperty(required = true)");
+    }
+
+    @Test
+    void so_a_nullable_primitive_on_a_builder_method_is_refused() {
+      ToolSignature nullable = signature("nullablePrimitiveBuilder");
+
+      assertThatThrownBy(() -> generator.inputSchema(nullable))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(NullablePrimitiveBuilder.Builder.class.getName())
+          .hasMessageContaining("is a primitive but carries @Nullable");
     }
 
     private void assertRefused(String tool, String attribute) {
