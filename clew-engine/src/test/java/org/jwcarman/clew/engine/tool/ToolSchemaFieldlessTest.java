@@ -33,11 +33,13 @@ import org.junit.jupiter.api.Test;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.engine.handler.AnnotationText;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.databind.annotation.JsonPOJOBuilder;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * clew's own rules hold for a property that the mapper reads to a setter or a creator parameter and
- * that has no field of its name, as they do for one with a field.
+ * clew's own rules hold for a property that the mapper reads to a setter, a creator parameter or a
+ * builder and that has no field of its name, as they do for one with a field.
  */
 @DisplayNameGeneration(DisplayNameGenerator.ReplaceUnderscores.class)
 class ToolSchemaFieldlessTest {
@@ -150,6 +152,77 @@ class ToolSchemaFieldlessTest {
     }
   }
 
+  @JsonDeserialize(builder = DescribedBuilder.Builder.class)
+  public static class DescribedBuilder extends Holder {
+
+    public static class Builder extends Holder {
+      public Builder withCity(
+          @Schema(title = "A ${what}", description = "The ${what}") String city) {
+        held = city;
+        return this;
+      }
+
+      public DescribedBuilder build() {
+        DescribedBuilder place = new DescribedBuilder();
+        place.held = held;
+        return place;
+      }
+    }
+  }
+
+  @JsonDeserialize(builder = BareBuilder.Builder.class)
+  public static class BareBuilder extends Holder {
+
+    public static class Builder extends Holder {
+      public Builder withCity(String city) {
+        held = city;
+        return this;
+      }
+
+      public BareBuilder build() {
+        BareBuilder place = new BareBuilder();
+        place.held = held;
+        return place;
+      }
+    }
+  }
+
+  @JsonDeserialize(builder = BareFluentBuilder.Builder.class)
+  public static class BareFluentBuilder extends Holder {
+
+    @JsonPOJOBuilder(withPrefix = "")
+    public static class Builder extends Holder {
+      public Builder city(String city) {
+        held = city;
+        return this;
+      }
+
+      public BareFluentBuilder build() {
+        BareFluentBuilder place = new BareFluentBuilder();
+        place.held = held;
+        return place;
+      }
+    }
+  }
+
+  @JsonDeserialize(builder = ForcedBuilder.Builder.class)
+  public static class ForcedBuilder extends Holder {
+
+    public static class Builder extends Holder {
+      @JsonProperty(required = true)
+      public Builder withCity(@Schema(description = "The city") String city) {
+        held = city;
+        return this;
+      }
+
+      public ForcedBuilder build() {
+        ForcedBuilder place = new ForcedBuilder();
+        place.held = held;
+        return place;
+      }
+    }
+  }
+
   /** Bound from the string itself, so it has no property for a model to fill in. */
   public static class Code extends Holder {
     @JsonCreator
@@ -209,6 +282,18 @@ class ToolSchemaFieldlessTest {
 
     @ClewTool(name = "forcedSetter", description = "d")
     void forcedSetter(@Schema(description = "p") ForcedSetter place);
+
+    @ClewTool(name = "describedBuilder", description = "d")
+    void describedBuilder(@Schema(description = "p") DescribedBuilder place);
+
+    @ClewTool(name = "bareBuilder", description = "d")
+    void bareBuilder(@Schema(description = "p") BareBuilder place);
+
+    @ClewTool(name = "bareFluentBuilder", description = "d")
+    void bareFluentBuilder(@Schema(description = "p") BareFluentBuilder place);
+
+    @ClewTool(name = "forcedBuilder", description = "d")
+    void forcedBuilder(@Schema(description = "p") ForcedBuilder place);
 
     @ClewTool(name = "nullablePrimitive", description = "d")
     void nullablePrimitive(@Schema(description = "p") NullablePrimitive place);
@@ -272,6 +357,11 @@ class ToolSchemaFieldlessTest {
     }
 
     @Test
+    void on_the_parameter_of_a_builder_method() {
+      assertCityIsResolved("describedBuilder");
+    }
+
+    @Test
     void on_the_parameter_when_the_getter_has_a_text_too() {
       assertCityIsResolved("describedBoth");
     }
@@ -313,6 +403,25 @@ class ToolSchemaFieldlessTest {
     }
 
     @Test
+    void of_a_property_read_by_a_builder() {
+      ToolSignature bare = signature("bareBuilder");
+
+      assertThatThrownBy(() -> generator.inputSchema(bare))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageStartingWith(bare.subject())
+          .hasMessageEndingWith("to the parameter that sets city of class Builder");
+    }
+
+    @Test
+    void of_a_property_read_by_a_builder_with_a_prefix_of_its_own() {
+      ToolSignature bare = signature("bareFluentBuilder");
+
+      assertThatThrownBy(() -> generator.inputSchema(bare))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageEndingWith("to the parameter that sets city of class Builder");
+    }
+
+    @Test
     void where_the_mapper_reads_it_not_on_a_setter_it_does_not_use() {
       ToolSignature unused = signature("describedOnUnusedSetter");
 
@@ -344,6 +453,16 @@ class ToolSchemaFieldlessTest {
     @Test
     void so_a_required_json_property_on_the_setter_is_refused() {
       assertRefused("forcedSetter", "@JsonProperty(required = true)");
+    }
+
+    @Test
+    void so_a_required_json_property_on_a_builder_method_is_refused() {
+      ToolSignature forced = signature("forcedBuilder");
+
+      assertThatThrownBy(() -> generator.inputSchema(forced))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining(ForcedBuilder.Builder.class.getName())
+          .hasMessageContaining("@JsonProperty(required = true)");
     }
 
     private void assertRefused(String tool, String attribute) {

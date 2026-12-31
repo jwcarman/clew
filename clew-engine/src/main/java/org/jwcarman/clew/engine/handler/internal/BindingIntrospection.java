@@ -70,6 +70,19 @@ public final class BindingIntrospection {
   }
 
   /**
+   * {@code builder} as {@code binding} introspects it when it reads another type with it
+   * ({@code @JsonDeserialize(builder)}): its properties are set by the methods with the builder's
+   * prefix, {@code with} unless a {@code @JsonPOJOBuilder} says otherwise.
+   */
+  public static BeanDescription forBuilder(ObjectMapper binding, Class<?> builder) {
+    return binding
+        .deserializationConfig()
+        .classIntrospectorInstance()
+        .introspectForDeserializationWithBuilder(
+            binding.getTypeFactory().constructType(builder), forDeserialization(binding, builder));
+  }
+
+  /**
    * The record components of {@code type} that no creator parameter of {@code binding} supplies, by
    * name, in component order: as when a {@code @JsonCreator} factory takes fewer parameters than
    * the record has components. The parameter's type is not compared. A component the mapper ignores

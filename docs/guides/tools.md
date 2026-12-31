@@ -268,22 +268,34 @@ manages its version) if you use its annotations.
   argument or property: `@Past`, `@Future` or one with a validator of your own; one that doesn't
   fit the value, such as `@Pattern` on an `int`; and one with no place in the schema, such as on the
   type argument of your own generic type, a wildcard (`List<? extends @Size(max = 4) String>`), a
-  map key that is not a `String`, or the elements of an array (use a `List`). Check those in the
-  method instead.
+  map key that is not a `String`, or the elements of an array (use a `List`). A constraint composed
+  with `@OverridesAttribute`, as Hibernate's `@Range` is, is refused too, and so is its `@Length`:
+  use `@Min` and `@Max`, or `@Size`. Check the others in the method instead.
+- Put a constraint on the property's field, its getter, or the parameter of the setter or
+  constructor that reads it. On the setter method itself it is not looked at. A private field needs
+  its property's name: `@Size(max = 3) private String n`, set by `setName`, fails startup, and so
+  does a constraint on the map behind a `@JsonAnySetter`. Mark a constrained field that has nothing
+  to do with the JSON `@JsonIgnore`.
 - `@Size` and `@NotEmpty` on a `byte[]` count bytes, but the schema limits its base64 string, whose
   characters come in fours: `@Size(max = 5) byte[]` is `"maxLength": 8`, which also admits 6 bytes.
   Use a maximum that is a multiple of three for an exact limit. On a `char[]` they count characters.
 - `@Pattern` keeps its Jakarta meaning, a match of the whole value: `@Pattern(regexp = "[A-Z]{3}")`
   is written `"pattern": "^[A-Z]{3}$"`, so `"xxABCxx"` and `"ABC\n"` are rejected.
   `@Email(regexp)` is anchored the same way. The flags `CASE_INSENSITIVE` and `DOTALL`
-  become a modifier group (`^(?i:[a-z]+)$`); `UNICODE_CASE` is dropped, leaving case folding
-  ASCII-only; any other flag that has an effect fails startup naming the tool. A
+  become a modifier group (`^(?i:[a-z]+)$`). Any other flag that changes what the expression matches
+  fails startup naming the tool, also when it is turned on inside the expression (`(?x)`, `(?m)`):
+  `UNICODE_CASE` does together with `CASE_INSENSITIVE`, and is dropped without it. A
   `@Schema(pattern)` is written as given, unanchored, as OpenAPI means it.
 - A flagged `@Pattern` advertises an ES2025 modifier group such as `(?i:`, which older ECMA
   engines reject (Node 22 and below, older Safari), so a client that compiles the schema with one
   may fail on it. A pattern without flags is one every engine reads.
 - No Bean Validation provider runs. `@NotNull`, `@NotEmpty` and `@NotBlank` make a `@Nullable`
-  value required; an `Optional` one stays optional.
+  value required, and `@NotNull` an `OptionalInt`, `OptionalLong` or `OptionalDouble`; an `Optional`
+  one stays optional. Validation groups are not looked at: a constraint counts whatever its
+  `groups`.
+- A type read with a builder (`@JsonDeserialize(builder = ...)`) is described by the properties its
+  builder reads. A property only the builder has takes its `@Schema` and its constraints on the
+  parameter of the builder's method.
 - Only tools and elicitation forms are held to these constraints by clew. A prompt, a resource
   template and a completer have no schema: Spring checks their arguments, and startup fails when it
   does not (see [Prompts](prompts.md#constraints)).
