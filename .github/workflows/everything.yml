@@ -242,12 +242,13 @@ jobs:
         # only what is missing, so try again here rather than build the images again.
         run: |
           push() {
+            local image="$1"
             for wait in 15 30 60 120; do
-              docker push "$1" && return
-              echo "::warning::pushing $1 failed; trying again in $wait seconds"
+              docker push "$image" && return
+              echo "::warning::pushing $image failed; trying again in $wait seconds"
               sleep "$wait"
             done
-            docker push "$1"
+            docker push "$image"
           }
           push "ghcr.io/jwcarman/clew-everything:$TAG"
           push "ghcr.io/jwcarman/clew-everything-stdio:$TAG"
