@@ -20,12 +20,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that no schema keyword can enforce fails startup (or the elicitation) instead of being ignored.
   That covers `@Past`, `@Future` and constraints with a validator of your own, a constraint that
   doesn't fit the value (`@Pattern` on an `int`, `@Size` on a record), a `@NotNull` inside your own
-  generic type, and a `MULTILINE` flag that would change what a `@Pattern` matches.
+  generic type, a composed constraint that sets an attribute of another with `@OverridesAttribute`
+  (Hibernate's `@Range` does), Hibernate's `@Length`, and a `MULTILINE`, `UNICODE_CASE` or
+  `COMMENTS` flag that would change what a `@Pattern` matches, given as a flag or in the expression
+  (`(?m)`, `(?x)`).
+- A constraint on a private field that the mapper can't tell the property of fails startup:
+  `@Size(max = 3) private String n`, set by `setName`. So does one on the map behind a
+  `@JsonAnySetter` or `@JsonAnyGetter`. Give the field its property's name or put the constraint on
+  the setter's parameter, and mark a field that has nothing to do with the JSON `@JsonIgnore`.
 - A constraint on the elements of an array (`List<@Size(max = 4) String[]>`), or on an array's
   brackets (`String @Size(max = 2) [] tags`), fails startup. Use a `List` for the first, and
   write the second as `@Size(max = 2) String[] tags`.
-- `@NotNull` on a `@Nullable` property now makes it required and refuses null. An `Optional` one is
-  still optional.
+- `@NotNull` on a `@Nullable` property, or on an `OptionalInt`, `OptionalLong` or `OptionalDouble`,
+  now makes it required and refuses null. An `Optional` one is still optional.
 - A missing argument of a prompt, a resource template or a completer is reported as `No value for
   argument 'city'`, and a null one as `Argument 'city' requires a value`. Both said `Missing
   required argument 'city'`.
@@ -36,7 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them against their schemas, where clew had code of its own. Schemas say the same things, though
   some are laid out differently.
 - A `@Pattern` is written `^<regexp>$`, or `^(?:<regexp>)$` when it has an alternative, without the
-  lookahead that strict tool schemas refuse. A trailing line break still doesn't match.
+  lookahead that strict tool schemas refuse. A trailing line break still doesn't match. Text quoted
+  with `\Q` and `\E`, which only Java understands, is written out.
 - Calls and lists do less work. A call no longer copies its arguments through JSON twice, and a
   list sends JSON written once at startup.
 
@@ -52,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   listed. The first had a schema that refused valid values, and the second was left out. Like any
   other property a model fills in, the second needs a `@Schema(description)`: on that parameter, or
   on the getter.
+- An argument type read with a builder (`@JsonDeserialize(builder = ...)`) is described by the
+  properties its builder reads. A property only the builder has needs a `@Schema(description)` on
+  the parameter of the builder's method.
 - An argument of a prompt, a resource template or a completer that breaks a constraint Spring
   checks is invalid params naming the argument and saying what is wrong with it. Until now the
   client was told only "Internal error".

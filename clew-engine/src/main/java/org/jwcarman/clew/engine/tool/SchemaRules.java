@@ -111,15 +111,16 @@ record SchemaRules(
 
   /**
    * Holds a property without a field to the same rules. The generator has no member for one, so
-   * {@link #register} does not reach it; it comes here by the parameter the mapper reads it to, and
-   * by its getter. It writes nothing.
+   * {@link #register} does not reach it; it comes here by the parameter the mapper reads it to, a
+   * builder's included, and by its getter. It writes nothing.
    */
   @Override
   public void apply(AnnotatedElement element, ObjectNode schema, ObjectMapper mapper) {
     Executable declaring = declaring(element);
     if (declaring != null) {
       Class<?> owner = declaring.getDeclaringClass();
-      introspect(owner).findProperties().stream()
+      Stream.of(introspect(owner), BindingIntrospection.forBuilder(binding, owner))
+          .flatMap(bean -> bean.findProperties().stream())
           .filter(property -> carriers(property).contains(element))
           .findFirst()
           .ifPresent(property -> check(owner, property));
