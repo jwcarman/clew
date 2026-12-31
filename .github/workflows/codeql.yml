@@ -49,7 +49,7 @@ permissions:
 
 jobs:
   codeql:
-    uses: jwcarman/.github/.github/workflows/codeql.yml@951fc683634dbf10dd0317ae2c338589b0e627dc # 1.4.0
+    uses: jwcarman/.github/.github/workflows/codeql.yml@c7c912a04f888c27ddae704b5b62bc210ffb6d84 # 1.6.0
     permissions:
       contents: read
       security-events: write

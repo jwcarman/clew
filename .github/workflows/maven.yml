@@ -30,7 +30,7 @@ permissions:
 jobs:
   # The shared CI build. The job is named build, so branch protection requires "build / build".
   build:
-    uses: jwcarman/.github/.github/workflows/maven-ci.yml@951fc683634dbf10dd0317ae2c338589b0e627dc # 1.4.0
+    uses: jwcarman/.github/.github/workflows/maven-ci.yml@c7c912a04f888c27ddae704b5b62bc210ffb6d84 # 1.6.0
     permissions:
       contents: read
       # SonarQube Cloud through OIDC, no token secret
@@ -43,10 +43,11 @@ jobs:
       skip-docs-only: true
 
   # Publishes the -SNAPSHOT version to Central's snapshot repository, from main only, once build
-  # has passed. Skipped on pull requests, so it is never a required check.
+  # has passed. Skipped on pull requests, so it is never a required check, and for docs alone.
   snapshot:
     needs: build
-    uses: jwcarman/.github/.github/workflows/maven-snapshot.yml@7ccc1f56e4b41b4fc8e5a88e4cc1168005570dcb # 1.5.1
+    if: needs.build.outputs.docs-only != 'true'
+    uses: jwcarman/.github/.github/workflows/maven-snapshot.yml@c7c912a04f888c27ddae704b5b62bc210ffb6d84 # 1.6.0
     permissions:
       contents: read
     secrets: inherit
