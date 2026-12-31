@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   scorecard:
-    uses: jwcarman/.github/.github/workflows/scorecard.yml@51c2c14101477822b5e756a1e040729ff7f14f96 # 1.4.1
+    uses: jwcarman/.github/.github/workflows/scorecard.yml@c7c912a04f888c27ddae704b5b62bc210ffb6d84 # 1.6.0
     permissions:
       contents: read
       # upload to code scanning, and publish for the README badge

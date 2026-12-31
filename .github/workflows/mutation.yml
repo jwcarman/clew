@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   mutation:
-    uses: jwcarman/.github/.github/workflows/mutation.yml@51c2c14101477822b5e756a1e040729ff7f14f96 # 1.4.1
+    uses: jwcarman/.github/.github/workflows/mutation.yml@c7c912a04f888c27ddae704b5b62bc210ffb6d84 # 1.6.0
     # a called workflow gets no more than its caller grants, for every job in it
     permissions:
       # pushes the pitest-history branch

@@ -148,7 +148,7 @@ jobs:
           git diff --exit-code -- examples/everything/everything-core/src/main/resources/ui examples/apps/src/main/resources/ui
 
       # The release images job (everything.yml) restores this cache and never saves one, so it
-      # fetches here what only that job uses: versions:set, clean, and the native profile's AOT
+      # fetches here what only that job runs: versions:set, clean, and the native profile's AOT
       # build of the two apps. Then a release needs nothing from Maven Central, which throttles.
       - name: Fetch what the image job uses
         run: |
