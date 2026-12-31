@@ -21,7 +21,6 @@ import com.github.victools.jsonschema.generator.FieldScope;
 import com.github.victools.jsonschema.generator.MemberScope;
 import com.github.victools.jsonschema.generator.MethodScope;
 import com.github.victools.jsonschema.generator.SchemaGeneratorConfigBuilder;
-import com.github.victools.jsonschema.generator.SchemaGeneratorConfigPart;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.AnnotatedType;
@@ -36,7 +35,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 import java.util.stream.Stream;
 import org.jwcarman.clew.api.tool.ClewTool;
 import org.jwcarman.clew.engine.handler.AnnotationText;
@@ -96,54 +94,38 @@ record SchemaRules(
     }
   }
 
-  /** Registered before the Swagger library, so clew's texts win: the first one given is used. */
   @Override
-  public void register(SchemaGeneratorConfigBuilder config) {
-    SchemaGeneratorConfigPart<FieldScope> fields = config.forFields();
-    fields.withTitleResolver(field -> resolved(field, TITLE, Schema::title));
-    fields.withDescriptionResolver(field -> resolved(field, DESCRIPTION, Schema::description));
-    fields.withInstanceAttributeOverride((schema, field, _) -> check(field, schema));
-    SchemaGeneratorConfigPart<MethodScope> getters = config.forMethods();
-    getters.withTitleResolver(getter -> resolved(getter, TITLE, Schema::title));
-    getters.withDescriptionResolver(getter -> resolved(getter, DESCRIPTION, Schema::description));
-    getters.withInstanceAttributeOverride((schema, getter, _) -> check(getter, schema));
+  public void configure(SchemaGeneratorConfigBuilder config) {
+    config.forFields().withInstanceAttributeOverride((schema, field, _) -> check(field, schema));
+    config.forMethods().withInstanceAttributeOverride((schema, getter, _) -> check(getter, schema));
   }
 
   /**
-   * Holds a property without a field to the same rules. The generator has no member for one, so
-   * {@link #register} does not reach it; it comes here by the parameter the mapper reads it to, a
-   * builder's included, and by its getter. It writes nothing.
+   * Resolves the placeholders in the element's {@code @Schema} title and description, and holds a
+   * property to the same rules by the parameter the mapper reads it to, a builder's included, and
+   * by its getter: {@link #configure} reaches only a property with a field. Registered after the
+   * Swagger library, whose texts these replace.
    */
   @Override
-  public void apply(AnnotatedElement element, ObjectNode schema, ObjectMapper mapper) {
-    Executable declaring = declaring(element);
-    if (declaring != null) {
+  public void describe(AnnotatedElement element, ObjectNode schema) {
+    Member member = member(element);
+    Schema annotation = member == null ? null : SchemaAnnotations.schemaOf(element);
+    if (annotation != null) {
+      resolve(member, schema, TITLE, annotation.title());
+      resolve(member, schema, DESCRIPTION, annotation.description());
+    }
+    if (member instanceof Executable declaring) {
       Class<?> owner = declaring.getDeclaringClass();
       Stream.of(introspect(owner), BindingIntrospection.forBuilder(binding, owner))
           .flatMap(bean -> bean.findProperties().stream())
           .filter(property -> carriers(property).contains(element))
           .findFirst()
-          .ifPresent(property -> check(owner, property));
+          .ifPresent(property -> check(owner, property, schema));
     }
   }
 
-  /**
-   * Resolves the placeholders in the title and description of a property without a field, once the
-   * Swagger library has written them. For any other element the schema doesn't have the text as it
-   * was written, and nothing changes.
-   */
-  @Override
-  public void complete(AnnotatedElement element, ObjectNode schema) {
-    Executable declaring = declaring(element);
-    Schema annotation = declaring == null ? null : SchemaAnnotations.schemaOf(element);
-    if (annotation != null) {
-      resolve(declaring, schema, TITLE, annotation.title());
-      resolve(declaring, schema, DESCRIPTION, annotation.description());
-    }
-  }
-
-  private void resolve(Executable declaring, ObjectNode schema, String keyword, String raw) {
-    if (!raw.isEmpty() && raw.equals(schema.path(keyword).asString(""))) {
+  private void resolve(Member declaring, ObjectNode schema, String keyword, String raw) {
+    if (!raw.isEmpty()) {
       schema.put(
           keyword,
           AnnotationText.resolve(
@@ -155,17 +137,19 @@ record SchemaRules(
   }
 
   /**
-   * The getter itself, or the setter or creator that has the parameter; null for anything else, a
-   * tool's own parameter included, whose rules are checked when the tool is registered.
+   * The field or getter itself, or the setter or creator that has the parameter; null for anything
+   * else, a tool's own parameter or result included, whose rules are checked when the tool is
+   * registered.
    */
-  private static Executable declaring(AnnotatedElement element) {
-    Executable declaring =
-        switch (element) {
-          case Parameter parameter -> parameter.getDeclaringExecutable();
-          case Method getter -> getter;
-          default -> null;
-        };
-    return declaring == null || declaring.isAnnotationPresent(ClewTool.class) ? null : declaring;
+  private static Member member(AnnotatedElement element) {
+    return switch (element) {
+      case Field field -> field;
+      case Method getter when !getter.isAnnotationPresent(ClewTool.class) -> getter;
+      case Parameter parameter
+          when !parameter.getDeclaringExecutable().isAnnotationPresent(ClewTool.class) ->
+          parameter.getDeclaringExecutable();
+      default -> null;
+    };
   }
 
   /**
@@ -190,7 +174,7 @@ record SchemaRules(
     return carriers;
   }
 
-  private void check(Class<?> owner, BeanPropertyDefinition property) {
+  private void check(Class<?> owner, BeanPropertyDefinition property, ObjectNode schema) {
     String name = property.getInternalName();
     String what = "property '%s' of %s".formatted(name, owner.getName());
     List<AnnotatedElement> carriers = carriers(property);
@@ -200,6 +184,7 @@ record SchemaRules(
       refuseNullable(what, members);
     }
     if (described
+        && !describedByField(property, schema)
         && carriers.stream().map(SchemaAnnotations::description).allMatch(String::isBlank)) {
       throw new Refused(
           "add @Schema(description = \"…\") to the parameter that sets %s of class %s"
@@ -208,31 +193,13 @@ record SchemaRules(
   }
 
   /**
-   * A property's {@code @Schema} title or description with its placeholders resolved, or null when
-   * it has none. A container's items are left to the Swagger module, which reads them from
-   * {@code @ArraySchema(schema)}.
+   * Whether the schema has a description from the property's field, which the generator has written
+   * by now. The one its type brings along is of the type, and doesn't count.
    */
-  private String resolved(
-      MemberScope<?, ?> property, String keyword, Function<Schema, String> attribute) {
-    if (property.isFakeContainerItemScope()) {
-      return null;
-    }
-    String raw =
-        carriers(property)
-            .map(SchemaAnnotations::schemaOf)
-            .filter(Objects::nonNull)
-            .findFirst()
-            .map(attribute)
-            .orElse("");
-    if (raw.isEmpty()) {
-      return null;
-    }
-    Class<?> owner = property.getDeclaringType().getErasedType();
-    return AnnotationText.resolve(
-        text,
-        owner.getName(),
-        "@Schema %s of %s '%s'".formatted(keyword, kind(property), name(property)),
-        raw);
+  private static boolean describedByField(BeanPropertyDefinition property, ObjectNode schema) {
+    String description = schema.path(DESCRIPTION).asString("");
+    return !description.isBlank()
+        && !description.equals(SchemaAnnotations.description(property.getRawPrimaryType()));
   }
 
   /** Where a property's {@code @Schema} may be: its field, then its getter. */

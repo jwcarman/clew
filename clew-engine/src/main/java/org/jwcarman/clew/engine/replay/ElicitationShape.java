@@ -788,7 +788,7 @@ final class ElicitationShape {
       ObjectNode annotated = NODES.objectNode();
       annotated.put(TYPE, typeName(kind));
       for (AnnotatedElement carrier : carriers()) {
-        AnnotationModules.applyTo(carrier, annotated, binding);
+        AnnotationModules.applyTo(carrier, annotated);
       }
       resolveText(annotated, TITLE);
       resolveText(annotated, DESCRIPTION);
@@ -945,7 +945,7 @@ final class ElicitationShape {
     private String title(Class<?> enumType, Enum<?> constant) {
       ObjectNode annotated = NODES.objectNode();
       try {
-        AnnotationModules.applyTo(enumType.getField(constant.name()), annotated, binding);
+        AnnotationModules.applyTo(enumType.getField(constant.name()), annotated);
       } catch (NoSuchFieldException e) {
         throw new IllegalStateException(enumType.getName() + "." + constant.name(), e);
       }

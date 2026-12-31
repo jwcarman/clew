@@ -81,6 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   such names could keep a thread busy for many seconds. Validation now also stops once the
   violations hold 1,000,000 characters, with "too many violations; checking stopped". Tool and
   event arguments, structured results and elicitation answers are all checked this way.
+- `@Schema(defaultValue = "3")` on an `int` property is written into a schema as the number `3`,
+  and `"true"` on a `boolean` as `true`. Both were written as text.
 
 ## [0.8.0] - 2026-12-25 [YANKED]
 

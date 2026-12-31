@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import org.jwcarman.methodical.schema.JakartaValidationAnnotations;
 import org.jwcarman.methodical.schema.JsonSchemas;
-import tools.jackson.databind.ObjectMapper;
+import org.jwcarman.methodical.schema.OpenApiAnnotations;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -57,11 +57,11 @@ public final class AnnotationModules {
   private AnnotationModules() {}
 
   /** Adds the libraries of the annotations clew reads, Jakarta's when its jar is there. */
-  public static void libraries(JsonSchemas.Builder schemas, ObjectMapper mapper) {
+  public static void libraries(JsonSchemas.Builder schemas) {
     if (JAKARTA) {
       schemas.annotations(new JakartaValidationAnnotations());
     }
-    schemas.annotations(new SwaggerLibrary(mapper));
+    schemas.annotations(new OpenApiAnnotations());
   }
 
   /** Whether the Jakarta Validation jar is on the class path. */
@@ -79,15 +79,14 @@ public final class AnnotationModules {
    *
    * @param element the field, accessor or constructor parameter that carries the annotations
    * @param schema the schema to add keywords to; its {@code type}, if set, tells which apply
-   * @param mapper the application's binding mapper, which reads example and default text
    */
-  public static void applyTo(AnnotatedElement element, ObjectNode schema, ObjectMapper mapper) {
+  public static void applyTo(AnnotatedElement element, ObjectNode schema) {
     if (JAKARTA) {
       JakartaValidationAnnotations constraints = JakartaValidationAnnotations.enforcedElsewhere();
-      constraints.apply(element, schema, mapper);
-      optionalValue(element).ifPresent(value -> constraints.apply(value, schema, mapper));
+      constraints.describe(element, schema);
+      optionalValue(element).ifPresent(value -> constraints.describe(value, schema));
     }
-    new SwaggerLibrary(mapper).apply(element, schema, mapper);
+    new OpenApiAnnotations().describe(element, schema);
   }
 
   /** The {@code T} of an element declared as an {@code Optional<T>}. */
