@@ -285,7 +285,9 @@ manages its version) if you use its annotations.
   become a modifier group (`^(?i:[a-z]+)$`). Any other flag that changes what the expression matches
   fails startup naming the tool, also when it is turned on inside the expression (`(?x)`, `(?m)`):
   `UNICODE_CASE` does together with `CASE_INSENSITIVE`, and is dropped without it. A
-  `@Schema(pattern)` is written as given, unanchored, as OpenAPI means it.
+  `@Schema(pattern)` is written as given, unanchored, as OpenAPI means it. Some models take any
+  pattern as the whole value, so write one that covers it: `^` and `$` around the text, and
+  `[\s\S]*` wherever anything may stand.
 - A flagged `@Pattern` advertises an ES2025 modifier group such as `(?i:`, which older ECMA
   engines reject (Node 22 and below, older Safari), so a client that compiles the schema with one
   may fail on it. A pattern without flags is one every engine reads.
