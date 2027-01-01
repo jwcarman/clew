@@ -59,6 +59,7 @@ import org.springframework.test.context.DynamicPropertySource;
 class TrafficGeneratorTest {
 
   private static final Duration DEADLINE = Duration.ofSeconds(20);
+  private static final int KINDS_OF_CALL = 10;
 
   @TestConfiguration
   static class Spans {
@@ -74,6 +75,26 @@ class TrafficGeneratorTest {
   }
 
   @Autowired private InMemorySpanExporter exporter;
+
+  @Test
+  void the_first_calls_are_one_of_each_kind_in_a_client_span() {
+    List<SpanData> first =
+        await().atMost(DEADLINE).until(this::openingCalls, spans -> spans.size() == KINDS_OF_CALL);
+
+    assertThat(first)
+        .extracting(SpanData::getName)
+        .containsExactlyInAnyOrder(
+            "tools/call check_conditions",
+            "tools/call read_gauge",
+            "tools/call check_conditions",
+            "tools/call read_gauge",
+            "tools/call summon_helicopter",
+            "tools/call plan_route",
+            "prompts/get trip_briefing",
+            "completion/complete trip_briefing",
+            "resources/read",
+            "resources/read");
+  }
 
   @Test
   void a_client_tool_call_is_the_parent_of_the_server_span_and_keyed_as_a_client() {
@@ -122,6 +143,15 @@ class TrafficGeneratorTest {
     assertThat(refused.getStatus().getStatusCode()).isEqualTo(StatusCode.UNSET);
     assertThat(attribute(refused, "rpc.status_code")).isEqualTo("-32602");
     assertThat(attribute(refused, "error.type")).isNull();
+  }
+
+  /** The client spans of the generator's first requests, whose ids count up from 1. */
+  private List<SpanData> openingCalls() {
+    return exporter.getFinishedSpanItems().stream()
+        .filter(span -> span.getKind() == SpanKind.CLIENT)
+        .filter(span -> attribute(span, "jsonrpc.request.id") != null)
+        .filter(span -> Long.parseLong(attribute(span, "jsonrpc.request.id")) <= KINDS_OF_CALL)
+        .toList();
   }
 
   private Optional<SpanData[]> clientAndServer(String name) {
