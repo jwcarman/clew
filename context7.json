@@ -22,6 +22,7 @@
     "Add clew-streamable-http-spring-boot-starter for HTTP, or clew-stdio-spring-boot-starter for a server a client launches over stdio; import clew-bom for version alignment.",
     "clew-api and clew-model are the contract to write against. Elsewhere, only the types the guides name as public are stable.",
     "Clew supports MCP 2026-07-28 only. It has no initialize handshake and no sessions, and clients of older MCP versions cannot connect. It has no sampling, roots or MCP log messages either.",
+    "Every tool is a @ClewTool method found at startup, and the tool list never changes while the server runs. Do not add a tool in code: ToolRegistry.register and RegisteredTool are internal.",
     "A handler is a public method on a singleton Spring bean with @ClewTool, @ClewPrompt, @ClewResource, @ClewResourceTemplate or @ClewCompletion. Its default name is the method name in snake_case.",
     "Imports: org.jwcarman.clew.api.tool has ClewTool, ClewToolContext, ClewTask, ToolResult and Hint; .prompt, .resource, .completion, .event, .app, .elicit and .error are its siblings.",
     "Give every tool, prompt and resource a description, and every argument and argument record component @Schema(description = \"...\") from io.swagger.v3.oas.annotations.media. Startup fails without them.",
