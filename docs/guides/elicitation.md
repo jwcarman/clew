@@ -273,7 +273,8 @@ the constant, or by its name when it has none.
 
 Pass a customizer to the four-argument `elicit`. It receives an `ElicitForm`, called on each
 round that asks or takes the answer, so its choices and defaults may differ between rounds of one
-request:
+request. Like the three-argument one, it returns an `ElicitResult<Trip>`, and `orElseThrow()` gives
+the `Trip`:
 
 ```java
 Trip trip =

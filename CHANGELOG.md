@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - clew everything's map view draws the map and the thread when a host, such as the MCP Inspector,
   opens `unwind_thread` by itself. It stayed on "Waiting for the map…".
 
+### Documentation
+
+- The Javadoc example of `ClewInteractiveContext` and the one in the elicitation guide booked the
+  hotel when the user sent the form with "no" in it. They check the answer now.
+
 ## [0.9.0] - 2027-01-01
 
 0.8.0 was never published, so this lists every change since 0.7.0.

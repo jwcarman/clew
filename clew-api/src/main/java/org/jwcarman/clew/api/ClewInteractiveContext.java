@@ -52,7 +52,11 @@ import org.jwcarman.specular.TypeRef;
  * @ClewTool(description = "Books a hotel room")
  * public String book(String city, ClewToolContext ctx) {
  *   Quote quote = ctx.step("quote", Quote.class, () -> pricing.quote(city));
- *   ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();
+ *   Confirm answer =
+ *       ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();
+ *   if (!answer.book()) { // the user sent the form, with "no" in it
+ *     return "Not booked";
+ *   }
  *   return ctx.stepWithKey("book", String.class, key -> bookings.book(quote, key.value()));
  * }
  * }</pre>
