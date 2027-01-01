@@ -66,6 +66,12 @@ Import the BOM and add the starter:
 Then write a tool, a public method on a Spring bean:
 
 ```java
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Optional;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.Hint;
+import org.springframework.stereotype.Component;
+
 @Component
 public class WeatherTools {
 

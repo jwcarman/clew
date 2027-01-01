@@ -5,6 +5,11 @@ parameters are the tool's arguments, and clew generates the input schema (JSON S
 2020-12) and, for a structured result, the output schema from the signature.
 
 ```java
+import io.swagger.v3.oas.annotations.media.Schema;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.Hint;
+import org.springframework.stereotype.Component;
+
 @Component
 public class OrderTools {
 
