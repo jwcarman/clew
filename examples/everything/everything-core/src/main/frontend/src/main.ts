@@ -46,15 +46,34 @@ let drawn: { svg: SVGSVGElement; where: Map<string, Point> } | undefined;
 /** Counts clicks and results, so an answer that arrives after a newer one is dropped. */
 let generation = 0;
 
+/** Whether a value from a tool result is a room, with everything the map draws. */
+function isRoom(value: unknown): value is Room {
+  const room = value as Partial<Record<keyof Room, unknown>> | null | undefined;
+  return (
+    typeof room?.id === "string" && typeof room.name === "string" && Array.isArray(room.exits)
+  );
+}
+
 /** The view from a tool result, or undefined when it carries none. */
 function mapView(result: ToolResult): MapView | undefined {
   const content = result.structuredContent as { rooms?: unknown; current?: unknown } | undefined;
   const rooms = content?.rooms;
-  if (result.isError || !Array.isArray(rooms)) {
+  if (result.isError || !Array.isArray(rooms) || !rooms.every(isRoom)) {
     return undefined;
   }
   const current = content?.current;
-  return { rooms: rooms as Room[], current: typeof current === "string" ? current : null };
+  return { rooms, current: typeof current === "string" ? current : null };
+}
+
+/** The room ids in a result of unwind_thread, or undefined when it carries no thread. */
+function threadPath(result: ToolResult): string[] | undefined {
+  const rooms = (result.structuredContent as { rooms?: unknown } | undefined)?.rooms;
+  return !result.isError &&
+    Array.isArray(rooms) &&
+    rooms.length > 0 &&
+    rooms.every((id) => typeof id === "string")
+    ? rooms
+    : undefined;
 }
 
 /**
@@ -189,6 +208,11 @@ async function show(result: ToolResult, turn: number): Promise<void> {
   if (turn !== generation) {
     return;
   }
+  const path = threadPath(result);
+  if (path) {
+    await follow(path, turn);
+    return;
+  }
   const view = mapView(result);
   if (!view) {
     status.textContent = result.isError
@@ -205,19 +229,43 @@ async function show(result: ToolResult, turn: number): Promise<void> {
       name: "unwind_thread",
       arguments: { room: view.current },
     });
-    const rooms = (thread.structuredContent as { rooms?: unknown } | undefined)?.rooms;
+    const path = threadPath(thread);
     if (turn !== generation) {
       return;
     }
-    if (thread.isError || !Array.isArray(rooms)) {
+    if (!path) {
       // Added to the room's announcement, not over it.
       status.append(` ${text(thread) || "The thread could not be unwound."}`);
       return;
     }
-    unwind(rooms.filter((id): id is string => typeof id === "string"), turn);
+    unwind(path, turn);
   } catch {
     if (turn === generation) {
       status.append(" The host would not unwind the thread.");
+    }
+  }
+}
+
+/**
+ * Shows a thread whose tool the host called by itself, as the MCP Inspector can: a thread has no
+ * map to lie on, so the view asks for one with show_map and marks the room the thread leads to.
+ */
+async function follow(path: string[], turn: number): Promise<void> {
+  try {
+    const shown: ToolResult = await app.callServerTool({ name: "show_map", arguments: {} });
+    if (turn !== generation) {
+      return;
+    }
+    const view = mapView(shown);
+    if (!view) {
+      status.textContent = text(shown) || "The map could not be drawn from that result.";
+      return;
+    }
+    render({ ...view, current: path[path.length - 1] });
+    unwind(path, turn);
+  } catch {
+    if (turn === generation) {
+      status.textContent = "The map could not be drawn: the host refused the call.";
     }
   }
 }

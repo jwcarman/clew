@@ -7,8 +7,9 @@ the examples workflow runs it in its `map-view` job.
 
 The tests (`tests/map-view.spec.ts`) call `show_map` from basic-host's form and check that the
 view draws all eight rooms with the Entrance current; that clicking the Minotaur's Den, or
-pressing Enter on it, enters it and lays Ariadne's thread along the way there; and that
-`describe_room` for `bull-court` renders the view with Bull Court current.
+pressing Enter on it, enters it and lays Ariadne's thread along the way there; that
+`describe_room` for `bull-court` renders the view with Bull Court current; and that
+`unwind_thread`, opened by itself, draws the map and the thread too.
 
 ## Run it
 

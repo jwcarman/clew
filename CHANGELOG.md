@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- clew everything's map view draws the map and the thread when a host, such as the MCP Inspector,
+  opens `unwind_thread` by itself. It stayed on "Waiting for the map…".
+
 ## [0.9.0] - 2027-01-01
 
 0.8.0 was never published, so this lists every change since 0.7.0.
