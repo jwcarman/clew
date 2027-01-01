@@ -1,6 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "url": "https://context7.com/jwcarman/clew",
+  "public_key": "pk_teuqTJ1f9Z3tSlPtgF1K9",
   "projectTitle": "Clew (durable MCP servers for Spring Boot)",
   "description": "Clew (org.jwcarman.clew) is a from-scratch Spring Boot framework for building Model Context Protocol servers on Java 25 and Spring Boot 4. It targets MCP 2026-07-28 and is pre-1.0.",
   "folders": [
