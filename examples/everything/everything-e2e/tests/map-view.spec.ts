@@ -49,6 +49,25 @@ async function callTool(page: Page, tool: string, input: object = {}): Promise<v
   await page.getByRole("button", { name: "Call Tool" }).click();
 }
 
+/**
+ * Lists the app-only tools in basic-host's form, as the MCP Inspector lists them; basic-host hides
+ * them, so their visibility is changed on the way from the server.
+ */
+async function listAppOnlyTools(page: Page): Promise<void> {
+  await page.route("**/mcp", async (route) => {
+    if (!route.request().postData()?.includes('"tools/list"')) {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    const body = await response.text();
+    await route.fulfill({
+      response,
+      body: body.replaceAll('"visibility":["app"]', '"visibility":["app","model"]'),
+    });
+  });
+}
+
 /** The view: basic-host's sandbox proxy (on its own origin) holds it in an inner frame. */
 function view(page: Page): FrameLocator {
   return page.frameLocator("iframe").first().frameLocator("iframe").first();
@@ -143,5 +162,18 @@ test.describe("the labyrinth map view in basic-host", () => {
       "You are in the Bull Court. Exits: Bronze Door, Minotaur's Den.",
     );
     await expectThread(map, TO_THE_DEN.slice(0, -1));
+  });
+
+  test("unwind_thread opened by itself draws the map and the thread", async ({ page }) => {
+    await listAppOnlyTools(page);
+    await callTool(page, "unwind_thread", { room: "minotaurs-den" });
+    const map = view(page);
+
+    await expect(map.getByRole("button", { name: /^Enter / })).toHaveText(ROOMS);
+    await expect(room(map, "Minotaur's Den")).toHaveAttribute("aria-current", "location");
+    await expect(map.getByRole("status")).toHaveText(
+      "You are in the Minotaur's Den. Exits: Bull Court.",
+    );
+    await expectThread(map, TO_THE_DEN);
   });
 });
