@@ -80,6 +80,110 @@ in it runs again, so the stable `StepKey` is the protection. Exactly-once side e
 downstream idempotency keys need a [task](tasks.md). The journal is capped by
 `clew.replay.max-journal-size`.
 
+### On the wire: `requestState`
+
+An MCP client does this for you, and a tool never handles the token; it helps when you test a tool
+or write a client. Outside a [task](tasks.md), clew keeps nothing on the server between the two
+requests, and has no session: the answers and step results so far travel in `requestState`. This is
+the `book_hotel` tool from the top of this page, called over HTTP.
+
+**Step 1.** The client calls the tool, and declares that it can show a form:
+
+```http
+POST /mcp HTTP/1.1
+Content-Type: application/json
+Accept: application/json, text/event-stream
+MCP-Protocol-Version: 2026-07-28
+Mcp-Method: tools/call
+Mcp-Name: book_hotel
+
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "book_hotel",
+    "arguments": {"city": "Cleveland"},
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"form": {}}}
+    }
+  }
+}
+```
+
+**Step 2.** The tool reaches `ctx.elicit("confirm", ...)`, so clew answers with the question and the token
+(shortened here):
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "resultType": "input_required",
+    "inputRequests": {
+      "confirm": {
+        "method": "elicitation/create",
+        "params": {
+          "message": "Book at 120?",
+          "requestedSchema": {
+            "type": "object",
+            "properties": {
+              "book": {
+                "type": "boolean",
+                "title": "Confirm",
+                "description": "Whether to book it"
+              }
+            },
+            "required": ["book"]
+          }
+        }
+      }
+    },
+    "requestState": "Adhk8541TiPjP1ohUwGG..."
+  }
+}
+```
+
+**Step 3.** The client sends the same call again, with the same headers, the token unchanged and the user's
+answer under the elicit's name:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "book_hotel",
+    "arguments": {"city": "Cleveland"},
+    "requestState": "Adhk8541TiPjP1ohUwGG...",
+    "inputResponses": {
+      "confirm": {"action": "accept", "content": {"book": true}}
+    },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"form": {}}}
+    }
+  }
+}
+```
+
+**Step 4.** The tool runs again from the top: the recorded quote and the answer are replayed, and it books:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "resultType": "complete",
+    "content": [{"type": "text", "text": "Booked q-Cleveland"}]
+  }
+}
+```
+
+A user who declines or cancels is `{"action": "decline"}` or `{"action": "cancel"}`, without
+`content`. Clew's results also carry a `_meta` with the server's name and version, left out here.
+
 ## The encryption key
 
 `clew.encryption.active-key` is the key that seals what clew hands to clients: `requestState`
