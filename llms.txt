@@ -84,8 +84,9 @@ not assume a type or annotation exists until the docs describe it. The rules an 
   Do not catch a step's failure and then make another journaled call.
 - Ask the user with `ctx.elicit("confirm", "Book it?", Confirm.class).orElseThrow()`; the result is
   a sealed `ElicitResult` (`Accepted`, `Declined`, `Cancelled`), and `orElseThrow()` ends a tool
-  call with a tool error when the user declines. The type is a flat record; add run-time choices and
-  defaults with the form callback: `ctx.elicit(name, message, type, form ->
+  call with a tool error when the user declines or cancels. A form sent with "no" in it is
+  `Accepted`, so check the answer's fields before you act on it. The type is a flat record; add
+  run-time choices and defaults with the form callback: `ctx.elicit(name, message, type, form ->
   form.choose("city", cities, City::code, City::name).defaultValue("count", 3))`. Titles of enum
   constants come from `@Schema(title)`.
 - Make a long-running tool a task with `@ClewTask` beside `@ClewTool`. It hands off at its first
@@ -225,8 +226,9 @@ not assume a type or annotation exists until the docs describe it. The rules an 
 
 ## Setup
 
+- [Clew](https://jwcarman.org/clew/index.md): what clew is, and what works today
 - [Try clew in a minute](https://jwcarman.org/clew/try-clew/index.md): every feature in one server, as a container, with client setup
-- [Getting Started](https://jwcarman.org/clew/guides/getting-started/index.md): installation, a first tool, the two rules every handler follows, server identity and icons, the beans you may replace
+- [Getting Started](https://jwcarman.org/clew/guides/getting-started/index.md): installation, a first tool, testing a tool over HTTP, the two rules every handler follows, what clew does not do (sessions, sampling, log messages, tools added at run time), server identity and icons, the beans you may replace
 - [Clew and Spring AI](https://jwcarman.org/clew/clew-and-spring-ai/index.md): which to choose, a side-by-side table with versions, the difference in code, calling a clew server from Spring AI's MCP client
 - [Configuration](https://jwcarman.org/clew/configuration/index.md): every `clew.*` property with its type and default
 - [Examples](https://jwcarman.org/clew/examples/index.md): nine runnable apps under `examples/` (http, tasks, secured, stdio, observability, apps, skills, events, everything)

@@ -6,6 +6,10 @@ and resources, whose contexts have `elicit`; the other handlers' contexts do not
 [handler contexts](getting-started.md#handler-contexts)).
 
 ```java
+import io.swagger.v3.oas.annotations.media.Schema;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.ClewToolContext;
+
 public record Confirm(
     @Schema(title = "Confirm", description = "Whether to book it") boolean book) {}
 
@@ -13,7 +17,11 @@ public record Confirm(
 public String bookHotel(
     @Schema(description = "The city to book in") String city, ClewToolContext ctx) {
   Quote quote = ctx.step("quote", Quote.class, () -> pricing.quote(city));
-  ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();
+  Confirm answer =
+      ctx.elicit("confirm", "Book at " + quote.price() + "?", Confirm.class).orElseThrow();
+  if (!answer.book()) { // the user sent the form, with "no" in it
+    return "Not booked";
+  }
   return ctx.stepWithKey("book", String.class, key -> bookings.book(quote, key.value()));
 }
 ```
@@ -25,6 +33,9 @@ a tool that exception is a tool error the model sees, with the code `ELICITATION
 `ELICITATION_CANCELLED`, so a user's refusal ends the call with an error that says so. In a prompt
 or a resource it becomes an internal error for the client, logged at DEBUG, since a user's decline
 is not a server fault.
+
+`orElseThrow()` covers a user who declines or cancels the form, not one who sends it with "no" in it:
+check the answer's own fields, as `answer.book()` does here, before you act on it.
 
 A client that has not declared the elicitation capability gets JSON-RPC error -32021 when an
 elicit must reach it (HTTP 400, unless the response has already switched to SSE). An elicit whose

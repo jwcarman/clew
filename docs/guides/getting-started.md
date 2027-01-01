@@ -68,6 +68,12 @@ release in production.
 A tool is a public method on a Spring bean:
 
 ```java
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Optional;
+import org.jwcarman.clew.api.tool.ClewTool;
+import org.jwcarman.clew.api.tool.Hint;
+import org.springframework.stereotype.Component;
+
 @Component
 public class WeatherTools {
 
@@ -97,6 +103,63 @@ Two rules apply to every handler (tool, prompt, resource and resource template):
 
 Handlers are found on singleton beans declared directly. Annotate the concrete method: an
 annotation on an interface method alone is not seen, and the scanner warns about it.
+
+## Test a tool
+
+Test a tool over HTTP, as a client calls it: that also checks its name, its schema and the binding
+of its arguments. This needs `spring-boot-starter-test` in test scope and nothing from clew. Put the
+test in the package of your `@SpringBootApplication` class or below it:
+
+```java
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient;
+
+// Maven: org.springframework.boot:spring-boot-starter-test, scope test
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class WeatherToolsTest {
+
+  @LocalServerPort int port;
+
+  @Test
+  void reportsTheWeather() {
+    RestTestClient.bindToServer()
+        .baseUrl("http://localhost:" + port)
+        .build()
+        .post()
+        .uri("/mcp")
+        .contentType(MediaType.APPLICATION_JSON)
+        .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "tools/call")
+        .header("Mcp-Name", "get_weather") // the same name as in the body
+        .body(
+            """
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+              "name": "get_weather",
+              "arguments": {"city": "Cleveland"},
+              "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {}}}}
+            """)
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$.result.isError")
+        .doesNotExist() // only a failed call has it
+        .jsonPath("$.result.content[0].text")
+        .isEqualTo("Sunny in Cleveland");
+  }
+}
+```
+
+There is no `initialize` call and no session to open first. A failed tool call is HTTP 200 too, with
+`isError` true in the result. To test the logic alone, call the method on the bean. Do not implement
+`ClewToolContext` in a test: keep the logic of a tool that takes one in a class of its own, and test
+that class. A stdio server is tested as a subprocess: see [Transports](transports.md).
 
 ## What a server can offer
 
@@ -148,6 +211,36 @@ Each feature has a package of its own below `org.jwcarman.clew.api`:
 | `.event` | `ClewEvent`, `ClewEventOccurrence`, `ClewEventAccess`, `ClewEventPredicate`, `ClewEventSource`, `ClewEventPage`, `ClewEventContext`, `ClewEventReadContext` |
 
 A type marked `@ClewBeta` may change in any minor version.
+
+## What clew does not do
+
+### No sessions: keeping state between calls
+
+Clew has no sessions, so there is no session ID and no per-session state: each tool call stands
+alone, and any node may answer it. To keep state between calls, store it yourself (in a database, for
+example), return its ID from the first tool, such as a cart ID, and take that ID as an argument of
+the next one. Check that the caller may use it: an ID is not a secret. State within one call is
+different: `ctx.step` and `ctx.elicit` keep it while the client answers, and the client, not your
+code, sends the `requestState` token back (see [Elicitation](elicitation.md#how-a-call-replays)).
+
+### No sampling: calling a model from a tool
+
+Clew does not support sampling (`sampling/createMessage`) or roots: a tool cannot ask the client's
+model for a completion. Call a model from the server with a client of your own, such as Spring AI's
+`ChatClient`, inside `ctx.step` so that a replay does not call it again.
+
+### No MCP log messages
+
+Clew does not send `notifications/message` and has no `logging/setLevel`. Log with SLF4J as in any
+Spring application; those lines are not sent as MCP messages. To tell the client how a call is going, use
+`ctx.progress(Progress.of(50).withTotal(100).withMessage("Halfway"))`, which reaches a client that
+sent a `progressToken`.
+
+### No tools added at run time
+
+Tools, prompts and resources are the annotated methods found at startup, and the lists do not change
+while the server runs. There is no supported API to register a tool in code: `ToolRegistry` has
+internal methods only. Clew has no resource subscriptions either.
 
 ## Describing the server
 

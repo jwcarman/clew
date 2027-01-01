@@ -93,8 +93,9 @@ plugins:
         The changelog says what each version has: https://github.com/jwcarman/clew/blob/main/CHANGELOG.md.
       sections:
         Setup:
+          - index.md: "what clew is, and what works today"
           - try-clew.md: "every feature in one server, as a container, with client setup"
-          - guides/getting-started.md: "installation, a first tool, the two rules every handler follows, server identity and icons, the beans you may replace"
+          - guides/getting-started.md: "installation, a first tool, testing a tool over HTTP, the two rules every handler follows, what clew does not do (sessions, sampling, log messages, tools added at run time), server identity and icons, the beans you may replace"
           - clew-and-spring-ai.md: "which to choose, a side-by-side table with versions, the difference in code, calling a clew server from Spring AI's MCP client"
           - configuration.md: "every `clew.*` property with its type and default"
           - examples.md: "the runnable apps under `examples/`"
