@@ -3,17 +3,31 @@
   "url": "https://context7.com/jwcarman/clew",
   "public_key": "pk_teuqTJ1f9Z3tSlPtgF1K9",
   "projectTitle": "Clew (durable MCP servers for Spring Boot)",
-  "description": "Clew (org.jwcarman.clew) is a from-scratch Spring Boot framework for building Model Context Protocol servers on Java 25 and Spring Boot 4. It targets MCP 2026-07-28 and is pre-1.0.",
+  "description": "Clew (org.jwcarman.clew) is a Spring Boot framework for building Model Context Protocol (MCP) servers in Java: annotated bean methods become tools, prompts and resources, with elicitation, durable tasks, events, MCP Apps and skills, over Streamable HTTP or stdio. It targets MCP 2026-07-28, Java 25 and Spring Boot 4, and is pre-1.0.",
   "folders": [
-    "docs"
+    "docs",
+    "examples"
   ],
   "excludeFolders": [
     "docs/stylesheets",
     "docs/assets",
-    "docs/superpowers"
+    "docs/superpowers",
+    "docs/notes",
+    "examples/everything",
+    "examples/apps/e2e",
+    "examples/skills/src"
   ],
   "rules": [
     "Add clew-streamable-http-spring-boot-starter for HTTP, or clew-stdio-spring-boot-starter for a server a client launches over stdio; import clew-bom for version alignment.",
-    "clew-api is the user-facing contract; engine, model and http modules are internal."
+    "clew-api and clew-model are the contract to write against. Elsewhere, only the types the guides name as public are stable.",
+    "Clew serves MCP 2026-07-28 only: no initialize handshake, no sessions, no older version. Over HTTP, POST to /mcp and send MCP-Protocol-Version: 2026-07-28.",
+    "A handler is a public method on a singleton Spring bean with @ClewTool, @ClewPrompt, @ClewResource, @ClewResourceTemplate or @ClewCompletion. Its default name is the method name in snake_case.",
+    "Imports: org.jwcarman.clew.api.tool has ClewTool, ClewToolContext, ClewTask, ToolResult and Hint; .prompt, .resource, .completion, .event, .app, .elicit and .error are its siblings.",
+    "Give every tool, prompt and resource a description, and every argument and argument record component @Schema(description = \"...\") from io.swagger.v3.oas.annotations.media. Startup fails without them.",
+    "The Java type decides whether an argument is optional: Optional, or @Nullable on a non-primitive, is optional; anything else is required. Do not use @Schema(requiredMode), which fails startup.",
+    "Put side effects in ctx.step(name, type, work) on ClewToolContext: a finished step is not run again on replay. It can still run twice if the server dies before saving it: use ctx.stepWithKey and pass the key on for idempotency.",
+    "For a long-running tool add @ClewTask beside @ClewTool. Tasks live in memory by default; add clew-task-jdbc or clew-task-redis so they survive a restart and run on several servers.",
+    "With more than one server, set the same clew.encryption.active-key on each (openssl rand -base64 32), and keep it out of version control.",
+    "Report a failure the model can act on by throwing ClewToolException; its message reaches the model. Other exceptions do not show their message."
   ]
 }
