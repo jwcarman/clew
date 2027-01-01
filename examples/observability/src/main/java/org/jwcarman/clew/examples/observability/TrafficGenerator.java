@@ -51,15 +51,16 @@ import tools.jackson.databind.node.ObjectNode;
  * by {@code trailhead.traffic.enabled=true}; {@code trailhead.traffic.interval} (default 500ms)
  * sets the pace.
  *
- * <p>The mix is mostly successes, with each failure shape mixed in: an {@code isError} result, the
- * broken gauge's 1001, and an unknown tool's -32602. Every tenth tick starts a survey task, and
+ * <p>It starts with one call of each kind, so the dashboard soon shows them all, and then picks at
+ * random. The mix is mostly successes, with each failure shape mixed in: an {@code isError} result,
+ * the broken gauge's 1001, and an unknown tool's -32602. Every tenth tick starts a survey task, and
  * every third survey is of an unknown trail, whose task fails. In all, about one call in ten fails
  * on purpose.
  *
- * <p>Every other call is made inside an MCP CLIENT span, named and keyed as the conventions' client
- * span is, whose context goes in {@code _meta}. So Tempo shows both parents a request span can
- * have: the client's span (with the HTTP span linked), or the HTTP span. The client span records a
- * failure by the same rules as the server's span.
+ * <p>Each of those first calls, and every other one after them, is made inside an MCP CLIENT span,
+ * named and keyed as the conventions' client span is, whose context goes in {@code _meta}. So Tempo
+ * shows both parents a request span can have: the client's span (with the HTTP span linked), or the
+ * HTTP span. The client span records a failure by the same rules as the server's span.
  */
 @Component
 @ConditionalOnProperty("trailhead.traffic.enabled")
@@ -155,9 +156,10 @@ public class TrafficGenerator {
       return;
     }
     long n = ticks.incrementAndGet();
-    Call call = n % SURVEY_EVERY == 0 ? survey(n) : choose();
+    boolean opening = n <= mix.size();
+    Call call = opening ? mix.get((int) n - 1).call().get() : next(n);
     try {
-      if (n % 2 == 0) {
+      if (opening || n % 2 == 0) {
         sendInClientSpan(call, n);
       } else {
         send(call, n, JSON.createObjectNode());
@@ -275,6 +277,10 @@ public class TrafficGenerator {
     } catch (JacksonException _) {
       return MissingNode.getInstance();
     }
+  }
+
+  private Call next(long tick) {
+    return tick % SURVEY_EVERY == 0 ? survey(tick) : choose();
   }
 
   private Call choose() {
